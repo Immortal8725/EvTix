@@ -32,6 +32,9 @@ public class User {
 
 	@Column(name = "is_active")
 	private boolean active = true;
+	private String referralCode;
+	private java.math.BigDecimal referralCredit = java.math.BigDecimal.ZERO;
+	private UUID referredBy;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

@@ -51,6 +51,9 @@ vula:
     max-tickets-per-order: 10
   payout:
     rolling-hours: 24
+  growth:
+    referral-credit: 20.00
+    resale-cap: 1.10
 
 logging:
   level:

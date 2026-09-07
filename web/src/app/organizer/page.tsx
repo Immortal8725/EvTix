@@ -55,6 +55,9 @@ export default function OrganizerHome() {
         <Link href="/organizer/events/new">
           <Button>Create event</Button>
         </Link>
+        <Link href="/organizer/promos">
+          <Button variant="ghost">Promo codes</Button>
+        </Link>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <div className="card p-5">

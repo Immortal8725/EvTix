@@ -9,10 +9,12 @@ public record VulaProperties(
 		Jwt jwt,
 		Qr qr,
 		Platform platform,
-		Payout payout
+		Payout payout,
+		Growth growth
 ) {
 	public record Jwt(String secret, int accessHours, int refreshDays) {}
 	public record Qr(String hmacSecret, int windowHours) {}
 	public record Platform(BigDecimal feePercentage, BigDecimal feeFixed, int holdSeconds, int maxTicketsPerOrder) {}
 	public record Payout(int rollingHours) {}
+	public record Growth(BigDecimal referralCredit, BigDecimal resaleCap) {}
 }

@@ -24,6 +24,7 @@ import za.vula.api.security.AuthUser;
 import za.vula.api.service.AuthService;
 import za.vula.api.service.CatalogService;
 import za.vula.api.service.CommerceService;
+import za.vula.api.service.GrowthService;
 import za.vula.api.service.ScanService;
 
 @RestController
@@ -33,15 +34,17 @@ public class ApiController {
 	private final CatalogService catalog;
 	private final CommerceService commerce;
 	private final ScanService scan;
+	private final GrowthService growth;
 	private final UserRepo users;
 	private final NotificationRepo notifications;
 
 	public ApiController(AuthService auth, CatalogService catalog, CommerceService commerce, ScanService scan,
-			UserRepo users, NotificationRepo notifications) {
+			GrowthService growth, UserRepo users, NotificationRepo notifications) {
 		this.auth = auth;
 		this.catalog = catalog;
 		this.commerce = commerce;
 		this.scan = scan;
+		this.growth = growth;
 		this.users = users;
 		this.notifications = notifications;
 	}
@@ -64,7 +67,8 @@ public class ApiController {
 				str(body, "firstName"),
 				str(body, "lastName"),
 				str(body, "email"),
-				str(body, "province"));
+				str(body, "province"),
+				str(body, "referralCode"));
 	}
 
 	@GetMapping("/users/me")
@@ -150,6 +154,10 @@ public class ApiController {
 
 	@PostMapping("/payments/mock/complete")
 	public Map<String, Object> mockPay(@RequestBody Map<String, Object> body) {
+		if (body.get("listingId") != null) {
+			boolean ok = !Boolean.FALSE.equals(body.get("success"));
+			return growth.completeResale(UUID.fromString(body.get("listingId").toString()), ok);
+		}
 		UUID orderId = UUID.fromString(body.get("orderId").toString());
 		boolean ok = !Boolean.FALSE.equals(body.get("success"));
 		return commerce.completePayment(orderId, ok, str(body, "reason"));
@@ -324,6 +332,72 @@ public class ApiController {
 	@GetMapping("/notifications/my")
 	public Map<String, Object> notes() {
 		return Map.of("notifications", notifications.findByUserIdOrderBySentAtDesc(current().getId()));
+	}
+
+	@GetMapping("/promos/validate")
+	public Map<String, Object> validatePromo(@RequestParam String code, @RequestParam UUID eventId,
+			@RequestParam(defaultValue = "0") String subtotal) {
+		return growth.previewPromo(code, eventId, new java.math.BigDecimal(subtotal));
+	}
+
+	@PostMapping("/organizer/promos")
+	public Object createPromo(@RequestBody Map<String, Object> body) {
+		return growth.createPromo(current(), body);
+	}
+
+	@GetMapping("/organizer/promos")
+	public Map<String, Object> listPromos() {
+		return Map.of("promos", growth.organizerPromos(current()));
+	}
+
+	@PostMapping("/orders/{id}/promo")
+	public Map<String, Object> applyPromo(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return growth.applyPromo(current(), id, str(body, "code"));
+	}
+
+	@PostMapping("/orders/{id}/credit")
+	public Map<String, Object> applyCredit(@PathVariable UUID id) {
+		return growth.applyCredit(current(), id);
+	}
+
+	@PostMapping("/orders/{id}/referral")
+	public Map<String, Object> orderReferral(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return growth.attachReferral(current(), id, str(body, "code"));
+	}
+
+	@GetMapping("/invite")
+	public Map<String, Object> invite() {
+		return growth.myInvite(current());
+	}
+
+	@GetMapping("/resale")
+	public Map<String, Object> resale(@RequestParam(required = false) String city) {
+		return Map.of("listings", growth.marketplace(city));
+	}
+
+	@GetMapping("/resale/{id}")
+	public Map<String, Object> getResale(@PathVariable UUID id) {
+		return growth.getListing(id);
+	}
+
+	@PostMapping("/tickets/{id}/resale")
+	public Map<String, Object> listResale(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return growth.listTicket(current(), id, new java.math.BigDecimal(body.get("askingPrice").toString()));
+	}
+
+	@PostMapping("/resale/{id}/buy")
+	public Map<String, Object> buyResale(@PathVariable UUID id) {
+		return growth.buyListing(current(), id);
+	}
+
+	@PostMapping("/resale/{id}/cancel")
+	public Map<String, Object> cancelResale(@PathVariable UUID id) {
+		return growth.cancelListing(current(), id);
+	}
+
+	@GetMapping("/tickets/{id}/wallet")
+	public Map<String, Object> wallet(@PathVariable UUID id) {
+		return growth.walletPass(current(), id);
 	}
 
 	private User current() {

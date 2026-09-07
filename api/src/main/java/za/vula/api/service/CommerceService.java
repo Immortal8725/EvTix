@@ -61,11 +61,13 @@ public class CommerceService {
 	private final AuthService auth;
 	private final VulaProperties props;
 	private final StringRedisTemplate redis;
+	private final GrowthService growth;
 
 	public CommerceService(OrderRepo orders, OrderItemRepo items, TicketRepo tickets, TicketTypeRepo types,
 			EventRepo events, PaymentRepo payments, WaitlistRepo waitlist, GroupBookingRepo groups,
 			GroupMemberRepo members, RefundRepo refunds, PayoutRepo payouts, OrganizerRepo organizers,
-			NotifyService notify, AuthService auth, VulaProperties props, StringRedisTemplate redis) {
+			NotifyService notify, AuthService auth, VulaProperties props, StringRedisTemplate redis,
+			GrowthService growth) {
 		this.orders = orders;
 		this.items = items;
 		this.tickets = tickets;
@@ -82,6 +84,7 @@ public class CommerceService {
 		this.auth = auth;
 		this.props = props;
 		this.redis = redis;
+		this.growth = growth;
 	}
 
 	@Transactional
@@ -135,6 +138,8 @@ public class CommerceService {
 		order.setPlatformFee(fee);
 		order.setTotal(Util.money(subtotal.add(fee)));
 		order.setHoldExpiresAt(OffsetDateTime.now().plusSeconds(props.platform().holdSeconds()));
+		order.setDiscountAmount(BigDecimal.ZERO);
+		order.setCreditApplied(BigDecimal.ZERO);
 		order = orders.save(order);
 		for (Held h : held) {
 			OrderItem item = new OrderItem();
@@ -254,6 +259,7 @@ public class CommerceService {
 			m.setUserId(user.getId());
 			members.save(m);
 		});
+		growth.onOrderPaid(order, user);
 		try {
 			redis.delete("hold:" + order.getId());
 		} catch (Exception ignored) {
@@ -503,6 +509,8 @@ public class CommerceService {
 		m.put("status", order.getStatus());
 		m.put("subtotal", order.getSubtotal());
 		m.put("platformFee", order.getPlatformFee());
+		m.put("discountAmount", order.getDiscountAmount() == null ? BigDecimal.ZERO : order.getDiscountAmount());
+		m.put("creditApplied", order.getCreditApplied() == null ? BigDecimal.ZERO : order.getCreditApplied());
 		m.put("total", order.getTotal());
 		m.put("paymentMethod", order.getPaymentMethod());
 		m.put("holdExpiresAt", order.getHoldExpiresAt());
@@ -524,6 +532,8 @@ public class CommerceService {
 		m.put("status", t.getStatus());
 		m.put("ticketType", tt.getName());
 		m.put("scanCount", t.getScanCount());
+		m.put("faceValue", tt.getPrice());
+		m.put("resaleCap", tt.getPrice().multiply(props.growth().resaleCap()));
 		m.put("event", Map.of("id", event.getId(), "title", event.getTitle(), "slug", event.getSlug(),
 				"venueName", event.getVenueName(), "startDateTime", event.getStartDateTime(),
 				"endDateTime", event.getEndDateTime(), "city", event.getCity(),

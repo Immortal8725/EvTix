@@ -30,6 +30,7 @@ public class Ticket {
 	private int scanCount;
 	private OffsetDateTime lastScannedAt;
 	private String lastScannedGate;
+	private UUID transferredFrom;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

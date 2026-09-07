@@ -11,8 +11,11 @@ type Live = {
   scannedIn: number;
   sold: number;
   capacity: number;
+  occupancyPercent?: number;
   recent: { id: string; result: string; gate: string; reason: string; at: string }[];
   staff: { id: string; phone: string; gate: string; role: string; scanCount: number }[];
+  heatmap?: { name: string; x: number; y: number; scans: number }[];
+  timeline?: { offsetMinutes: number; scans: number }[];
 };
 
 export default function LivePage() {
@@ -56,6 +59,58 @@ export default function LivePage() {
         <div className="card p-5">
           <p className="text-xs text-paper/50">Through the gate</p>
           <p className="font-display text-5xl">{pct}%</p>
+        </div>
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="card p-5">
+          <h2 className="font-display text-2xl">Venue heat</h2>
+          <p className="text-xs text-paper/50">Last 4 hours · brighter = more scans</p>
+          <div className="relative mt-4 aspect-[4/3] overflow-hidden rounded-2xl border border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_70%,#2a1c10)]">
+            <div className="absolute inset-6 rounded-xl border border-dashed border-gold/25" />
+            <p className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[10px] uppercase tracking-[0.2em] text-paper/40">Stage</p>
+            {(live.heatmap || []).map((g) => {
+              const size = 18 + Math.min(48, g.scans * 4);
+              const glow = Math.min(0.85, 0.2 + g.scans / 12);
+              return (
+                <div
+                  key={g.name}
+                  className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
+                  style={{ left: `${g.x}%`, top: `${g.y}%` }}
+                >
+                  <span
+                    className="rounded-full bg-gold"
+                    style={{
+                      width: size,
+                      height: size,
+                      opacity: glow,
+                      boxShadow: `0 0 ${12 + g.scans * 2}px rgba(228,185,59,0.7)`,
+                    }}
+                  />
+                  <span className="mt-1 text-[10px] uppercase tracking-wide text-paper/70">
+                    {g.name} · {g.scans}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        <div className="card p-5">
+          <h2 className="font-display text-2xl">Flow</h2>
+          <p className="text-xs text-paper/50">Scans per 15 minutes</p>
+          <div className="mt-4 flex h-40 items-end gap-1">
+            {(live.timeline || []).map((b) => {
+              const max = Math.max(1, ...(live.timeline || []).map((t) => t.scans));
+              return (
+                <div key={b.offsetMinutes} className="flex flex-1 flex-col items-center justify-end">
+                  <div
+                    className="w-full rounded-t bg-gold/80"
+                    style={{ height: `${Math.max(4, (b.scans / max) * 100)}%` }}
+                    title={`${b.scans} scans`}
+                  />
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
       <div className="card space-y-3 p-5">

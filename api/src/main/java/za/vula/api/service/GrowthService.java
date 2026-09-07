@@ -1,0 +1,519 @@
+package za.vula.api.service;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import za.vula.api.common.ApiException;
+import za.vula.api.common.GrowthMath;
+import za.vula.api.common.Util;
+import za.vula.api.config.VulaProperties;
+import za.vula.api.domain.Event;
+import za.vula.api.domain.Order;
+import za.vula.api.domain.PromoCode;
+import za.vula.api.domain.PromoRedemption;
+import za.vula.api.domain.Referral;
+import za.vula.api.domain.ResaleListing;
+import za.vula.api.domain.Ticket;
+import za.vula.api.domain.TicketType;
+import za.vula.api.domain.User;
+import za.vula.api.repo.EventRepo;
+import za.vula.api.repo.OrderRepo;
+import za.vula.api.repo.OrganizerRepo;
+import za.vula.api.repo.PromoCodeRepo;
+import za.vula.api.repo.PromoRedemptionRepo;
+import za.vula.api.repo.ReferralRepo;
+import za.vula.api.repo.ResaleListingRepo;
+import za.vula.api.repo.TicketRepo;
+import za.vula.api.repo.TicketTypeRepo;
+import za.vula.api.repo.UserRepo;
+
+@Service
+public class GrowthService {
+	private static final DateTimeFormatter ICS = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss");
+	private final PromoCodeRepo promos;
+	private final PromoRedemptionRepo redemptions;
+	private final ReferralRepo referrals;
+	private final ResaleListingRepo listings;
+	private final OrderRepo orders;
+	private final TicketRepo tickets;
+	private final TicketTypeRepo types;
+	private final EventRepo events;
+	private final UserRepo users;
+	private final OrganizerRepo organizers;
+	private final NotifyService notify;
+	private final VulaProperties props;
+
+	public GrowthService(PromoCodeRepo promos, PromoRedemptionRepo redemptions, ReferralRepo referrals,
+			ResaleListingRepo listings, OrderRepo orders, TicketRepo tickets, TicketTypeRepo types, EventRepo events,
+			UserRepo users, OrganizerRepo organizers, NotifyService notify, VulaProperties props) {
+		this.promos = promos;
+		this.redemptions = redemptions;
+		this.referrals = referrals;
+		this.listings = listings;
+		this.orders = orders;
+		this.tickets = tickets;
+		this.types = types;
+		this.events = events;
+		this.users = users;
+		this.organizers = organizers;
+		this.notify = notify;
+		this.props = props;
+	}
+
+	public String ensureReferralCode(User user) {
+		if (user.getReferralCode() != null && !user.getReferralCode().isBlank()) {
+			return user.getReferralCode();
+		}
+		String code = GrowthMath.referralCode(user.getFirstName(), user.getPhone());
+		int n = 0;
+		while (users.existsByReferralCodeIgnoreCase(code)) {
+			code = GrowthMath.referralCode(user.getFirstName(), user.getPhone()) + Util.randomHex(1).toUpperCase();
+			if (++n > 8) {
+				code = "VULA" + Util.randomHex(3).toUpperCase();
+				break;
+			}
+		}
+		user.setReferralCode(code);
+		if (user.getReferralCredit() == null) {
+			user.setReferralCredit(BigDecimal.ZERO);
+		}
+		users.save(user);
+		return code;
+	}
+
+	public void attachReferrer(User user, String rawCode) {
+		if (rawCode == null || rawCode.isBlank() || user.getReferredBy() != null) {
+			return;
+		}
+		users.findByReferralCodeIgnoreCase(rawCode.trim()).ifPresent(ref -> {
+			if (!ref.getId().equals(user.getId())) {
+				user.setReferredBy(ref.getId());
+				users.save(user);
+			}
+		});
+	}
+
+	@Transactional
+	public PromoCode createPromo(User actor, Map<String, Object> body) {
+		var org = organizers.findByUserId(actor.getId()).orElseThrow(() -> ApiException.forbidden("Organiser only"));
+		String code = String.valueOf(body.get("code")).trim().toUpperCase();
+		if (code.length() < 3) {
+			throw ApiException.bad("Code must be at least 3 characters");
+		}
+		promos.findByCodeIgnoreCase(code).ifPresent(p -> {
+			throw ApiException.conflict("That code is already in use");
+		});
+		PromoCode p = new PromoCode();
+		p.setOrganizerId(org.getId());
+		if (body.get("eventId") != null && !body.get("eventId").toString().isBlank()) {
+			UUID eventId = UUID.fromString(body.get("eventId").toString());
+			Event e = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+			if (!e.getOrganizerId().equals(org.getId())) {
+				throw ApiException.forbidden("Not your event");
+			}
+			p.setEventId(eventId);
+		}
+		p.setCode(code);
+		String type = body.getOrDefault("discountType", "percent").toString();
+		if (!"percent".equals(type) && !"fixed".equals(type)) {
+			throw ApiException.bad("discountType must be percent or fixed");
+		}
+		p.setDiscountType(type);
+		p.setValue(new BigDecimal(body.get("value").toString()));
+		if ("percent".equals(type) && p.getValue().compareTo(new BigDecimal("50")) > 0) {
+			throw ApiException.bad("Percent codes cap at 50%");
+		}
+		p.setMaxRedemptions(body.get("maxRedemptions") == null ? null : Integer.parseInt(body.get("maxRedemptions").toString()));
+		p.setMinSubtotal(body.get("minSubtotal") == null ? BigDecimal.ZERO : new BigDecimal(body.get("minSubtotal").toString()));
+		p.setActive(true);
+		return promos.save(p);
+	}
+
+	public List<Map<String, Object>> organizerPromos(User actor) {
+		var org = organizers.findByUserId(actor.getId()).orElseThrow(() -> ApiException.forbidden("Organiser only"));
+		return promos.findByOrganizerIdOrderByCreatedAtDesc(org.getId()).stream().map(this::promoView).toList();
+	}
+
+	public Map<String, Object> previewPromo(String code, UUID eventId, BigDecimal subtotal) {
+		PromoCode p = loadPromo(code, eventId, subtotal);
+		BigDecimal off = GrowthMath.discount(p.getDiscountType(), p.getValue(), subtotal);
+		Map<String, Object> m = promoView(p);
+		m.put("discount", off);
+		m.put("newSubtotal", Util.money(subtotal.subtract(off)));
+		return m;
+	}
+
+	@Transactional
+	public Map<String, Object> applyPromo(User user, UUID orderId, String code) {
+		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		if (!order.getUserId().equals(user.getId())) {
+			throw ApiException.forbidden("Not your order");
+		}
+		if (!"held".equals(order.getStatus()) && !"payment_pending".equals(order.getStatus())) {
+			throw ApiException.bad("Promo can only be applied before payment");
+		}
+		PromoCode p = loadPromo(code, order.getEventId(), order.getSubtotal());
+		if (redemptions.existsByPromoIdAndUserId(p.getId(), user.getId())) {
+			throw ApiException.conflict("You already used this code");
+		}
+		BigDecimal off = GrowthMath.discount(p.getDiscountType(), p.getValue(), order.getSubtotal());
+		order.setPromoCodeId(p.getId());
+		order.setDiscountAmount(off);
+		reprice(order);
+		orders.save(order);
+		return Map.of("discount", off, "total", order.getTotal(), "subtotal", order.getSubtotal(),
+				"platformFee", order.getPlatformFee(), "creditApplied", nz(order.getCreditApplied()),
+				"code", p.getCode());
+	}
+
+	@Transactional
+	public Map<String, Object> applyCredit(User user, UUID orderId) {
+		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		if (!order.getUserId().equals(user.getId())) {
+			throw ApiException.forbidden("Not your order");
+		}
+		BigDecimal wallet = nz(user.getReferralCredit());
+		if (wallet.signum() <= 0) {
+			throw ApiException.bad("No referral credit to apply");
+		}
+		BigDecimal afterDiscount = order.getSubtotal().subtract(nz(order.getDiscountAmount())).add(order.getPlatformFee());
+		BigDecimal use = wallet.min(afterDiscount);
+		order.setCreditApplied(use);
+		reprice(order);
+		orders.save(order);
+		return Map.of("creditApplied", use, "total", order.getTotal(), "walletLeft", Util.money(wallet.subtract(use)));
+	}
+
+	@Transactional
+	public Map<String, Object> attachReferral(User user, UUID orderId, String code) {
+		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		if (!order.getUserId().equals(user.getId())) {
+			throw ApiException.forbidden("Not your order");
+		}
+		User referrer = users.findByReferralCodeIgnoreCase(code.trim())
+				.orElseThrow(() -> ApiException.notFound("Unknown referral code"));
+		if (referrer.getId().equals(user.getId())) {
+			throw ApiException.bad("You cannot refer yourself");
+		}
+		order.setReferralCode(referrer.getReferralCode());
+		orders.save(order);
+		attachReferrer(user, code);
+		return Map.of("referralCode", referrer.getReferralCode(), "referrer", referrer.displayName());
+	}
+
+	@Transactional
+	public void onOrderPaid(Order order, User buyer) {
+		if (order.getPromoCodeId() != null) {
+			promos.findById(order.getPromoCodeId()).ifPresent(p -> {
+				p.setRedemptionCount(p.getRedemptionCount() + 1);
+				promos.save(p);
+				PromoRedemption r = new PromoRedemption();
+				r.setPromoId(p.getId());
+				r.setUserId(buyer.getId());
+				r.setOrderId(order.getId());
+				r.setAmount(nz(order.getDiscountAmount()));
+				redemptions.save(r);
+			});
+		}
+		if (nz(order.getCreditApplied()).signum() > 0) {
+			buyer.setReferralCredit(nz(buyer.getReferralCredit()).subtract(order.getCreditApplied()).max(BigDecimal.ZERO));
+			users.save(buyer);
+		}
+		UUID referrerId = buyer.getReferredBy();
+		if (referrerId == null && order.getReferralCode() != null) {
+			referrerId = users.findByReferralCodeIgnoreCase(order.getReferralCode()).map(User::getId).orElse(null);
+		}
+		if (referrerId != null && !referrals.existsByRefereeIdAndStatus(buyer.getId(), "credited")) {
+			User referrer = users.findById(referrerId).orElse(null);
+			if (referrer != null && !referrer.getId().equals(buyer.getId())) {
+				BigDecimal credit = props.growth().referralCredit();
+				referrer.setReferralCredit(nz(referrer.getReferralCredit()).add(credit));
+				users.save(referrer);
+				Referral ref = new Referral();
+				ref.setReferrerId(referrer.getId());
+				ref.setRefereeId(buyer.getId());
+				ref.setOrderId(order.getId());
+				ref.setCreditAmount(credit);
+				ref.setStatus("credited");
+				referrals.save(ref);
+				notify.whatsapp(referrer, "referral_credit",
+						"R" + credit + " referral credit landed. " + buyer.displayName()
+								+ " bought tickets with your code " + ensureReferralCode(referrer) + ".");
+			}
+		}
+	}
+
+	public Map<String, Object> myInvite(User user) {
+		ensureReferralCode(user);
+		List<Map<String, Object>> history = new ArrayList<>();
+		for (Referral r : referrals.findByReferrerIdOrderByCreatedAtDesc(user.getId())) {
+			User referee = users.findById(r.getRefereeId()).orElse(null);
+			history.add(Map.of(
+					"id", r.getId(),
+					"name", referee == null ? "Friend" : referee.displayName(),
+					"amount", r.getCreditAmount(),
+					"status", r.getStatus(),
+					"at", r.getCreatedAt()));
+		}
+		return Map.of(
+				"code", user.getReferralCode(),
+				"credit", nz(user.getReferralCredit()),
+				"sharePath", "/?ref=" + user.getReferralCode(),
+				"referrals", history);
+	}
+
+	@Transactional
+	public Map<String, Object> listTicket(User seller, UUID ticketId, BigDecimal asking) {
+		Ticket t = tickets.findById(ticketId).orElseThrow(() -> ApiException.notFound("Ticket not found"));
+		if (!t.getUserId().equals(seller.getId())) {
+			throw ApiException.forbidden("Not your ticket");
+		}
+		if (!"valid".equals(t.getStatus())) {
+			throw ApiException.bad("Only unused tickets can be resold");
+		}
+		Event event = events.findById(t.getEventId()).orElseThrow();
+		if (!event.getStartDateTime().isAfter(OffsetDateTime.now().plusHours(2))) {
+			throw ApiException.bad("Resale closes 2 hours before doors");
+		}
+		listings.findByTicketIdAndStatus(ticketId, "listed").ifPresent(l -> {
+			throw ApiException.conflict("Already listed");
+		});
+		TicketType tt = types.findById(t.getTicketTypeId()).orElseThrow();
+		BigDecimal cap = GrowthMath.maxAsk(tt.getPrice(), props.growth().resaleCap());
+		if (asking.compareTo(cap) > 0) {
+			throw ApiException.bad("Asking price cannot exceed " + cap + " (10% above face, anti-scalp)");
+		}
+		if (asking.signum() <= 0) {
+			throw ApiException.bad("Asking price must be positive");
+		}
+		t.setStatus("listed");
+		tickets.save(t);
+		ResaleListing listing = new ResaleListing();
+		listing.setTicketId(t.getId());
+		listing.setSellerId(seller.getId());
+		listing.setEventId(event.getId());
+		listing.setTicketTypeId(tt.getId());
+		listing.setFaceValue(tt.getPrice());
+		listing.setAskingPrice(Util.money(asking));
+		listing.setStatus("listed");
+		listing = listings.save(listing);
+		return listingView(listing, event, tt);
+	}
+
+	@Transactional
+	public Map<String, Object> cancelListing(User seller, UUID listingId) {
+		ResaleListing listing = listings.findById(listingId).orElseThrow(() -> ApiException.notFound("Listing not found"));
+		if (!listing.getSellerId().equals(seller.getId())) {
+			throw ApiException.forbidden("Not your listing");
+		}
+		if (!"listed".equals(listing.getStatus())) {
+			throw ApiException.bad("Listing is not active");
+		}
+		listing.setStatus("cancelled");
+		listings.save(listing);
+		tickets.findById(listing.getTicketId()).ifPresent(t -> {
+			t.setStatus("valid");
+			tickets.save(t);
+		});
+		return Map.of("status", "cancelled", "id", listing.getId());
+	}
+
+	public List<Map<String, Object>> marketplace(String city) {
+		List<Map<String, Object>> out = new ArrayList<>();
+		for (ResaleListing listing : listings.findByStatusOrderByCreatedAtDesc("listed")) {
+			Event event = events.findById(listing.getEventId()).orElse(null);
+			if (event == null) continue;
+			if (city != null && !city.isBlank() && !event.getCity().equalsIgnoreCase(city)) continue;
+			TicketType tt = types.findById(listing.getTicketTypeId()).orElseThrow();
+			out.add(listingView(listing, event, tt));
+		}
+		return out;
+	}
+
+	public Map<String, Object> getListing(UUID id) {
+		ResaleListing listing = listings.findById(id).orElseThrow(() -> ApiException.notFound("Listing not found"));
+		Event event = events.findById(listing.getEventId()).orElseThrow();
+		TicketType tt = types.findById(listing.getTicketTypeId()).orElseThrow();
+		return listingView(listing, event, tt);
+	}
+
+	@Transactional
+	public Map<String, Object> buyListing(User buyer, UUID listingId) {
+		ResaleListing listing = listings.findById(listingId).orElseThrow(() -> ApiException.notFound("Listing not found"));
+		if (!"listed".equals(listing.getStatus()) && !"payment_pending".equals(listing.getStatus())) {
+			throw ApiException.bad("This ticket is no longer for sale");
+		}
+		if (listing.getSellerId().equals(buyer.getId())) {
+			throw ApiException.bad("You already own this ticket");
+		}
+		listing.setBuyerId(buyer.getId());
+		listing.setStatus("payment_pending");
+		listings.save(listing);
+		BigDecimal fee = Util.platformFee(listing.getAskingPrice(), 1, props.platform().feePercentage(),
+				props.platform().feeFixed());
+		return Map.of(
+				"listingId", listing.getId(),
+				"amount", Util.money(listing.getAskingPrice().add(fee)),
+				"askingPrice", listing.getAskingPrice(),
+				"platformFee", fee,
+				"checkoutUrl", "/pay/resale/" + listing.getId(),
+				"status", listing.getStatus());
+	}
+
+	@Transactional
+	public Map<String, Object> completeResale(UUID listingId, boolean success) {
+		ResaleListing listing = listings.findById(listingId).orElseThrow(() -> ApiException.notFound("Listing not found"));
+		if (!success) {
+			listing.setStatus("listed");
+			listing.setBuyerId(null);
+			listings.save(listing);
+			return Map.of("status", "listed", "reason", "Payment failed");
+		}
+		if ("sold".equals(listing.getStatus())) {
+			return listingView(listing, events.findById(listing.getEventId()).orElseThrow(),
+					types.findById(listing.getTicketTypeId()).orElseThrow());
+		}
+		if (listing.getBuyerId() == null) {
+			throw ApiException.bad("No buyer on this listing");
+		}
+		Ticket old = tickets.findById(listing.getTicketId()).orElseThrow();
+		old.setStatus("transferred");
+		old.setQrSeed(Util.randomHex(16));
+		tickets.save(old);
+		Ticket fresh = new Ticket();
+		fresh.setOrderId(old.getOrderId());
+		fresh.setOrderItemId(old.getOrderItemId());
+		fresh.setTicketTypeId(old.getTicketTypeId());
+		fresh.setEventId(old.getEventId());
+		fresh.setUserId(listing.getBuyerId());
+		fresh.setBookingReference(Util.bookingRef());
+		fresh.setStatus("valid");
+		fresh.setQrSeed(Util.randomHex(16));
+		fresh.setTransferredFrom(old.getId());
+		fresh = tickets.save(fresh);
+		listing.setStatus("sold");
+		listing.setSoldAt(OffsetDateTime.now());
+		listing.setNewTicketId(fresh.getId());
+		listings.save(listing);
+		User buyer = users.findById(listing.getBuyerId()).orElseThrow();
+		User seller = users.findById(listing.getSellerId()).orElseThrow();
+		Event event = events.findById(listing.getEventId()).orElseThrow();
+		notify.whatsapp(buyer, "resale_bought",
+				"You’re in. " + event.getTitle() + " ticket transferred. New QR: " + fresh.getBookingReference()
+						+ ". The old code is dead.");
+		notify.whatsapp(seller, "resale_sold",
+				"Your " + event.getTitle() + " ticket sold for R" + listing.getAskingPrice()
+						+ ". Payout after the 24h rolling reserve.");
+		return listingView(listing, event, types.findById(listing.getTicketTypeId()).orElseThrow());
+	}
+
+	public Map<String, Object> walletPass(User user, UUID ticketId) {
+		Ticket t = tickets.findById(ticketId).orElseThrow(() -> ApiException.notFound("Ticket not found"));
+		if (!t.getUserId().equals(user.getId()) && !"admin".equals(user.getRole())) {
+			throw ApiException.forbidden("Not your ticket");
+		}
+		Event e = events.findById(t.getEventId()).orElseThrow();
+		TicketType tt = types.findById(t.getTicketTypeId()).orElseThrow();
+		int window = Util.qrWindow(OffsetDateTime.now(), props.qr().windowHours());
+		String qr = Util.qrPayload(t.getId().toString(), t.getEventId().toString(), t.getQrSeed(), window,
+				props.qr().hmacSecret());
+		String uid = t.getBookingReference();
+		String ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Vula//Ticket//EN\nBEGIN:VEVENT\nUID:" + uid
+				+ "@vula.test\nSUMMARY:" + e.getTitle() + "\nDTSTART:" + e.getStartDateTime().format(ICS)
+				+ "\nDTEND:" + e.getEndDateTime().format(ICS) + "\nLOCATION:" + e.getVenueName() + ", " + e.getCity()
+				+ "\nDESCRIPTION:Show this Vula QR at the gate. Ref " + t.getBookingReference()
+				+ "\nEND:VEVENT\nEND:VCALENDAR\n";
+		Map<String, Object> m = new HashMap<>();
+		m.put("format", "vula-wallet-1");
+		m.put("serialNumber", t.getBookingReference());
+		m.put("organizationName", "Vula");
+		m.put("description", e.getTitle() + " · " + tt.getName());
+		m.put("foregroundColor", "rgb(246,239,227)");
+		m.put("backgroundColor", "rgb(12,9,6)");
+		m.put("labelColor", "rgb(228,185,59)");
+		m.put("qrData", qr);
+		m.put("bookingReference", t.getBookingReference());
+		m.put("ticketType", tt.getName());
+		m.put("status", t.getStatus());
+		m.put("event", Map.of("title", e.getTitle(), "venueName", e.getVenueName(), "city", e.getCity(),
+				"startDateTime", e.getStartDateTime(), "endDateTime", e.getEndDateTime(),
+				"bannerImageUrl", e.getBannerImageUrl() == null ? "" : e.getBannerImageUrl()));
+		m.put("ics", ics);
+		m.put("googleWalletSaveUrl", "/tickets/" + t.getId() + "?wallet=google");
+		m.put("appleWalletHint", "Demo pass — Apple Wallet certificates are not in this slice. Save the JSON pass and calendar invite to your phone.");
+		return m;
+	}
+
+	private PromoCode loadPromo(String code, UUID eventId, BigDecimal subtotal) {
+		PromoCode p = promos.findByCodeIgnoreCase(code.trim())
+				.orElseThrow(() -> ApiException.notFound("Promo code not found"));
+		if (!p.isActive()) {
+			throw ApiException.bad("This code is off");
+		}
+		if (p.getExpiresAt() != null && p.getExpiresAt().isBefore(OffsetDateTime.now())) {
+			throw ApiException.bad("This code has expired");
+		}
+		if (p.getEventId() != null && eventId != null && !p.getEventId().equals(eventId)) {
+			throw ApiException.bad("This code is for a different event");
+		}
+		if (p.getMaxRedemptions() != null && p.getRedemptionCount() >= p.getMaxRedemptions()) {
+			throw ApiException.bad("This code is sold out");
+		}
+		if (p.getMinSubtotal() != null && subtotal.compareTo(p.getMinSubtotal()) < 0) {
+			throw ApiException.bad("Spend at least R" + p.getMinSubtotal() + " to use this code");
+		}
+		return p;
+	}
+
+	private void reprice(Order order) {
+		BigDecimal fee = order.getPlatformFee();
+		BigDecimal total = order.getSubtotal().subtract(nz(order.getDiscountAmount())).add(fee)
+				.subtract(nz(order.getCreditApplied()));
+		if (total.signum() < 0) {
+			total = BigDecimal.ZERO;
+		}
+		order.setTotal(Util.money(total));
+	}
+
+	private Map<String, Object> promoView(PromoCode p) {
+		Map<String, Object> m = new HashMap<>();
+		m.put("id", p.getId());
+		m.put("code", p.getCode());
+		m.put("discountType", p.getDiscountType());
+		m.put("value", p.getValue());
+		m.put("eventId", p.getEventId());
+		m.put("maxRedemptions", p.getMaxRedemptions());
+		m.put("redemptionCount", p.getRedemptionCount());
+		m.put("active", p.isActive());
+		return m;
+	}
+
+	private Map<String, Object> listingView(ResaleListing listing, Event event, TicketType tt) {
+		BigDecimal cap = GrowthMath.maxAsk(listing.getFaceValue(), props.growth().resaleCap());
+		Map<String, Object> m = new HashMap<>();
+		m.put("id", listing.getId());
+		m.put("status", listing.getStatus());
+		m.put("askingPrice", listing.getAskingPrice());
+		m.put("faceValue", listing.getFaceValue());
+		m.put("maxAsk", cap);
+		m.put("ticketType", tt.getName());
+		m.put("ticketId", listing.getTicketId());
+		m.put("newTicketId", listing.getNewTicketId());
+		m.put("event", Map.of("id", event.getId(), "title", event.getTitle(), "slug", event.getSlug(),
+				"venueName", event.getVenueName(), "city", event.getCity(),
+				"startDateTime", event.getStartDateTime(),
+				"bannerImageUrl", event.getBannerImageUrl() == null ? "" : event.getBannerImageUrl()));
+		return m;
+	}
+
+	private static BigDecimal nz(BigDecimal v) {
+		return v == null ? BigDecimal.ZERO : v;
+	}
+}

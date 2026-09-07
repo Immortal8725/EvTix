@@ -3,14 +3,16 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, zar, when } from "@/lib/api";
-import { Button } from "@/components/ui";
+import { api, getReferral, zar, when } from "@/lib/api";
+import { Button, Field, Input } from "@/components/ui";
 
 type Order = {
   id: string;
   status: string;
   subtotal: number;
   platformFee: number;
+  discountAmount?: number;
+  creditApplied?: number;
   total: number;
   holdExpiresAt: string;
   secondsLeft: number;
@@ -23,6 +25,7 @@ const METHODS = [
   { id: "eft", label: "Instant EFT (Ozow)", note: "Pay from your bank app" },
   { id: "capitec", label: "Capitec Pay", note: "Remote PIN" },
   { id: "snapscan", label: "SnapScan", note: "Scan to pay" },
+  { id: "voucher", label: "1Voucher", note: "Cash voucher from Shoprite / Checkers / usave" },
 ];
 
 export default function CheckoutPage() {
@@ -31,12 +34,23 @@ export default function CheckoutPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [method, setMethod] = useState("eft");
   const [left, setLeft] = useState(0);
+  const [promo, setPromo] = useState("BRAAM20");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<Order>(`/api/v1/orders/${orderId}`).then((o) => {
-      setOrder(o);
-      setLeft(o.secondsLeft);
-    }).catch((e) => toast.error(e.message));
+    api<Order>(`/api/v1/orders/${orderId}`)
+      .then((o) => {
+        setOrder(o);
+        setLeft(o.secondsLeft);
+      })
+      .catch((e) => toast.error(e.message));
+    const ref = getReferral();
+    if (ref) {
+      api(`/api/v1/orders/${orderId}/referral`, {
+        method: "POST",
+        body: JSON.stringify({ code: ref }),
+      }).catch(() => undefined);
+    }
   }, [orderId]);
 
   useEffect(() => {
@@ -70,10 +84,64 @@ export default function CheckoutPage() {
             <span>Fee</span>
             <span>{zar(order.platformFee)}</span>
           </div>
+          {Number(order.discountAmount) > 0 && (
+            <div className="flex justify-between text-[#9ee0b8]">
+              <span>Promo</span>
+              <span>−{zar(order.discountAmount)}</span>
+            </div>
+          )}
+          {Number(order.creditApplied) > 0 && (
+            <div className="flex justify-between text-[#9ee0b8]">
+              <span>Referral credit</span>
+              <span>−{zar(order.creditApplied)}</span>
+            </div>
+          )}
           <div className="flex justify-between font-semibold">
             <span>Total</span>
             <span>{zar(order.total)}</span>
           </div>
+        </div>
+        <div className="mt-4 space-y-2">
+          <Field label="Promo code">
+            <div className="flex gap-2">
+              <Input value={promo} onChange={(e) => setPromo(e.target.value)} />
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    const r = await api<Order & { discount: number; total: number }>(`/api/v1/orders/${orderId}/promo`, {
+                      method: "POST",
+                      body: JSON.stringify({ code: promo }),
+                    });
+                    setOrder(await api<Order>(`/api/v1/orders/${orderId}`));
+                    toast.success(`Saved ${zar(r.discount)}`);
+                  } catch (e) {
+                    toast.error((e as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Apply
+              </Button>
+            </div>
+          </Field>
+          <button
+            className="text-xs text-gold underline"
+            onClick={async () => {
+              try {
+                await api(`/api/v1/orders/${orderId}/credit`, { method: "POST" });
+                setOrder(await api<Order>(`/api/v1/orders/${orderId}`));
+                toast.success("Referral credit applied");
+              } catch (e) {
+                toast.error((e as Error).message);
+              }
+            }}
+          >
+            Use my referral wallet
+          </button>
         </div>
         <p className={`mt-4 font-display text-3xl ${left < 60 ? "text-ember" : "text-gold"}`}>
           {mm}:{ss}

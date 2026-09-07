@@ -47,3 +47,34 @@ export async function fetchEvent(slug: string) {
   if (!res.ok) return null;
   return (await res.json()) as Event;
 }
+
+export type ResaleListing = {
+  id: string;
+  status: string;
+  askingPrice: number;
+  faceValue: number;
+  maxAsk: number;
+  ticketType: string;
+  event: {
+    id: string;
+    title: string;
+    slug: string;
+    venueName: string;
+    city: string;
+    startDateTime: string;
+    bannerImageUrl?: string;
+  };
+};
+
+export async function fetchResale() {
+  const res = await fetch(`${API}/api/v1/resale`, { cache: "no-store" });
+  if (!res.ok) throw new Error("Could not load resale");
+  const data = (await res.json()) as { listings: ResaleListing[] };
+  return data.listings || [];
+}
+
+export async function fetchListing(id: string) {
+  const res = await fetch(`${API}/api/v1/resale/${encodeURIComponent(id)}`, { cache: "no-store" });
+  if (!res.ok) return null;
+  return (await res.json()) as ResaleListing;
+}

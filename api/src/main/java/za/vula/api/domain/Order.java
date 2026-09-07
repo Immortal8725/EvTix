@@ -35,6 +35,10 @@ public class Order {
 	private String paymentProviderRef;
 	private OffsetDateTime paymentCompletedAt;
 	private OffsetDateTime holdExpiresAt;
+	private BigDecimal discountAmount = BigDecimal.ZERO;
+	private UUID promoCodeId;
+	private String referralCode;
+	private BigDecimal creditApplied = BigDecimal.ZERO;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

@@ -6,13 +6,20 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui";
 
+const LABELS: Record<string, string> = {
+  card: "PayFast sandbox",
+  snapscan: "SnapScan merchant",
+  capitec: "Capitec Pay",
+  voucher: "1Voucher till",
+  eft: "Ozow Instant EFT",
+};
+
 function PayInner() {
   const { orderId } = useParams<{ orderId: string }>();
   const method = useSearchParams().get("method") || "eft";
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const label =
-    method === "card" ? "PayFast sandbox" : method === "snapscan" ? "SnapScan merchant" : method === "capitec" ? "Capitec Pay" : "Ozow Instant EFT";
+  const label = LABELS[method] || "Ozow Instant EFT";
 
   async function finish(success: boolean) {
     setBusy(true);

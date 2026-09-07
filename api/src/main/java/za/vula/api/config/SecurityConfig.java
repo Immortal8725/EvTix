@@ -37,7 +37,8 @@ public class SecurityConfig {
 						.permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/**")
 						.permitAll()
-						.requestMatchers(HttpMethod.GET, "/api/v1/split/**")
+						.requestMatchers(HttpMethod.GET, "/api/v1/split/**", "/api/v1/resale",
+								"/api/v1/resale/**", "/api/v1/promos/validate")
 						.permitAll()
 						.anyRequest()
 						.authenticated())

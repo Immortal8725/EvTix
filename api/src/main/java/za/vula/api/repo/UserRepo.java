@@ -7,4 +7,6 @@ import za.vula.api.domain.User;
 
 public interface UserRepo extends JpaRepository<User, UUID> {
 	Optional<User> findByPhone(String phone);
+	Optional<User> findByReferralCodeIgnoreCase(String referralCode);
+	boolean existsByReferralCodeIgnoreCase(String referralCode);
 }

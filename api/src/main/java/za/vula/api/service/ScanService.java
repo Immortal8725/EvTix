@@ -198,7 +198,7 @@ public class ScanService {
 		Event e = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
 		long scanned = logs.countByEventIdAndResult(eventId, "valid")
 				+ logs.countByEventIdAndResult(eventId, "duplicate");
-		long sold = tickets.findByEventId(eventId).stream().filter(t -> !"refunded".equals(t.getStatus()) && !"cancelled".equals(t.getStatus())).count();
+		long sold = tickets.findByEventId(eventId).stream().filter(t -> !"refunded".equals(t.getStatus()) && !"cancelled".equals(t.getStatus()) && !"transferred".equals(t.getStatus())).count();
 		List<Map<String, Object>> recent = new ArrayList<>();
 		for (ScanLog l : logs.findByEventIdOrderByScannedAtDesc(eventId).stream().limit(25).toList()) {
 			recent.add(Map.of("id", l.getId(), "result", l.getResult(), "gate", l.getGate() == null ? "" : l.getGate(),
@@ -209,6 +209,44 @@ public class ScanService {
 			staff.add(Map.of("id", s.getId(), "phone", s.getPhone(), "gate", s.getGate() == null ? "" : s.getGate(),
 					"role", s.getRole(), "scanCount", s.getScanCount(), "active", s.isActive()));
 		}
+		Map<String, int[]> layout = new HashMap<>();
+		layout.put("Main", new int[] { 50, 82 });
+		layout.put("VIP", new int[] { 78, 28 });
+		layout.put("Side", new int[] { 18, 48 });
+		layout.put("Street", new int[] { 50, 12 });
+		Map<String, Integer> gateCounts = new HashMap<>();
+		OffsetDateTime since = OffsetDateTime.now().minusHours(4);
+		List<ScanLog> recentLogs = logs.findByEventIdAndScannedAtAfterOrderByScannedAtAsc(eventId, since);
+		int[] buckets = new int[16];
+		Map<String, int[]> gateBuckets = new HashMap<>();
+		for (String g : layout.keySet()) {
+			gateBuckets.put(g, new int[16]);
+		}
+		for (ScanLog l : recentLogs) {
+			if (!"valid".equals(l.getResult()) && !"duplicate".equals(l.getResult())) {
+				continue;
+			}
+			String gate = l.getGate() == null || l.getGate().isBlank() ? "Main" : l.getGate();
+			gateCounts.merge(gate, 1, Integer::sum);
+			long mins = java.time.Duration.between(since, l.getScannedAt()).toMinutes();
+			int idx = (int) Math.min(15, Math.max(0, mins / 15));
+			buckets[idx]++;
+			gateBuckets.computeIfAbsent(gate, k -> new int[16])[idx]++;
+			layout.putIfAbsent(gate, new int[] { 40 + (gate.hashCode() % 40), 40 });
+		}
+		List<Map<String, Object>> heat = new ArrayList<>();
+		for (Map.Entry<String, int[]> pos : layout.entrySet()) {
+			Map<String, Object> g = new HashMap<>();
+			g.put("name", pos.getKey());
+			g.put("x", pos.getValue()[0]);
+			g.put("y", pos.getValue()[1]);
+			g.put("scans", gateCounts.getOrDefault(pos.getKey(), 0));
+			heat.add(g);
+		}
+		List<Map<String, Object>> timeline = new ArrayList<>();
+		for (int i = 0; i < 16; i++) {
+			timeline.add(Map.of("offsetMinutes", i * 15, "scans", buckets[i]));
+		}
 		Map<String, Object> m = new HashMap<>();
 		m.put("eventId", eventId);
 		m.put("title", e.getTitle());
@@ -217,6 +255,9 @@ public class ScanService {
 		m.put("capacity", e.getTotalCapacity());
 		m.put("recent", recent);
 		m.put("staff", staff);
+		m.put("heatmap", heat);
+		m.put("timeline", timeline);
+		m.put("occupancyPercent", sold == 0 ? 0 : Math.round(scanned * 100.0 / sold));
 		return m;
 	}
 

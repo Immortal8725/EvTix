@@ -7,7 +7,21 @@ export type User = {
   role: string;
   name: string;
   province?: string;
+  referralCode?: string;
+  referralCredit?: number;
 };
+
+const REF = "vula.ref";
+
+export function captureReferral(code?: string | null) {
+  if (typeof window === "undefined") return;
+  if (code && code.trim()) localStorage.setItem(REF, code.trim().toUpperCase());
+}
+
+export function getReferral() {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(REF);
+}
 
 const TOKEN = "vula.token";
 const USER = "vula.user";

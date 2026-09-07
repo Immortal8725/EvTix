@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { api, setSession, type User } from "@/lib/api";
+import { api, getReferral, setSession, type User } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 
 export default function LoginPage() {
@@ -36,7 +36,7 @@ export default function LoginPage() {
     try {
       const res = await api<{ accessToken: string; user: User }>("/api/v1/auth/otp/verify", {
         method: "POST",
-        body: JSON.stringify({ phone, otp, firstName, lastName }),
+        body: JSON.stringify({ phone, otp, firstName, lastName, referralCode: getReferral() }),
       });
       setSession(res.accessToken, res.user);
       toast.success("You’re in");

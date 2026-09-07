@@ -23,15 +23,17 @@ public class AuthService {
 	private final JwtService jwt;
 	private final VulaProperties props;
 	private final NotifyService notify;
+	private final GrowthService growth;
 
 	public AuthService(UserRepo users, OtpRepo otps, PasswordEncoder encoder, JwtService jwt,
-			VulaProperties props, NotifyService notify) {
+			VulaProperties props, NotifyService notify, GrowthService growth) {
 		this.users = users;
 		this.otps = otps;
 		this.encoder = encoder;
 		this.jwt = jwt;
 		this.props = props;
 		this.notify = notify;
+		this.growth = growth;
 	}
 
 	@Transactional
@@ -59,7 +61,7 @@ public class AuthService {
 
 	@Transactional
 	public Map<String, Object> verify(String rawPhone, String otp, String firstName, String lastName, String email,
-			String province) {
+			String province, String referralCode) {
 		String phone = Util.normalizePhone(rawPhone);
 		OtpRecord rec = otps.findTopByPhoneAndUsedFalseOrderByCreatedAtDesc(phone)
 				.orElseThrow(() -> ApiException.unauthorized("Request an OTP first"));
@@ -97,6 +99,10 @@ public class AuthService {
 			user.setProvince(province);
 		}
 		user = users.save(user);
+		growth.ensureReferralCode(user);
+		if (referralCode != null && !referralCode.isBlank()) {
+			growth.attachReferrer(user, referralCode);
+		}
 		if (user.getFirstName() == null || user.getFirstName().isBlank()) {
 			notify.whatsapp(user, "welcome", "Welcome to Vula. Add your name so organisers know who’s at the gate.");
 		}
@@ -104,6 +110,7 @@ public class AuthService {
 	}
 
 	public Map<String, Object> tokens(User user) {
+		growth.ensureReferralCode(user);
 		String access = jwt.accessToken(user.getId(), user.getRole(), user.getPhone(), Map.of());
 		String refresh = jwt.refreshToken(user.getId());
 		return Map.of(
@@ -113,6 +120,7 @@ public class AuthService {
 	}
 
 	public Map<String, Object> userView(User user) {
+		growth.ensureReferralCode(user);
 		Map<String, Object> m = new HashMap<>();
 		m.put("id", user.getId());
 		m.put("phone", user.getPhone());
@@ -122,6 +130,8 @@ public class AuthService {
 		m.put("province", user.getProvince());
 		m.put("role", user.getRole());
 		m.put("name", user.displayName());
+		m.put("referralCode", user.getReferralCode());
+		m.put("referralCredit", user.getReferralCredit() == null ? java.math.BigDecimal.ZERO : user.getReferralCredit());
 		return m;
 	}
 
