@@ -1,0 +1,58 @@
+server:
+  port: ${API_PORT:18080}
+
+spring:
+  application:
+    name: vula-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://127.0.0.1:5432/vula}
+    username: ${DB_USERNAME:vula}
+    password: ${DB_PASSWORD:vula_dev}
+    hikari:
+      maximum-pool-size: 12
+      minimum-idle: 2
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: Africa/Johannesburg
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      repositories:
+        enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+vula:
+  demo: true
+  jwt:
+    secret: ${JWT_SECRET:vula-dev-jwt-secret-change-me-32b-min!!}
+    access-hours: 24
+    refresh-days: 30
+  qr:
+    hmac-secret: ${QR_HMAC_SECRET:vula-dev-qr-hmac-secret-change-me}
+    window-hours: 4
+  platform:
+    fee-percentage: 0.03
+    fee-fixed: 2.00
+    hold-seconds: 600
+    max-tickets-per-order: 10
+  payout:
+    rolling-hours: 24
+
+logging:
+  level:
+    za.vula: INFO
+    org.springframework.security: WARN

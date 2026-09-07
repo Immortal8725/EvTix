@@ -1,0 +1,343 @@
+package za.vula.api.web;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import za.vula.api.common.ApiException;
+import za.vula.api.domain.Event;
+import za.vula.api.domain.Order;
+import za.vula.api.domain.Organizer;
+import za.vula.api.domain.Ticket;
+import za.vula.api.domain.User;
+import za.vula.api.repo.NotificationRepo;
+import za.vula.api.repo.UserRepo;
+import za.vula.api.security.AuthUser;
+import za.vula.api.service.AuthService;
+import za.vula.api.service.CatalogService;
+import za.vula.api.service.CommerceService;
+import za.vula.api.service.ScanService;
+
+@RestController
+@RequestMapping("/api/v1")
+public class ApiController {
+	private final AuthService auth;
+	private final CatalogService catalog;
+	private final CommerceService commerce;
+	private final ScanService scan;
+	private final UserRepo users;
+	private final NotificationRepo notifications;
+
+	public ApiController(AuthService auth, CatalogService catalog, CommerceService commerce, ScanService scan,
+			UserRepo users, NotificationRepo notifications) {
+		this.auth = auth;
+		this.catalog = catalog;
+		this.commerce = commerce;
+		this.scan = scan;
+		this.users = users;
+		this.notifications = notifications;
+	}
+
+	@GetMapping("/health")
+	public Map<String, Object> health() {
+		return Map.of("ok", true, "service", "vula-api");
+	}
+
+	@PostMapping("/auth/otp/request")
+	public Map<String, Object> otp(@RequestBody Map<String, Object> body) {
+		return auth.requestOtp(String.valueOf(body.get("phone")));
+	}
+
+	@PostMapping("/auth/otp/verify")
+	public Map<String, Object> verify(@RequestBody Map<String, Object> body) {
+		return auth.verify(
+				String.valueOf(body.get("phone")),
+				String.valueOf(body.get("otp")),
+				str(body, "firstName"),
+				str(body, "lastName"),
+				str(body, "email"),
+				str(body, "province"));
+	}
+
+	@GetMapping("/users/me")
+	public Map<String, Object> me() {
+		return auth.userView(current());
+	}
+
+	@PutMapping("/users/profile")
+	public Map<String, Object> profile(@RequestBody Map<String, Object> body) {
+		return auth.updateProfile(current(), str(body, "firstName"), str(body, "lastName"), str(body, "email"),
+				str(body, "province"));
+	}
+
+	@GetMapping("/events")
+	public Map<String, Object> events(@RequestParam(required = false) String city,
+			@RequestParam(required = false) String category, @RequestParam(required = false) String q) {
+		var list = catalog.published(city, category, q).stream().map(e -> catalog.eventView(e, false)).toList();
+		return Map.of("events", list, "total", list.size());
+	}
+
+	@GetMapping("/events/{slug}")
+	public Map<String, Object> event(@PathVariable String slug) {
+		return catalog.eventView(catalog.publicEvent(slug), false);
+	}
+
+	@PostMapping("/organizers/apply")
+	public Organizer apply(@RequestBody Map<String, Object> body) {
+		return catalog.apply(current(), body);
+	}
+
+	@GetMapping("/organizers/me")
+	public Organizer orgMe() {
+		return catalog.organizers().findByUserId(current().getId())
+				.orElseThrow(() -> ApiException.notFound("No organiser profile"));
+	}
+
+	@PostMapping("/events")
+	public Map<String, Object> create(@RequestBody Map<String, Object> body) {
+		Event e = catalog.createEvent(current(), body);
+		return catalog.eventView(e, true);
+	}
+
+	@PutMapping("/events/{id}")
+	public Map<String, Object> update(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return catalog.eventView(catalog.updateEvent(current(), id, body), true);
+	}
+
+	@PutMapping("/events/{id}/publish")
+	public Map<String, Object> publish(@PathVariable UUID id) {
+		return catalog.eventView(catalog.publish(current(), id), true);
+	}
+
+	@PostMapping("/orders")
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> order(@RequestBody Map<String, Object> body) {
+		UUID eventId = UUID.fromString(body.get("eventId").toString());
+		List<Map<String, Object>> items = (List<Map<String, Object>>) body.get("items");
+		return commerce.createOrder(current(), eventId, items, null);
+	}
+
+	@GetMapping("/orders/my")
+	public Map<String, Object> myOrders() {
+		User u = current();
+		var list = commerce.orders().findByUserIdOrderByCreatedAtDesc(u.getId()).stream()
+				.map(o -> commerce.orderView(o, u)).toList();
+		return Map.of("orders", list);
+	}
+
+	@GetMapping("/orders/{id}")
+	public Map<String, Object> getOrder(@PathVariable UUID id) {
+		Order o = commerce.orders().findById(id).orElseThrow(() -> ApiException.notFound("Order not found"));
+		User u = current();
+		if (!o.getUserId().equals(u.getId()) && !"admin".equals(u.getRole())) {
+			throw ApiException.forbidden("Not your order");
+		}
+		return commerce.orderView(o, u);
+	}
+
+	@PostMapping("/orders/{id}/pay")
+	public Map<String, Object> pay(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return commerce.pay(current(), id, body.getOrDefault("paymentMethod", "eft").toString());
+	}
+
+	@PostMapping("/payments/mock/complete")
+	public Map<String, Object> mockPay(@RequestBody Map<String, Object> body) {
+		UUID orderId = UUID.fromString(body.get("orderId").toString());
+		boolean ok = !Boolean.FALSE.equals(body.get("success"));
+		return commerce.completePayment(orderId, ok, str(body, "reason"));
+	}
+
+	@PostMapping("/webhooks/mock")
+	public Map<String, Object> webhook(@RequestBody Map<String, Object> body) {
+		return mockPay(body);
+	}
+
+	@GetMapping("/tickets/my")
+	public Map<String, Object> myTickets() {
+		User u = current();
+		var list = commerce.tickets().findByUserIdOrderByCreatedAtDesc(u.getId()).stream().map(t -> {
+			Event e = catalog.events().findById(t.getEventId()).orElseThrow();
+			return commerce.ticketView(t, e, false);
+		}).toList();
+		return Map.of("tickets", list);
+	}
+
+	@GetMapping("/tickets/{id}/qr")
+	public Map<String, Object> qr(@PathVariable UUID id) {
+		return commerce.qrFor(current(), id);
+	}
+
+	@PostMapping("/waitlist/{ticketTypeId}/join")
+	public Map<String, Object> waitlist(@PathVariable UUID ticketTypeId) {
+		return commerce.joinWaitlist(current(), ticketTypeId);
+	}
+
+	@GetMapping("/waitlist/my")
+	public Map<String, Object> myWait() {
+		return Map.of("entries", commerce.waitlist().findByUserIdOrderByCreatedAtDesc(current().getId()));
+	}
+
+	@PostMapping("/group-bookings")
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> group(@RequestBody Map<String, Object> body) {
+		List<String> phones = body.get("phones") instanceof List<?> l ? l.stream().map(Object::toString).toList() : List.of();
+		int hours = body.get("paymentDeadlineHours") == null ? 24 : Integer.parseInt(body.get("paymentDeadlineHours").toString());
+		return commerce.createGroup(current(), UUID.fromString(body.get("eventId").toString()),
+				UUID.fromString(body.get("ticketTypeId").toString()),
+				Integer.parseInt(body.get("totalTickets").toString()), phones, hours);
+	}
+
+	@GetMapping("/group-bookings/{id}")
+	public Map<String, Object> getGroup(@PathVariable UUID id) {
+		return commerce.groupView(commerce.groups().findById(id).orElseThrow(() -> ApiException.notFound("Group not found")));
+	}
+
+	@GetMapping("/split/{id}")
+	public Map<String, Object> splitPublic(@PathVariable UUID id) {
+		return getGroup(id);
+	}
+
+	@PostMapping("/group-bookings/{id}/members/{memberId}/pay")
+	public Map<String, Object> payShare(@PathVariable UUID id, @PathVariable UUID memberId) {
+		return commerce.payGroupShare(current(), id, memberId);
+	}
+
+	@PostMapping("/organizer/orders/{id}/refund")
+	public Map<String, Object> refund(@PathVariable UUID id, @RequestBody(required = false) Map<String, Object> body) {
+		return commerce.refundOrder(current(), id, body == null ? "Requested" : str(body, "reason"));
+	}
+
+	@PostMapping("/orders/{id}/refund")
+	public Map<String, Object> buyerRefund(@PathVariable UUID id, @RequestBody(required = false) Map<String, Object> body) {
+		return commerce.refundOrder(current(), id, body == null ? "Buyer request" : str(body, "reason"));
+	}
+
+	@GetMapping("/organizer/dashboard")
+	public Map<String, Object> dash() {
+		return scan.organizerDashboard(current());
+	}
+
+	@GetMapping("/organizer/events/{id}/live")
+	public Map<String, Object> live(@PathVariable UUID id) {
+		catalog.owned(current(), id);
+		return scan.live(id);
+	}
+
+	@GetMapping("/organizer/events")
+	public Map<String, Object> orgEvents() {
+		var o = catalog.requireOrganizer(current());
+		var list = catalog.events().findByOrganizerIdOrderByStartDateTimeDesc(o.getId()).stream()
+				.map(e -> catalog.eventView(e, true)).toList();
+		return Map.of("events", list);
+	}
+
+	@PostMapping("/organizer/events/{id}/staff")
+	public Object addStaff(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return catalog.addStaff(current(), id, body);
+	}
+
+	@GetMapping("/organizer/events/{id}/staff")
+	public Map<String, Object> listStaff(@PathVariable UUID id) {
+		catalog.owned(current(), id);
+		return Map.of("staff", catalog.staff().findByEventId(id));
+	}
+
+	@GetMapping("/organizer/payouts")
+	public Map<String, Object> payouts() {
+		var o = catalog.requireOrganizer(current());
+		return Map.of("payouts", commerce.payouts().findByOrganizerIdOrderByCreatedAtDesc(o.getId()));
+	}
+
+	@PostMapping("/staff/login")
+	public Map<String, Object> staffLogin(@RequestBody Map<String, Object> body) {
+		return catalog.staffLogin(String.valueOf(body.get("phone")), String.valueOf(body.get("pin")),
+				UUID.fromString(body.get("eventId").toString()));
+	}
+
+	@PostMapping("/scan/validate")
+	public Map<String, Object> validate(@RequestBody Map<String, Object> body) {
+		return scan.validate(AuthUser.current(), String.valueOf(body.get("qrData")), str(body, "gate"),
+				body.getOrDefault("scanMethod", "qr").toString());
+	}
+
+	@PostMapping("/scan/manual-lookup")
+	public Map<String, Object> lookup(@RequestBody Map<String, Object> body) {
+		String q = body.get("query") != null ? body.get("query").toString()
+				: body.getOrDefault("phone", body.getOrDefault("bookingReference", "")).toString();
+		return scan.lookup(AuthUser.current(), q);
+	}
+
+	@GetMapping("/scan/cache/{eventId}")
+	public Map<String, Object> cache(@PathVariable UUID eventId) {
+		return scan.cache(eventId);
+	}
+
+	@PostMapping("/scan/sync")
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> sync(@RequestBody Map<String, Object> body) {
+		return scan.sync(AuthUser.current(), (List<Map<String, Object>>) body.get("scans"));
+	}
+
+	@GetMapping("/admin/organizers/pending")
+	public Map<String, Object> pending() {
+		admin();
+		return Map.of("organizers", catalog.organizers().findByStatus("pending_review"));
+	}
+
+	@PutMapping("/admin/organizers/{id}/approve")
+	public Organizer approve(@PathVariable UUID id) {
+		admin();
+		return catalog.approve(id, true, null);
+	}
+
+	@PutMapping("/admin/organizers/{id}/reject")
+	public Organizer reject(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		admin();
+		return catalog.approve(id, false, str(body, "reason"));
+	}
+
+	@GetMapping("/support/lookup")
+	public Map<String, Object> support(@RequestParam String q) {
+		admin();
+		var byRef = commerce.tickets().findByBookingReference(q.toUpperCase());
+		if (byRef.isPresent()) {
+			Ticket t = byRef.get();
+			Event e = catalog.events().findById(t.getEventId()).orElseThrow();
+			return Map.of("ticket", commerce.ticketView(t, e, false), "user", auth.userView(auth.require(t.getUserId())));
+		}
+		var user = users.findByPhone(q.replaceAll("\\s", ""));
+		if (user.isPresent()) {
+			return Map.of("user", auth.userView(user.get()),
+					"tickets", commerce.tickets().findByUserIdOrderByCreatedAtDesc(user.get().getId()).size());
+		}
+		throw ApiException.notFound("No match");
+	}
+
+	@GetMapping("/notifications/my")
+	public Map<String, Object> notes() {
+		return Map.of("notifications", notifications.findByUserIdOrderBySentAtDesc(current().getId()));
+	}
+
+	private User current() {
+		return auth.require(AuthUser.current().id());
+	}
+
+	private void admin() {
+		if (!AuthUser.current().isAdmin() && !"admin".equals(current().getRole())) {
+			throw ApiException.forbidden("Admin only");
+		}
+	}
+
+	private String str(Map<String, Object> body, String key) {
+		if (body == null || body.get(key) == null) return null;
+		return body.get(key).toString();
+	}
+}

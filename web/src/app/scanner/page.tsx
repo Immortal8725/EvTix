@@ -1,0 +1,187 @@
+"use client";
+
+import { Html5Qrcode } from "html5-qrcode";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { api, setSession } from "@/lib/api";
+import { Button, Field, Input } from "@/components/ui";
+
+type Result = { valid: boolean; duplicate?: boolean; severity: string; message: string; firstName?: string; ticketType?: string };
+type CacheTicket = { ticketId: string; qrSeed: string; eventId: string; firstName: string; ticketType: string; status: string; scanCount: number; bookingReference: string };
+
+const CACHE_KEY = "vula.scan.cache";
+
+export default function ScannerPage() {
+  const [eventId, setEventId] = useState("");
+  const [events, setEvents] = useState<{ id: string; title: string }[]>([]);
+  const [phone, setPhone] = useState("0823333333");
+  const [pin, setPin] = useState("123456");
+  const [token, setToken] = useState<string | null>(null);
+  const [online, setOnline] = useState(true);
+  const [result, setResult] = useState<Result | null>(null);
+  const [lookup, setLookup] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const cam = useRef<Html5Qrcode | null>(null);
+
+  useEffect(() => {
+    api<{ events: { id: string; title: string }[] }>("/api/v1/events")
+      .then((d) => setEvents(d.events))
+      .catch(() => {});
+    const on = () => setOnline(navigator.onLine);
+    on();
+    window.addEventListener("online", on);
+    window.addEventListener("offline", on);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", on);
+    };
+  }, []);
+
+  async function login() {
+    const res = await api<{ staffToken: string; event: { id: string } }>("/api/v1/staff/login", {
+      method: "POST",
+      body: JSON.stringify({ phone, pin, eventId }),
+    });
+    setToken(res.staffToken);
+    setSession(res.staffToken, { id: phone, phone, name: "Staff", role: "scanner" });
+    const cache = await api<{ tickets: CacheTicket[] }>(`/api/v1/scan/cache/${eventId}`);
+    localStorage.setItem(CACHE_KEY, JSON.stringify(cache.tickets));
+    toast.success("Offline cache ready");
+  }
+
+  async function startCam() {
+    if (!box.current) return;
+    const scanner = new Html5Qrcode("vula-cam");
+    cam.current = scanner;
+    await scanner.start(
+      { facingMode: "environment" },
+      { fps: 12, qrbox: 240 },
+      async (text) => {
+        await scanner.pause(true);
+        await validate(text);
+        setTimeout(() => scanner.resume(), 900);
+      },
+      () => {},
+    );
+  }
+
+  async function validate(qrData: string) {
+    try {
+      if (online) {
+        const r = await api<Result>("/api/v1/scan/validate", {
+          method: "POST",
+          body: JSON.stringify({ qrData, gate: "Main", scanMethod: "qr" }),
+        });
+        setResult(r);
+        return;
+      }
+      const tickets: CacheTicket[] = JSON.parse(localStorage.getItem(CACHE_KEY) || "[]");
+      const parts = qrData.split(".");
+      const data = parts.slice(1, -1).join(".").split("|");
+      const t = tickets.find((x) => x.ticketId === data[0]);
+      if (!t) {
+        setResult({ valid: false, severity: "red", message: "Unknown ticket (offline)" });
+        return;
+      }
+      if (t.status !== "valid" || t.scanCount > 0) {
+        setResult({ valid: false, duplicate: true, severity: "yellow", message: "Already scanned", firstName: t.firstName, ticketType: t.ticketType });
+        t.scanCount += 1;
+      } else {
+        t.status = "used";
+        t.scanCount = 1;
+        setResult({ valid: true, severity: "green", message: "Welcome in (offline)", firstName: t.firstName, ticketType: t.ticketType });
+        const q = JSON.parse(localStorage.getItem("vula.scan.queue") || "[]");
+        q.push({ ticketId: t.ticketId, time: Date.now(), result: "valid" });
+        localStorage.setItem("vula.scan.queue", JSON.stringify(q));
+      }
+      localStorage.setItem(CACHE_KEY, JSON.stringify(tickets));
+    } catch (e) {
+      setResult({ valid: false, severity: "red", message: (e as Error).message });
+    }
+  }
+
+  async function sync() {
+    const q = JSON.parse(localStorage.getItem("vula.scan.queue") || "[]");
+    if (!q.length) {
+      toast.message("Nothing to sync");
+      return;
+    }
+    await api("/api/v1/scan/sync", { method: "POST", body: JSON.stringify({ scans: q }) });
+    localStorage.setItem("vula.scan.queue", "[]");
+    toast.success("Offline scans synced");
+  }
+
+  const bg = result?.severity === "green" ? "bg-[#2f6a4a]" : result?.severity === "yellow" ? "bg-[#8a6a12]" : result?.severity === "red" ? "bg-[#7a2410]" : "bg-ink";
+
+  return (
+    <div className={`min-h-screen ${bg} px-4 py-6 text-paper`}>
+      <div className="mx-auto max-w-md space-y-4">
+        <div className="flex items-center justify-between">
+          <h1 className="font-display text-3xl">Vula gate</h1>
+          <span className="text-xs">{online ? "Online" : "Offline cache"}</span>
+        </div>
+        {!token ? (
+          <div className="space-y-3 rounded-2xl bg-black/30 p-4">
+            <Field label="Event">
+              <select
+                className="w-full rounded-xl border border-[var(--line)] bg-black/30 px-3 py-2.5"
+                value={eventId}
+                onChange={(e) => setEventId(e.target.value)}
+              >
+                <option value="">Select event</option>
+                {events.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.title}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Staff phone">
+              <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </Field>
+            <Field label="PIN">
+              <Input value={pin} onChange={(e) => setPin(e.target.value)} />
+            </Field>
+            <Button className="w-full" onClick={() => login().catch((e) => toast.error(e.message))}>
+              Unlock scanner
+            </Button>
+            <p className="text-xs text-paper/60">Demo: sign in as Nomsa, open Live gate, copy the event id from the URL, PIN 123456.</p>
+          </div>
+        ) : (
+          <>
+            <div id="vula-cam" ref={box} className="overflow-hidden rounded-2xl bg-black" />
+            <Button className="w-full" onClick={() => startCam().catch((e) => toast.error(String(e)))}>
+              Start camera
+            </Button>
+            {result && (
+              <div className="rounded-2xl bg-black/30 p-4 text-center">
+                <p className="font-display text-4xl">{result.valid ? "IN" : result.duplicate ? "DUPLICATE" : "STOP"}</p>
+                <p className="mt-1">{result.firstName} · {result.ticketType}</p>
+                <p className="text-sm text-paper/70">{result.message}</p>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <Input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Ref or phone" />
+              <Button
+                variant="paper"
+                onClick={async () => {
+                  const r = await api<{ found: boolean; firstName?: string; ticketType?: string; status?: string }>("/api/v1/scan/manual-lookup", {
+                    method: "POST",
+                    body: JSON.stringify({ query: lookup }),
+                  });
+                  if (!r.found) toast.error("No match");
+                  else toast.message(`${r.firstName} · ${r.ticketType} · ${r.status}`);
+                }}
+              >
+                Lookup
+              </Button>
+            </div>
+            <Button variant="ghost" className="w-full" onClick={() => sync().catch((e) => toast.error(e.message))}>
+              Sync offline queue
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

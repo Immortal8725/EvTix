@@ -1,0 +1,62 @@
+package za.vula.api.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+@Entity
+@Table(name = "events")
+public class Event {
+	@Id
+	private UUID id;
+
+	@Column(name = "organizer_id", nullable = false)
+	private UUID organizerId;
+
+	private String title;
+	private String slug;
+	private String description;
+	private String category;
+	private String bannerImageUrl;
+	private OffsetDateTime startDateTime;
+	private OffsetDateTime endDateTime;
+	private String venueName;
+	private String venueAddress;
+	private String city;
+	private BigDecimal lat;
+	private BigDecimal lng;
+	private String ageRestriction = "none";
+	private String status = "draft";
+	private int totalCapacity;
+	private boolean feeAbsorbed;
+	private String refundPolicy;
+	@Column(name = "is_sold_out")
+	private boolean soldOut;
+	private OffsetDateTime publishedAt;
+	private OffsetDateTime createdAt;
+	private OffsetDateTime updatedAt;
+
+	@PrePersist
+	void persist() {
+		if (id == null) {
+			id = UUID.randomUUID();
+		}
+		createdAt = OffsetDateTime.now();
+		updatedAt = createdAt;
+	}
+
+	@PreUpdate
+	void touch() {
+		updatedAt = OffsetDateTime.now();
+	}
+}

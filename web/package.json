@@ -1,0 +1,32 @@
+{
+  "name": "vula-web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 43123 --hostname 0.0.0.0",
+    "build": "next build",
+    "start": "next start --port 43123 --hostname 0.0.0.0",
+    "lint": "eslint"
+  },
+  "dependencies": {
+    "next": "16.3.4",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "lucide-react": "^0.544.0",
+    "qrcode.react": "^4.2.0",
+    "html5-qrcode": "^2.3.8",
+    "sonner": "^2.0.7",
+    "date-fns": "^4.1.0",
+    "clsx": "^2.1.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.3.4",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

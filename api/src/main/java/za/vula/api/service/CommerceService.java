@@ -1,0 +1,578 @@
+package za.vula.api.service;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import za.vula.api.common.ApiException;
+import za.vula.api.common.Util;
+import za.vula.api.config.VulaProperties;
+import za.vula.api.domain.Event;
+import za.vula.api.domain.GroupBooking;
+import za.vula.api.domain.GroupMember;
+import za.vula.api.domain.Order;
+import za.vula.api.domain.OrderItem;
+import za.vula.api.domain.Organizer;
+import za.vula.api.domain.Payment;
+import za.vula.api.domain.Payout;
+import za.vula.api.domain.Refund;
+import za.vula.api.domain.Ticket;
+import za.vula.api.domain.TicketType;
+import za.vula.api.domain.User;
+import za.vula.api.domain.WaitlistEntry;
+import za.vula.api.repo.EventRepo;
+import za.vula.api.repo.GroupBookingRepo;
+import za.vula.api.repo.GroupMemberRepo;
+import za.vula.api.repo.OrderItemRepo;
+import za.vula.api.repo.OrderRepo;
+import za.vula.api.repo.OrganizerRepo;
+import za.vula.api.repo.PaymentRepo;
+import za.vula.api.repo.PayoutRepo;
+import za.vula.api.repo.RefundRepo;
+import za.vula.api.repo.TicketRepo;
+import za.vula.api.repo.TicketTypeRepo;
+import za.vula.api.repo.WaitlistRepo;
+
+@Service
+public class CommerceService {
+	private static final DateTimeFormatter HUMAN = DateTimeFormatter.ofPattern("EEE d MMM yyyy, HH:mm");
+	private final OrderRepo orders;
+	private final OrderItemRepo items;
+	private final TicketRepo tickets;
+	private final TicketTypeRepo types;
+	private final EventRepo events;
+	private final PaymentRepo payments;
+	private final WaitlistRepo waitlist;
+	private final GroupBookingRepo groups;
+	private final GroupMemberRepo members;
+	private final RefundRepo refunds;
+	private final PayoutRepo payouts;
+	private final OrganizerRepo organizers;
+	private final NotifyService notify;
+	private final AuthService auth;
+	private final VulaProperties props;
+	private final StringRedisTemplate redis;
+
+	public CommerceService(OrderRepo orders, OrderItemRepo items, TicketRepo tickets, TicketTypeRepo types,
+			EventRepo events, PaymentRepo payments, WaitlistRepo waitlist, GroupBookingRepo groups,
+			GroupMemberRepo members, RefundRepo refunds, PayoutRepo payouts, OrganizerRepo organizers,
+			NotifyService notify, AuthService auth, VulaProperties props, StringRedisTemplate redis) {
+		this.orders = orders;
+		this.items = items;
+		this.tickets = tickets;
+		this.types = types;
+		this.events = events;
+		this.payments = payments;
+		this.waitlist = waitlist;
+		this.groups = groups;
+		this.members = members;
+		this.refunds = refunds;
+		this.payouts = payouts;
+		this.organizers = organizers;
+		this.notify = notify;
+		this.auth = auth;
+		this.props = props;
+		this.redis = redis;
+	}
+
+	@Transactional
+	public Map<String, Object> createOrder(User user, UUID eventId, List<Map<String, Object>> cart, UUID groupMemberId) {
+		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		if (!"published".equals(event.getStatus())) {
+			throw ApiException.bad("This event is not on sale");
+		}
+		if (cart == null || cart.isEmpty()) {
+			throw ApiException.bad("Select tickets first");
+		}
+		int totalQty = 0;
+		BigDecimal subtotal = BigDecimal.ZERO;
+		List<Held> held = new ArrayList<>();
+		for (Map<String, Object> line : cart) {
+			UUID typeId = UUID.fromString(line.get("ticketTypeId").toString());
+			int qty = Integer.parseInt(line.get("quantity").toString());
+			if (qty <= 0) continue;
+			TicketType tt = types.lockById(typeId).orElseThrow(() -> ApiException.notFound("Ticket type not found"));
+			if (!tt.getEventId().equals(eventId)) {
+				throw ApiException.bad("Ticket does not belong to this event");
+			}
+			if (qty > tt.getMaxPerOrder()) {
+				throw ApiException.bad(tt.getName() + " is limited to " + tt.getMaxPerOrder() + " per order");
+			}
+			if (tt.getQuantityAvailable() < qty) {
+				throw ApiException.conflict(tt.getName() + " does not have " + qty + " tickets left");
+			}
+			tt.setQuantityAvailable(tt.getQuantityAvailable() - qty);
+			tt.setQuantityHeld(tt.getQuantityHeld() + qty);
+			types.save(tt);
+			totalQty += qty;
+			BigDecimal lineTotal = Util.money(tt.getPrice().multiply(BigDecimal.valueOf(qty)));
+			subtotal = subtotal.add(lineTotal);
+			held.add(new Held(tt, qty, tt.getPrice(), lineTotal));
+		}
+		if (totalQty == 0) {
+			throw ApiException.bad("Select at least one ticket");
+		}
+		if (totalQty > props.platform().maxTicketsPerOrder()) {
+			throw ApiException.bad("Max " + props.platform().maxTicketsPerOrder() + " tickets per order");
+		}
+		BigDecimal fee = event.isFeeAbsorbed()
+				? BigDecimal.ZERO
+				: Util.platformFee(subtotal, totalQty, props.platform().feePercentage(), props.platform().feeFixed());
+		Order order = new Order();
+		order.setUserId(user.getId());
+		order.setEventId(eventId);
+		order.setStatus("held");
+		order.setSubtotal(Util.money(subtotal));
+		order.setPlatformFee(fee);
+		order.setTotal(Util.money(subtotal.add(fee)));
+		order.setHoldExpiresAt(OffsetDateTime.now().plusSeconds(props.platform().holdSeconds()));
+		order = orders.save(order);
+		for (Held h : held) {
+			OrderItem item = new OrderItem();
+			item.setOrderId(order.getId());
+			item.setTicketTypeId(h.type.getId());
+			item.setQuantity(h.qty);
+			item.setUnitPrice(h.unit);
+			item.setTotalPrice(h.line);
+			items.save(item);
+		}
+		try {
+			redis.opsForValue().set("hold:" + order.getId(), "1", Duration.ofSeconds(props.platform().holdSeconds()));
+			redis.opsForValue().increment("holds:" + eventId, totalQty);
+		} catch (Exception ignored) {
+		}
+		return orderView(order, user);
+	}
+
+	@Transactional
+	public Map<String, Object> pay(User user, UUID orderId, String method) {
+		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		if (!order.getUserId().equals(user.getId()) && !"admin".equals(user.getRole())) {
+			throw ApiException.forbidden("Not your order");
+		}
+		releaseIfExpired(order);
+		if (!"held".equals(order.getStatus()) && !"payment_pending".equals(order.getStatus())) {
+			throw ApiException.bad("This order cannot be paid");
+		}
+		order.setPaymentMethod(method);
+		order.setStatus("payment_pending");
+		orders.save(order);
+		Payment p = new Payment();
+		p.setOrderId(order.getId());
+		p.setProvider(method);
+		p.setAmount(order.getTotal());
+		p.setStatus("initiated");
+		p.setProviderRef("MOCK-" + Util.randomHex(4).toUpperCase());
+		payments.save(p);
+		return Map.of(
+				"orderId", order.getId(),
+				"provider", method,
+				"amount", order.getTotal(),
+				"checkoutUrl", "/pay/" + order.getId() + "?method=" + method,
+				"status", order.getStatus());
+	}
+
+	@Transactional
+	public Map<String, Object> completePayment(UUID orderId, boolean success, String reason) {
+		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		if (success) {
+			return markPaid(order);
+		}
+		order.setStatus("failed");
+		orders.save(order);
+		releaseInventory(order);
+		User user = auth.require(order.getUserId());
+		notify.whatsapp(user, "payment_failed",
+				"Payment failed for your Vula order. Tickets were released. You can try again from the event page.");
+		offerWaitlistSkip(order);
+		return Map.of("status", "failed", "reason", reason == null ? "Payment failed" : reason);
+	}
+
+	@Transactional
+	public Map<String, Object> markPaid(Order order) {
+		if ("paid".equals(order.getStatus())) {
+			return orderView(order, auth.require(order.getUserId()));
+		}
+		if ("held".equals(order.getStatus()) || "payment_pending".equals(order.getStatus()) || "failed".equals(order.getStatus())) {
+			if ("failed".equals(order.getStatus())) {
+				throw ApiException.bad("Order already released");
+			}
+		}
+		order.setStatus("paid");
+		order.setPaymentCompletedAt(OffsetDateTime.now());
+		orders.save(order);
+		for (Payment p : payments.findByOrderId(order.getId())) {
+			p.setStatus("completed");
+			p.setUpdatedAt(OffsetDateTime.now());
+			payments.save(p);
+		}
+		List<Ticket> issued = new ArrayList<>();
+		for (OrderItem item : items.findByOrderId(order.getId())) {
+			TicketType tt = types.lockById(item.getTicketTypeId()).orElseThrow();
+			tt.setQuantityHeld(Math.max(0, tt.getQuantityHeld() - item.getQuantity()));
+			tt.setQuantitySold(tt.getQuantitySold() + item.getQuantity());
+			types.save(tt);
+			for (int i = 0; i < item.getQuantity(); i++) {
+				Ticket t = new Ticket();
+				t.setOrderId(order.getId());
+				t.setOrderItemId(item.getId());
+				t.setTicketTypeId(item.getTicketTypeId());
+				t.setEventId(order.getEventId());
+				t.setUserId(order.getUserId());
+				t.setBookingReference(Util.bookingRef());
+				t.setStatus("valid");
+				t.setQrSeed(Util.randomHex(16));
+				issued.add(tickets.save(t));
+			}
+		}
+		refreshSoldOut(order.getEventId());
+		User user = auth.require(order.getUserId());
+		Event event = events.findById(order.getEventId()).orElseThrow();
+		String refs = issued.stream().map(Ticket::getBookingReference).reduce((a, b) -> a + ", " + b).orElse("");
+		String msg = "🎫 Booking confirmed!\n\nHi " + user.displayName() + "! Your tickets are ready.\n\n"
+				+ event.getTitle() + "\n"
+				+ event.getStartDateTime().format(HUMAN) + "\n"
+				+ event.getVenueName() + ", " + event.getCity() + "\n"
+				+ issued.size() + " ticket(s)\nRef: " + refs + "\n\nShow your QR at the gate. See you there.";
+		notify.whatsapp(user, "ticket_confirmation", msg);
+		notify.email(user, "ticket_confirmation", msg);
+		schedulePayout(event, order);
+		members.findByOrderId(order.getId()).ifPresent(m -> {
+			m.setStatus("paid");
+			if (!issued.isEmpty()) {
+				m.setTicketId(issued.get(0).getId());
+			}
+			m.setUserId(user.getId());
+			members.save(m);
+		});
+		try {
+			redis.delete("hold:" + order.getId());
+		} catch (Exception ignored) {
+		}
+		return orderView(order, user);
+	}
+
+	@Transactional
+	public void releaseExpired() {
+		for (Order order : orders.findByStatusAndHoldExpiresAtBefore("held", OffsetDateTime.now())) {
+			releaseIfExpired(order);
+		}
+		for (Order order : orders.findByStatusAndHoldExpiresAtBefore("payment_pending", OffsetDateTime.now())) {
+			order.setStatus("failed");
+			orders.save(order);
+			releaseInventory(order);
+		}
+	}
+
+	@Scheduled(fixedDelay = 15000)
+	public void reapHolds() {
+		releaseExpired();
+	}
+
+	private void releaseIfExpired(Order order) {
+		if (("held".equals(order.getStatus()) || "payment_pending".equals(order.getStatus()))
+				&& order.getHoldExpiresAt().isBefore(OffsetDateTime.now())) {
+			order.setStatus("expired");
+			orders.save(order);
+			releaseInventory(order);
+			notifyWaitlist(order.getEventId());
+		}
+	}
+
+	private void releaseInventory(Order order) {
+		for (OrderItem item : items.findByOrderId(order.getId())) {
+			types.lockById(item.getTicketTypeId()).ifPresent(tt -> {
+				tt.setQuantityHeld(Math.max(0, tt.getQuantityHeld() - item.getQuantity()));
+				tt.setQuantityAvailable(tt.getQuantityAvailable() + item.getQuantity());
+				types.save(tt);
+			});
+		}
+		refreshSoldOut(order.getEventId());
+	}
+
+	private void refreshSoldOut(UUID eventId) {
+		Event e = events.findById(eventId).orElseThrow();
+		boolean sold = types.findByEventIdAndActiveTrueOrderBySortOrderAsc(eventId).stream()
+				.allMatch(t -> t.getQuantityAvailable() <= 0);
+		e.setSoldOut(sold);
+		events.save(e);
+	}
+
+	@Transactional
+	public Map<String, Object> joinWaitlist(User user, UUID ticketTypeId) {
+		TicketType tt = types.findById(ticketTypeId).orElseThrow(() -> ApiException.notFound("Ticket type not found"));
+		if (tt.getQuantityAvailable() > 0) {
+			throw ApiException.bad("Tickets are still available — buy instead of joining the waitlist");
+		}
+		waitlist.findByUserIdAndTicketTypeIdAndStatus(user.getId(), ticketTypeId, "waiting").ifPresent(w -> {
+			throw ApiException.conflict("You are already on this waitlist");
+		});
+		int pos = (int) waitlist.countByTicketTypeIdAndStatus(ticketTypeId, "waiting") + 1;
+		WaitlistEntry w = new WaitlistEntry();
+		w.setUserId(user.getId());
+		w.setTicketTypeId(ticketTypeId);
+		w.setEventId(tt.getEventId());
+		w.setPosition(pos);
+		w.setStatus("waiting");
+		waitlist.save(w);
+		Event e = events.findById(tt.getEventId()).orElseThrow();
+		notify.whatsapp(user, "waitlist_joined",
+				"You're #" + pos + " on the waitlist for " + e.getTitle() + " (" + tt.getName() + "). We'll WhatsApp you if a ticket frees up.");
+		return Map.of("position", pos, "ticketTypeId", ticketTypeId, "status", "waiting");
+	}
+
+	private void notifyWaitlist(UUID eventId) {
+		for (TicketType tt : types.findByEventIdAndActiveTrueOrderBySortOrderAsc(eventId)) {
+			if (tt.getQuantityAvailable() <= 0) continue;
+			waitlist.findByTicketTypeIdAndStatusOrderByPositionAsc(tt.getId(), "waiting").stream().findFirst().ifPresent(w -> {
+				w.setStatus("notified");
+				w.setNotifiedAt(OffsetDateTime.now());
+				w.setFlashWindowExpires(OffsetDateTime.now().plusMinutes(30));
+				waitlist.save(w);
+				User u = auth.require(w.getUserId());
+				Event e = events.findById(eventId).orElseThrow();
+				notify.whatsapp(u, "waitlist_available",
+						"A ticket is available for " + e.getTitle() + "! You have 30 minutes to buy. Open Vula now.");
+			});
+		}
+	}
+
+	private void offerWaitlistSkip(Order order) {
+		notifyWaitlist(order.getEventId());
+	}
+
+	@Transactional
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> createGroup(User leader, UUID eventId, UUID ticketTypeId, int total, List<String> phones,
+			int deadlineHours) {
+		if (total < 2) throw ApiException.bad("Split pay needs at least 2 tickets");
+		TicketType tt = types.lockById(ticketTypeId).orElseThrow(() -> ApiException.notFound("Ticket type not found"));
+		if (tt.getQuantityAvailable() < total) {
+			throw ApiException.conflict("Not enough tickets left for this group");
+		}
+		tt.setQuantityAvailable(tt.getQuantityAvailable() - total);
+		tt.setQuantityHeld(tt.getQuantityHeld() + total);
+		types.save(tt);
+		GroupBooking g = new GroupBooking();
+		g.setLeaderUserId(leader.getId());
+		g.setEventId(eventId);
+		g.setTicketTypeId(ticketTypeId);
+		g.setTotalTickets(total);
+		g.setStatus("open");
+		g.setPaymentDeadline(OffsetDateTime.now().plusHours(deadlineHours <= 0 ? 24 : deadlineHours));
+		g = groups.save(g);
+		List<String> invites = new ArrayList<>();
+		invites.add(leader.getPhone());
+		if (phones != null) {
+			for (String p : phones) {
+				invites.add(Util.normalizePhone(p));
+			}
+		}
+		while (invites.size() < total) {
+			invites.add("unassigned");
+		}
+		Event event = events.findById(eventId).orElseThrow();
+		BigDecimal share = tt.getPrice();
+		BigDecimal fee = event.isFeeAbsorbed() ? BigDecimal.ZERO
+				: Util.platformFee(share, 1, props.platform().feePercentage(), props.platform().feeFixed());
+		for (int i = 0; i < total; i++) {
+			GroupMember m = new GroupMember();
+			m.setGroupBookingId(g.getId());
+			m.setInvitedPhone(invites.get(i));
+			m.setStatus("invited");
+			m.setPaymentWindowEnd(g.getPaymentDeadline());
+			if (i == 0) {
+				m.setUserId(leader.getId());
+			}
+			members.save(m);
+			if (i > 0 && !invites.get(i).equals("unassigned")) {
+				notify.send(null, "whatsapp", "group_invite",
+						"Hi! " + leader.displayName() + " invited you to split tickets for " + event.getTitle()
+								+ ". Your share is R" + Util.money(share.add(fee)) + ". Pay before "
+								+ g.getPaymentDeadline().format(HUMAN) + ": /split/" + g.getId());
+			}
+		}
+		return groupView(g);
+	}
+
+	@Transactional
+	public Map<String, Object> payGroupShare(User user, UUID groupId, UUID memberId) {
+		GroupBooking g = groups.findById(groupId).orElseThrow(() -> ApiException.notFound("Group not found"));
+		GroupMember member = members.findByIdAndGroupBookingId(memberId, groupId)
+				.orElseThrow(() -> ApiException.notFound("Invite not found"));
+		if ("paid".equals(member.getStatus())) {
+			throw ApiException.conflict("Already paid");
+		}
+		TicketType tt = types.findById(g.getTicketTypeId()).orElseThrow();
+		Event event = events.findById(g.getEventId()).orElseThrow();
+		Map<String, Object> line = new HashMap<>();
+		line.put("ticketTypeId", tt.getId().toString());
+		line.put("quantity", "1");
+		// inventory already held at group level — create a zero-hold order by temporarily bumping available
+		tt = types.lockById(tt.getId()).orElseThrow();
+		tt.setQuantityAvailable(tt.getQuantityAvailable() + 1);
+		tt.setQuantityHeld(Math.max(0, tt.getQuantityHeld() - 1));
+		types.save(tt);
+		Map<String, Object> order = createOrder(user, g.getEventId(), List.of(line), memberId);
+		UUID orderId = UUID.fromString(order.get("id").toString());
+		member.setUserId(user.getId());
+		member.setOrderId(orderId);
+		member.setInvitedPhone(user.getPhone());
+		members.save(member);
+		return pay(user, orderId, "eft");
+	}
+
+	@Transactional
+	public void attachGroupTicket(Order order) {
+		members.findByGroupBookingId(order.getGroupBookingId() == null ? UUID.fromString("00000000-0000-0000-0000-000000000000") : order.getGroupBookingId());
+	}
+
+	@Transactional
+	public Map<String, Object> refundOrder(User actor, UUID orderId, String reason) {
+		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		boolean owner = order.getUserId().equals(actor.getId());
+		Organizer org = organizers.findByUserId(actor.getId()).orElse(null);
+		Event event = events.findById(order.getEventId()).orElseThrow();
+		boolean organiser = org != null && org.getId().equals(event.getOrganizerId());
+		if (!owner && !organiser && !"admin".equals(actor.getRole())) {
+			throw ApiException.forbidden("You cannot refund this order");
+		}
+		if (!"paid".equals(order.getStatus())) {
+			throw ApiException.bad("Only paid orders can be refunded");
+		}
+		Refund r = new Refund();
+		r.setOrderId(order.getId());
+		r.setRequestedBy(actor.getId());
+		r.setReason(reason);
+		r.setAmount(order.getTotal());
+		r.setStatus("approved");
+		r.setProcessedAt(OffsetDateTime.now());
+		refunds.save(r);
+		order.setStatus("refunded");
+		orders.save(order);
+		for (Ticket t : tickets.findByOrderId(order.getId())) {
+			t.setStatus("refunded");
+			tickets.save(t);
+			types.lockById(t.getTicketTypeId()).ifPresent(tt -> {
+				tt.setQuantitySold(Math.max(0, tt.getQuantitySold() - 1));
+				tt.setQuantityAvailable(tt.getQuantityAvailable() + 1);
+				types.save(tt);
+			});
+		}
+		refreshSoldOut(order.getEventId());
+		notifyWaitlist(order.getEventId());
+		User buyer = auth.require(order.getUserId());
+		notify.whatsapp(buyer, "refund_done",
+				"Refund of R" + order.getTotal() + " for " + event.getTitle() + " is on its way. Your QR codes are now void.");
+		return Map.of("refund", r.getId(), "status", "approved", "amount", r.getAmount());
+	}
+
+	private void schedulePayout(Event event, Order order) {
+		Payout p = new Payout();
+		p.setOrganizerId(event.getOrganizerId());
+		p.setEventId(event.getId());
+		p.setAmount(order.getSubtotal());
+		p.setStatus("pending");
+		p.setScheduledFor(OffsetDateTime.now().plusHours(props.payout().rollingHours()));
+		payouts.save(p);
+	}
+
+	public Map<String, Object> orderView(Order order, User user) {
+		Event event = events.findById(order.getEventId()).orElseThrow();
+		List<Map<String, Object>> lines = new ArrayList<>();
+		for (OrderItem item : items.findByOrderId(order.getId())) {
+			TicketType tt = types.findById(item.getTicketTypeId()).orElseThrow();
+			lines.add(Map.of("id", item.getId(), "name", tt.getName(), "quantity", item.getQuantity(),
+					"unitPrice", item.getUnitPrice(), "totalPrice", item.getTotalPrice(), "ticketTypeId", tt.getId()));
+		}
+		List<Map<String, Object>> tix = new ArrayList<>();
+		for (Ticket t : tickets.findByOrderId(order.getId())) {
+			tix.add(ticketView(t, event, false));
+		}
+		Map<String, Object> m = new HashMap<>();
+		m.put("id", order.getId());
+		m.put("status", order.getStatus());
+		m.put("subtotal", order.getSubtotal());
+		m.put("platformFee", order.getPlatformFee());
+		m.put("total", order.getTotal());
+		m.put("paymentMethod", order.getPaymentMethod());
+		m.put("holdExpiresAt", order.getHoldExpiresAt());
+		m.put("createdAt", order.getCreatedAt());
+		m.put("event", Map.of("id", event.getId(), "title", event.getTitle(), "slug", event.getSlug(),
+				"venueName", event.getVenueName(), "startDateTime", event.getStartDateTime(),
+				"bannerImageUrl", event.getBannerImageUrl() == null ? "" : event.getBannerImageUrl()));
+		m.put("items", lines);
+		m.put("tickets", tix);
+		m.put("secondsLeft", Math.max(0, Duration.between(OffsetDateTime.now(), order.getHoldExpiresAt()).getSeconds()));
+		return m;
+	}
+
+	public Map<String, Object> ticketView(Ticket t, Event event, boolean withQr) {
+		TicketType tt = types.findById(t.getTicketTypeId()).orElseThrow();
+		Map<String, Object> m = new HashMap<>();
+		m.put("id", t.getId());
+		m.put("bookingReference", t.getBookingReference());
+		m.put("status", t.getStatus());
+		m.put("ticketType", tt.getName());
+		m.put("scanCount", t.getScanCount());
+		m.put("event", Map.of("id", event.getId(), "title", event.getTitle(), "slug", event.getSlug(),
+				"venueName", event.getVenueName(), "startDateTime", event.getStartDateTime(),
+				"endDateTime", event.getEndDateTime(), "city", event.getCity(),
+				"bannerImageUrl", event.getBannerImageUrl() == null ? "" : event.getBannerImageUrl()));
+		if (withQr) {
+			int window = Util.qrWindow(OffsetDateTime.now(), props.qr().windowHours());
+			m.put("qrData", Util.qrPayload(t.getId().toString(), t.getEventId().toString(), t.getQrSeed(), window,
+					props.qr().hmacSecret()));
+			m.put("currentWindow", window);
+			m.put("windowHours", props.qr().windowHours());
+		}
+		return m;
+	}
+
+	public Map<String, Object> qrFor(User user, UUID ticketId) {
+		Ticket t = tickets.findById(ticketId).orElseThrow(() -> ApiException.notFound("Ticket not found"));
+		if (!t.getUserId().equals(user.getId()) && !"admin".equals(user.getRole()) && !user.getRole().equals("staff")
+				&& !user.getRole().equals("scanner") && !user.getRole().equals("supervisor")) {
+			throw ApiException.forbidden("Not your ticket");
+		}
+		Event e = events.findById(t.getEventId()).orElseThrow();
+		return ticketView(t, e, true);
+	}
+
+	public Map<String, Object> groupView(GroupBooking g) {
+		TicketType tt = types.findById(g.getTicketTypeId()).orElseThrow();
+		Event e = events.findById(g.getEventId()).orElseThrow();
+		List<Map<String, Object>> ms = new ArrayList<>();
+		for (GroupMember m : members.findByGroupBookingId(g.getId())) {
+			ms.add(Map.of(
+					"id", m.getId(),
+					"phone", m.getInvitedPhone(),
+					"status", m.getStatus(),
+					"share", tt.getPrice()));
+		}
+		return Map.of("id", g.getId(), "status", g.getStatus(), "totalTickets", g.getTotalTickets(),
+				"deadline", g.getPaymentDeadline(), "event", Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug()),
+				"ticketType", Map.of("id", tt.getId(), "name", tt.getName(), "price", tt.getPrice()),
+				"members", ms);
+	}
+
+	public OrderRepo orders() { return orders; }
+	public TicketRepo tickets() { return tickets; }
+	public WaitlistRepo waitlist() { return waitlist; }
+	public GroupBookingRepo groups() { return groups; }
+	public GroupMemberRepo members() { return members; }
+	public RefundRepo refunds() { return refunds; }
+	public PaymentRepo payments() { return payments; }
+	public PayoutRepo payouts() { return payouts; }
+
+	private record Held(TicketType type, int qty, BigDecimal unit, BigDecimal line) {}
+}

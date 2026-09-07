@@ -1,0 +1,214 @@
+package main
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gin-contrib/cors"
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
+)
+
+type claims struct {
+	Role    string `json:"role"`
+	Phone   string `json:"phone"`
+	StaffID string `json:"staffId"`
+	EventID string `json:"eventId"`
+	Gate    string `json:"gate"`
+	jwt.RegisteredClaims
+}
+
+func main() {
+	port := getenv("SCAN_PORT", "18081")
+	dbURL := getenv("DB_URL", "postgres://vula:vula_dev@127.0.0.1:5432/vula?sslmode=disable")
+	jwtSecret := getenv("JWT_SECRET", "vula-dev-jwt-secret-change-me-32b-min!!")
+	hmacSecret := getenv("QR_HMAC_SECRET", "vula-dev-qr-hmac-secret-change-me")
+	windowHours, _ := strconv.Atoi(getenv("QR_WINDOW_HOURS", "4"))
+
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, dbURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer pool.Close()
+
+	rdb := redis.NewClient(&redis.Options{Addr: getenv("REDIS_ADDR", "127.0.0.1:6379")})
+
+	r := gin.Default()
+	r.Use(cors.New(cors.Config{
+		AllowAllOrigins: true,
+		AllowMethods:    []string{"GET", "POST", "OPTIONS"},
+		AllowHeaders:    []string{"*"},
+	}))
+	r.GET("/health", func(c *gin.Context) { c.JSON(200, gin.H{"ok": true, "service": "vula-scan"}) })
+
+	api := r.Group("/api/v1")
+	api.POST("/scan/validate", func(c *gin.Context) {
+		cl, err := parseJWT(c, jwtSecret)
+		if err != nil {
+			c.JSON(401, gin.H{"error": "Sign in as staff"})
+			return
+		}
+		var body struct {
+			QRData     string `json:"qrData"`
+			Gate       string `json:"gate"`
+			ScanMethod string `json:"scanMethod"`
+		}
+		if err := c.BindJSON(&body); err != nil {
+			c.JSON(400, gin.H{"error": "Invalid body"})
+			return
+		}
+		res, code := validate(ctx, pool, rdb, hmacSecret, windowHours, cl, body.QRData, body.Gate, body.ScanMethod)
+		c.JSON(code, res)
+	})
+	api.GET("/scan/cache/:eventId", func(c *gin.Context) {
+		if _, err := parseJWT(c, jwtSecret); err != nil {
+			c.JSON(401, gin.H{"error": "Sign in as staff"})
+			return
+		}
+		eventID := c.Param("eventId")
+		rows, err := pool.Query(ctx, `SELECT t.id, t.event_id, t.qr_seed, t.status, t.scan_count, t.booking_reference,
+			COALESCE(u.first_name,'Guest'), COALESCE(tt.name,'Ticket')
+			FROM tickets t JOIN users u ON u.id=t.user_id JOIN ticket_types tt ON tt.id=t.ticket_type_id
+			WHERE t.event_id=$1 AND t.status IN ('valid','used')`, eventID)
+		if err != nil {
+			c.JSON(500, gin.H{"error": err.Error()})
+			return
+		}
+		defer rows.Close()
+		list := []gin.H{}
+		for rows.Next() {
+			var id, eid, seed, status, ref, first, ttype string
+			var scans int
+			if err := rows.Scan(&id, &eid, &seed, &status, &scans, &ref, &first, &ttype); err != nil {
+				continue
+			}
+			list = append(list, gin.H{"ticketId": id, "eventId": eid, "qrSeed": seed, "status": status,
+				"scanCount": scans, "bookingReference": ref, "firstName": first, "ticketType": ttype})
+		}
+		c.JSON(200, gin.H{"tickets": list, "hmacSecret": hmacSecret, "windowHours": windowHours, "downloadedAt": time.Now()})
+	})
+	log.Println("Vula scan service on :" + port)
+	if err := r.Run("0.0.0.0:" + port); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret string, windowHours int, cl *claims, qr, gate, method string) (gin.H, int) {
+	ticketID, eventID, seed, window, sig, err := parseQR(qr)
+	if err != nil {
+		return gin.H{"valid": false, "severity": "red", "message": err.Error()}, 200
+	}
+	if cl.EventID != "" && cl.EventID != eventID {
+		return gin.H{"valid": false, "severity": "red", "message": "Wrong event"}, 200
+	}
+	cur := time.Now().UTC().Hour() / max(windowHours, 1)
+	prev := (cur + 24/max(windowHours, 1) - 1) % (24 / max(windowHours, 1))
+	if window != cur && window != prev {
+		return gin.H{"valid": false, "severity": "red", "message": "Expired QR — ask the guest to refresh"}, 200
+	}
+	var status string
+	var scanCount int
+	var first, ttype, ref, dbSeed string
+	var userID uuid.UUID
+	err = pool.QueryRow(ctx, `SELECT t.status, t.scan_count, t.qr_seed, t.booking_reference, t.user_id,
+		COALESCE(u.first_name,'Guest'), COALESCE(tt.name,'Ticket')
+		FROM tickets t JOIN users u ON u.id=t.user_id JOIN ticket_types tt ON tt.id=t.ticket_type_id
+		WHERE t.id=$1`, ticketID).Scan(&status, &scanCount, &dbSeed, &ref, &userID, &first, &ttype)
+	if err != nil {
+		return gin.H{"valid": false, "severity": "red", "message": "Unknown ticket"}, 200
+	}
+	data := ticketID + "|" + eventID + "|" + dbSeed + "|" + strconv.Itoa(window)
+	if !hmac.Equal([]byte(strings.ToLower(sig)), []byte(sign(secret, data))) && seed != dbSeed {
+		alt := ticketID + "|" + eventID + "|" + dbSeed + "|" + strconv.Itoa(cur)
+		if !hmac.Equal([]byte(strings.ToLower(sig)), []byte(sign(secret, alt))) {
+			return gin.H{"valid": false, "severity": "red", "message": "Tampered QR"}, 200
+		}
+	}
+	dupKey := "scan:" + ticketID
+	if n, _ := rdb.Incr(ctx, dupKey).Result(); n > 1 || scanCount > 0 {
+		_ = rdb.Expire(ctx, dupKey, 12*time.Hour).Err()
+		_, _ = pool.Exec(ctx, `INSERT INTO scan_logs (id, ticket_id, event_id, gate, scan_method, result, invalid_reason, scanned_at)
+			VALUES ($1,$2,$3,$4,$5,'duplicate','Already scanned',NOW())`, uuid.New(), ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"))
+		return gin.H{"valid": false, "duplicate": true, "severity": "yellow", "firstName": first, "ticketType": ttype,
+			"scanCount": scanCount, "bookingReference": ref, "message": "Already scanned"}, 200
+	}
+	_ = rdb.Expire(ctx, dupKey, 12*time.Hour).Err()
+	_, _ = pool.Exec(ctx, `UPDATE tickets SET scan_count=scan_count+1, status='used', last_scanned_at=NOW(), last_scanned_gate=$2, updated_at=NOW() WHERE id=$1`, ticketID, gateOr(gate, cl.Gate))
+	_, _ = pool.Exec(ctx, `INSERT INTO scan_logs (id, ticket_id, event_id, gate, scan_method, result, scanned_at)
+		VALUES ($1,$2,$3,$4,$5,'valid',NOW())`, uuid.New(), ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"))
+	return gin.H{"valid": true, "duplicate": false, "severity": "green", "firstName": first, "ticketType": ttype,
+		"scanCount": scanCount + 1, "bookingReference": ref, "message": "Welcome in"}, 200
+}
+
+func parseQR(qr string) (ticketID, eventID, seed string, window int, sig string, err error) {
+	if !strings.HasPrefix(qr, "VULA1.") {
+		return "", "", "", 0, "", fmt.Errorf("Not a Vula ticket")
+	}
+	last := strings.LastIndex(qr, ".")
+	if last < 7 {
+		return "", "", "", 0, "", fmt.Errorf("Malformed QR")
+	}
+	sig = qr[last+1:]
+	parts := strings.Split(qr[6:last], "|")
+	if len(parts) != 4 {
+		return "", "", "", 0, "", fmt.Errorf("Malformed QR")
+	}
+	window, _ = strconv.Atoi(parts[3])
+	return parts[0], parts[1], parts[2], window, sig, nil
+}
+
+func sign(secret, data string) string {
+	m := hmac.New(sha256.New, []byte(secret))
+	m.Write([]byte(data))
+	return hex.EncodeToString(m.Sum(nil))
+}
+
+func parseJWT(c *gin.Context, secret string) (*claims, error) {
+	h := c.GetHeader("Authorization")
+	if !strings.HasPrefix(h, "Bearer ") {
+		return nil, fmt.Errorf("missing")
+	}
+	tok := strings.TrimPrefix(h, "Bearer ")
+	parsed, err := jwt.ParseWithClaims(tok, &claims{}, func(t *jwt.Token) (any, error) {
+		return []byte(secret), nil
+	})
+	if err != nil || !parsed.Valid {
+		return nil, fmt.Errorf("invalid")
+	}
+	return parsed.Claims.(*claims), nil
+}
+
+func getenv(k, d string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return d
+}
+func or(a, b string) string {
+	if a == "" {
+		return b
+	}
+	return a
+}
+func gateOr(a, b string) string { return or(a, or(b, "Main")) }
+func max(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func init() { _ = http.StatusOK }

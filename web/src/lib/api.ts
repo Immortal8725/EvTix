@@ -1,0 +1,63 @@
+export type User = {
+  id: string;
+  phone: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  role: string;
+  name: string;
+  province?: string;
+};
+
+const TOKEN = "vula.token";
+const USER = "vula.user";
+
+export function getToken() {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(TOKEN);
+}
+
+export function getUser(): User | null {
+  if (typeof window === "undefined") return null;
+  const raw = localStorage.getItem(USER);
+  return raw ? (JSON.parse(raw) as User) : null;
+}
+
+export function setSession(token: string, user: User) {
+  localStorage.setItem(TOKEN, token);
+  localStorage.setItem(USER, JSON.stringify(user));
+}
+
+export function clearSession() {
+  localStorage.removeItem(TOKEN);
+  localStorage.removeItem(USER);
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Content-Type", "application/json");
+  const token = getToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const res = await fetch(path, { ...init, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
+  }
+  return data as T;
+}
+
+export function zar(n: number | string | undefined) {
+  const v = typeof n === "string" ? Number(n) : n || 0;
+  return new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR", maximumFractionDigits: 2 }).format(v);
+}
+
+export function when(iso?: string) {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("en-ZA", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}

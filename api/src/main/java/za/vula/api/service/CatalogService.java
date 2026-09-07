@@ -1,0 +1,346 @@
+package za.vula.api.service;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import za.vula.api.common.ApiException;
+import za.vula.api.common.Util;
+import za.vula.api.domain.Event;
+import za.vula.api.domain.Organizer;
+import za.vula.api.domain.Staff;
+import za.vula.api.domain.TicketType;
+import za.vula.api.domain.User;
+import za.vula.api.repo.EventRepo;
+import za.vula.api.repo.OrganizerRepo;
+import za.vula.api.repo.PayoutRepo;
+import za.vula.api.repo.StaffRepo;
+import za.vula.api.repo.TicketTypeRepo;
+import za.vula.api.repo.UserRepo;
+import za.vula.api.security.JwtService;
+
+@Service
+public class CatalogService {
+	private final OrganizerRepo organizers;
+	private final EventRepo events;
+	private final TicketTypeRepo types;
+	private final UserRepo users;
+	private final StaffRepo staffRepo;
+	private final PayoutRepo payouts;
+	private final JwtService jwt;
+	private final org.springframework.security.crypto.password.PasswordEncoder encoder;
+
+	public CatalogService(OrganizerRepo organizers, EventRepo events, TicketTypeRepo types, UserRepo users,
+			StaffRepo staffRepo, PayoutRepo payouts, JwtService jwt,
+			org.springframework.security.crypto.password.PasswordEncoder encoder) {
+		this.organizers = organizers;
+		this.events = events;
+		this.types = types;
+		this.users = users;
+		this.staffRepo = staffRepo;
+		this.payouts = payouts;
+		this.jwt = jwt;
+		this.encoder = encoder;
+	}
+
+	@Transactional
+	public Organizer apply(User user, Map<String, Object> body) {
+		organizers.findByUserId(user.getId()).ifPresent(o -> {
+			throw ApiException.conflict("You already have an organiser profile");
+		});
+		Organizer o = new Organizer();
+		o.setUserId(user.getId());
+		o.setBusinessName(req(body, "businessName"));
+		o.setBusinessType(req(body, "businessType"));
+		o.setCipcNumber(opt(body, "cipcNumber"));
+		o.setBankName(req(body, "bankName"));
+		String acc = req(body, "accountNumber");
+		o.setBankAccountLast4(acc.length() < 4 ? acc : acc.substring(acc.length() - 4));
+		o.setBankAccountHolder(req(body, "accountHolder"));
+		o.setBankBranchCode(opt(body, "branchCode"));
+		o.setContactEmail(opt(body, "contactEmail") != null ? opt(body, "contactEmail") : user.getEmail());
+		if (o.getContactEmail() == null) {
+			o.setContactEmail(user.getPhone() + "@vula.local");
+		}
+		o.setStatus("pending_review");
+		if (user.getRole().equals("buyer")) {
+			user.setRole("organizer");
+			users.save(user);
+		}
+		return organizers.save(o);
+	}
+
+	public Organizer requireOrganizer(User user) {
+		Organizer o = organizers.findByUserId(user.getId())
+				.orElseThrow(() -> ApiException.forbidden("Become an organiser first"));
+		if (!o.isApproved() && !"admin".equals(user.getRole())) {
+			throw ApiException.forbidden("Your organiser account is " + o.getStatus().replace('_', ' '));
+		}
+		return o;
+	}
+
+	@Transactional
+	public Event createEvent(User user, Map<String, Object> body) {
+		Organizer o = requireOrganizer(user);
+		Event e = new Event();
+		e.setOrganizerId(o.getId());
+		applyEvent(e, body);
+		e.setStatus("draft");
+		e.setSlug(Util.slugify(e.getTitle()));
+		e = events.save(e);
+		saveTypes(e, body);
+		refreshCapacity(e);
+		return events.save(e);
+	}
+
+	@Transactional
+	public Event updateEvent(User user, UUID id, Map<String, Object> body) {
+		Event e = owned(user, id);
+		if ("published".equals(e.getStatus()) && body.containsKey("title")) {
+			applyEvent(e, body);
+		} else {
+			applyEvent(e, body);
+		}
+		if (body.get("ticketTypes") instanceof List<?>) {
+			saveTypes(e, body);
+		}
+		refreshCapacity(e);
+		return events.save(e);
+	}
+
+	@Transactional
+	public Event publish(User user, UUID id) {
+		Event e = owned(user, id);
+		if (types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId()).isEmpty()) {
+			throw ApiException.bad("Add at least one ticket type before publishing");
+		}
+		e.setStatus("published");
+		e.setPublishedAt(OffsetDateTime.now());
+		return events.save(e);
+	}
+
+	public Event owned(User user, UUID id) {
+		Event e = events.findById(id).orElseThrow(() -> ApiException.notFound("Event not found"));
+		Organizer o = organizers.findByUserId(user.getId()).orElse(null);
+		if (!user.getRole().equals("admin") && (o == null || !o.getId().equals(e.getOrganizerId()))) {
+			throw ApiException.forbidden("You do not own this event");
+		}
+		return e;
+	}
+
+	public Event publicEvent(String slugOrId) {
+		Event e = events.findBySlug(slugOrId).orElse(null);
+		if (e == null) {
+			try {
+				e = events.findById(UUID.fromString(slugOrId)).orElse(null);
+			} catch (Exception ignored) {
+			}
+		}
+		if (e == null) {
+			throw ApiException.notFound("Event not found");
+		}
+		return e;
+	}
+
+	public List<Event> published(String city, String category, String q) {
+		return events.findByStatusOrderByStartDateTimeAsc("published").stream()
+				.filter(e -> city == null || city.isBlank() || e.getCity().equalsIgnoreCase(city))
+				.filter(e -> category == null || category.isBlank() || e.getCategory().equalsIgnoreCase(category))
+				.filter(e -> q == null || q.isBlank()
+						|| e.getTitle().toLowerCase().contains(q.toLowerCase())
+						|| e.getVenueName().toLowerCase().contains(q.toLowerCase()))
+				.toList();
+	}
+
+	@Transactional
+	public Organizer approve(UUID id, boolean ok, String reason) {
+		Organizer o = organizers.findById(id).orElseThrow(() -> ApiException.notFound("Organiser not found"));
+		o.setStatus(ok ? "approved" : "rejected");
+		o.setRejectionReason(ok ? null : reason);
+		o.setApprovedAt(ok ? OffsetDateTime.now() : null);
+		return organizers.save(o);
+	}
+
+	@Transactional
+	public Staff addStaff(User user, UUID eventId, Map<String, Object> body) {
+		Event e = owned(user, eventId);
+		Organizer o = organizers.findByUserId(user.getId()).orElseThrow();
+		String phone = Util.normalizePhone(str(body, "phone"));
+		Staff s = new Staff();
+		s.setEventId(e.getId());
+		s.setOrganizerId(o.getId());
+		s.setPhone(phone);
+		s.setPinHash(encoder.encode(str(body, "pin")));
+		s.setRole(body.getOrDefault("role", "scanner").toString());
+		s.setGate(body.getOrDefault("gate", "Main").toString());
+		s.setValidFrom(e.getStartDateTime().minusHours(4));
+		s.setValidUntil(e.getEndDateTime().plusHours(2));
+		s.setActive(true);
+		users.findByPhone(phone).ifPresent(u -> s.setUserId(u.getId()));
+		return staffRepo.save(s);
+	}
+
+	public Map<String, Object> staffLogin(String rawPhone, String pin, UUID eventId) {
+		String phone = Util.normalizePhone(rawPhone);
+		Staff s = staffRepo.findByEventIdAndPhoneAndActiveTrue(eventId, phone)
+				.orElseThrow(() -> ApiException.unauthorized("Staff login failed"));
+		if (!encoder.matches(pin, s.getPinHash())) {
+			throw ApiException.unauthorized("Wrong PIN");
+		}
+		Event e = events.findById(eventId).orElseThrow();
+		User u = s.getUserId() != null ? users.findById(s.getUserId()).orElse(null) : users.findByPhone(phone).orElse(null);
+		UUID uid = u != null ? u.getId() : s.getId();
+		String token = jwt.accessToken(uid, s.getRole(), phone,
+				Map.of("staffId", s.getId().toString(), "eventId", eventId.toString(), "gate", s.getGate()));
+		return Map.of("staffToken", token, "gate", s.getGate(), "role", s.getRole(), "event", eventView(e, false),
+				"validUntil", s.getValidUntil());
+	}
+
+	public Map<String, Object> eventView(Event e, boolean includeInternal) {
+		Map<String, Object> m = new HashMap<>();
+		m.put("id", e.getId());
+		m.put("title", e.getTitle());
+		m.put("slug", e.getSlug());
+		m.put("description", e.getDescription());
+		m.put("category", e.getCategory());
+		m.put("bannerImageUrl", e.getBannerImageUrl());
+		m.put("startDateTime", e.getStartDateTime());
+		m.put("endDateTime", e.getEndDateTime());
+		m.put("venueName", e.getVenueName());
+		m.put("venueAddress", e.getVenueAddress());
+		m.put("city", e.getCity());
+		m.put("lat", e.getLat());
+		m.put("lng", e.getLng());
+		m.put("ageRestriction", e.getAgeRestriction());
+		m.put("status", e.getStatus());
+		m.put("totalCapacity", e.getTotalCapacity());
+		m.put("soldOut", e.isSoldOut());
+		m.put("feeAbsorbed", e.isFeeAbsorbed());
+		m.put("refundPolicy", e.getRefundPolicy());
+		List<Map<String, Object>> tix = new ArrayList<>();
+		for (TicketType t : types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId())) {
+			Map<String, Object> tv = new HashMap<>();
+			tv.put("id", t.getId());
+			tv.put("name", t.getName());
+			tv.put("price", t.getPrice());
+			tv.put("quantityTotal", t.getQuantityTotal());
+			tv.put("quantityAvailable", t.getQuantityAvailable());
+			tv.put("quantitySold", t.getQuantitySold());
+			tv.put("description", t.getDescription());
+			tv.put("maxPerOrder", t.getMaxPerOrder());
+			tv.put("soldOut", t.getQuantityAvailable() <= 0);
+			if (includeInternal) {
+				tv.put("quantityHeld", t.getQuantityHeld());
+			}
+			tix.add(tv);
+		}
+		m.put("ticketTypes", tix);
+		organizers.findById(e.getOrganizerId()).ifPresent(o -> m.put("organizer", Map.of(
+				"id", o.getId(), "businessName", o.getBusinessName())));
+		return m;
+	}
+
+	private void applyEvent(Event e, Map<String, Object> body) {
+		if (body.containsKey("title")) e.setTitle(str(body, "title"));
+		if (body.containsKey("description")) e.setDescription(str(body, "description"));
+		if (body.containsKey("category")) e.setCategory(str(body, "category"));
+		if (body.containsKey("bannerImageUrl")) e.setBannerImageUrl(str(body, "bannerImageUrl"));
+		if (body.containsKey("startDateTime")) e.setStartDateTime(OffsetDateTime.parse(str(body, "startDateTime")));
+		if (body.containsKey("endDateTime")) e.setEndDateTime(OffsetDateTime.parse(str(body, "endDateTime")));
+		if (body.containsKey("venueName")) e.setVenueName(str(body, "venueName"));
+		if (body.containsKey("venueAddress")) e.setVenueAddress(str(body, "venueAddress"));
+		if (body.containsKey("city")) e.setCity(str(body, "city"));
+		if (body.get("lat") != null) e.setLat(new BigDecimal(body.get("lat").toString()));
+		if (body.get("lng") != null) e.setLng(new BigDecimal(body.get("lng").toString()));
+		if (body.containsKey("ageRestriction")) e.setAgeRestriction(str(body, "ageRestriction"));
+		if (body.containsKey("feeAbsorbed")) e.setFeeAbsorbed(Boolean.parseBoolean(body.get("feeAbsorbed").toString()));
+		if (body.containsKey("refundPolicy")) e.setRefundPolicy(str(body, "refundPolicy"));
+		if (e.getTitle() == null) throw ApiException.bad("Title is required");
+		if (e.getStartDateTime() != null && e.getEndDateTime() != null && !e.getEndDateTime().isAfter(e.getStartDateTime())) {
+			throw ApiException.bad("End time must be after start time");
+		}
+	}
+
+	@SuppressWarnings("unchecked")
+	private void saveTypes(Event e, Map<String, Object> body) {
+		Object raw = body.get("ticketTypes");
+		if (!(raw instanceof List<?> list)) {
+			return;
+		}
+		int order = 0;
+		for (Object item : list) {
+			Map<String, Object> t = (Map<String, Object>) item;
+			TicketType tt = new TicketType();
+			if (t.get("id") != null) {
+				tt = types.findById(UUID.fromString(t.get("id").toString())).orElse(tt);
+			} else {
+				tt.setEventId(e.getId());
+				tt.setQuantityHeld(0);
+				tt.setQuantitySold(0);
+			}
+			tt.setEventId(e.getId());
+			tt.setName(str(t, "name"));
+			tt.setPrice(new BigDecimal(t.get("price").toString()));
+			int qty = Integer.parseInt(t.get("quantity").toString());
+			int sold = tt.getQuantitySold();
+			int held = tt.getQuantityHeld();
+			tt.setQuantityTotal(qty);
+			tt.setQuantityAvailable(Math.max(0, qty - sold - held));
+			tt.setDescription(t.get("description") != null ? t.get("description").toString() : "");
+			tt.setMaxPerOrder(t.get("maxPerOrder") != null ? Integer.parseInt(t.get("maxPerOrder").toString()) : 10);
+			tt.setSortOrder(order++);
+			tt.setActive(true);
+			types.save(tt);
+		}
+	}
+
+	private void refreshCapacity(Event e) {
+		int cap = types.findByEventIdOrderBySortOrderAsc(e.getId()).stream().mapToInt(TicketType::getQuantityTotal).sum();
+		e.setTotalCapacity(cap);
+		boolean soldOut = types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId()).stream()
+				.allMatch(t -> t.getQuantityAvailable() <= 0);
+		e.setSoldOut(soldOut);
+	}
+
+	private String req(Map<String, Object> body, String key) {
+		Object v = body.get(key);
+		if (v == null || v.toString().isBlank()) {
+			throw ApiException.bad(key + " is required");
+		}
+		return v.toString().trim();
+	}
+
+	private String opt(Map<String, Object> body, String key) {
+		Object v = body.get(key);
+		return v == null ? null : v.toString().trim();
+	}
+
+	private String str(Map<String, Object> body, String key) {
+		return req(body, key);
+	}
+
+	public OrganizerRepo organizers() {
+		return organizers;
+	}
+
+	public EventRepo events() {
+		return events;
+	}
+
+	public StaffRepo staff() {
+		return staffRepo;
+	}
+
+	public PayoutRepo payouts() {
+		return payouts;
+	}
+
+	public TicketTypeRepo types() {
+		return types;
+	}
+}

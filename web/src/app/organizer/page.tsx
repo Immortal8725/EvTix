@@ -1,0 +1,93 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { api, getToken, zar } from "@/lib/api";
+import { Badge, Button } from "@/components/ui";
+
+type Dash = {
+  organizer?: { businessName: string; status: string };
+  totalSold: number;
+  pendingPayout: number;
+  paidOut: number;
+  events: { id: string; title: string; status: string; sold: number; capacity: number; city: string; startDateTime: string }[];
+  payouts: { id: string; amount: number; status: string; scheduledFor: string }[];
+};
+
+export default function OrganizerHome() {
+  const [dash, setDash] = useState<Dash | null>(null);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    if (!getToken()) {
+      setErr("login");
+      return;
+    }
+    api<Dash>("/api/v1/organizer/dashboard")
+      .then(setDash)
+      .catch((e) => setErr(e.message));
+  }, []);
+
+  if (err === "login") {
+    return <Link href="/login" className="text-gold">Sign in</Link>;
+  }
+  if (err && !dash) {
+    return (
+      <div className="space-y-4">
+        <h1 className="font-display text-4xl">Become an organiser</h1>
+        <p className="text-paper/70">{err}</p>
+        <Link href="/organizer/apply">
+          <Button>Apply</Button>
+        </Link>
+      </div>
+    );
+  }
+  if (!dash) return <p>Loading dashboard…</p>;
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs uppercase tracking-[0.2em] text-gold">{dash.organizer?.businessName}</p>
+          <h1 className="font-display text-5xl">Sales, scans, payouts</h1>
+        </div>
+        <Link href="/organizer/events/new">
+          <Button>Create event</Button>
+        </Link>
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className="card p-5">
+          <p className="text-xs uppercase text-paper/50">Tickets sold</p>
+          <p className="font-display text-4xl">{dash.totalSold}</p>
+        </div>
+        <div className="card p-5">
+          <p className="text-xs uppercase text-paper/50">Pending 24h payout</p>
+          <p className="font-display text-4xl">{zar(dash.pendingPayout)}</p>
+        </div>
+        <div className="card p-5">
+          <p className="text-xs uppercase text-paper/50">Already paid out</p>
+          <p className="font-display text-4xl">{zar(dash.paidOut)}</p>
+        </div>
+      </div>
+      <div className="space-y-3">
+        {dash.events.map((e) => (
+          <div key={e.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
+            <div>
+              <p className="font-display text-2xl">{e.title}</p>
+              <p className="text-sm text-paper/55">
+                {e.city} · {e.sold}/{e.capacity} sold
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Badge>{e.status}</Badge>
+              <Link href={`/organizer/events/${e.id}/live`} className="text-sm text-gold">
+                Live gate
+              </Link>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

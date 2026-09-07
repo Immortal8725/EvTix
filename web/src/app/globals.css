@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #0c0906;
+  --ink-2: #16110c;
+  --paper: #f6efe3;
+  --gold: #e4b93b;
+  --gold-2: #f3d27a;
+  --ember: #d85a2a;
+  --moss: #2f6a4a;
+  --line: rgba(246, 239, 227, 0.12);
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-gold: var(--gold);
+  --color-ember: var(--ember);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+}
+
+html,
+body {
+  background: var(--ink);
+  color: var(--paper);
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  background-image:
+    radial-gradient(1200px 500px at 10% -10%, rgba(228, 185, 59, 0.16), transparent 50%),
+    radial-gradient(900px 400px at 100% 0%, rgba(216, 90, 42, 0.12), transparent 45%);
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display), ui-serif, Georgia, serif;
+  letter-spacing: -0.03em;
+}
+
+a { color: inherit; }
+
+.card {
+  background: color-mix(in srgb, var(--ink-2) 88%, black);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+}
+
+.grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E");
+}
