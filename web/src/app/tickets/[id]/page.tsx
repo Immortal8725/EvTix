@@ -57,7 +57,7 @@ export default function TicketView() {
     const blob = new Blob([JSON.stringify(wallet, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `${ticket.bookingReference}.vula-pass.json`;
+    a.download = `${ticket.bookingReference}.evtix-pass.json`;
     a.click();
     const ics = new Blob([wallet.ics], { type: "text/calendar" });
     const b = document.createElement("a");

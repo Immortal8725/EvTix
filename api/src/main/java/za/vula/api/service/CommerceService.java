@@ -201,7 +201,7 @@ public class CommerceService {
 		releaseInventory(order);
 		User user = auth.require(order.getUserId());
 		notify.whatsapp(user, "payment_failed",
-				"Payment failed for your Vula order. Tickets were released. You can try again from the event page.");
+				"Payment failed for your EvTix order. Tickets were released. You can try again from the event page.");
 		offerWaitlistSkip(order);
 		return Map.of("status", "failed", "reason", reason == null ? "Payment failed" : reason);
 	}
@@ -361,7 +361,7 @@ public class CommerceService {
 				User u = auth.require(w.getUserId());
 				Event e = events.findById(eventId).orElseThrow();
 				notify.whatsapp(u, "waitlist_available",
-						"A ticket is available for " + e.getTitle() + "! You have 30 minutes to buy. Open Vula now.");
+						"A ticket is available for " + e.getTitle() + "! You have 30 minutes to buy. Open EvTix now.");
 			});
 		}
 	}
@@ -501,7 +501,7 @@ public class CommerceService {
 		notifyWaitlist(order.getEventId());
 		User buyer = auth.require(order.getUserId());
 		notify.whatsapp(buyer, "refund_done",
-				"CPA refund on " + event.getTitle() + ": cash R" + cash + ", Vula credit R" + credit + ". QR is void.");
+				"CPA refund on " + event.getTitle() + ": cash R" + cash + ", EvTix credit R" + credit + ". QR is void.");
 		Map<String, Object> out = new HashMap<>();
 		out.put("refund", r.getId());
 		out.put("status", "approved");

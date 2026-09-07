@@ -6,7 +6,7 @@ plugins {
 
 group = 'za.vula'
 version = '0.0.1-SNAPSHOT'
-description = 'Vula event ticketing core API'
+description = 'EvTix event ticketing core API'
 
 java {
 	toolchain {

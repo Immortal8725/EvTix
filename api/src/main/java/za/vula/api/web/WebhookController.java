@@ -33,8 +33,9 @@ public class WebhookController {
 
 	@PostMapping("/mpesa")
 	public Map<String, Object> mpesa(HttpServletRequest req,
-			@RequestHeader(value = "X-Vula-Mpesa-Secret", required = false) String secret) throws Exception {
-		return payments.mpesaWebhook(raw(req), secret);
+			@RequestHeader(value = "X-EvTix-Mpesa-Secret", required = false) String secret,
+			@RequestHeader(value = "X-Vula-Mpesa-Secret", required = false) String legacy) throws Exception {
+		return payments.mpesaWebhook(raw(req), secret == null || secret.isBlank() ? legacy : secret);
 	}
 
 	private static String raw(HttpServletRequest req) throws Exception {

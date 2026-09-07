@@ -18,27 +18,27 @@ export QR_HMAC_SECRET="${QR_HMAC_SECRET:-vula-dev-qr-hmac-secret-change-me}"
 export DB_URL="${DB_URL:-jdbc:postgresql://127.0.0.1:5432/vula}"
 export SCAN_DB_URL="${SCAN_DB_URL:-postgres://vula:vula_dev@127.0.0.1:5432/vula?sslmode=disable}"
 
-echo "Starting Vula API on :18080"
+echo "Starting EvTix API on :18080"
 cd "$ROOT/api"
 ./gradlew bootRun --no-daemon &
 API_PID=$!
 
-echo "Starting Vula scan service on :18081"
+echo "Starting EvTix scan service on :18081"
 cd "$ROOT/scan"
 DB_URL="$SCAN_DB_URL" go run . &
 SCAN_PID=$!
 
-echo "Starting Vula wallet signer on :18082"
+echo "Starting EvTix wallet signer on :18082"
 cd "$ROOT/wallet"
 npm start &
 WALLET_PID=$!
 
-echo "Starting Vula live-gate on :18083"
+echo "Starting EvTix live-gate on :18083"
 cd "$ROOT/live"
 npm start &
 LIVE_PID=$!
 
-echo "Starting Vula web on :43123"
+echo "Starting EvTix web on :43123"
 cd "$ROOT/web"
 npm run dev &
 WEB_PID=$!

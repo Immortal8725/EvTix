@@ -59,7 +59,7 @@ export default function App() {
         if (km <= 1) {
           setNear("You are " + km.toFixed(2) + " km from The Orbit");
           Notifications.scheduleNotificationAsync({
-            content: { title: "Vula", body: "You're about 1km from The Orbit. Have your QR / wristband ready." },
+            content: { title: "EvTix", body: "You're about 1km from The Orbit. Have your QR / wristband ready." },
             trigger: null,
           });
         } else {
@@ -88,7 +88,7 @@ export default function App() {
   return (
     <SafeAreaView style={styles.wrap}>
       <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>
-        <Text style={styles.kicker}>Vula buyer</Text>
+        <Text style={styles.kicker}>EvTix buyer</Text>
         <Text style={styles.h1}>Tickets in your pocket</Text>
         {!token && (
           <View style={{ gap: 8 }}>

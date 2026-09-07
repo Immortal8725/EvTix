@@ -8,7 +8,7 @@ Keep Spring + Go + Next. Fill `.env` from `.env.example`.
 | --- | --- | --- | --- |
 | Peach | ZAR | card, Capitec Pay, 1Voucher, EFT, SnapScan, PayJustNow | `POST /api/v1/webhooks/peach` header `X-Peach-Signature` = hex HMAC-SHA256(secret, raw body) |
 | Paystack | NGN | card / transfer | `POST /api/v1/webhooks/paystack` header `x-paystack-signature` = hex HMAC-SHA512(secret, raw body) |
-| M-Pesa Daraja | KES | STK Push | `POST /api/v1/webhooks/mpesa` optional `X-Vula-Mpesa-Secret` |
+| M-Pesa Daraja | KES | STK Push | `POST /api/v1/webhooks/mpesa` optional `X-EvTix-Mpesa-Secret` |
 
 Point each PSP dashboard at those URLs. Until secrets are set, `/api/v1/payments/demo/complete` still settles (VULA_DEMO=true).
 

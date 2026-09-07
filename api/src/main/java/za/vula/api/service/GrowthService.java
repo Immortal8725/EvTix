@@ -430,15 +430,15 @@ public class GrowthService {
 		String qr = Util.qrPayload(t.getId().toString(), t.getEventId().toString(), t.getQrSeed(), window,
 				props.qr().hmacSecret());
 		String uid = t.getBookingReference();
-		String ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Vula//Ticket//EN\nBEGIN:VEVENT\nUID:" + uid
-				+ "@vula.test\nSUMMARY:" + e.getTitle() + "\nDTSTART:" + e.getStartDateTime().format(ICS)
+		String ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//EvTix//Ticket//EN\nBEGIN:VEVENT\nUID:" + uid
+				+ "@evtix.test\nSUMMARY:" + e.getTitle() + "\nDTSTART:" + e.getStartDateTime().format(ICS)
 				+ "\nDTEND:" + e.getEndDateTime().format(ICS) + "\nLOCATION:" + e.getVenueName() + ", " + e.getCity()
-				+ "\nDESCRIPTION:Show this Vula QR at the gate. Ref " + t.getBookingReference()
+				+ "\nDESCRIPTION:Show this EvTix QR at the gate. Ref " + t.getBookingReference()
 				+ "\nEND:VEVENT\nEND:VCALENDAR\n";
 		Map<String, Object> m = new HashMap<>();
-		m.put("format", "vula-wallet-1");
+		m.put("format", "evtix-wallet-1");
 		m.put("serialNumber", t.getBookingReference());
-		m.put("organizationName", "Vula");
+		m.put("organizationName", "EvTix");
 		m.put("description", e.getTitle() + " · " + tt.getName());
 		m.put("foregroundColor", "rgb(246,239,227)");
 		m.put("backgroundColor", "rgb(12,9,6)");

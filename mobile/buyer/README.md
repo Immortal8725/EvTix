@@ -1,4 +1,4 @@
-# Vula buyer (Expo)
+# EvTix buyer (Expo)
 
 Native port of the Next.js buyer flow: OTP, catalog, tickets, stokvel contributions, push when you are within 1km of The Orbit.
 

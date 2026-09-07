@@ -75,6 +75,12 @@ public class PhaseSeeder implements CommandLineRunner {
 	@Transactional
 	public void run(String... args) {
 		if (venues.count() > 0) {
+			for (Venue v : venues.findAll()) {
+				if (v.getTagline() != null && v.getTagline().contains("Vula")) {
+					v.setTagline(v.getTagline().replace("Vula", "EvTix"));
+					venues.save(v);
+				}
+			}
 			return;
 		}
 		User nomsa = users.findByPhone("0821111111").orElse(null);
@@ -101,7 +107,7 @@ public class PhaseSeeder implements CommandLineRunner {
 		});
 
 		Venue orbit = venue(org.getId(), "The Orbit", "the-orbit", "Johannesburg",
-				"Braamfontein’s listening room. White-label nights on Vula.");
+				"Braamfontein’s listening room. White-label nights on EvTix.");
 		venue(org.getId(), "Uncle Tom's Community Centre", "uncle-toms", "Soweto", "Gospel, brass, and a street that sings back.");
 
 		for (Event e : events.findAll()) {

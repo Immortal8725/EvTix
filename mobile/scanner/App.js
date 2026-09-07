@@ -131,7 +131,7 @@ export default function App() {
   if (!token) {
     return (
       <SafeAreaView style={styles.wrap}>
-        <Text style={styles.kicker}>Vula gate</Text>
+        <Text style={styles.kicker}>EvTix gate</Text>
         <Text style={styles.h1}>Scanner + mesh</Text>
         <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="Staff phone" />
         <TextInput style={styles.input} value={pin} onChangeText={setPin} placeholder="PIN" />

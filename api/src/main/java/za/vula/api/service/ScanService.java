@@ -373,7 +373,7 @@ public class ScanService {
 
 	private ParsedQr parse(String qrData) {
 		if (qrData == null || !qrData.startsWith("VULA1.")) {
-			throw ApiException.bad("Not a Vula ticket");
+			throw ApiException.bad("Not an EvTix ticket");
 		}
 		int last = qrData.lastIndexOf('.');
 		if (last < 7) throw ApiException.bad("Malformed QR");

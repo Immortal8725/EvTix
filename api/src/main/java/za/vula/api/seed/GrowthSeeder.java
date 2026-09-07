@@ -54,6 +54,10 @@ public class GrowthSeeder implements CommandLineRunner {
 	@Override
 	@Transactional
 	public void run(String... args) {
+		promos.findByCodeIgnoreCase("VULA50").ifPresent(p -> {
+			p.setCode("EVTIX50");
+			promos.save(p);
+		});
 		if (promos.count() > 0) {
 			return;
 		}
@@ -93,7 +97,7 @@ public class GrowthSeeder implements CommandLineRunner {
 
 		PromoCode fifty = new PromoCode();
 		fifty.setOrganizerId(org.getId());
-		fifty.setCode("VULA50");
+		fifty.setCode("EVTIX50");
 		fifty.setDiscountType("fixed");
 		fifty.setValue(new BigDecimal("50"));
 		fifty.setMaxRedemptions(200);

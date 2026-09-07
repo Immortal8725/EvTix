@@ -42,7 +42,7 @@ export default function InvitePage() {
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Bring a friend</p>
         <h1 className="font-display text-5xl">R20 when they buy</h1>
         <p className="mt-2 text-paper/65">
-          Share your code. First paid order from that friend drops R20 into your Vula wallet. Use it at checkout.
+          Share your code. First paid order from that friend drops R20 into your EvTix wallet. Use it at checkout.
         </p>
       </div>
       <div className="card space-y-4 p-6 text-center">

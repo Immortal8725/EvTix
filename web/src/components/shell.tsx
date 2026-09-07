@@ -27,7 +27,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_82%,transparent)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/" className="font-display text-2xl tracking-tight">
-            Vula<span className="text-gold">.</span>
+            EvTix<span className="text-gold">.</span>
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-paper/75 md:flex">
             <Link href="/" className="hover:text-gold">Events</Link>
@@ -64,7 +64,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
       <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-paper/45">
-        Vula · South Africa first · 3% + R2 per ticket · Fast 24h payouts · WhatsApp delivery
+        EvTix · South Africa first · 3% + R3.50 per ticket · Fast 24h payouts · WhatsApp delivery
         <div className="mt-2 flex flex-wrap justify-center gap-4 md:hidden">
           <Link href="/resale">Resale</Link>
           <Link href="/jobs">Crew</Link>

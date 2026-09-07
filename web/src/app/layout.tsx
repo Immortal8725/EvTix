@@ -16,7 +16,7 @@ const sans = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "Vula — SA event tickets that still scan when the signal dies",
+  title: "EvTix — SA event tickets that still scan when the signal dies",
   description: "Create events, sell GA/VIP/Early Bird, pay the South African way, deliver tickets on WhatsApp, and scan offline at the gate.",
 };
 

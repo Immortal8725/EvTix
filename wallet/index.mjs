@@ -40,9 +40,9 @@ app.post("/sign", async (req) => {
         },
         {
           serialNumber: String(pass.serialNumber || "VULA"),
-          description: pass.description || "Vula ticket",
-          organizationName: "Vula",
-          logoText: "Vula",
+          description: pass.description || "EvTix ticket",
+          organizationName: "EvTix",
+          logoText: "EvTix",
           foregroundColor: "rgb(246,239,227)",
           backgroundColor: "rgb(12,9,6)",
           labelColor: "rgb(228,185,59)",
@@ -75,7 +75,7 @@ app.post("/sign", async (req) => {
               id: `${process.env.GOOGLE_WALLET_ISSUER || "vula"}.${pass.serialNumber}`,
               classId: `${process.env.GOOGLE_WALLET_ISSUER || "vula"}.vula_ticket`,
               barcode: { type: "QR_CODE", value: pass.qrData || pass.bookingReference },
-              eventName: { defaultValue: { language: "en-ZA", value: pass.event?.title || "Vula" } },
+              eventName: { defaultValue: { language: "en-ZA", value: pass.event?.title || "EvTix" } },
             },
           ],
         },
@@ -90,4 +90,4 @@ app.post("/sign", async (req) => {
 });
 
 await app.listen({ port: PORT, host: "0.0.0.0" });
-console.log("Vula wallet signer on :" + PORT);
+console.log("EvTix wallet signer on :" + PORT);

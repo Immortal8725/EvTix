@@ -101,7 +101,7 @@ func main() {
 		}
 		c.JSON(200, gin.H{"tickets": list, "hmacSecret": hmacSecret, "windowHours": windowHours, "downloadedAt": time.Now()})
 	})
-	log.Println("Vula scan service on :" + port)
+	log.Println("EvTix scan service on :" + port)
 	if err := r.Run("0.0.0.0:" + port); err != nil {
 		log.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 
 func parseQR(qr string) (ticketID, eventID, seed string, window int, sig string, err error) {
 	if !strings.HasPrefix(qr, "VULA1.") {
-		return "", "", "", 0, "", fmt.Errorf("Not a Vula ticket")
+		return "", "", "", 0, "", fmt.Errorf("Not an EvTix ticket")
 	}
 	last := strings.LastIndex(qr, ".")
 	if last < 7 {

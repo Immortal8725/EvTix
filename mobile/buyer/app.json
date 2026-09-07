@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "Vula",
+    "name": "EvTix",
     "slug": "vula-buyer",
     "version": "1.0.0",
     "scheme": "vula",
-    "ios": { "infoPlist": { "NSLocationWhenInUseUsageDescription": "Vula pings you when you are 1km from the venue." } },
+    "ios": { "infoPlist": { "NSLocationWhenInUseUsageDescription": "EvTix pings you when you are 1km from the venue." } },
     "android": { "permissions": ["ACCESS_FINE_LOCATION", "POST_NOTIFICATIONS"] },
     "plugins": ["expo-location", "expo-notifications"]
   }

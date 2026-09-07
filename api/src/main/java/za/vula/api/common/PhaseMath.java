@@ -63,7 +63,7 @@ public final class PhaseMath {
 			band = "too_late";
 		}
 		return Map.of("band", band, "hoursToDoors", hours, "cash", Util.money(cash), "credit", Util.money(credit),
-				"policy", "CPA sliding scale: full cash 48h+ before doors, 50/50 inside 48h, Vula credit inside 24h, none after start.");
+				"policy", "CPA sliding scale: full cash 48h+ before doors, 50/50 inside 48h, EvTix credit inside 24h, none after start.");
 	}
 
 	public static boolean acZa(String email) {

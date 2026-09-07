@@ -42,7 +42,7 @@ export default function PromosPage() {
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Growth</p>
         <h1 className="font-display text-5xl">Promo codes</h1>
-        <p className="mt-2 text-paper/65">Percent off one event, or a rand amount across your catalogue. Demo: BRAAM20 and VULA50 are already live.</p>
+        <p className="mt-2 text-paper/65">Percent off one event, or a rand amount across your catalogue. Demo: BRAAM20 and EVTIX50 are already live.</p>
       </div>
       <form
         className="card grid gap-3 p-5 md:grid-cols-2"

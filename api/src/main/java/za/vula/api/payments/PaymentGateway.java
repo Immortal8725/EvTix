@@ -264,7 +264,7 @@ public class PaymentGateway {
 		payload.put("PhoneNumber", msisdn);
 		payload.put("CallBackURL", pay.mpesaCallbackUrl());
 		payload.put("AccountReference", "VULA" + order.getId().toString().substring(0, 8));
-		payload.put("TransactionDesc", "Vula tickets");
+		payload.put("TransactionDesc", "EvTix tickets");
 		String json = http.post()
 				.uri(trimSlash(pay.mpesaBaseUrl()) + "/mpesa/stkpush/v1/processrequest")
 				.header("Authorization", "Bearer " + token)

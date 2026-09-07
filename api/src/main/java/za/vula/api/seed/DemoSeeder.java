@@ -236,7 +236,7 @@ public class DemoSeeder implements CommandLineRunner {
 		e.setStatus("published");
 		e.setPublishedAt(OffsetDateTime.now().minusDays(4));
 		e.setFeeAbsorbed(false);
-		e.setRefundPolicy("Full refund up to 48 hours before doors. Inside 48 hours, Vula credit only.");
+		e.setRefundPolicy("Full refund up to 48 hours before doors. Inside 48 hours, EvTix credit only.");
 		e.setTotalCapacity(0);
 		return events.save(e);
 	}

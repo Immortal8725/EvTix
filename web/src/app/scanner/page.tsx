@@ -117,7 +117,7 @@ export default function ScannerPage() {
     <div className={`min-h-screen ${bg} px-4 py-6 text-paper`}>
       <div className="mx-auto max-w-md space-y-4">
         <div className="flex items-center justify-between">
-          <h1 className="font-display text-3xl">Vula gate</h1>
+          <h1 className="font-display text-3xl">EvTix gate</h1>
           <span className="text-xs">{online ? "Online" : "Offline cache"}</span>
         </div>
         {!token ? (

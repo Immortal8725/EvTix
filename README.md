@@ -1,41 +1,41 @@
-# Vula
+# EvTix
 
-South African (then Lagos, then Nairobi) event ticketing. Same Spring Boot + Go scan + Next.js core as before — now with **live PSP adapters**, **Twilio WhatsApp**, **signed wallet passes**, **Expo native apps**, and a **Kafka / ClickHouse / WebSocket** analytics plane.
+South African (then Lagos, then Nairobi) event ticketing. Spring Boot + Go scan + Next.js, with live PSP adapters, Twilio WhatsApp, signed wallet passes, Expo apps, and a Kafka / ClickHouse live-gate.
+
+GitHub: [Immortal8725/EvTix](https://github.com/Immortal8725/EvTix).
 
 ## What works in the browser today
 
 Open [http://127.0.0.1:43123](http://127.0.0.1:43123). OTP `123456`.
 
-Phases 1–4 of the product (holds, QR, NFC sim, marketplace, campus, stokvels, ZA/NG/KE) are unchanged.
+Holds, QR, NFC, marketplace, campus, stokvels, ZA/NG/KE rails.
 
-## Money & comms (this slice)
+## Money & comms
 
-Architecture is **not** split. Spring still owns orders. What changed is the edge:
+Spring still owns orders.
 
 | Currency | PSP | Methods | Signed webhook |
 | --- | --- | --- | --- |
-| ZAR | Peach Payments | Card, Capitec Pay, 1Voucher (plus EFT / SnapScan / PayJustNow on the same checkout) | `POST /api/v1/webhooks/peach` |
+| ZAR | Peach Payments | Card, Capitec Pay, 1Voucher (plus EFT / SnapScan / PayJustNow) | `POST /api/v1/webhooks/peach` |
 | NGN | Paystack | Card / transfer | `POST /api/v1/webhooks/paystack` |
 | KES | M-Pesa Daraja | STK Push | `POST /api/v1/webhooks/mpesa` |
 
-The old `/payments/mock/complete` path is gone. Sandbox settles via `/payments/demo/complete` **only while keys are empty or `VULA_DEMO=true`**. Set keys + `VULA_DEMO=false` and only a verified webhook can mark an order paid.
+Sandbox settles via `/payments/demo/complete` while keys are empty or `VULA_DEMO=true`.
 
-Platform fee on a R350 GA is **R14.00** (3% + R3.50), which covers the ~R0.14 Twilio WhatsApp confirmation. Templates to submit to Meta: [`docs/whatsapp-templates.md`](docs/whatsapp-templates.md).
+Platform fee on a R350 GA is **R14.00** (3% + R3.50), covering ~R0.14 WhatsApp. Templates: [`docs/whatsapp-templates.md`](docs/whatsapp-templates.md).
 
-Wallet JSON is still issued immediately. Real `.pkpass` / Google JWT need certs in `secrets/` and the Node signer on :18082 (`passkit-generator`). See [`docs/live-keys.md`](docs/live-keys.md).
+Wallet JSON is issued immediately. Real `.pkpass` / Google JWT need certs in `secrets/` and the signer on :18082. See [`docs/live-keys.md`](docs/live-keys.md).
 
 ## Native apps
 
 | App | Path |
 | --- | --- |
 | Gate scanner (QR, NTAG216, CRDT mesh) | `mobile/scanner` |
-| Buyer super-app (tickets, stokvels, 1km Orbit geofence) | `mobile/buyer` |
-
-Scanner mesh: first-scan-wins CRDT over the live-gate WebSocket hub on venue Wi-Fi. RxDB + WebRTC hook is in `mobile/scanner/src/rxdb.js` for a custom dev client.
+| Buyer app (tickets, stokvels, 1km Orbit geofence) | `mobile/buyer` |
 
 ## Kafka & ClickHouse
 
-`docker compose up -d` brings **Redpanda** (`127.0.0.1:19092`) and **ClickHouse** (`:18123`). Spring publishes `ticket.purchased` and `gate.scanned`. `live/` (Fastify :18083) consumes Kafka **and** Redis streams, writes ClickHouse, and pushes Nomsa’s live gate over WebSocket. Without Docker, Redis streams still feed the live-gate so the dashboard does not hammer Postgres.
+`docker compose up -d` — Redpanda `:19092`, ClickHouse `:18123`. Spring publishes `ticket.purchased` and `gate.scanned`. `live/` on :18083 consumes Kafka and Redis streams.
 
 ## Run locally
 
@@ -54,7 +54,7 @@ cd live && npm install && cd ../wallet && npm install && cd ..
 | 18082 | Wallet signer |
 | 18083 | Live-gate WebSocket |
 
-Copy [`.env.example`](.env.example) when you have Peach / Paystack / Daraja / Twilio / Apple / Google keys.
+Copy [`.env.example`](.env.example) when you have merchant keys.
 
 ## Demo accounts (OTP `123456`)
 
@@ -66,4 +66,4 @@ Copy [`.env.example`](.env.example) when you have Peach / Paystack / Daraja / Tw
 | 0823333333 | Gate staff · PIN `123456` |
 | 0825555555 | Vendor Braam Sound Co-op |
 
-NFC: `NFC-VLATHABO1`. Codes: `BRAAM20`, `VULA50`, `THABO2222`.
+NFC: `NFC-VLATHABO1`. Codes: `BRAAM20`, `EVTIX50`, `THABO2222`.
