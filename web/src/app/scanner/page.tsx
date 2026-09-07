@@ -179,6 +179,25 @@ export default function ScannerPage() {
             <Button variant="ghost" className="w-full" onClick={() => sync().catch((e) => toast.error(e.message))}>
               Sync offline queue
             </Button>
+            <Button
+              variant="ghost"
+              className="w-full"
+              onClick={async () => {
+                const uid = prompt("Wristband UID", "NFC-VLATHABO1") || "";
+                if (!uid) return;
+                try {
+                  const r = await api<Result>("/api/v1/gate/nfc", {
+                    method: "POST",
+                    body: JSON.stringify({ nfcUid: uid, gate: "Main" }),
+                  });
+                  setResult(r);
+                } catch (e) {
+                  setResult({ valid: false, severity: "red", message: (e as Error).message });
+                }
+              }}
+            >
+              Simulate NFC tap
+            </Button>
           </>
         )}
       </div>

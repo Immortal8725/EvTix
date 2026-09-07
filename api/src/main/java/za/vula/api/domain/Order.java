@@ -39,6 +39,10 @@ public class Order {
 	private UUID promoCodeId;
 	private String referralCode;
 	private BigDecimal creditApplied = BigDecimal.ZERO;
+	private BigDecimal rightsLevy = BigDecimal.ZERO;
+	private BigDecimal addonsTotal = BigDecimal.ZERO;
+	private String currency = "ZAR";
+	private BigDecimal fxRate = BigDecimal.ONE;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

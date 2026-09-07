@@ -1,0 +1,39 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { fetchVenue } from "@/lib/server";
+import { when } from "@/lib/api";
+
+export const dynamic = "force-dynamic";
+
+export default async function VenuePage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const data = await fetchVenue(slug);
+  if (!data) notFound();
+  const { venue, events } = data;
+  return (
+    <div className="space-y-8">
+      <div className="rounded-[1.5rem] border border-[var(--line)] p-8" style={{ boxShadow: `inset 0 0 0 1px ${venue.brandColor}55` }}>
+        <p className="text-xs uppercase tracking-[0.2em]" style={{ color: venue.brandColor }}>
+          White-label venue
+        </p>
+        <h1 className="mt-2 font-display text-6xl">{venue.name}</h1>
+        <p className="mt-3 max-w-xl text-paper/70">{venue.tagline}</p>
+        <p className="mt-2 text-sm text-paper/50">{venue.city}</p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {events.map((e) => (
+          <Link key={e.id} href={`/events/${e.slug}`} className="card overflow-hidden hover:border-gold/40">
+            {e.bannerImageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={e.bannerImageUrl} alt="" className="h-36 w-full object-cover" />
+            )}
+            <div className="p-4">
+              <p className="text-xs text-gold">{when(e.startDateTime)}</p>
+              <h2 className="font-display text-2xl">{e.title}</h2>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}

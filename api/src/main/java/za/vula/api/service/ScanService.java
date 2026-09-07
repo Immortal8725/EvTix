@@ -109,6 +109,21 @@ public class ScanService {
 	}
 
 	@Transactional
+	public Map<String, Object> validateNfc(AuthUser staff, String nfcUid, String gate) {
+		if (nfcUid == null || nfcUid.isBlank()) {
+			throw ApiException.bad("Tap a wristband");
+		}
+		Ticket ticket = tickets.findByNfcUid(nfcUid.trim()).orElse(null);
+		if (ticket == null) {
+			return Map.of("valid", false, "duplicate", false, "message", "Unknown wristband", "severity", "red");
+		}
+		int window = Util.qrWindow(OffsetDateTime.now(), props.qr().windowHours());
+		String qr = Util.qrPayload(ticket.getId().toString(), ticket.getEventId().toString(), ticket.getQrSeed(), window,
+				props.qr().hmacSecret());
+		return validate(staff, qr, gate, "nfc");
+	}
+
+	@Transactional
 	public Map<String, Object> lookup(AuthUser staff, String q) {
 		Ticket ticket = tickets.findByBookingReference(q.toUpperCase()).orElse(null);
 		if (ticket == null) {
@@ -144,6 +159,7 @@ public class ScanService {
 					"ticketId", t.getId(),
 					"qrSeed", t.getQrSeed(),
 					"eventId", t.getEventId(),
+					"nfcUid", t.getNfcUid() == null ? "" : t.getNfcUid(),
 					"firstName", u.getFirstName() == null ? "Guest" : u.getFirstName(),
 					"ticketType", tt.getName(),
 					"status", t.getStatus(),
@@ -157,6 +173,7 @@ public class ScanService {
 					"ticketId", t.getId(),
 					"qrSeed", t.getQrSeed(),
 					"eventId", t.getEventId(),
+					"nfcUid", t.getNfcUid() == null ? "" : t.getNfcUid(),
 					"firstName", u.getFirstName() == null ? "Guest" : u.getFirstName(),
 					"ticketType", tt.getName(),
 					"status", t.getStatus(),

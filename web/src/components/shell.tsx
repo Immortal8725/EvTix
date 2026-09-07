@@ -32,6 +32,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <nav className="hidden items-center gap-6 text-sm text-paper/75 md:flex">
             <Link href="/" className="hover:text-gold">Events</Link>
             <Link href="/resale" className="hover:text-gold">Resale</Link>
+            <Link href="/jobs" className="hover:text-gold">Crew</Link>
+            <Link href="/stokvels" className="hover:text-gold">Stokvels</Link>
             <Link href="/tickets" className="hover:text-gold">My tickets</Link>
             <Link href="/invite" className="hover:text-gold">Invite</Link>
             <Link href="/organizer" className="hover:text-gold">Organiser</Link>
@@ -65,8 +67,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         Vula · South Africa first · 3% + R2 per ticket · Fast 24h payouts · WhatsApp delivery
         <div className="mt-2 flex flex-wrap justify-center gap-4 md:hidden">
           <Link href="/resale">Resale</Link>
+          <Link href="/jobs">Crew</Link>
+          <Link href="/stokvels">Stokvels</Link>
+          <Link href="/campus">Campus</Link>
           <Link href="/tickets">Tickets</Link>
-          <Link href="/invite">Invite</Link>
           <Link href="/organizer">Organiser</Link>
           <Link href="/scanner">Scan</Link>
         </div>

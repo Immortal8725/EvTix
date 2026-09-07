@@ -21,17 +21,17 @@ export default async function HomePage() {
             Get in. Even when the tower goes down.
           </h1>
           <p className="mt-5 max-w-xl text-paper/70">
-            Sell GA, VIP and Early Bird. Take card, Instant EFT and SnapScan. Deliver tickets on WhatsApp.
-            Scan offline at the gate. Pay organisers in 24 hours.
+            Sell across South Africa, Lagos and Nairobi. Card, EFT, SnapScan, 1Voucher, Paystack, M-Pesa, PayJustNow.
+            Tickets on WhatsApp. Scan QR or tap NFC when the tower dies. Pay organisers in 24 hours, hold 20% until 48h after the show.
           </p>
         </div>
         <div className="card p-5 text-sm text-paper/75">
-          <p className="font-display text-xl text-paper">MVP that actually sells tickets</p>
+          <p className="font-display text-xl text-paper">Phase 1–4 on one stack</p>
           <ul className="mt-3 space-y-1.5">
-            <li>Atomic holds so you cannot oversell</li>
-            <li>Rotating QR + duplicate-scan block</li>
-            <li>Split the bill with the group</li>
-            <li>Waitlist when a payment fails</li>
+            <li>Holds, waitlist, split pay, resale cap</li>
+            <li>Campus .ac.za gate + stokvel pools</li>
+            <li>Crew marketplace with escrow</li>
+            <li>Live heat map + NFC wristband tap</li>
           </ul>
         </div>
       </section>

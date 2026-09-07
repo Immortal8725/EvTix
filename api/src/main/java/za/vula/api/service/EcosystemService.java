@@ -1,0 +1,496 @@
+package za.vula.api.service;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import za.vula.api.common.ApiException;
+import za.vula.api.common.PhaseMath;
+import za.vula.api.common.Util;
+import za.vula.api.domain.DrinkItem;
+import za.vula.api.domain.Event;
+import za.vula.api.domain.MemoryPost;
+import za.vula.api.domain.OrganizerAdvance;
+import za.vula.api.domain.ServiceBid;
+import za.vula.api.domain.ServiceJob;
+import za.vula.api.domain.ServiceMilestone;
+import za.vula.api.domain.ServiceVendor;
+import za.vula.api.domain.Stokvel;
+import za.vula.api.domain.StokvelContribution;
+import za.vula.api.domain.StokvelMember;
+import za.vula.api.domain.TicketType;
+import za.vula.api.domain.User;
+import za.vula.api.domain.Venue;
+import za.vula.api.repo.DrinkItemRepo;
+import za.vula.api.repo.EventRepo;
+import za.vula.api.repo.MemoryPostRepo;
+import za.vula.api.domain.Order;
+import za.vula.api.domain.OrderAddon;
+import za.vula.api.repo.OrderAddonRepo;
+import za.vula.api.repo.OrderRepo;
+import za.vula.api.repo.OrganizerAdvanceRepo;
+import za.vula.api.repo.OrganizerRepo;
+import za.vula.api.repo.ServiceBidRepo;
+import za.vula.api.repo.ServiceJobRepo;
+import za.vula.api.repo.ServiceMilestoneRepo;
+import za.vula.api.repo.ServiceVendorRepo;
+import za.vula.api.repo.StokvelContributionRepo;
+import za.vula.api.repo.StokvelMemberRepo;
+import za.vula.api.repo.StokvelRepo;
+import za.vula.api.repo.TicketTypeRepo;
+import za.vula.api.repo.UserRepo;
+import za.vula.api.repo.VenueRepo;
+
+@Service
+public class EcosystemService {
+	private final VenueRepo venues;
+	private final ServiceVendorRepo vendors;
+	private final ServiceJobRepo jobs;
+	private final ServiceBidRepo bids;
+	private final ServiceMilestoneRepo milestones;
+	private final StokvelRepo stokvels;
+	private final StokvelMemberRepo members;
+	private final StokvelContributionRepo contributions;
+	private final MemoryPostRepo memories;
+	private final DrinkItemRepo drinks;
+	private final OrganizerAdvanceRepo advances;
+	private final EventRepo events;
+	private final OrganizerRepo organizers;
+	private final TicketTypeRepo types;
+	private final UserRepo users;
+	private final OrderRepo orders;
+	private final OrderAddonRepo addons;
+	private final NotifyService notify;
+
+	public EcosystemService(VenueRepo venues, ServiceVendorRepo vendors, ServiceJobRepo jobs, ServiceBidRepo bids,
+			ServiceMilestoneRepo milestones, StokvelRepo stokvels, StokvelMemberRepo members,
+			StokvelContributionRepo contributions, MemoryPostRepo memories, DrinkItemRepo drinks,
+			OrganizerAdvanceRepo advances, EventRepo events, OrganizerRepo organizers, TicketTypeRepo types,
+			UserRepo users, OrderRepo orders, OrderAddonRepo addons, NotifyService notify) {
+		this.venues = venues;
+		this.vendors = vendors;
+		this.jobs = jobs;
+		this.bids = bids;
+		this.milestones = milestones;
+		this.stokvels = stokvels;
+		this.members = members;
+		this.contributions = contributions;
+		this.memories = memories;
+		this.drinks = drinks;
+		this.advances = advances;
+		this.events = events;
+		this.organizers = organizers;
+		this.types = types;
+		this.users = users;
+		this.orders = orders;
+		this.addons = addons;
+		this.notify = notify;
+	}
+
+	public Map<String, Object> meta() {
+		return Map.of(
+				"fx", PhaseMath.FX,
+				"countries", List.of(
+						Map.of("code", "ZA", "name", "South Africa", "currency", "ZAR", "rails", List.of("eft", "capitec", "snapscan", "voucher", "card", "payjustnow")),
+						Map.of("code", "NG", "name", "Nigeria", "currency", "NGN", "rails", List.of("paystack", "card")),
+						Map.of("code", "KE", "name", "Kenya", "currency", "KES", "rails", List.of("mpesa", "card"))),
+				"campuses", List.of("Wits", "UCT", "UJ", "UKZN", "Stellenbosch", "UP", "UWC"),
+				"cities", List.of("Johannesburg", "Soweto", "Cape Town", "Durban", "Lagos", "Nairobi", "Alexandra"),
+				"communities", List.of("campus", "nightlife", "gospel", "street-sport", "jazz", "afrobeats"),
+				"note", "Live Paystack / M-Pesa / PayJustNow keys are mocked. Same webhook as Ozow.");
+	}
+
+	@Transactional
+	public Map<String, Object> verifyCampus(User user, String email, String campus) {
+		if (!PhaseMath.acZa(email)) {
+			throw ApiException.bad("Campus tickets need a .ac.za email");
+		}
+		user.setCampusEmail(email.trim().toLowerCase());
+		user.setCampus(campus == null || campus.isBlank() ? guessCampus(email) : campus);
+		user.setCampusVerified(true);
+		users.save(user);
+		notify.email(user, "campus_verified", "Student card locked to " + user.getCampus() + " via " + user.getCampusEmail());
+		return Map.of("campus", user.getCampus(), "email", user.getCampusEmail(), "verified", true);
+	}
+
+	public Map<String, Object> venuePortal(String slug) {
+		Venue v = venues.findBySlug(slug).orElseThrow(() -> ApiException.notFound("Venue not found"));
+		List<Map<String, Object>> evs = new ArrayList<>();
+		for (Event e : events.findByVenueSlugAndStatusOrderByStartDateTimeAsc(slug, "published")) {
+			evs.add(Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug(),
+					"startDateTime", e.getStartDateTime(), "city", e.getCity(),
+					"bannerImageUrl", e.getBannerImageUrl() == null ? "" : e.getBannerImageUrl()));
+		}
+		return Map.of("venue", Map.of("name", v.getName(), "slug", v.getSlug(), "city", v.getCity(),
+				"tagline", v.getTagline() == null ? "" : v.getTagline(), "brandColor", v.getBrandColor()),
+				"events", evs);
+	}
+
+	public List<Map<String, Object>> drinksFor(UUID eventId) {
+		return drinks.findByEventIdAndActiveTrue(eventId).stream()
+				.map(d -> Map.<String, Object>of("id", d.getId(), "name", d.getName(), "price", d.getPrice()))
+				.toList();
+	}
+
+	public List<Map<String, Object>> openJobs(String trade) {
+		return jobs.findByStatusOrderByCreatedAtDesc("open").stream()
+				.filter(j -> trade == null || trade.isBlank() || j.getTrade().equalsIgnoreCase(trade))
+				.map(this::jobCard)
+				.toList();
+	}
+
+	@Transactional
+	public ServiceVendor applyVendor(User user, Map<String, Object> body) {
+		vendors.findByUserId(user.getId()).ifPresent(v -> {
+			throw ApiException.conflict("You already have a vendor profile");
+		});
+		ServiceVendor v = new ServiceVendor();
+		v.setUserId(user.getId());
+		v.setTrade(String.valueOf(body.get("trade")));
+		v.setBusinessName(String.valueOf(body.get("businessName")));
+		v.setCity(body.get("city") == null ? user.getProvince() : body.get("city").toString());
+		v.setVerified(true);
+		if ("buyer".equals(user.getRole())) {
+			user.setRole("vendor");
+			users.save(user);
+		}
+		return vendors.save(v);
+	}
+
+	@Transactional
+	public ServiceJob postJob(User user, Map<String, Object> body) {
+		var org = organizers.findByUserId(user.getId()).orElseThrow(() -> ApiException.forbidden("Organiser only"));
+		ServiceJob j = new ServiceJob();
+		j.setOrganizerId(org.getId());
+		if (body.get("eventId") != null) {
+			j.setEventId(UUID.fromString(body.get("eventId").toString()));
+		}
+		j.setTitle(String.valueOf(body.get("title")));
+		j.setTrade(String.valueOf(body.get("trade")));
+		j.setBudget(new BigDecimal(body.get("budget").toString()));
+		j.setDescription(body.get("description") == null ? "" : body.get("description").toString());
+		j.setStatus("open");
+		return jobs.save(j);
+	}
+
+	@Transactional
+	public ServiceBid bid(User user, UUID jobId, Map<String, Object> body) {
+		ServiceVendor vendor = vendors.findByUserId(user.getId())
+				.orElseThrow(() -> ApiException.forbidden("Register as a vendor first"));
+		ServiceJob job = jobs.findById(jobId).orElseThrow(() -> ApiException.notFound("Job not found"));
+		if (!"open".equals(job.getStatus())) {
+			throw ApiException.bad("This brief is closed");
+		}
+		ServiceBid b = new ServiceBid();
+		b.setJobId(jobId);
+		b.setVendorId(vendor.getId());
+		b.setAmount(new BigDecimal(body.get("amount").toString()));
+		b.setNote(body.get("note") == null ? "" : body.get("note").toString());
+		return bids.save(b);
+	}
+
+	@Transactional
+	public Map<String, Object> award(User user, UUID jobId, UUID bidId) {
+		var org = organizers.findByUserId(user.getId()).orElseThrow(() -> ApiException.forbidden("Organiser only"));
+		ServiceJob job = jobs.findById(jobId).orElseThrow(() -> ApiException.notFound("Job not found"));
+		if (!job.getOrganizerId().equals(org.getId())) {
+			throw ApiException.forbidden("Not your brief");
+		}
+		ServiceBid bid = bids.findById(bidId).orElseThrow(() -> ApiException.notFound("Bid not found"));
+		job.setStatus("awarded");
+		job.setAwardedBidId(bid.getId());
+		job.setEscrowAmount(bid.getAmount());
+		jobs.save(job);
+		bid.setStatus("awarded");
+		bids.save(bid);
+		for (ServiceBid other : bids.findByJobIdOrderByAmountAsc(jobId)) {
+			if (!other.getId().equals(bidId)) {
+				other.setStatus("rejected");
+				bids.save(other);
+			}
+		}
+		BigDecimal half = Util.money(bid.getAmount().multiply(new BigDecimal("0.50")));
+		ServiceMilestone loadIn = milestone(job.getId(), "Load-in", half);
+		ServiceMilestone doors = milestone(job.getId(), "Doors / show", bid.getAmount().subtract(half));
+		return Map.of("job", jobCard(job), "escrow", job.getEscrowAmount(), "milestones", List.of(msView(loadIn), msView(doors)));
+	}
+
+	@Transactional
+	public Map<String, Object> releaseMilestone(User user, UUID milestoneId) {
+		var org = organizers.findByUserId(user.getId()).orElseThrow(() -> ApiException.forbidden("Organiser only"));
+		ServiceMilestone m = milestones.findById(milestoneId).orElseThrow(() -> ApiException.notFound("Milestone not found"));
+		ServiceJob job = jobs.findById(m.getJobId()).orElseThrow();
+		if (!job.getOrganizerId().equals(org.getId())) {
+			throw ApiException.forbidden("Not your brief");
+		}
+		m.setStatus("released");
+		m.setReleasedAt(OffsetDateTime.now());
+		milestones.save(m);
+		boolean all = milestones.findByJobIdOrderByCreatedAtAsc(job.getId()).stream().allMatch(x -> "released".equals(x.getStatus()));
+		if (all) {
+			job.setStatus("complete");
+			job.setEscrowAmount(BigDecimal.ZERO);
+			jobs.save(job);
+		}
+		return Map.of("milestone", msView(m), "jobStatus", job.getStatus());
+	}
+
+	public Map<String, Object> jobDetail(UUID id) {
+		ServiceJob job = jobs.findById(id).orElseThrow(() -> ApiException.notFound("Job not found"));
+		Map<String, Object> m = jobCard(job);
+		m.put("bids", bids.findByJobIdOrderByAmountAsc(id).stream().map(this::bidView).toList());
+		m.put("milestones", milestones.findByJobIdOrderByCreatedAtAsc(id).stream().map(this::msView).toList());
+		return m;
+	}
+
+	@Transactional
+	public Stokvel createStokvel(User leader, Map<String, Object> body) {
+		UUID typeId = UUID.fromString(body.get("ticketTypeId").toString());
+		TicketType tt = types.findById(typeId).orElseThrow(() -> ApiException.notFound("Ticket type not found"));
+		int tickets = Integer.parseInt(body.get("targetTickets").toString());
+		Stokvel s = new Stokvel();
+		s.setLeaderId(leader.getId());
+		s.setEventId(tt.getEventId());
+		s.setTicketTypeId(tt.getId());
+		s.setName(String.valueOf(body.get("name")));
+		s.setTargetTickets(tickets);
+		s.setTargetAmount(Util.money(tt.getPrice().multiply(BigDecimal.valueOf(tickets))));
+		s.setStatus("saving");
+		s = stokvels.save(s);
+		addMember(s, leader.getId(), leader.getPhone());
+		if (body.get("phones") instanceof List<?> list) {
+			for (Object p : list) {
+				addMember(s, null, Util.normalizePhone(p.toString()));
+			}
+		}
+		return s;
+	}
+
+	@Transactional
+	public Map<String, Object> contribute(User user, UUID stokvelId, BigDecimal amount, String method) {
+		Stokvel s = stokvels.findById(stokvelId).orElseThrow(() -> ApiException.notFound("Stokvel not found"));
+		StokvelMember member = members.findByStokvelIdAndPhone(stokvelId, user.getPhone())
+				.orElseGet(() -> addMember(s, user.getId(), user.getPhone()));
+		member.setUserId(user.getId());
+		member.setContributed(nz(member.getContributed()).add(amount));
+		members.save(member);
+		StokvelContribution c = new StokvelContribution();
+		c.setStokvelId(stokvelId);
+		c.setMemberId(member.getId());
+		c.setAmount(Util.money(amount));
+		c.setMethod(method == null ? "eft" : method);
+		contributions.save(c);
+		BigDecimal pooled = members.findByStokvelId(stokvelId).stream().map(m -> nz(m.getContributed()))
+				.reduce(BigDecimal.ZERO, BigDecimal::add);
+		if (pooled.compareTo(s.getTargetAmount()) >= 0) {
+			s.setStatus("funded");
+			stokvels.save(s);
+			notify.whatsapp(user, "stokvel_funded",
+					s.getName() + " hit R" + s.getTargetAmount() + ". Buy the tickets before they vanish.");
+		}
+		return stokvelView(s);
+	}
+
+	public Map<String, Object> stokvelView(Stokvel s) {
+		Event e = events.findById(s.getEventId()).orElseThrow();
+		TicketType tt = types.findById(s.getTicketTypeId()).orElseThrow();
+		List<Map<String, Object>> ms = new ArrayList<>();
+		BigDecimal pooled = BigDecimal.ZERO;
+		for (StokvelMember m : members.findByStokvelId(s.getId())) {
+			pooled = pooled.add(nz(m.getContributed()));
+			ms.add(Map.of("phone", m.getPhone(), "contributed", nz(m.getContributed()), "status", m.getStatus()));
+		}
+		return Map.of("id", s.getId(), "name", s.getName(), "status", s.getStatus(),
+				"targetAmount", s.getTargetAmount(), "pooled", Util.money(pooled),
+				"targetTickets", s.getTargetTickets(),
+				"event", Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug()),
+				"ticketType", Map.of("id", tt.getId(), "name", tt.getName(), "price", tt.getPrice()),
+				"members", ms);
+	}
+
+	public List<Map<String, Object>> publicStokvels() {
+		return stokvels.findByStatusOrderByCreatedAtDesc("saving").stream().map(this::stokvelView).toList();
+	}
+
+	public List<Map<String, Object>> memories(UUID eventId) {
+		return memories.findByEventIdOrderByCreatedAtDesc(eventId).stream().map(p -> {
+			User u = users.findById(p.getUserId()).orElse(null);
+			return Map.<String, Object>of("id", p.getId(), "caption", p.getCaption() == null ? "" : p.getCaption(),
+					"imageUrl", p.getImageUrl(), "at", p.getCreatedAt(),
+					"name", u == null ? "Guest" : u.displayName());
+		}).toList();
+	}
+
+	@Transactional
+	public MemoryPost postMemory(User user, UUID eventId, String caption, String imageUrl) {
+		MemoryPost p = new MemoryPost();
+		p.setEventId(eventId);
+		p.setUserId(user.getId());
+		p.setCaption(caption);
+		p.setImageUrl(imageUrl);
+		return memories.save(p);
+	}
+
+	public Map<String, Object> pricing(UUID eventId) {
+		Event e = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		long days = ChronoUnit.DAYS.between(OffsetDateTime.now(), e.getStartDateTime());
+		List<Map<String, Object>> rows = new ArrayList<>();
+		for (TicketType t : types.findByEventIdOrderBySortOrderAsc(eventId)) {
+			BigDecimal suggest = PhaseMath.suggestedPrice(t.getPrice(), t.getQuantitySold(), t.getQuantityTotal(), days);
+			rows.add(Map.of("id", t.getId(), "name", t.getName(), "price", t.getPrice(),
+					"suggested", suggest, "sold", t.getQuantitySold(), "total", t.getQuantityTotal(),
+					"demand", t.getQuantitySold() * 100 / Math.max(1, t.getQuantityTotal())));
+		}
+		return Map.of("daysOut", days, "types", rows,
+				"copy", "Rule-based demand bump — not a trained model. Apply it before a rush, not after.");
+	}
+
+	@Transactional
+	public Map<String, Object> applyPricing(User user, UUID eventId) {
+		var org = organizers.findByUserId(user.getId()).orElseThrow(() -> ApiException.forbidden("Organiser only"));
+		Event e = events.findById(eventId).orElseThrow();
+		if (!e.getOrganizerId().equals(org.getId())) {
+			throw ApiException.forbidden("Not your event");
+		}
+		Map<String, Object> view = pricing(eventId);
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> rows = (List<Map<String, Object>>) view.get("types");
+		for (Map<String, Object> row : rows) {
+			types.findById(UUID.fromString(row.get("id").toString())).ifPresent(t -> {
+				t.setSuggestedPrice(new BigDecimal(row.get("suggested").toString()));
+				t.setPrice(t.getSuggestedPrice());
+				types.save(t);
+			});
+		}
+		return pricing(eventId);
+	}
+
+	@Transactional
+	public OrganizerAdvance requestAdvance(User user) {
+		var org = organizers.findByUserId(user.getId()).orElseThrow(() -> ApiException.forbidden("Organiser only"));
+		int sold = events.findByOrganizerIdOrderByStartDateTimeDesc(org.getId()).stream()
+				.mapToInt(e -> types.findByEventIdOrderBySortOrderAsc(e.getId()).stream().mapToInt(TicketType::getQuantitySold).sum())
+				.sum();
+		if (sold < 5) {
+			throw ApiException.bad("Need at least 5 tickets sold before a venue-deposit advance");
+		}
+		BigDecimal amount = new BigDecimal("15000.00");
+		OrganizerAdvance a = new OrganizerAdvance();
+		a.setOrganizerId(org.getId());
+		a.setAmount(amount);
+		a.setStatus("paid");
+		a.setNote("Demo factoring: R15k venue deposit recovered from the next 24h payouts.");
+		notify.whatsapp(user, "advance_paid", "R15 000 venue-deposit advance is in your Capitec. We claw it from upcoming payouts.");
+		return advances.save(a);
+	}
+
+	public List<OrganizerAdvance> myAdvances(User user) {
+		var org = organizers.findByUserId(user.getId()).orElseThrow(() -> ApiException.forbidden("Organiser only"));
+		return advances.findByOrganizerIdOrderByCreatedAtDesc(org.getId());
+	}
+
+	@Transactional
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> addDrinks(User user, UUID orderId, List<Map<String, Object>> lines) {
+		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		if (!order.getUserId().equals(user.getId())) {
+			throw ApiException.forbidden("Not your order");
+		}
+		if (!"held".equals(order.getStatus()) && !"payment_pending".equals(order.getStatus())) {
+			throw ApiException.bad("Drinks can only be added before payment");
+		}
+		BigDecimal extra = BigDecimal.ZERO;
+		if (lines != null) {
+			for (Map<String, Object> line : lines) {
+				int qty = Integer.parseInt(line.get("quantity").toString());
+				if (qty <= 0) continue;
+				DrinkItem d = drinks.findById(UUID.fromString(line.get("drinkItemId").toString()))
+						.orElseThrow(() -> ApiException.notFound("Drink not found"));
+				OrderAddon a = new OrderAddon();
+				a.setOrderId(order.getId());
+				a.setDrinkItemId(d.getId());
+				a.setName(d.getName());
+				a.setQuantity(qty);
+				a.setUnitPrice(d.getPrice());
+				addons.save(a);
+				extra = extra.add(d.getPrice().multiply(BigDecimal.valueOf(qty)));
+			}
+		}
+		order.setAddonsTotal(Util.money(nz(order.getAddonsTotal()).add(extra)));
+		order.setTotal(Util.money(order.getTotal().add(extra)));
+		orders.save(order);
+		return Map.of("addonsTotal", order.getAddonsTotal(), "total", order.getTotal());
+	}
+
+	private ServiceMilestone milestone(UUID jobId, String title, BigDecimal amount) {
+		ServiceMilestone m = new ServiceMilestone();
+		m.setJobId(jobId);
+		m.setTitle(title);
+		m.setAmount(Util.money(amount));
+		m.setStatus("pending");
+		return milestones.save(m);
+	}
+
+	private StokvelMember addMember(Stokvel s, UUID userId, String phone) {
+		return members.findByStokvelIdAndPhone(s.getId(), phone).orElseGet(() -> {
+			StokvelMember m = new StokvelMember();
+			m.setStokvelId(s.getId());
+			m.setUserId(userId);
+			m.setPhone(phone);
+			m.setContributed(BigDecimal.ZERO);
+			return members.save(m);
+		});
+	}
+
+	private Map<String, Object> jobCard(ServiceJob j) {
+		Map<String, Object> m = new HashMap<>();
+		m.put("id", j.getId());
+		m.put("title", j.getTitle());
+		m.put("trade", j.getTrade());
+		m.put("budget", j.getBudget());
+		m.put("description", j.getDescription() == null ? "" : j.getDescription());
+		m.put("status", j.getStatus());
+		m.put("escrowAmount", j.getEscrowAmount());
+		m.put("eventId", j.getEventId());
+		m.put("bidCount", bids.findByJobIdOrderByAmountAsc(j.getId()).size());
+		return m;
+	}
+
+	private Map<String, Object> bidView(ServiceBid b) {
+		ServiceVendor v = vendors.findById(b.getVendorId()).orElse(null);
+		return Map.of("id", b.getId(), "amount", b.getAmount(), "note", b.getNote() == null ? "" : b.getNote(),
+				"status", b.getStatus(), "vendor", v == null ? "" : v.getBusinessName());
+	}
+
+	private Map<String, Object> msView(ServiceMilestone m) {
+		return Map.of("id", m.getId(), "title", m.getTitle(), "amount", m.getAmount(), "status", m.getStatus());
+	}
+
+	private static BigDecimal nz(BigDecimal v) {
+		return v == null ? BigDecimal.ZERO : v;
+	}
+
+	private static String guessCampus(String email) {
+		String e = email.toLowerCase();
+		if (e.contains("wits")) return "Wits";
+		if (e.contains("uct") || e.contains("capetown")) return "UCT";
+		if (e.contains("uj.ac")) return "UJ";
+		if (e.contains("ukzn") || e.contains("natal")) return "UKZN";
+		if (e.contains("sun.ac") || e.contains("stellenbosch")) return "Stellenbosch";
+		return "SA campus";
+	}
+
+	public DrinkItemRepo drinks() {
+		return drinks;
+	}
+
+	public StokvelRepo stokvels() {
+		return stokvels;
+	}
+}

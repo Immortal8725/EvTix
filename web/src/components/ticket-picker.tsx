@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, getToken, zar } from "@/lib/api";
+import { api, getToken, money } from "@/lib/api";
 import type { Event } from "@/lib/server";
 import { Button } from "@/components/ui";
 
@@ -11,6 +11,15 @@ export function TicketPicker({ event }: { event: Event }) {
   const router = useRouter();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
+  const [drinks, setDrinks] = useState<{ id: string; name: string; price: number }[]>([]);
+  const [drinkQty, setDrinkQty] = useState<Record<string, number>>({});
+  const cur = event.currency || "ZAR";
+
+  useEffect(() => {
+    api<{ drinks: { id: string; name: string; price: number }[] }>(`/api/v1/events/${event.id}/drinks`)
+      .then((d) => setDrinks(d.drinks || []))
+      .catch(() => {});
+  }, [event.id]);
 
   const items = event.ticketTypes
     .map((t) => ({ ticketTypeId: t.id, quantity: qty[t.id] || 0, price: Number(t.price), name: t.name }))
@@ -18,6 +27,11 @@ export function TicketPicker({ event }: { event: Event }) {
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
   const count = items.reduce((s, i) => s + i.quantity, 0);
   const fee = event.feeAbsorbed ? 0 : subtotal * 0.03 + 2 * count;
+  const drinkLines = drinks
+    .map((d) => ({ drinkItemId: d.id, quantity: drinkQty[d.id] || 0, price: Number(d.price), name: d.name }))
+    .filter((i) => i.quantity > 0);
+  const drinkTotal = drinkLines.reduce((s, i) => s + i.price * i.quantity, 0);
+  const levy = event.musicRights ? subtotal * 0.04 : 0;
 
   async function buy() {
     if (!getToken()) {
@@ -34,6 +48,12 @@ export function TicketPicker({ event }: { event: Event }) {
         method: "POST",
         body: JSON.stringify({ eventId: event.id, items }),
       });
+      if (drinkLines.length) {
+        await api(`/api/v1/orders/${order.id}/drinks`, {
+          method: "POST",
+          body: JSON.stringify({ items: drinkLines }),
+        });
+      }
       router.push(`/checkout/${order.id}`);
     } catch (e) {
       toast.error((e as Error).message);
@@ -89,7 +109,8 @@ export function TicketPicker({ event }: { event: Event }) {
             <div>
               <p className="font-semibold">{t.name}</p>
               <p className="text-sm text-paper/55">{t.description}</p>
-              <p className="mt-1 text-gold">{zar(t.price)}</p>
+              {t.studentOnly && <p className="text-xs text-gold">.ac.za student card</p>}
+              <p className="mt-1 text-gold">{money(t.price, cur)}</p>
               <p className="text-xs text-paper/45">{t.quantityAvailable} left</p>
             </div>
             {t.soldOut ? (
@@ -117,13 +138,48 @@ export function TicketPicker({ event }: { event: Event }) {
           )}
         </div>
       ))}
+      {!!drinks.length && (
+        <div>
+          <h3 className="font-display text-xl">Pre-order bar</h3>
+          {drinks.map((d) => (
+            <div key={d.id} className="mt-2 flex items-center justify-between text-sm">
+              <span>
+                {d.name} · {money(d.price, cur)}
+              </span>
+              <select
+                className="rounded-xl border border-[var(--line)] bg-black/30 px-2 py-1"
+                value={drinkQty[d.id] || 0}
+                onChange={(e) => setDrinkQty({ ...drinkQty, [d.id]: Number(e.target.value) })}
+              >
+                {[0, 1, 2, 3, 4].map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex justify-between text-sm">
         <span>Subtotal</span>
-        <span>{zar(subtotal)}</span>
+        <span>{money(subtotal, cur)}</span>
       </div>
+      {levy > 0 && (
+        <div className="flex justify-between text-sm text-paper/60">
+          <span>SAMRO / SAMPRA</span>
+          <span>{money(levy, cur)}</span>
+        </div>
+      )}
+      {drinkTotal > 0 && (
+        <div className="flex justify-between text-sm text-paper/60">
+          <span>Bar tab</span>
+          <span>{money(drinkTotal, cur)}</span>
+        </div>
+      )}
       <div className="flex justify-between text-sm text-paper/60">
         <span>Platform fee</span>
-        <span>{event.feeAbsorbed ? "Absorbed" : zar(fee)}</span>
+        <span>{event.feeAbsorbed ? "Absorbed" : money(fee, cur)}</span>
       </div>
       <Button className="w-full" disabled={busy} onClick={buy}>
         Hold tickets · 10 min

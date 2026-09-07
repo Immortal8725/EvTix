@@ -36,6 +36,8 @@ public class TicketType {
 	private int sortOrder;
 	@Column(name = "is_active")
 	private boolean active = true;
+	private boolean studentOnly;
+	private BigDecimal suggestedPrice;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

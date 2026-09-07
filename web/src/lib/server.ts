@@ -9,6 +9,7 @@ export type TicketType = {
   description?: string;
   soldOut: boolean;
   maxPerOrder: number;
+  studentOnly?: boolean;
 };
 
 export type Event = {
@@ -23,6 +24,15 @@ export type Event = {
   venueName: string;
   venueAddress: string;
   city: string;
+  country?: string;
+  currency?: string;
+  community?: string;
+  campus?: string;
+  venueSlug?: string;
+  musicRights?: boolean;
+  studentGated?: boolean;
+  lat?: number;
+  lng?: number;
   ageRestriction: string;
   soldOut: boolean;
   feeAbsorbed: boolean;
@@ -77,4 +87,27 @@ export async function fetchListing(id: string) {
   const res = await fetch(`${API}/api/v1/resale/${encodeURIComponent(id)}`, { cache: "no-store" });
   if (!res.ok) return null;
   return (await res.json()) as ResaleListing;
+}
+
+export async function fetchVenue(slug: string) {
+  const res = await fetch(`${API}/api/v1/venues/${encodeURIComponent(slug)}`, { cache: "no-store" });
+  if (!res.ok) return null;
+  return (await res.json()) as {
+    venue: { name: string; slug: string; city: string; tagline: string; brandColor: string };
+    events: { id: string; title: string; slug: string; startDateTime: string; city: string; bannerImageUrl?: string }[];
+  };
+}
+
+export async function fetchJobs() {
+  const res = await fetch(`${API}/api/v1/jobs`, { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { jobs: { id: string; title: string; trade: string; budget: number; status: string; bidCount: number; description: string }[] };
+  return data.jobs || [];
+}
+
+export async function fetchStokvels() {
+  const res = await fetch(`${API}/api/v1/stokvels`, { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { stokvels: { id: string; name: string; pooled: number; targetAmount: number; status: string; event: { title: string } }[] };
+  return data.stokvels || [];
 }

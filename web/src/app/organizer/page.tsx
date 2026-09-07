@@ -58,6 +58,22 @@ export default function OrganizerHome() {
         <Link href="/organizer/promos">
           <Button variant="ghost">Promo codes</Button>
         </Link>
+        <Link href="/organizer/jobs">
+          <Button variant="ghost">Crew briefs</Button>
+        </Link>
+        <Button
+          variant="ghost"
+          onClick={async () => {
+            try {
+              await api("/api/v1/organizer/advance", { method: "POST" });
+              toast.success("R15k venue-deposit advance paid");
+            } catch (e) {
+              toast.error((e as Error).message);
+            }
+          }}
+        >
+          Ticket factoring
+        </Button>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <div className="card p-5">

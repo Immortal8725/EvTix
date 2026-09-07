@@ -61,8 +61,13 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export function zar(n: number | string | undefined) {
+  return money(n, "ZAR");
+}
+
+export function money(n: number | string | undefined, currency = "ZAR") {
   const v = typeof n === "string" ? Number(n) : n || 0;
-  return new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR", maximumFractionDigits: 2 }).format(v);
+  const locale = currency === "NGN" ? "en-NG" : currency === "KES" ? "en-KE" : "en-ZA";
+  return new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 }).format(v);
 }
 
 export function when(iso?: string) {

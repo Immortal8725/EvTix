@@ -10,4 +10,6 @@ public interface EventRepo extends JpaRepository<Event, UUID> {
 	Optional<Event> findBySlug(String slug);
 	List<Event> findByStatusOrderByStartDateTimeAsc(String status);
 	List<Event> findByOrganizerIdOrderByStartDateTimeDesc(UUID organizerId);
+	List<Event> findByVenueSlugAndStatusOrderByStartDateTimeAsc(String venueSlug, String status);
+	List<Event> findByCountryAndStatusOrderByStartDateTimeAsc(String country, String status);
 }

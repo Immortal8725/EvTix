@@ -132,7 +132,18 @@ public class AuthService {
 		m.put("name", user.displayName());
 		m.put("referralCode", user.getReferralCode());
 		m.put("referralCredit", user.getReferralCredit() == null ? java.math.BigDecimal.ZERO : user.getReferralCredit());
+		m.put("campus", user.getCampus());
+		m.put("campusEmail", user.getCampusEmail());
+		m.put("campusVerified", user.isCampusVerified());
+		m.put("country", user.getCountry() == null ? "ZA" : user.getCountry());
 		return m;
+	}
+
+	@Transactional
+	public void addWalletCredit(java.util.UUID userId, java.math.BigDecimal amount) {
+		User u = require(userId);
+		u.setReferralCredit((u.getReferralCredit() == null ? java.math.BigDecimal.ZERO : u.getReferralCredit()).add(amount));
+		users.save(u);
 	}
 
 	@Transactional

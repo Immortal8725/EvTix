@@ -12,4 +12,5 @@ public interface TicketRepo extends JpaRepository<Ticket, UUID> {
 	List<Ticket> findByOrderId(UUID orderId);
 	Optional<Ticket> findByBookingReference(String bookingReference);
 	List<Ticket> findByEventIdAndStatus(UUID eventId, String status);
+	Optional<Ticket> findByNfcUid(String nfcUid);
 }

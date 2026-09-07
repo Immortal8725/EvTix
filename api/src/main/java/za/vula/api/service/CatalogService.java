@@ -147,10 +147,14 @@ public class CatalogService {
 		return e;
 	}
 
-	public List<Event> published(String city, String category, String q) {
+	public List<Event> published(String city, String category, String q, String country, String campus, String community) {
 		return events.findByStatusOrderByStartDateTimeAsc("published").stream()
 				.filter(e -> city == null || city.isBlank() || e.getCity().equalsIgnoreCase(city))
 				.filter(e -> category == null || category.isBlank() || e.getCategory().equalsIgnoreCase(category))
+				.filter(e -> country == null || country.isBlank() || (e.getCountry() != null && e.getCountry().equalsIgnoreCase(country)))
+				.filter(e -> campus == null || campus.isBlank() || (e.getCampus() != null && e.getCampus().equalsIgnoreCase(campus)))
+				.filter(e -> community == null || community.isBlank()
+						|| (e.getCommunity() != null && e.getCommunity().equalsIgnoreCase(community)))
 				.filter(e -> q == null || q.isBlank()
 						|| e.getTitle().toLowerCase().contains(q.toLowerCase())
 						|| e.getVenueName().toLowerCase().contains(q.toLowerCase()))
@@ -222,6 +226,13 @@ public class CatalogService {
 		m.put("soldOut", e.isSoldOut());
 		m.put("feeAbsorbed", e.isFeeAbsorbed());
 		m.put("refundPolicy", e.getRefundPolicy());
+		m.put("country", e.getCountry() == null ? "ZA" : e.getCountry());
+		m.put("currency", e.getCurrency() == null ? "ZAR" : e.getCurrency());
+		m.put("community", e.getCommunity() == null ? "" : e.getCommunity());
+		m.put("campus", e.getCampus() == null ? "" : e.getCampus());
+		m.put("venueSlug", e.getVenueSlug() == null ? "" : e.getVenueSlug());
+		m.put("musicRights", e.isMusicRights());
+		m.put("studentGated", e.isStudentGated());
 		List<Map<String, Object>> tix = new ArrayList<>();
 		for (TicketType t : types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId())) {
 			Map<String, Object> tv = new HashMap<>();
@@ -234,6 +245,7 @@ public class CatalogService {
 			tv.put("description", t.getDescription());
 			tv.put("maxPerOrder", t.getMaxPerOrder());
 			tv.put("soldOut", t.getQuantityAvailable() <= 0);
+			tv.put("studentOnly", t.isStudentOnly());
 			if (includeInternal) {
 				tv.put("quantityHeld", t.getQuantityHeld());
 			}
@@ -260,6 +272,13 @@ public class CatalogService {
 		if (body.containsKey("ageRestriction")) e.setAgeRestriction(str(body, "ageRestriction"));
 		if (body.containsKey("feeAbsorbed")) e.setFeeAbsorbed(Boolean.parseBoolean(body.get("feeAbsorbed").toString()));
 		if (body.containsKey("refundPolicy")) e.setRefundPolicy(str(body, "refundPolicy"));
+		if (body.containsKey("country")) e.setCountry(str(body, "country"));
+		if (body.containsKey("currency")) e.setCurrency(str(body, "currency"));
+		if (body.containsKey("community")) e.setCommunity(str(body, "community"));
+		if (body.containsKey("campus")) e.setCampus(str(body, "campus"));
+		if (body.containsKey("venueSlug")) e.setVenueSlug(str(body, "venueSlug"));
+		if (body.containsKey("musicRights")) e.setMusicRights(Boolean.parseBoolean(body.get("musicRights").toString()));
+		if (body.containsKey("studentGated")) e.setStudentGated(Boolean.parseBoolean(body.get("studentGated").toString()));
 		if (e.getTitle() == null) throw ApiException.bad("Title is required");
 		if (e.getStartDateTime() != null && e.getEndDateTime() != null && !e.getEndDateTime().isAfter(e.getStartDateTime())) {
 			throw ApiException.bad("End time must be after start time");
@@ -295,6 +314,9 @@ public class CatalogService {
 			tt.setMaxPerOrder(t.get("maxPerOrder") != null ? Integer.parseInt(t.get("maxPerOrder").toString()) : 10);
 			tt.setSortOrder(order++);
 			tt.setActive(true);
+			if (t.get("studentOnly") != null) {
+				tt.setStudentOnly(Boolean.parseBoolean(t.get("studentOnly").toString()));
+			}
 			types.save(tt);
 		}
 	}

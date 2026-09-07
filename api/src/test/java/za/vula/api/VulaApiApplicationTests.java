@@ -2,8 +2,10 @@ package za.vula.api;
 
 import org.junit.jupiter.api.Test;
 import za.vula.api.common.GrowthMath;
+import za.vula.api.common.PhaseMath;
 import za.vula.api.common.Util;
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -34,5 +36,26 @@ class VulaApiApplicationTests {
 	@Test
 	void referralCodeFromName() {
 		assertEquals("THABO2222", GrowthMath.referralCode("Thabo", "0822222222"));
+	}
+
+	@Test
+	void samroLevyAndCampus() {
+		assertEquals(new BigDecimal("14.00"), PhaseMath.rightsLevy(true, new BigDecimal("350.00")));
+		assertEquals(new BigDecimal("0.00"), PhaseMath.rightsLevy(false, new BigDecimal("350.00")));
+		assertTrue(PhaseMath.acZa("thabo@students.wits.ac.za"));
+		assertEquals("NFC-VLATHABO1", PhaseMath.nfcUid("VLATHABO1"));
+	}
+
+	@Test
+	void cpaSlidingScale() {
+		var start = OffsetDateTime.now().plusHours(72);
+		var q = PhaseMath.cpaRefund(new BigDecimal("100.00"), start, OffsetDateTime.now());
+		assertEquals("full_cash", q.get("band"));
+		assertEquals(new BigDecimal("100.00"), q.get("cash"));
+	}
+
+	@Test
+	void dynamicPriceBumpsHotShows() {
+		assertEquals(new BigDecimal("402.50"), PhaseMath.suggestedPrice(new BigDecimal("350.00"), 90, 100, 3));
 	}
 }

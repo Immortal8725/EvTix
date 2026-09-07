@@ -397,6 +397,7 @@ public class GrowthService {
 		fresh.setStatus("valid");
 		fresh.setQrSeed(Util.randomHex(16));
 		fresh.setTransferredFrom(old.getId());
+		fresh.setNfcUid(za.vula.api.common.PhaseMath.nfcUid(fresh.getBookingReference()));
 		fresh = tickets.save(fresh);
 		listing.setStatus("sold");
 		listing.setSoldAt(OffsetDateTime.now());

@@ -43,6 +43,14 @@ public class Event {
 	@Column(name = "is_sold_out")
 	private boolean soldOut;
 	private OffsetDateTime publishedAt;
+	private String country = "ZA";
+	private String currency = "ZAR";
+	private String community;
+	private String campus;
+	private String venueSlug;
+	private boolean musicRights;
+	private boolean studentGated;
+	private boolean whiteLabel;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

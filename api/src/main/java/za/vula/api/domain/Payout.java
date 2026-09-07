@@ -23,6 +23,9 @@ public class Payout {
 	private String status = "pending";
 	private OffsetDateTime scheduledFor;
 	private OffsetDateTime paidAt;
+	private BigDecimal reservedAmount = BigDecimal.ZERO;
+	private OffsetDateTime reservedUntil;
+	private String kind = "sale";
 	private OffsetDateTime createdAt;
 
 	@PrePersist

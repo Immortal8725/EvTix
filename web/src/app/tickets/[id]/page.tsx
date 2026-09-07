@@ -15,6 +15,7 @@ type Ticket = {
   qrData?: string;
   faceValue?: number;
   resaleCap?: number;
+  nfcUid?: string;
   event: { title: string; venueName: string; startDateTime: string; city: string };
 };
 
@@ -81,6 +82,9 @@ export default function TicketView() {
         )}
       </div>
       <p className="text-sm text-paper/55">QR rotates every 4 hours. Brightness up. Screenshots of old codes will fail.</p>
+      {ticket.nfcUid && (
+        <p className="font-mono text-xs text-gold">Wristband · {ticket.nfcUid}</p>
+      )}
       <div className="flex flex-col gap-2">
         <Button onClick={downloadWallet} disabled={!wallet}>
           Add to Wallet + calendar

@@ -13,6 +13,10 @@ type Order = {
   platformFee: number;
   discountAmount?: number;
   creditApplied?: number;
+  rightsLevy?: number;
+  addonsTotal?: number;
+  currency?: string;
+  cpaQuote?: { band: string; policy: string };
   total: number;
   holdExpiresAt: string;
   secondsLeft: number;
@@ -26,6 +30,9 @@ const METHODS = [
   { id: "capitec", label: "Capitec Pay", note: "Remote PIN" },
   { id: "snapscan", label: "SnapScan", note: "Scan to pay" },
   { id: "voucher", label: "1Voucher", note: "Cash voucher from Shoprite / Checkers / usave" },
+  { id: "payjustnow", label: "PayJustNow", note: "BNPL · 3 interest-free instalments" },
+  { id: "paystack", label: "Paystack", note: "Nigeria card / transfer" },
+  { id: "mpesa", label: "M-Pesa", note: "Kenya Lipa Na M-Pesa" },
 ];
 
 export default function CheckoutPage() {
@@ -96,6 +103,18 @@ export default function CheckoutPage() {
               <span>−{zar(order.creditApplied)}</span>
             </div>
           )}
+          {Number(order.rightsLevy) > 0 && (
+            <div className="flex justify-between text-paper/60">
+              <span>SAMRO / SAMPRA</span>
+              <span>{zar(order.rightsLevy)}</span>
+            </div>
+          )}
+          {Number(order.addonsTotal) > 0 && (
+            <div className="flex justify-between text-paper/60">
+              <span>Bar tab</span>
+              <span>{zar(order.addonsTotal)}</span>
+            </div>
+          )}
           <div className="flex justify-between font-semibold">
             <span>Total</span>
             <span>{zar(order.total)}</span>
@@ -147,6 +166,7 @@ export default function CheckoutPage() {
           {mm}:{ss}
         </p>
         <p className="text-xs text-paper/50">Hold expires. After that these tickets go back on sale — or to the waitlist.</p>
+        {order.cpaQuote && <p className="mt-2 text-xs text-paper/45">{order.cpaQuote.policy}</p>}
       </div>
       <div className="card space-y-3 p-5">
         <h2 className="font-display text-2xl">Pay the South African way</h2>

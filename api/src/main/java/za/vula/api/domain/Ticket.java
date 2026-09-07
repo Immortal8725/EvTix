@@ -31,6 +31,7 @@ public class Ticket {
 	private OffsetDateTime lastScannedAt;
 	private String lastScannedGate;
 	private UUID transferredFrom;
+	private String nfcUid;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

@@ -84,8 +84,11 @@ public class ApiController {
 
 	@GetMapping("/events")
 	public Map<String, Object> events(@RequestParam(required = false) String city,
-			@RequestParam(required = false) String category, @RequestParam(required = false) String q) {
-		var list = catalog.published(city, category, q).stream().map(e -> catalog.eventView(e, false)).toList();
+			@RequestParam(required = false) String category, @RequestParam(required = false) String q,
+			@RequestParam(required = false) String country, @RequestParam(required = false) String campus,
+			@RequestParam(required = false) String community) {
+		var list = catalog.published(city, category, q, country, campus, community).stream()
+				.map(e -> catalog.eventView(e, false)).toList();
 		return Map.of("events", list, "total", list.size());
 	}
 

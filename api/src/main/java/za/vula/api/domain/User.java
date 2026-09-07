@@ -35,6 +35,11 @@ public class User {
 	private String referralCode;
 	private java.math.BigDecimal referralCredit = java.math.BigDecimal.ZERO;
 	private UUID referredBy;
+	private String campus;
+	private String campusEmail;
+	private boolean campusVerified;
+	private String country = "ZA";
+	private String preferredCurrency = "ZAR";
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

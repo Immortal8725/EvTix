@@ -14,6 +14,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
+import za.vula.api.common.PhaseMath;
 import za.vula.api.common.Util;
 import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.Event;
@@ -107,6 +108,9 @@ public class CommerceService {
 			if (!tt.getEventId().equals(eventId)) {
 				throw ApiException.bad("Ticket does not belong to this event");
 			}
+			if (tt.isStudentOnly() && !user.isCampusVerified()) {
+				throw ApiException.forbidden("Student tickets need a verified .ac.za email — open Campus on your profile");
+			}
 			if (qty > tt.getMaxPerOrder()) {
 				throw ApiException.bad(tt.getName() + " is limited to " + tt.getMaxPerOrder() + " per order");
 			}
@@ -130,13 +134,18 @@ public class CommerceService {
 		BigDecimal fee = event.isFeeAbsorbed()
 				? BigDecimal.ZERO
 				: Util.platformFee(subtotal, totalQty, props.platform().feePercentage(), props.platform().feeFixed());
+		BigDecimal levy = PhaseMath.rightsLevy(event.isMusicRights() || "music".equals(event.getCategory())
+				|| "nightlife".equals(event.getCategory()), subtotal);
 		Order order = new Order();
 		order.setUserId(user.getId());
 		order.setEventId(eventId);
 		order.setStatus("held");
 		order.setSubtotal(Util.money(subtotal));
 		order.setPlatformFee(fee);
-		order.setTotal(Util.money(subtotal.add(fee)));
+		order.setRightsLevy(levy);
+		order.setAddonsTotal(BigDecimal.ZERO);
+		order.setCurrency(event.getCurrency() == null ? "ZAR" : event.getCurrency());
+		order.setTotal(Util.money(subtotal.add(fee).add(levy)));
 		order.setHoldExpiresAt(OffsetDateTime.now().plusSeconds(props.platform().holdSeconds()));
 		order.setDiscountAmount(BigDecimal.ZERO);
 		order.setCreditApplied(BigDecimal.ZERO);
@@ -236,6 +245,7 @@ public class CommerceService {
 				t.setBookingReference(Util.bookingRef());
 				t.setStatus("valid");
 				t.setQrSeed(Util.randomHex(16));
+				t.setNfcUid(PhaseMath.nfcUid(t.getBookingReference()));
 				issued.add(tickets.save(t));
 			}
 		}
@@ -455,14 +465,23 @@ public class CommerceService {
 		if (!"paid".equals(order.getStatus())) {
 			throw ApiException.bad("Only paid orders can be refunded");
 		}
+		Map<String, Object> quote = PhaseMath.cpaRefund(order.getTotal(), event.getStartDateTime(), OffsetDateTime.now());
+		if ("too_late".equals(quote.get("band"))) {
+			throw ApiException.bad("CPA: too late to refund after doors");
+		}
+		BigDecimal cash = (BigDecimal) quote.get("cash");
+		BigDecimal credit = (BigDecimal) quote.get("credit");
 		Refund r = new Refund();
 		r.setOrderId(order.getId());
 		r.setRequestedBy(actor.getId());
-		r.setReason(reason);
-		r.setAmount(order.getTotal());
+		r.setReason(reason + " [" + quote.get("band") + "]");
+		r.setAmount(cash);
 		r.setStatus("approved");
 		r.setProcessedAt(OffsetDateTime.now());
 		refunds.save(r);
+		if (credit.signum() > 0) {
+			auth.addWalletCredit(order.getUserId(), credit);
+		}
 		order.setStatus("refunded");
 		orders.save(order);
 		for (Ticket t : tickets.findByOrderId(order.getId())) {
@@ -478,18 +497,38 @@ public class CommerceService {
 		notifyWaitlist(order.getEventId());
 		User buyer = auth.require(order.getUserId());
 		notify.whatsapp(buyer, "refund_done",
-				"Refund of R" + order.getTotal() + " for " + event.getTitle() + " is on its way. Your QR codes are now void.");
-		return Map.of("refund", r.getId(), "status", "approved", "amount", r.getAmount());
+				"CPA refund on " + event.getTitle() + ": cash R" + cash + ", Vula credit R" + credit + ". QR is void.");
+		Map<String, Object> out = new HashMap<>();
+		out.put("refund", r.getId());
+		out.put("status", "approved");
+		out.put("cash", cash);
+		out.put("credit", credit);
+		out.put("band", quote.get("band"));
+		return out;
 	}
 
 	private void schedulePayout(Event event, Order order) {
+		BigDecimal net = order.getSubtotal();
+		BigDecimal fast = Util.money(net.multiply(new BigDecimal("0.80")));
+		BigDecimal reserve = Util.money(net.subtract(fast));
 		Payout p = new Payout();
 		p.setOrganizerId(event.getOrganizerId());
 		p.setEventId(event.getId());
-		p.setAmount(order.getSubtotal());
+		p.setAmount(fast);
+		p.setKind("sale");
 		p.setStatus("pending");
 		p.setScheduledFor(OffsetDateTime.now().plusHours(props.payout().rollingHours()));
 		payouts.save(p);
+		Payout hold = new Payout();
+		hold.setOrganizerId(event.getOrganizerId());
+		hold.setEventId(event.getId());
+		hold.setAmount(reserve);
+		hold.setKind("reserve");
+		hold.setReservedAmount(reserve);
+		hold.setReservedUntil(event.getEndDateTime().plusHours(48));
+		hold.setStatus("pending");
+		hold.setScheduledFor(event.getEndDateTime().plusHours(48));
+		payouts.save(hold);
 	}
 
 	public Map<String, Object> orderView(Order order, User user) {
@@ -511,6 +550,10 @@ public class CommerceService {
 		m.put("platformFee", order.getPlatformFee());
 		m.put("discountAmount", order.getDiscountAmount() == null ? BigDecimal.ZERO : order.getDiscountAmount());
 		m.put("creditApplied", order.getCreditApplied() == null ? BigDecimal.ZERO : order.getCreditApplied());
+		m.put("rightsLevy", order.getRightsLevy() == null ? BigDecimal.ZERO : order.getRightsLevy());
+		m.put("addonsTotal", order.getAddonsTotal() == null ? BigDecimal.ZERO : order.getAddonsTotal());
+		m.put("currency", order.getCurrency() == null ? "ZAR" : order.getCurrency());
+		m.put("cpaQuote", PhaseMath.cpaRefund(order.getTotal(), event.getStartDateTime(), OffsetDateTime.now()));
 		m.put("total", order.getTotal());
 		m.put("paymentMethod", order.getPaymentMethod());
 		m.put("holdExpiresAt", order.getHoldExpiresAt());
@@ -534,6 +577,7 @@ public class CommerceService {
 		m.put("scanCount", t.getScanCount());
 		m.put("faceValue", tt.getPrice());
 		m.put("resaleCap", tt.getPrice().multiply(props.growth().resaleCap()));
+		m.put("nfcUid", t.getNfcUid() == null ? "" : t.getNfcUid());
 		m.put("event", Map.of("id", event.getId(), "title", event.getTitle(), "slug", event.getSlug(),
 				"venueName", event.getVenueName(), "startDateTime", event.getStartDateTime(),
 				"endDateTime", event.getEndDateTime(), "city", event.getCity(),

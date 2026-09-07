@@ -12,6 +12,9 @@ const LABELS: Record<string, string> = {
   capitec: "Capitec Pay",
   voucher: "1Voucher till",
   eft: "Ozow Instant EFT",
+  payjustnow: "PayJustNow BNPL",
+  paystack: "Paystack Nigeria",
+  mpesa: "M-Pesa Kenya",
 };
 
 function PayInner() {
