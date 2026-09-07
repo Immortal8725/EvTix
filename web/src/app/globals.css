@@ -16,8 +16,8 @@
   --color-paper: var(--paper);
   --color-gold: var(--gold);
   --color-ember: var(--ember);
-  --font-display: var(--font-display);
-  --font-sans: var(--font-sans);
+  --font-display: var(--font-fraunces);
+  --font-sans: var(--font-outfit);
 }
 
 html,

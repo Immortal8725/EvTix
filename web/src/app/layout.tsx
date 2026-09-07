@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import { Fraunces, Outfit } from "next/font/google";
 import type { ReactNode } from "react";
-import { Toaster } from "sonner";
-import "./globals.css";
+import { AppToaster } from "@/components/toaster";
 import { Shell } from "@/components/shell";
+import "./globals.css";
 
 const display = Fraunces({
-  variable: "--font-display",
+  variable: "--font-fraunces",
   subsets: ["latin"],
 });
 
 const sans = Outfit({
-  variable: "--font-sans",
+  variable: "--font-outfit",
   subsets: ["latin"],
 });
 
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-full flex flex-col">
         <div className="pointer-events-none fixed inset-0 grain opacity-40" />
         <Shell>{children}</Shell>
-        <Toaster theme="dark" position="top-center" />
+        <AppToaster />
       </body>
     </html>
   );
