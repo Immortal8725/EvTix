@@ -24,6 +24,9 @@ type Wallet = {
   description: string;
   ics: string;
   appleWalletHint: string;
+  applePassUrl?: string;
+  googleSaveUrl?: string;
+  signed?: boolean;
   event: { title: string; venueName: string; city: string; startDateTime: string };
 };
 
@@ -89,6 +92,11 @@ export default function TicketView() {
         <Button onClick={downloadWallet} disabled={!wallet}>
           Add to Wallet + calendar
         </Button>
+        {wallet?.googleSaveUrl && (
+          <a className="text-gold text-sm" href={wallet.googleSaveUrl}>
+            Save to Google Wallet
+          </a>
+        )}
         <p className="text-xs text-paper/45">{wallet?.appleWalletHint}</p>
       </div>
       {ticket.status === "valid" && (

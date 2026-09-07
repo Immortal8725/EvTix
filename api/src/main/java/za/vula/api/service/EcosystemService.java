@@ -103,7 +103,7 @@ public class EcosystemService {
 				"campuses", List.of("Wits", "UCT", "UJ", "UKZN", "Stellenbosch", "UP", "UWC"),
 				"cities", List.of("Johannesburg", "Soweto", "Cape Town", "Durban", "Lagos", "Nairobi", "Alexandra"),
 				"communities", List.of("campus", "nightlife", "gospel", "street-sport", "jazz", "afrobeats"),
-				"note", "Live Paystack / M-Pesa / PayJustNow keys are mocked. Same webhook as Ozow.");
+				"note", "ZAR → Peach (card, Capitec Pay, 1Voucher). NGN → Paystack. KES → M-Pesa Daraja STK. Three signed webhooks. Demo complete stays on until live keys are set.");
 	}
 
 	@Transactional
@@ -288,6 +288,10 @@ public class EcosystemService {
 		contributions.save(c);
 		BigDecimal pooled = members.findByStokvelId(stokvelId).stream().map(m -> nz(m.getContributed()))
 				.reduce(BigDecimal.ZERO, BigDecimal::add);
+		Event event = events.findById(s.getEventId()).orElseThrow();
+		notify.whatsapp(user, "stokvel_reminder",
+				"Your " + s.getName() + " stokvel recorded R" + Util.money(amount) + ".",
+				Map.of("1", s.getName(), "2", Util.money(amount).toPlainString(), "3", event.getTitle()));
 		if (pooled.compareTo(s.getTargetAmount()) >= 0) {
 			s.setStatus("funded");
 			stokvels.save(s);

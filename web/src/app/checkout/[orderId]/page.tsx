@@ -25,14 +25,14 @@ type Order = {
 };
 
 const METHODS = [
-  { id: "card", label: "Card (PayFast)", note: "Visa / Mastercard" },
-  { id: "eft", label: "Instant EFT (Ozow)", note: "Pay from your bank app" },
-  { id: "capitec", label: "Capitec Pay", note: "Remote PIN" },
-  { id: "snapscan", label: "SnapScan", note: "Scan to pay" },
-  { id: "voucher", label: "1Voucher", note: "Cash voucher from Shoprite / Checkers / usave" },
-  { id: "payjustnow", label: "PayJustNow", note: "BNPL · 3 interest-free instalments" },
+  { id: "card", label: "Card (Peach)", note: "Visa / Mastercard" },
+  { id: "eft", label: "Instant EFT (Peach)", note: "Pay from your bank app" },
+  { id: "capitec", label: "Capitec Pay", note: "Remote PIN · Peach" },
+  { id: "snapscan", label: "SnapScan", note: "Scan to pay · Peach" },
+  { id: "voucher", label: "1Voucher", note: "Shoprite / Checkers / usave · Peach" },
+  { id: "payjustnow", label: "PayJustNow", note: "BNPL · Peach" },
   { id: "paystack", label: "Paystack", note: "Nigeria card / transfer" },
-  { id: "mpesa", label: "M-Pesa", note: "Kenya Lipa Na M-Pesa" },
+  { id: "mpesa", label: "M-Pesa", note: "Kenya Lipa Na M-Pesa STK Push" },
 ];
 
 export default function CheckoutPage() {
@@ -184,11 +184,15 @@ export default function CheckoutPage() {
           disabled={left <= 0}
           onClick={async () => {
             try {
-              await api(`/api/v1/orders/${orderId}/pay`, {
+              const r = await api<{ checkoutUrl: string; live?: boolean }>(`/api/v1/orders/${orderId}/pay`, {
                 method: "POST",
                 body: JSON.stringify({ paymentMethod: method }),
               });
-              router.push(`/pay/${orderId}?method=${method}`);
+              if (r.checkoutUrl?.startsWith("http")) {
+                window.location.href = r.checkoutUrl;
+                return;
+              }
+              router.push(r.checkoutUrl || `/pay/${orderId}?method=${method}`);
             } catch (e) {
               toast.error((e as Error).message);
             }

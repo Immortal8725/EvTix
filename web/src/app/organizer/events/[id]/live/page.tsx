@@ -32,8 +32,41 @@ export default function LivePage() {
 
   useEffect(() => {
     load();
-    const i = setInterval(load, 4000);
-    return () => clearInterval(i);
+    const i = setInterval(load, 8000);
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(`ws://127.0.0.1:18083/live/${id}`);
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.live?.scannedIn != null) {
+            setLive((cur) =>
+              cur
+                ? {
+                    ...cur,
+                    scannedIn: msg.live.scannedIn,
+                    recent: (msg.live.recent || cur.recent).map((r: { at: string; gate: string; result: string }, idx: number) => ({
+                      id: String(idx),
+                      result: r.result,
+                      gate: r.gate,
+                      reason: "",
+                      at: r.at,
+                    })),
+                  }
+                : cur,
+            );
+          }
+        } catch {
+          /* ignore */
+        }
+      };
+    } catch {
+      /* polling fallback */
+    }
+    return () => {
+      clearInterval(i);
+      ws?.close();
+    };
   }, [id]);
 
   if (!live) return <p>Connecting to gate…</p>;
@@ -45,7 +78,7 @@ export default function LivePage() {
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Live ops</p>
         <h1 className="font-display text-4xl">{live.title}</h1>
-        <p className="mt-1 text-xs text-paper/50">Event ID for scanner: {id}</p>
+        <p className="mt-1 text-xs text-paper/50">Event ID for scanner: {id} · heat map from ClickHouse when the live-gate consumer is up, otherwise Postgres.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <div className="card p-5">

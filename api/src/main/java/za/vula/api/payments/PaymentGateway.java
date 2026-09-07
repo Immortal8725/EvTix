@@ -1,0 +1,342 @@
+package za.vula.api.payments;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClient;
+import za.vula.api.common.ApiException;
+import za.vula.api.common.Util;
+import za.vula.api.config.VulaProperties;
+import za.vula.api.domain.Event;
+import za.vula.api.domain.Order;
+import za.vula.api.domain.Payment;
+import za.vula.api.domain.User;
+import za.vula.api.repo.EventRepo;
+import za.vula.api.repo.OrderRepo;
+import za.vula.api.repo.PaymentRepo;
+import za.vula.api.service.CommerceService;
+import za.vula.api.service.GrowthService;
+
+@Service
+public class PaymentGateway {
+	private static final Logger log = LoggerFactory.getLogger(PaymentGateway.class);
+	private final PaymentRepo payments;
+	private final OrderRepo orders;
+	private final EventRepo events;
+	private final CommerceService commerce;
+	private final GrowthService growth;
+	private final VulaProperties props;
+	private final ObjectMapper mapper = new ObjectMapper();
+	private final RestClient http = RestClient.create();
+
+	public PaymentGateway(PaymentRepo payments, OrderRepo orders, EventRepo events, @Lazy CommerceService commerce,
+			@Lazy GrowthService growth, VulaProperties props) {
+		this.payments = payments;
+		this.orders = orders;
+		this.events = events;
+		this.commerce = commerce;
+		this.growth = growth;
+		this.props = props;
+	}
+
+	@Transactional
+	public Map<String, Object> initiate(User user, Order order, String method) {
+		Event event = events.findById(order.getEventId()).orElseThrow(() -> ApiException.notFound("Event not found"));
+		PaymentRail rail = PaymentRail.of(method, order.getCurrency() == null ? event.getCurrency() : order.getCurrency());
+		Payment p = new Payment();
+		p.setOrderId(order.getId());
+		p.setProvider(rail.name().toLowerCase());
+		p.setAmount(order.getTotal());
+		p.setCurrency(order.getCurrency() == null ? "ZAR" : order.getCurrency());
+		p.setStatus("initiated");
+		boolean live = isLive(rail);
+		String checkoutUrl = "/pay/" + order.getId() + "?method=" + method;
+		String providerRef = "DEMO-" + Util.randomHex(4).toUpperCase();
+		Map<String, Object> extra = new HashMap<>();
+		if (live) {
+			try {
+				if (rail == PaymentRail.PEACH) {
+					Map<String, String> peach = peachCheckout(order, method);
+					providerRef = peach.get("id");
+					checkoutUrl = peach.get("checkoutUrl");
+				} else if (rail == PaymentRail.PAYSTACK) {
+					Map<String, String> ps = paystackInit(user, order);
+					providerRef = ps.get("reference");
+					checkoutUrl = ps.get("authorizationUrl");
+				} else {
+					Map<String, String> stk = mpesaStk(user, order);
+					providerRef = stk.get("checkoutRequestId");
+					extra.put("stkPush", true);
+					extra.put("customerMessage", stk.get("customerMessage"));
+					checkoutUrl = "/pay/" + order.getId() + "?method=mpesa&pending=1";
+				}
+			} catch (ApiException e) {
+				throw e;
+			} catch (Exception e) {
+				log.warn("{} initiate failed, falling back to demo: {}", rail, e.getMessage());
+				live = false;
+			}
+		}
+		p.setProviderRef(providerRef);
+		payments.save(p);
+		Map<String, Object> out = new HashMap<>();
+		out.put("orderId", order.getId());
+		out.put("provider", p.getProvider());
+		out.put("rail", rail.name().toLowerCase());
+		out.put("amount", order.getTotal());
+		out.put("currency", p.getCurrency());
+		out.put("checkoutUrl", checkoutUrl);
+		out.put("status", order.getStatus());
+		out.put("live", live);
+		out.put("providerRef", providerRef);
+		out.putAll(extra);
+		return out;
+	}
+
+	public boolean isLive(PaymentRail rail) {
+		var pay = props.payments();
+		if (pay == null) {
+			return false;
+		}
+		return switch (rail) {
+			case PEACH -> pay.peachLive();
+			case PAYSTACK -> pay.paystackLive();
+			case MPESA -> pay.mpesaLive();
+		};
+	}
+
+	@Transactional
+	public Map<String, Object> demoComplete(Map<String, Object> body) {
+		if (body.get("listingId") != null) {
+			PaymentRail rail = PaymentRail.PEACH;
+			if (isLive(rail) && !props.demo()) {
+				throw ApiException.forbidden("Resale is on Peach. Wait for the signed webhook.");
+			}
+			boolean ok = !Boolean.FALSE.equals(body.get("success"));
+			return growth.completeResale(UUID.fromString(body.get("listingId").toString()), ok);
+		}
+		UUID orderId = UUID.fromString(body.get("orderId").toString());
+		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		PaymentRail rail = PaymentRail.of(order.getPaymentMethod(), order.getCurrency());
+		if (isLive(rail) && !props.demo()) {
+			throw ApiException.forbidden("This rail is live. Completion comes from the " + rail.name().toLowerCase() + " webhook.");
+		}
+		boolean ok = !Boolean.FALSE.equals(body.get("success"));
+		return commerce.completePayment(orderId, ok, body.get("reason") == null ? null : body.get("reason").toString());
+	}
+
+	public Map<String, Object> peachWebhook(String raw, String signature) {
+		WebhookVerifier.peach(props.payments().peachWebhookSecret(), raw, signature);
+		JsonNode n = read(raw);
+		String ref = text(n, "id");
+		if (ref == null) {
+			ref = text(n.path("payload"), "id");
+		}
+		String merchant = first(n, "merchantTransactionId", "ndc");
+		if (merchant == null) {
+			merchant = text(n.path("payload"), "merchantTransactionId");
+		}
+		boolean ok = peachSuccess(n);
+		return settle(ref, merchant, null, ok, raw, "peach");
+	}
+
+	public Map<String, Object> paystackWebhook(String raw, String signature) {
+		WebhookVerifier.paystack(props.payments().paystackSecret(), raw, signature);
+		JsonNode n = read(raw);
+		String event = text(n, "event");
+		JsonNode data = n.path("data");
+		String ref = text(data, "reference");
+		String orderId = text(data.path("metadata"), "orderId");
+		String listingId = text(data.path("metadata"), "listingId");
+		boolean ok = "charge.success".equals(event);
+		return settle(ref, orderId, listingId, ok, raw, "paystack");
+	}
+
+	public Map<String, Object> mpesaWebhook(String raw, String callbackSecret) {
+		WebhookVerifier.mpesa(props.payments().mpesaCallbackSecret(), callbackSecret);
+		JsonNode n = read(raw);
+		JsonNode cb = n.path("Body").path("stkCallback");
+		if (cb.isMissingNode()) {
+			cb = n;
+		}
+		String ref = text(cb, "CheckoutRequestID");
+		int code = cb.path("ResultCode").asInt(-1);
+		return settle(ref, null, null, code == 0, raw, "mpesa");
+	}
+
+	private Map<String, Object> settle(String providerRef, String orderId, String listingId, boolean ok, String raw,
+			String provider) {
+		if (listingId != null && !listingId.isBlank()) {
+			return growth.completeResale(UUID.fromString(listingId), ok);
+		}
+		Payment p = providerRef == null ? null : payments.findByProviderRef(providerRef).orElse(null);
+		UUID oid = p != null ? p.getOrderId() : (orderId == null || orderId.isBlank() ? null : UUID.fromString(orderId));
+		if (oid == null) {
+			throw ApiException.notFound("Payment not recognised");
+		}
+		if (p != null) {
+			p.setWebhookPayload(raw);
+			p.setStatus(ok ? "completed" : "failed");
+			payments.save(p);
+		}
+		return commerce.completePayment(oid, ok, ok ? null : provider + " declined");
+	}
+
+	private Map<String, String> peachCheckout(Order order, String method) {
+		var pay = props.payments();
+		String body = "entityId=" + url(pay.peachEntityId())
+				+ "&amount=" + url(order.getTotal().toPlainString())
+				+ "&currency=" + url(order.getCurrency() == null ? "ZAR" : order.getCurrency())
+				+ "&paymentType=DB"
+				+ "&merchantTransactionId=" + url(order.getId().toString())
+				+ "&shopperResultUrl=" + url("http://127.0.0.1:43123/orders/" + order.getId())
+				+ "&customParameters[paymentMethod]=" + url(method);
+		String json = http.post()
+				.uri(trimSlash(pay.peachBaseUrl()) + "/v1/checkouts")
+				.header("Authorization", "Bearer " + pay.peachBearer())
+				.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+				.body(body)
+				.retrieve()
+				.body(String.class);
+		JsonNode n = read(json);
+		String id = text(n, "id");
+		if (id == null) {
+			throw ApiException.bad("Peach did not return a checkout id");
+		}
+		String url = "https://card.peachpayments.com/v1/paymentWidgets.js?checkoutId=" + id;
+		if (n.hasNonNull("redirect") && n.path("redirect").hasNonNull("url")) {
+			url = n.path("redirect").path("url").asText();
+		}
+		return Map.of("id", id, "checkoutUrl", url);
+	}
+
+	private Map<String, String> paystackInit(User user, Order order) {
+		var pay = props.payments();
+		int kobo = order.getTotal().multiply(new BigDecimal("100")).intValue();
+		Map<String, Object> payload = new HashMap<>();
+		payload.put("email", user.getEmail() == null || user.getEmail().isBlank() ? user.getPhone() + "@vula.test" : user.getEmail());
+		payload.put("amount", kobo);
+		payload.put("currency", "NGN");
+		payload.put("reference", "VULA-" + order.getId());
+		payload.put("callback_url", "http://127.0.0.1:43123/orders/" + order.getId());
+		payload.put("metadata", Map.of("orderId", order.getId().toString()));
+		String json = http.post()
+				.uri("https://api.paystack.co/transaction/initialize")
+				.header("Authorization", "Bearer " + pay.paystackSecret())
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(payload)
+				.retrieve()
+				.body(String.class);
+		JsonNode data = read(json).path("data");
+		return Map.of(
+				"reference", text(data, "reference"),
+				"authorizationUrl", text(data, "authorization_url"));
+	}
+
+	private Map<String, String> mpesaStk(User user, Order order) {
+		var pay = props.payments();
+		String token = mpesaToken();
+		String ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+		String password = Base64.getEncoder().encodeToString(
+				(pay.mpesaShortcode() + pay.mpesaPasskey() + ts).getBytes(StandardCharsets.UTF_8));
+		String msisdn = "254" + Util.normalizePhone(user.getPhone()).substring(1);
+		Map<String, Object> payload = new HashMap<>();
+		payload.put("BusinessShortCode", pay.mpesaShortcode());
+		payload.put("Password", password);
+		payload.put("Timestamp", ts);
+		payload.put("TransactionType", "CustomerPayBillOnline");
+		payload.put("Amount", order.getTotal().intValue());
+		payload.put("PartyA", msisdn);
+		payload.put("PartyB", pay.mpesaShortcode());
+		payload.put("PhoneNumber", msisdn);
+		payload.put("CallBackURL", pay.mpesaCallbackUrl());
+		payload.put("AccountReference", "VULA" + order.getId().toString().substring(0, 8));
+		payload.put("TransactionDesc", "Vula tickets");
+		String json = http.post()
+				.uri(trimSlash(pay.mpesaBaseUrl()) + "/mpesa/stkpush/v1/processrequest")
+				.header("Authorization", "Bearer " + token)
+				.contentType(MediaType.APPLICATION_JSON)
+				.body(payload)
+				.retrieve()
+				.body(String.class);
+		JsonNode n = read(json);
+		String id = text(n, "CheckoutRequestID");
+		if (id == null) {
+			throw ApiException.bad("M-Pesa STK did not start");
+		}
+		return Map.of("checkoutRequestId", id, "customerMessage",
+				n.path("CustomerMessage").asText("Enter your M-Pesa PIN on the prompt"));
+	}
+
+	private String mpesaToken() {
+		var pay = props.payments();
+		String basic = Base64.getEncoder().encodeToString(
+				(pay.mpesaConsumerKey() + ":" + pay.mpesaConsumerSecret()).getBytes(StandardCharsets.UTF_8));
+		String json = http.get()
+				.uri(trimSlash(pay.mpesaBaseUrl()) + "/oauth/v1/generate?grant_type=client_credentials")
+				.header("Authorization", "Basic " + basic)
+				.retrieve()
+				.body(String.class);
+		return read(json).path("access_token").asText();
+	}
+
+	private JsonNode read(String raw) {
+		try {
+			return mapper.readTree(raw == null ? "{}" : raw);
+		} catch (Exception e) {
+			throw ApiException.bad("Webhook body is not JSON");
+		}
+	}
+
+	private static String text(JsonNode n, String field) {
+		if (n == null || n.isMissingNode() || !n.hasNonNull(field)) {
+			return null;
+		}
+		return n.get(field).asText();
+	}
+
+	private static String first(JsonNode n, String... fields) {
+		for (String f : fields) {
+			String v = text(n, f);
+			if (v != null && !v.isBlank()) {
+				return v;
+			}
+		}
+		return null;
+	}
+
+	private static boolean peachSuccess(JsonNode n) {
+		String code = text(n.path("result"), "code");
+		if (code == null) {
+			code = text(n.path("payload").path("result"), "code");
+		}
+		if (code == null) {
+			return n.path("success").asBoolean(false);
+		}
+		return code.startsWith("000.000.") || code.startsWith("000.100.");
+	}
+
+	private static String trimSlash(String url) {
+		if (url == null) {
+			return "";
+		}
+		return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+	}
+
+	private static String url(String s) {
+		return java.net.URLEncoder.encode(s == null ? "" : s, StandardCharsets.UTF_8);
+	}
+}

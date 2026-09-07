@@ -1,0 +1,24 @@
+{
+  "name": "vula-scanner",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
+  },
+  "dependencies": {
+    "expo": "~52.0.0",
+    "expo-camera": "~16.0.0",
+    "expo-status-bar": "~2.0.0",
+    "react": "18.3.1",
+    "react-native": "0.76.5",
+    "react-native-nfc-manager": "^3.16.1",
+    "react-native-get-random-values": "^1.11.0",
+    "react-native-webrtc": "^124.0.0",
+    "rxdb": "^15.39.0",
+    "rxjs": "^7.8.1",
+    "@react-native-async-storage/async-storage": "2.1.0"
+  }
+}

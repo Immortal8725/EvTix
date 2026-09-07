@@ -16,3 +16,10 @@ scan/vula-scan
 .idea
 *.iml
 next-env.d.ts
+secrets/
+dump.rdb
+live/node_modules
+wallet/node_modules
+mobile/**/node_modules
+*.pem
+google-wallet.json

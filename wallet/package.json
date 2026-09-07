@@ -1,0 +1,15 @@
+{
+  "name": "vula-wallet",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "fastify": "^5.2.1",
+    "@fastify/cors": "^11.0.1",
+    "google-auth-library": "^9.15.1",
+    "passkit-generator": "^3.4.0"
+  }
+}

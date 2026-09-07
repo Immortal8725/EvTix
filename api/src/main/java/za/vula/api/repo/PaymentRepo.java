@@ -7,4 +7,6 @@ import za.vula.api.domain.Payment;
 
 public interface PaymentRepo extends JpaRepository<Payment, UUID> {
 	List<Payment> findByOrderId(UUID orderId);
+
+	java.util.Optional<Payment> findByProviderRef(String providerRef);
 }

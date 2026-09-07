@@ -1,63 +1,69 @@
 # Vula
 
-South African (then Lagos, then Nairobi) event ticketing. Sell tickets, deliver them on WhatsApp, scan at the gate when the venue has no signal.
+South African (then Lagos, then Nairobi) event ticketing. Same Spring Boot + Go scan + Next.js core as before — now with **live PSP adapters**, **Twilio WhatsApp**, **signed wallet passes**, **Expo native apps**, and a **Kafka / ClickHouse / WebSocket** analytics plane.
 
-This repo is **Phases 1–4 of the product**, still on **one Spring Boot service + Go QR + Next.js**. Kafka, ClickHouse, Python AI, React Native, and a 20-service mesh are not here — the features are.
+## What works in the browser today
 
-## What works
+Open [http://127.0.0.1:43123](http://127.0.0.1:43123). OTP `123456`.
 
-**Phase 1 — sell and scan**
-- Phone OTP (`123456`), events, 10-minute holds, mock SA rails, WhatsApp logs, rotating HMAC QR, offline scanner, split pay, waitlist, refunds
+Phases 1–4 of the product (holds, QR, NFC sim, marketplace, campus, stokvels, ZA/NG/KE) are unchanged.
 
-**Phase 2 — growth**
-- Promo codes, referrals, official resale (110% cap + QR kill), wallet pass JSON, 1Voucher, live gate heat map
+## Money & comms (this slice)
 
-**Phase 3 — differentiation**
-- Services marketplace with escrow + milestones
-- NFC wristband tap (simulate UID at the scanner)
-- Rule-based demand pricing
-- White-label venue pages (`/v/the-orbit`)
-- `.ac.za` campus gate
-- CPA sliding-scale refunds
-- SAMRO/SAMPRA 4% on music/nightlife
-- 80/20 rolling reserve (20% held until 48h after the show)
-- Demo ticket factoring (R15k venue deposit)
+Architecture is **not** split. Spring still owns orders. What changed is the edge:
 
-**Phase 4 — scale (mocked rails)**
-- ZA / NG / KE feed switcher
-- Lagos (Paystack) and Nairobi (M-Pesa) demo events
-- PayJustNow BNPL at checkout
-- Stokvel ticket pools
-- Uber/Bolt deep links, bar pre-order, memory box
+| Currency | PSP | Methods | Signed webhook |
+| --- | --- | --- | --- |
+| ZAR | Peach Payments | Card, Capitec Pay, 1Voucher (plus EFT / SnapScan / PayJustNow on the same checkout) | `POST /api/v1/webhooks/peach` |
+| NGN | Paystack | Card / transfer | `POST /api/v1/webhooks/paystack` |
+| KES | M-Pesa Daraja | STK Push | `POST /api/v1/webhooks/mpesa` |
+
+The old `/payments/mock/complete` path is gone. Sandbox settles via `/payments/demo/complete` **only while keys are empty or `VULA_DEMO=true`**. Set keys + `VULA_DEMO=false` and only a verified webhook can mark an order paid.
+
+Platform fee on a R350 GA is **R14.00** (3% + R3.50), which covers the ~R0.14 Twilio WhatsApp confirmation. Templates to submit to Meta: [`docs/whatsapp-templates.md`](docs/whatsapp-templates.md).
+
+Wallet JSON is still issued immediately. Real `.pkpass` / Google JWT need certs in `secrets/` and the Node signer on :18082 (`passkit-generator`). See [`docs/live-keys.md`](docs/live-keys.md).
+
+## Native apps
+
+| App | Path |
+| --- | --- |
+| Gate scanner (QR, NTAG216, CRDT mesh) | `mobile/scanner` |
+| Buyer super-app (tickets, stokvels, 1km Orbit geofence) | `mobile/buyer` |
+
+Scanner mesh: first-scan-wins CRDT over the live-gate WebSocket hub on venue Wi-Fi. RxDB + WebRTC hook is in `mobile/scanner/src/rxdb.js` for a custom dev client.
+
+## Kafka & ClickHouse
+
+`docker compose up -d` brings **Redpanda** (`127.0.0.1:19092`) and **ClickHouse** (`:18123`). Spring publishes `ticket.purchased` and `gate.scanned`. `live/` (Fastify :18083) consumes Kafka **and** Redis streams, writes ClickHouse, and pushes Nomsa’s live gate over WebSocket. Without Docker, Redis streams still feed the live-gate so the dashboard does not hammer Postgres.
 
 ## Run locally
 
 Java 21, Go 1.22+, Node 22, PostgreSQL 16, Redis.
 
 ```bash
+cd live && npm install && cd ../wallet && npm install && cd ..
 ./scripts/dev.sh
 ```
-
-Open [http://127.0.0.1:43123](http://127.0.0.1:43123).
 
 | Port | Service |
 | --- | --- |
 | 43123 | Next.js |
 | 18080 | Spring Boot |
 | 18081 | Go scan |
+| 18082 | Wallet signer |
+| 18083 | Live-gate WebSocket |
+
+Copy [`.env.example`](.env.example) when you have Peach / Paystack / Daraja / Twilio / Apple / Google keys.
 
 ## Demo accounts (OTP `123456`)
 
 | Phone | Role |
 | --- | --- |
-| 0822222222 | Buyer Thabo — ticket, R20 referral credit, Wits `.ac.za` verified |
+| 0822222222 | Buyer Thabo |
 | 0821111111 | Organiser Nomsa Live |
 | 0820000000 | Admin |
 | 0823333333 | Gate staff · PIN `123456` |
 | 0825555555 | Vendor Braam Sound Co-op |
 
-Codes: `BRAAM20`, `VULA50`, referral `THABO2222`. NFC demo: `NFC-VLATHABO1` (or the UID on the ticket).
-
-## Honest limits
-
-Live PayFast / Ozow / Paystack / M-Pesa / Twilio / Apple Wallet certificates are **mocked**. Same webhook. Plug keys when you have them. No Kafka, no NFC hardware, no trained pricing model.
+NFC: `NFC-VLATHABO1`. Codes: `BRAAM20`, `VULA50`, `THABO2222`.

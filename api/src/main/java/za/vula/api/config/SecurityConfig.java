@@ -33,7 +33,7 @@ public class SecurityConfig {
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/actuator/**", "/api/v1/auth/**", "/api/v1/webhooks/**",
-								"/api/v1/payments/mock/**", "/api/v1/health", "/api/v1/staff/login")
+								"/api/v1/health", "/api/v1/staff/login")
 						.permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/**")
 						.permitAll()

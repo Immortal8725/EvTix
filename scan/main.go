@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -80,7 +81,7 @@ func main() {
 		}
 		eventID := c.Param("eventId")
 		rows, err := pool.Query(ctx, `SELECT t.id, t.event_id, t.qr_seed, t.status, t.scan_count, t.booking_reference,
-			COALESCE(u.first_name,'Guest'), COALESCE(tt.name,'Ticket')
+			COALESCE(u.first_name,'Guest'), COALESCE(tt.name,'Ticket'), COALESCE(t.nfc_uid,'')
 			FROM tickets t JOIN users u ON u.id=t.user_id JOIN ticket_types tt ON tt.id=t.ticket_type_id
 			WHERE t.event_id=$1 AND t.status IN ('valid','used')`, eventID)
 		if err != nil {
@@ -90,13 +91,13 @@ func main() {
 		defer rows.Close()
 		list := []gin.H{}
 		for rows.Next() {
-			var id, eid, seed, status, ref, first, ttype string
+			var id, eid, seed, status, ref, first, ttype, nfc string
 			var scans int
-			if err := rows.Scan(&id, &eid, &seed, &status, &scans, &ref, &first, &ttype); err != nil {
+			if err := rows.Scan(&id, &eid, &seed, &status, &scans, &ref, &first, &ttype, &nfc); err != nil {
 				continue
 			}
 			list = append(list, gin.H{"ticketId": id, "eventId": eid, "qrSeed": seed, "status": status,
-				"scanCount": scans, "bookingReference": ref, "firstName": first, "ticketType": ttype})
+				"scanCount": scans, "bookingReference": ref, "firstName": first, "ticketType": ttype, "nfcUid": nfc})
 		}
 		c.JSON(200, gin.H{"tickets": list, "hmacSecret": hmacSecret, "windowHours": windowHours, "downloadedAt": time.Now()})
 	})
@@ -142,6 +143,7 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 		_ = rdb.Expire(ctx, dupKey, 12*time.Hour).Err()
 		_, _ = pool.Exec(ctx, `INSERT INTO scan_logs (id, ticket_id, event_id, gate, scan_method, result, invalid_reason, scanned_at)
 			VALUES ($1,$2,$3,$4,$5,'duplicate','Already scanned',NOW())`, uuid.New(), ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"))
+		emitScan(ctx, rdb, eventID, ticketID, gateOr(gate, cl.Gate), "duplicate", or(method, "qr"))
 		return gin.H{"valid": false, "duplicate": true, "severity": "yellow", "firstName": first, "ticketType": ttype,
 			"scanCount": scanCount, "bookingReference": ref, "message": "Already scanned"}, 200
 	}
@@ -149,6 +151,7 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 	_, _ = pool.Exec(ctx, `UPDATE tickets SET scan_count=scan_count+1, status='used', last_scanned_at=NOW(), last_scanned_gate=$2, updated_at=NOW() WHERE id=$1`, ticketID, gateOr(gate, cl.Gate))
 	_, _ = pool.Exec(ctx, `INSERT INTO scan_logs (id, ticket_id, event_id, gate, scan_method, result, scanned_at)
 		VALUES ($1,$2,$3,$4,$5,'valid',NOW())`, uuid.New(), ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"))
+	emitScan(ctx, rdb, eventID, ticketID, gateOr(gate, cl.Gate), "valid", or(method, "qr"))
 	return gin.H{"valid": true, "duplicate": false, "severity": "green", "firstName": first, "ticketType": ttype,
 		"scanCount": scanCount + 1, "bookingReference": ref, "message": "Welcome in"}, 200
 }
@@ -204,6 +207,14 @@ func or(a, b string) string {
 	return a
 }
 func gateOr(a, b string) string { return or(a, or(b, "Main")) }
+
+func emitScan(ctx context.Context, rdb *redis.Client, eventID, ticketID, gate, result, method string) {
+	payload, _ := json.Marshal(map[string]any{
+		"topic": "gate.scanned", "eventId": eventID, "ticketId": ticketID, "gate": gate,
+		"result": result, "method": method, "at": time.Now().Format(time.RFC3339),
+	})
+	_ = rdb.XAdd(ctx, &redis.XAddArgs{Stream: "vula.gate.scanned", Values: map[string]any{"payload": string(payload)}}).Err()
+}
 func max(a, b int) int {
 	if a > b {
 		return a

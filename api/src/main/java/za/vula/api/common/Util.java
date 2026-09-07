@@ -66,9 +66,24 @@ public final class Util {
 	}
 
 	public static String hmacSha256(String secret, String data) {
+		return hmac("HmacSHA256", secret, data);
+	}
+
+	public static String hmacSha512(String secret, String data) {
+		return hmac("HmacSHA512", secret, data);
+	}
+
+	public static boolean timingSafeEq(String a, String b) {
+		if (a == null || b == null) {
+			return false;
+		}
+		return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private static String hmac(String alg, String secret, String data) {
 		try {
-			Mac mac = Mac.getInstance("HmacSHA256");
-			mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+			Mac mac = Mac.getInstance(alg);
+			mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), alg));
 			return HexFormat.of().formatHex(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
 		} catch (Exception e) {
 			throw new IllegalStateException(e);
@@ -88,6 +103,21 @@ public final class Util {
 		BigDecimal percent = subtotal.multiply(pct);
 		BigDecimal flat = fixed.multiply(BigDecimal.valueOf(ticketCount));
 		return money(percent.add(flat));
+	}
+
+	public static BigDecimal platformFeeCoveringWhatsapp(BigDecimal subtotal, int ticketCount, BigDecimal pct,
+			BigDecimal fixed, BigDecimal whatsappCost) {
+		BigDecimal fee = platformFee(subtotal, ticketCount, pct, fixed);
+		BigDecimal comms = whatsappCost == null ? new BigDecimal("0.14") : whatsappCost;
+		if (fee.compareTo(comms) < 0) {
+			return money(comms);
+		}
+		return fee;
+	}
+
+	public static String e164(String saPhone) {
+		String n = normalizePhone(saPhone);
+		return "+27" + n.substring(1);
 	}
 
 	public static String slugify(String title) {

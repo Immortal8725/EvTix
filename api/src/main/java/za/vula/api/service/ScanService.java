@@ -25,6 +25,7 @@ import za.vula.api.repo.ScanLogRepo;
 import za.vula.api.repo.StaffRepo;
 import za.vula.api.repo.TicketRepo;
 import za.vula.api.repo.TicketTypeRepo;
+import za.vula.api.events.DomainEvents;
 import za.vula.api.security.AuthUser;
 
 @Service
@@ -39,10 +40,11 @@ public class ScanService {
 	private final PayoutRepo payouts;
 	private final VulaProperties props;
 	private final AuthService auth;
+	private final DomainEvents domainEvents;
 
 	public ScanService(TicketRepo tickets, TicketTypeRepo types, EventRepo events, ScanLogRepo logs,
 			StaffRepo staffRepo, OrderRepo orders, OrganizerRepo organizers, PayoutRepo payouts,
-			VulaProperties props, AuthService auth) {
+			VulaProperties props, AuthService auth, DomainEvents domainEvents) {
 		this.tickets = tickets;
 		this.types = types;
 		this.events = events;
@@ -53,6 +55,7 @@ public class ScanService {
 		this.payouts = payouts;
 		this.props = props;
 		this.auth = auth;
+		this.domainEvents = domainEvents;
 	}
 
 	@Transactional
@@ -105,6 +108,12 @@ public class ScanService {
 		res.put("bookingReference", ticket.getBookingReference());
 		res.put("message", duplicate ? "Already scanned" : "Welcome in");
 		res.put("severity", duplicate ? "yellow" : "green");
+		domainEvents.emit(DomainEvents.GATE_SCANNED, Map.of(
+				"eventId", ticket.getEventId().toString(),
+				"ticketId", ticket.getId().toString(),
+				"gate", gate == null ? "Main" : gate,
+				"result", duplicate ? "duplicate" : "valid",
+				"method", method == null ? "qr" : method));
 		return res;
 	}
 
@@ -209,6 +218,44 @@ public class ScanService {
 			}
 		}
 		return Map.of("synced", n, "conflicts", conflicts);
+	}
+
+	@Transactional
+	public Map<String, Object> meshPush(AuthUser staff, List<Map<String, Object>> scans) {
+		int applied = 0;
+		int skipped = 0;
+		List<String> conflicts = new ArrayList<>();
+		if (scans != null) {
+			for (Map<String, Object> s : scans) {
+				try {
+					UUID tid = UUID.fromString(s.get("ticketId").toString());
+					Ticket t = tickets.findById(tid).orElse(null);
+					if (t == null) {
+						conflicts.add(tid.toString());
+						continue;
+					}
+					if (t.getScanCount() > 0) {
+						skipped++;
+						continue;
+					}
+					t.setScanCount(1);
+					t.setStatus("used");
+					t.setLastScannedAt(OffsetDateTime.now());
+					tickets.save(t);
+					log(t, staff, staff.gate(), "mesh", "valid", null);
+					domainEvents.emit(DomainEvents.GATE_SCANNED, Map.of(
+							"eventId", t.getEventId().toString(),
+							"ticketId", t.getId().toString(),
+							"gate", staff.gate() == null ? "Main" : staff.gate(),
+							"result", "valid",
+							"method", "mesh"));
+					applied++;
+				} catch (Exception e) {
+					conflicts.add(String.valueOf(s.get("ticketId")));
+				}
+			}
+		}
+		return Map.of("applied", applied, "skipped", skipped, "conflicts", conflicts, "strategy", "first-scan-wins");
 	}
 
 	public Map<String, Object> live(UUID eventId) {

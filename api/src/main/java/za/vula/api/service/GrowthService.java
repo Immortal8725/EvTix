@@ -33,6 +33,7 @@ import za.vula.api.repo.ResaleListingRepo;
 import za.vula.api.repo.TicketRepo;
 import za.vula.api.repo.TicketTypeRepo;
 import za.vula.api.repo.UserRepo;
+import za.vula.api.wallet.WalletSigner;
 
 @Service
 public class GrowthService {
@@ -49,10 +50,12 @@ public class GrowthService {
 	private final OrganizerRepo organizers;
 	private final NotifyService notify;
 	private final VulaProperties props;
+	private final WalletSigner walletSigner;
 
 	public GrowthService(PromoCodeRepo promos, PromoRedemptionRepo redemptions, ReferralRepo referrals,
 			ResaleListingRepo listings, OrderRepo orders, TicketRepo tickets, TicketTypeRepo types, EventRepo events,
-			UserRepo users, OrganizerRepo organizers, NotifyService notify, VulaProperties props) {
+			UserRepo users, OrganizerRepo organizers, NotifyService notify, VulaProperties props,
+			WalletSigner walletSigner) {
 		this.promos = promos;
 		this.redemptions = redemptions;
 		this.referrals = referrals;
@@ -65,6 +68,7 @@ public class GrowthService {
 		this.organizers = organizers;
 		this.notify = notify;
 		this.props = props;
+		this.walletSigner = walletSigner;
 	}
 
 	public String ensureReferralCode(User user) {
@@ -448,7 +452,17 @@ public class GrowthService {
 				"bannerImageUrl", e.getBannerImageUrl() == null ? "" : e.getBannerImageUrl()));
 		m.put("ics", ics);
 		m.put("googleWalletSaveUrl", "/tickets/" + t.getId() + "?wallet=google");
-		m.put("appleWalletHint", "Demo pass — Apple Wallet certificates are not in this slice. Save the JSON pass and calendar invite to your phone.");
+		Map<String, Object> signed = walletSigner.sign(m);
+		boolean real = Boolean.TRUE.equals(signed.get("signed"));
+		if (real) {
+			m.put("applePassUrl", signed.get("applePassUrl"));
+			m.put("googleSaveUrl", signed.get("googleSaveUrl"));
+			m.put("appleWalletHint", "Add the signed .pkpass to Apple Wallet. Google Wallet JWT is attached.");
+		} else {
+			m.put("appleWalletHint",
+					"Apple .pkpass / Google JWT need certs in wallet/. Until then this is a signed-ready JSON pass + ICS. Drop Apple PEM + Google service account into secrets/.");
+		}
+		m.put("signed", real);
 		return m;
 	}
 

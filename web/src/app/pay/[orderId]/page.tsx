@@ -1,33 +1,56 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui";
 
 const LABELS: Record<string, string> = {
-  card: "PayFast sandbox",
-  snapscan: "SnapScan merchant",
-  capitec: "Capitec Pay",
-  voucher: "1Voucher till",
-  eft: "Ozow Instant EFT",
-  payjustnow: "PayJustNow BNPL",
+  card: "Peach Payments · card",
+  snapscan: "Peach · SnapScan",
+  capitec: "Peach · Capitec Pay",
+  voucher: "Peach · 1Voucher",
+  eft: "Peach · Instant EFT",
+  payjustnow: "Peach · PayJustNow",
   paystack: "Paystack Nigeria",
-  mpesa: "M-Pesa Kenya",
+  mpesa: "M-Pesa Daraja STK Push",
 };
 
 function PayInner() {
   const { orderId } = useParams<{ orderId: string }>();
   const method = useSearchParams().get("method") || "eft";
+  const pendingStk = useSearchParams().get("pending") === "1";
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const label = LABELS[method] || "Ozow Instant EFT";
+  const [live, setLive] = useState(false);
+  const [hint, setHint] = useState("");
+  const label = LABELS[method] || "Peach Payments";
+
+  useEffect(() => {
+    if (!pendingStk) return;
+    const i = setInterval(async () => {
+      try {
+        const o = await api<{ status: string }>(`/api/v1/orders/${orderId}`);
+        if (o.status === "paid") {
+          toast.success("M-Pesa paid. Ticket is on WhatsApp.");
+          router.push(`/orders/${orderId}`);
+        }
+        if (o.status === "failed" || o.status === "expired") {
+          toast.error("Payment did not land.");
+          router.push("/");
+        }
+      } catch {
+        /* keep polling */
+      }
+    }, 3000);
+    return () => clearInterval(i);
+  }, [orderId, pendingStk, router]);
 
   async function finish(success: boolean) {
     setBusy(true);
     try {
-      await api("/api/v1/payments/mock/complete", {
+      await api("/api/v1/payments/demo/complete", {
         method: "POST",
         body: JSON.stringify({ orderId, success, reason: success ? null : "Buyer cancelled" }),
       });
@@ -39,7 +62,10 @@ function PayInner() {
         router.push("/");
       }
     } catch (e) {
-      toast.error((e as Error).message);
+      const message = (e as Error).message;
+      setLive(message.toLowerCase().includes("webhook") || message.toLowerCase().includes("live"));
+      setHint(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -48,19 +74,24 @@ function PayInner() {
   return (
     <div className="mx-auto max-w-md space-y-5">
       <div className="card p-6 text-center">
-        <p className="text-xs uppercase tracking-[0.2em] text-gold">Mock {label}</p>
-        <h1 className="mt-3 font-display text-4xl">Confirm payment</h1>
+        <p className="text-xs uppercase tracking-[0.28em] text-gold">{label}</p>
+        <h1 className="mt-3 font-display text-4xl">{pendingStk ? "Check your phone" : live ? "Waiting on the bank" : "Confirm payment"}</h1>
         <p className="mt-3 text-sm text-paper/65">
-          Live SA rails (PayFast, Ozow, Capitec Pay, SnapScan, 1Voucher) plug into the same webhook. This sandbox lets you sell tickets today without merchant keys.
+          {pendingStk
+            ? "Enter your M-Pesa PIN on the STK prompt. This page waits for the Daraja callback."
+            : "ZAR goes to Peach (card, Capitec Pay, 1Voucher). NGN to Paystack. KES to M-Pesa. Each rail has its own signed webhook. Without merchant keys this sandbox still completes the order."}
         </p>
-        <div className="mt-6 flex flex-col gap-3">
-          <Button disabled={busy} onClick={() => finish(true)}>
-            Simulate successful pay
-          </Button>
-          <Button variant="ghost" disabled={busy} onClick={() => finish(false)}>
-            Simulate failure
-          </Button>
-        </div>
+        {hint && <p className="mt-2 text-xs text-ember">{hint}</p>}
+        {!pendingStk && (
+          <div className="mt-6 flex flex-col gap-3">
+            <Button disabled={busy} onClick={() => finish(true)}>
+              {live ? "Waiting for webhook" : "Pay in sandbox"}
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => finish(false)}>
+              Cancel
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

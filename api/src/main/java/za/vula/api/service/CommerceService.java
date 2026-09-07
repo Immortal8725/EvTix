@@ -17,6 +17,8 @@ import za.vula.api.common.ApiException;
 import za.vula.api.common.PhaseMath;
 import za.vula.api.common.Util;
 import za.vula.api.config.VulaProperties;
+import za.vula.api.events.DomainEvents;
+import za.vula.api.payments.PaymentGateway;
 import za.vula.api.domain.Event;
 import za.vula.api.domain.GroupBooking;
 import za.vula.api.domain.GroupMember;
@@ -63,12 +65,14 @@ public class CommerceService {
 	private final VulaProperties props;
 	private final StringRedisTemplate redis;
 	private final GrowthService growth;
+	private final PaymentGateway paymentsGateway;
+	private final DomainEvents domainEvents;
 
 	public CommerceService(OrderRepo orders, OrderItemRepo items, TicketRepo tickets, TicketTypeRepo types,
 			EventRepo events, PaymentRepo payments, WaitlistRepo waitlist, GroupBookingRepo groups,
 			GroupMemberRepo members, RefundRepo refunds, PayoutRepo payouts, OrganizerRepo organizers,
 			NotifyService notify, AuthService auth, VulaProperties props, StringRedisTemplate redis,
-			GrowthService growth) {
+			GrowthService growth, PaymentGateway paymentsGateway, DomainEvents domainEvents) {
 		this.orders = orders;
 		this.items = items;
 		this.tickets = tickets;
@@ -86,6 +90,8 @@ public class CommerceService {
 		this.props = props;
 		this.redis = redis;
 		this.growth = growth;
+		this.paymentsGateway = paymentsGateway;
+		this.domainEvents = domainEvents;
 	}
 
 	@Transactional
@@ -133,7 +139,8 @@ public class CommerceService {
 		}
 		BigDecimal fee = event.isFeeAbsorbed()
 				? BigDecimal.ZERO
-				: Util.platformFee(subtotal, totalQty, props.platform().feePercentage(), props.platform().feeFixed());
+				: Util.platformFeeCoveringWhatsapp(subtotal, totalQty, props.platform().feePercentage(),
+						props.platform().feeFixed(), props.platform().whatsappCost());
 		BigDecimal levy = PhaseMath.rightsLevy(event.isMusicRights() || "music".equals(event.getCategory())
 				|| "nightlife".equals(event.getCategory()), subtotal);
 		Order order = new Order();
@@ -180,19 +187,7 @@ public class CommerceService {
 		order.setPaymentMethod(method);
 		order.setStatus("payment_pending");
 		orders.save(order);
-		Payment p = new Payment();
-		p.setOrderId(order.getId());
-		p.setProvider(method);
-		p.setAmount(order.getTotal());
-		p.setStatus("initiated");
-		p.setProviderRef("MOCK-" + Util.randomHex(4).toUpperCase());
-		payments.save(p);
-		return Map.of(
-				"orderId", order.getId(),
-				"provider", method,
-				"amount", order.getTotal(),
-				"checkoutUrl", "/pay/" + order.getId() + "?method=" + method,
-				"status", order.getStatus());
+		return paymentsGateway.initiate(user, order, method);
 	}
 
 	@Transactional
@@ -258,8 +253,17 @@ public class CommerceService {
 				+ event.getStartDateTime().format(HUMAN) + "\n"
 				+ event.getVenueName() + ", " + event.getCity() + "\n"
 				+ issued.size() + " ticket(s)\nRef: " + refs + "\n\nShow your QR at the gate. See you there.";
-		notify.whatsapp(user, "ticket_confirmation", msg);
+		notify.whatsapp(user, "ticket_confirmation", msg, Map.of(
+				"1", user.displayName(),
+				"2", event.getTitle(),
+				"3", refs));
 		notify.email(user, "ticket_confirmation", msg);
+		domainEvents.emit(DomainEvents.TICKET_PURCHASED, Map.of(
+				"eventId", event.getId().toString(),
+				"orderId", order.getId().toString(),
+				"amount", order.getTotal(),
+				"currency", order.getCurrency() == null ? "ZAR" : order.getCurrency(),
+				"tickets", issued.size()));
 		schedulePayout(event, order);
 		members.findByOrderId(order.getId()).ifPresent(m -> {
 			m.setStatus("paid");

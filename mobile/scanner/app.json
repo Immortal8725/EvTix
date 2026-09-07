@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Vula Scanner",
+    "slug": "vula-scanner",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "vulascanner",
+    "ios": { "supportsTablet": false, "infoPlist": { "NFCReaderUsageDescription": "Read Vula NTAG216 wristbands at the gate." } },
+    "android": {
+      "permissions": ["android.permission.NFC", "android.permission.CAMERA", "android.permission.ACCESS_WIFI_STATE"]
+    },
+    "plugins": ["expo-camera", "react-native-nfc-manager"]
+  }
+}

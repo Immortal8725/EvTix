@@ -153,6 +153,17 @@ public class EcosystemController {
 				body.get("gate") == null ? "Main" : body.get("gate").toString());
 	}
 
+	@PostMapping("/gate/mesh/push")
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> meshPush(@RequestBody Map<String, Object> body) {
+		return scan.meshPush(AuthUser.current(), (List<Map<String, Object>>) body.get("scans"));
+	}
+
+	@GetMapping("/gate/mesh/{eventId}")
+	public Map<String, Object> meshPull(@PathVariable UUID eventId) {
+		return scan.cache(eventId);
+	}
+
 	private User me() {
 		return auth.require(AuthUser.current().id());
 	}

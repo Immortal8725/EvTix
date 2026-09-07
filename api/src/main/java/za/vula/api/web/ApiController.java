@@ -18,6 +18,7 @@ import za.vula.api.domain.Order;
 import za.vula.api.domain.Organizer;
 import za.vula.api.domain.Ticket;
 import za.vula.api.domain.User;
+import za.vula.api.payments.PaymentGateway;
 import za.vula.api.repo.NotificationRepo;
 import za.vula.api.repo.UserRepo;
 import za.vula.api.security.AuthUser;
@@ -35,16 +36,18 @@ public class ApiController {
 	private final CommerceService commerce;
 	private final ScanService scan;
 	private final GrowthService growth;
+	private final PaymentGateway payments;
 	private final UserRepo users;
 	private final NotificationRepo notifications;
 
 	public ApiController(AuthService auth, CatalogService catalog, CommerceService commerce, ScanService scan,
-			GrowthService growth, UserRepo users, NotificationRepo notifications) {
+			GrowthService growth, PaymentGateway payments, UserRepo users, NotificationRepo notifications) {
 		this.auth = auth;
 		this.catalog = catalog;
 		this.commerce = commerce;
 		this.scan = scan;
 		this.growth = growth;
+		this.payments = payments;
 		this.users = users;
 		this.notifications = notifications;
 	}
@@ -155,20 +158,9 @@ public class ApiController {
 		return commerce.pay(current(), id, body.getOrDefault("paymentMethod", "eft").toString());
 	}
 
-	@PostMapping("/payments/mock/complete")
-	public Map<String, Object> mockPay(@RequestBody Map<String, Object> body) {
-		if (body.get("listingId") != null) {
-			boolean ok = !Boolean.FALSE.equals(body.get("success"));
-			return growth.completeResale(UUID.fromString(body.get("listingId").toString()), ok);
-		}
-		UUID orderId = UUID.fromString(body.get("orderId").toString());
-		boolean ok = !Boolean.FALSE.equals(body.get("success"));
-		return commerce.completePayment(orderId, ok, str(body, "reason"));
-	}
-
-	@PostMapping("/webhooks/mock")
-	public Map<String, Object> webhook(@RequestBody Map<String, Object> body) {
-		return mockPay(body);
+	@PostMapping("/payments/demo/complete")
+	public Map<String, Object> demoPay(@RequestBody Map<String, Object> body) {
+		return payments.demoComplete(body);
 	}
 
 	@GetMapping("/tickets/my")

@@ -28,10 +28,20 @@ cd "$ROOT/scan"
 DB_URL="$SCAN_DB_URL" go run . &
 SCAN_PID=$!
 
+echo "Starting Vula wallet signer on :18082"
+cd "$ROOT/wallet"
+npm start &
+WALLET_PID=$!
+
+echo "Starting Vula live-gate on :18083"
+cd "$ROOT/live"
+npm start &
+LIVE_PID=$!
+
 echo "Starting Vula web on :43123"
 cd "$ROOT/web"
 npm run dev &
 WEB_PID=$!
 
-trap 'kill $API_PID $SCAN_PID $WEB_PID 2>/dev/null || true' INT TERM
+trap 'kill $API_PID $SCAN_PID $WALLET_PID $LIVE_PID $WEB_PID 2>/dev/null || true' INT TERM
 wait

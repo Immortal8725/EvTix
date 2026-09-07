@@ -1,34 +1,118 @@
 package za.vula.api.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.web.client.RestClient;
+import za.vula.api.common.Util;
+import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.NotificationLog;
 import za.vula.api.domain.User;
 import za.vula.api.repo.NotificationRepo;
 
 @Service
 public class NotifyService {
+	private static final Logger log = LoggerFactory.getLogger(NotifyService.class);
 	private final NotificationRepo repo;
+	private final VulaProperties props;
+	private final ObjectMapper mapper = new ObjectMapper();
+	private final RestClient http = RestClient.create();
 
-	public NotifyService(NotificationRepo repo) {
+	public NotifyService(NotificationRepo repo, VulaProperties props) {
 		this.repo = repo;
+		this.props = props;
 	}
 
 	public NotificationLog send(User user, String channel, String template, String body) {
-		NotificationLog log = new NotificationLog();
-		log.setUserId(user == null ? null : user.getId());
-		log.setChannel(channel);
-		log.setTemplate(template);
-		log.setRecipient(user == null ? "" : user.getPhone());
-		log.setBody(body);
-		log.setStatus("sent");
-		return repo.save(log);
+		return send(user, channel, template, body, Map.of());
 	}
 
 	public NotificationLog whatsapp(User user, String template, String body) {
-		return send(user, "whatsapp", template, body);
+		return send(user, "whatsapp", template, body, Map.of());
+	}
+
+	public NotificationLog whatsapp(User user, String template, String body, Map<String, String> vars) {
+		return send(user, "whatsapp", template, body, vars);
 	}
 
 	public NotificationLog email(User user, String template, String body) {
-		return send(user, "email", template, body);
+		return send(user, "email", template, body, Map.of());
+	}
+
+	public NotificationLog send(User user, String channel, String template, String body, Map<String, String> vars) {
+		NotificationLog logRow = new NotificationLog();
+		logRow.setUserId(user == null ? null : user.getId());
+		logRow.setChannel(channel);
+		logRow.setTemplate(template);
+		logRow.setRecipient(user == null ? "" : user.getPhone());
+		logRow.setBody(body);
+		if ("whatsapp".equals(channel) && props.twilio() != null && props.twilio().live() && user != null) {
+			try {
+				twilioWhatsApp(user, template, body, vars);
+				logRow.setStatus("sent");
+			} catch (Exception e) {
+				log.warn("Twilio failed: {}", e.getMessage());
+				logRow.setStatus("failed");
+				logRow.setBody(body + "\n\n[twilio: " + e.getMessage() + "]");
+			}
+		} else {
+			logRow.setStatus("logged");
+		}
+		return repo.save(logRow);
+	}
+
+	private void twilioWhatsApp(User user, String template, String body, Map<String, String> vars) {
+		var tw = props.twilio();
+		String to = "whatsapp:" + Util.e164(user.getPhone());
+		String sid = templateSid(template);
+		LinkedMultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+		form.add("From", tw.whatsappFrom());
+		form.add("To", to);
+		if (sid != null && !sid.isBlank()) {
+			form.add("ContentSid", sid);
+			Map<String, String> content = vars == null || vars.isEmpty()
+					? Map.of("1", user.displayName())
+					: vars;
+			try {
+				form.add("ContentVariables", mapper.writeValueAsString(content));
+			} catch (Exception ignored) {
+			}
+		} else {
+			form.add("Body", body);
+		}
+		String auth = Base64.getEncoder().encodeToString(
+				(tw.accountSid() + ":" + tw.authToken()).getBytes(StandardCharsets.UTF_8));
+		http.post()
+				.uri("https://api.twilio.com/2010-04-01/Accounts/" + tw.accountSid() + "/Messages.json")
+				.header("Authorization", "Basic " + auth)
+				.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+				.body(form)
+				.retrieve()
+				.body(String.class);
+	}
+
+	private String templateSid(String template) {
+		if (props.twilio() == null) {
+			return "";
+		}
+		var tw = props.twilio();
+		Map<String, String> map = new HashMap<>();
+		map.put("ticket_confirmation", tw.bookingTemplate());
+		map.put("payment_failed", tw.failedTemplate());
+		map.put("waitlist_available", tw.waitlistTemplate());
+		map.put("waitlist_joined", tw.waitlistTemplate());
+		map.put("refund_done", tw.refundTemplate());
+		map.put("stokvel_reminder", tw.stokvelTemplate());
+		map.put("group_invite", tw.groupTemplate());
+		map.put("resale_bought", tw.bookingTemplate());
+		map.put("resale_sold", tw.bookingTemplate());
+		return map.getOrDefault(template, "");
 	}
 }

@@ -14,7 +14,7 @@ export default function ResalePayPage() {
   async function finish(success: boolean) {
     setBusy(true);
     try {
-      const r = await api<{ status: string; newTicketId?: string }>("/api/v1/payments/mock/complete", {
+      const r = await api<{ status: string; newTicketId?: string }>("/api/v1/payments/demo/complete", {
         method: "POST",
         body: JSON.stringify({ listingId: id, success }),
       });
@@ -35,10 +35,10 @@ export default function ResalePayPage() {
   return (
     <div className="mx-auto max-w-md">
       <div className="card space-y-4 p-6 text-center">
-        <p className="text-xs uppercase tracking-[0.2em] text-gold">Mock Ozow · resale</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-gold">Peach · resale</p>
         <h1 className="font-display text-4xl">Pay the seller</h1>
         <p className="text-sm text-paper/65">
-          On success the original HMAC seed is rotated so the seller’s screenshot is worthless. You get a new booking reference.
+          Live Peach webhook kills the seller QR the moment funds clear. Sandbox does the same rotation without merchant keys.
         </p>
         <Button disabled={busy} onClick={() => finish(true)}>
           Simulate successful pay

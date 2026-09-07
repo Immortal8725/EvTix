@@ -37,4 +37,8 @@ public class ApiException extends RuntimeException {
 	public static ApiException tooMany(String m) {
 		return new ApiException(HttpStatus.TOO_MANY_REQUESTS, m);
 	}
+
+	public static ApiException unauthorizedWebhook(String m) {
+		return new ApiException(HttpStatus.UNAUTHORIZED, m);
+	}
 }
