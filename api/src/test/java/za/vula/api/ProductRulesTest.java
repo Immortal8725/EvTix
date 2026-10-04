@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -14,9 +15,12 @@ import za.vula.api.campus.ActivityMatch;
 import za.vula.api.campus.CampusAccess;
 import za.vula.api.campus.CampusMail;
 import za.vula.api.campus.GeoNotice;
+import za.vula.api.campus.NearbyMap;
 import za.vula.api.campus.OrderTotals;
+import za.vula.api.campus.VenuePin;
 import za.vula.api.campus.UniversityDirectory;
 import za.vula.api.campus.WhatsAppPolicy;
+import za.vula.api.domain.Event;
 import za.vula.api.domain.User;
 import za.vula.api.payments.PaymentCheckout;
 import za.vula.api.payments.PaymentRail;
@@ -159,5 +163,57 @@ class ProductRulesTest {
 		assertFalse(GeoNotice.whatsAppForThisEvent(false, true));
 		assertTrue(GeoNotice.whatsAppForThisEvent(true, true));
 		assertFalse(WhatsAppPolicy.nearbyBlast());
+	}
+
+	@Test
+	void nearbyMapUsesASessionPositionOrTheSavedCityAndKeepsNoTrail() throws Exception {
+		NearbyMap.Place freeNearby = new NearbyMap.Place("choir", "Choir night", "Cape Town", -33.93, 18.42, false, null,
+				"singing", true);
+		NearbyMap.Place paidNearby = new NearbyMap.Place("derby", "Derby", "Cape Town", -33.95, 18.45, false, null, "soccer",
+				false);
+		NearbyMap.Place far = new NearbyMap.Place("durban-show", "Durban show", "Durban", -29.85, 31.02, false, null, null,
+				false);
+		NearbyMap.Place campusSoccer = new NearbyMap.Place("wits-soccer", "Wits soccer", "Johannesburg", -26.19, 28.03, true,
+				"Wits", "soccer", false);
+		NearbyMap.Place unpinned = new NearbyMap.Place("no-pin", "No pin", "Cape Town", null, null, false, null, null, true);
+		var events = java.util.List.of(freeNearby, paidNearby, far, campusSoccer, unpinned);
+
+		var here = NearbyMap.pins(-33.9249, 18.4241, "Durban", false, null, "soccer", events);
+		assertTrue(here.stream().anyMatch(p -> p.slug().equals("choir")));
+		assertTrue(here.stream().anyMatch(p -> p.slug().equals("derby") && !p.free()));
+		assertTrue(here.stream().anyMatch(p -> p.free()));
+		assertFalse(here.stream().anyMatch(p -> p.slug().equals("durban-show")));
+		assertFalse(here.stream().anyMatch(p -> p.slug().equals("wits-soccer")));
+		assertFalse(here.stream().anyMatch(p -> p.slug().equals("no-pin")));
+
+		var refused = NearbyMap.pins(null, null, "Durban", true, "Wits", "soccer", events);
+		assertEquals(1, refused.size());
+		assertEquals("durban-show", refused.get(0).slug());
+		assertFalse(refused.stream().anyMatch(p -> p.slug().equals("choir")));
+
+		var studentHere = NearbyMap.pins(-26.2, 28.04, "Cape Town", true, "Wits", "soccer,drama", events);
+		assertTrue(studentHere.stream().anyMatch(p -> p.slug().equals("wits-soccer")));
+		assertFalse(NearbyMap.pins(-26.2, 28.04, "Cape Town", true, "Wits", "singing", events).stream()
+				.anyMatch(p -> p.slug().equals("wits-soccer")));
+
+		assertFalse(NearbyMap.keepsTrail());
+		assertFalse(NearbyMap.notifiesFromLivePosition());
+		assertFalse(List.class.isAssignableFrom(Event.class.getDeclaredField("lat").getType()));
+		assertFalse(List.class.isAssignableFrom(Event.class.getDeclaredField("lng").getType()));
+	}
+
+	@Test
+	void organiserPinIsOnePoint() throws Exception {
+		double[] first = VenuePin.place(-26.19, 28.03);
+		double[] moved = VenuePin.replace(first, -33.92, 18.42);
+		assertEquals(2, moved.length);
+		assertEquals(-33.92, moved[0]);
+		assertEquals(18.42, moved[1]);
+		assertFalse(VenuePin.keepsHistory());
+		double[] google = VenuePin.fromPlace("https://www.google.com/maps/place/Wits/@-26.1929,28.0305,17z");
+		assertEquals(-26.1929, google[0]);
+		assertEquals(28.0305, google[1]);
+		assertEquals(null, VenuePin.fromPlace("44 Jorissen Street, Braamfontein"));
+		assertThrows(IllegalArgumentException.class, () -> VenuePin.place(120, 0));
 	}
 }

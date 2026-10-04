@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
+import { PlacePin } from "@/components/place-pin";
 
 type Tier = { name: string; price: string; quantity: string; description: string };
 
@@ -24,6 +25,7 @@ export default function NewEvent() {
   const [campus, setCampus] = useState("Wits");
   const [activity, setActivity] = useState("");
   const [country, setCountry] = useState("ZA");
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [tiers, setTiers] = useState<Tier[]>([
     { name: "General Admission", price: "250", quantity: "200", description: "Floor access" },
     { name: "VIP", price: "600", quantity: "40", description: "Lounge + skip queue" },
@@ -47,6 +49,7 @@ export default function NewEvent() {
           venueName,
           venueAddress,
           city,
+          ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
           startDateTime: new Date(startDateTime).toISOString(),
           endDateTime: new Date(endDateTime).toISOString(),
           ageRestriction,
@@ -127,9 +130,9 @@ export default function NewEvent() {
               <option value="KE">Kenya · KES</option>
             </Select>
           </Field>
-          <Field label="Address">
-            <Input value={venueAddress} onChange={(e) => setVenueAddress(e.target.value)} />
-          </Field>
+          <div className="md:col-span-2">
+            <PlacePin city={city} address={venueAddress} onAddress={setVenueAddress} pin={pin} onPin={setPin} />
+          </div>
           <Field label="Starts">
             <Input type="datetime-local" value={startDateTime} onChange={(e) => setStart(e.target.value)} />
           </Field>

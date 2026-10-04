@@ -75,6 +75,18 @@ a { color: inherit; }
   color: var(--ink);
 }
 
+.leaflet-container {
+  z-index: 0;
+  height: 100%;
+  width: 100%;
+  background: #d9d0c1;
+}
+
+.evtix-pin {
+  background: transparent;
+  border: none;
+}
+
 .card {
   background: color-mix(in srgb, var(--ink-2) 88%, black);
   border: 1px solid var(--line);

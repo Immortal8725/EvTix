@@ -33,6 +33,9 @@ export function EventBrowse({ events }: { events: Event[] }) {
   return (
     <>
       <div className="flex flex-col gap-3">
+        <Link href="/campus/nearby" className="text-sm font-semibold text-gold">
+          Nearby map
+        </Link>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}

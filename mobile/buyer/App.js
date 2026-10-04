@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { SafeAreaView, ScrollView, Text, TextInput, Pressable, StyleSheet, View } from "react-native";
+import { SafeAreaView, ScrollView, Text, TextInput, Pressable, StyleSheet, View, Image } from "react-native";
 
 const API = process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:18080";
 
@@ -23,6 +23,14 @@ export default function App() {
   const [stokvels, setStokvels] = useState([]);
   const [msg, setMsg] = useState("Sign in with the code sent to your phone.");
   const [step, setStep] = useState("phone");
+  const [savedCity, setSavedCity] = useState("");
+  const [affiliations, setAffiliations] = useState("");
+  const [campus, setCampus] = useState("");
+  const [verified, setVerified] = useState(false);
+  const [here, setHere] = useState(null);
+  const [placeMode, setPlaceMode] = useState("city");
+  const [placeNote, setPlaceNote] = useState("Allow location for this visit, or use the city you saved.");
+  const [opened, setOpened] = useState("");
 
   useEffect(() => {
     api("/api/v1/events").then((d) => setEvents(d.events || [])).catch(() => {});
@@ -32,7 +40,44 @@ export default function App() {
   useEffect(() => {
     if (!token) return;
     api("/api/v1/tickets/my", { token }).then((d) => setTickets(d.tickets || [])).catch(() => {});
+    api("/api/v1/users/me", { token })
+      .then((me) => {
+        setSavedCity((current) => current || me.city || "");
+        setAffiliations(me.affiliations || "");
+        setCampus(me.campus || "");
+        setVerified(!!me.campusVerified);
+      })
+      .catch(() => {});
   }, [token]);
+
+  function allowHere() {
+    const geo = global.navigator && global.navigator.geolocation;
+    if (!geo || typeof geo.getCurrentPosition !== "function") {
+      setHere(null);
+      setPlaceMode("city");
+      setPlaceNote("Location stayed off. Showing the city you saved.");
+      return;
+    }
+    geo.getCurrentPosition(
+      (pos) => {
+        setHere({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setPlaceMode("here");
+        setPlaceNote("Showing events near you for this visit. This position is not saved.");
+      },
+      () => {
+        setHere(null);
+        setPlaceMode("city");
+        setPlaceNote("Location stayed off. Showing the city you saved.");
+      },
+      { enableHighAccuracy: false, maximumAge: 0, timeout: 8000 },
+    );
+  }
+
+  function useSavedCity() {
+    setHere(null);
+    setPlaceMode("city");
+    setPlaceNote(savedCity.trim() ? `Showing ${savedCity.trim()}.` : "Type the city you already saved.");
+  }
 
   async function requestCode() {
     await api("/api/v1/auth/otp/request", { method: "POST", body: { phone } });
@@ -72,6 +117,21 @@ export default function App() {
           </View>
         )}
         <Text style={styles.hint}>{msg}</Text>
+        <NearbyMap
+          events={events}
+          savedCity={savedCity}
+          onCity={setSavedCity}
+          affiliations={affiliations}
+          campus={campus}
+          verified={verified}
+          here={here}
+          placeMode={placeMode}
+          placeNote={placeNote}
+          opened={opened}
+          onOpen={setOpened}
+          onAllow={allowHere}
+          onCityMode={useSavedCity}
+        />
         <Text style={styles.h2}>Tonight</Text>
         {events.map((e) => (
           <View key={e.id} style={styles.card}>
@@ -98,6 +158,159 @@ export default function App() {
   );
 }
 
+const RADIUS_KM = 25;
+const ACTIVITIES = ["soccer", "drama", "singing", "dance", "debate", "choir"];
+const TILE = 96;
+const ZOOM = 13;
+
+function cityCenter(city) {
+  switch ((city || "").trim().toLowerCase()) {
+    case "cape town":
+      return [-33.9249, 18.4241];
+    case "durban":
+      return [-29.8587, 31.0218];
+    case "soweto":
+      return [-26.2678, 27.8585];
+    case "pretoria":
+      return [-25.7479, 28.2293];
+    case "lagos":
+      return [6.5244, 3.3792];
+    case "nairobi":
+      return [-1.2921, 36.8219];
+    case "alexandra":
+      return [-26.1036, 28.0969];
+    default:
+      return [-26.2041, 28.0473];
+  }
+}
+
+function km(lat1, lng1, lat2, lng2) {
+  const r = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function showOnMap(event, verified, campus, affiliations) {
+  if (!event.campusOnly) return true;
+  const eventCampus = (event.campus || "").trim();
+  const viewerCampus = (campus || "").trim();
+  if (!verified || !eventCampus || !viewerCampus || eventCampus.toLowerCase() !== viewerCampus.toLowerCase()) return false;
+  if (!event.activity) return true;
+  if (!ACTIVITIES.includes(event.activity)) return false;
+  return (affiliations || "").split(",").some((part) => part.trim().toLowerCase() === event.activity);
+}
+
+function mapEvents(events, placeMode, here, savedCity, verified, campus, affiliations) {
+  const hereOk = placeMode === "here" && here;
+  return (events || [])
+    .map((event) => {
+      const prices = (event.ticketTypes || []).map((t) => Number(t.price || 0));
+      const max = prices.length ? Math.max(...prices) : 1;
+      const min = prices.length ? Math.min(...prices) : 1;
+      return {
+        slug: event.slug,
+        title: event.title,
+        city: event.city || "",
+        lat: event.lat == null ? null : Number(event.lat),
+        lng: event.lng == null ? null : Number(event.lng),
+        campusOnly: !!event.studentGated,
+        campus: event.campus || "",
+        activity: (event.activity || "").trim().toLowerCase(),
+        venueName: event.venueName || "",
+        admission: max === 0 ? "Free" : min === 0 ? "Free and paid" : "Paid",
+      };
+    })
+    .filter((event) => {
+      if (event.lat == null || event.lng == null) return false;
+      if (!showOnMap(event, verified, campus, affiliations)) return false;
+      if (hereOk) return km(here.lat, here.lng, event.lat, event.lng) <= RADIUS_KM;
+      const left = (savedCity || "").trim();
+      const right = (event.city || "").trim();
+      return left.length > 0 && left.toLowerCase() === right.toLowerCase();
+    });
+}
+
+function world(lat, lng) {
+  const n = 2 ** ZOOM;
+  const x = ((lng + 180) / 360) * n;
+  const latRad = (lat * Math.PI) / 180;
+  const y = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+  return { x, y };
+}
+
+function Slippy({ lat, lng, pins, onOpen }) {
+  const origin = world(lat, lng);
+  const cx = Math.floor(origin.x);
+  const cy = Math.floor(origin.y);
+  const tiles = [];
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const x = cx + dx;
+      const y = cy + dy;
+      tiles.push({
+        key: `${x}-${y}`,
+        left: (dx + 1) * TILE,
+        top: (dy + 1) * TILE,
+        uri: `https://tile.openstreetmap.org/${ZOOM}/${x}/${y}.png`,
+      });
+    }
+  }
+  return (
+    <View style={styles.map}>
+      {tiles.map((tile) => (
+        <Image key={tile.key} source={{ uri: tile.uri }} style={{ position: "absolute", left: tile.left, top: tile.top, width: TILE, height: TILE }} />
+      ))}
+      {pins.map((pin) => {
+        const point = world(pin.lat, pin.lng);
+        const left = (point.x - (cx - 1)) * TILE - 8;
+        const top = (point.y - (cy - 1)) * TILE - 8;
+        if (left < -20 || top < -20 || left > TILE * 3 || top > TILE * 3) return null;
+        return (
+          <Pressable
+            key={pin.slug}
+            onPress={() => onOpen(pin.title)}
+            style={{ position: "absolute", left, top, width: 16, height: 16, borderRadius: 8, backgroundColor: "#e4b93b", borderWidth: 2, borderColor: "#0c0906" }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, here, placeMode, placeNote, opened, onOpen, onAllow, onCityMode }) {
+  const shown = mapEvents(events, placeMode, here, savedCity, verified, campus, affiliations);
+  const [lat, lng] = placeMode === "here" && here ? [here.lat, here.lng] : cityCenter(savedCity);
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={styles.h2}>Nearby</Text>
+      <Text style={styles.hint}>{placeNote}</Text>
+      <TextInput style={styles.input} value={savedCity} onChangeText={onCity} placeholder="Saved city" placeholderTextColor="#8a7b68" />
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Pressable style={[styles.btn, { flex: 1 }]} onPress={onAllow}>
+          <Text style={styles.btnText}>Allow location</Text>
+        </Pressable>
+        <Pressable style={styles.ghost} onPress={onCityMode}>
+          <Text style={styles.ghostText}>Use my saved city</Text>
+        </Pressable>
+      </View>
+      <Slippy lat={lat} lng={lng} pins={shown} onOpen={onOpen} />
+      <Text style={styles.hint}>Map tiles © OpenStreetMap. This position is not kept, and it does not send a notice.</Text>
+      {opened ? <Text style={styles.title}>{opened}</Text> : null}
+      {shown.map((event) => (
+        <Pressable key={event.slug} style={styles.card} onPress={() => onOpen(event.title)}>
+          <Text style={styles.gold}>{event.city} · {event.admission}</Text>
+          <Text style={styles.title}>{event.title}</Text>
+          <Text style={styles.hint}>{event.venueName}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: "#0c0906" },
   kicker: { color: "#e4b93b", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
@@ -106,6 +319,9 @@ const styles = StyleSheet.create({
   input: { borderColor: "#3a2f22", borderWidth: 1, color: "#f6efe3", padding: 12, borderRadius: 12 },
   btn: { backgroundColor: "#e4b93b", padding: 14, borderRadius: 14, alignItems: "center" },
   btnText: { color: "#0c0906", fontWeight: "700" },
+  ghost: { flex: 1, borderColor: "#e4b93b", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
+  ghostText: { color: "#f6efe3", fontWeight: "700" },
+  map: { width: TILE * 3, height: TILE * 3, position: "relative", overflow: "hidden", borderRadius: 16, backgroundColor: "#d9d0c1" },
   hint: { color: "#cbbba0" },
   gold: { color: "#e4b93b" },
   title: { color: "#f6efe3", fontSize: 18, fontWeight: "600" },

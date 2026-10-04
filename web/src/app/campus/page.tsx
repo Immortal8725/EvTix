@@ -206,7 +206,7 @@ export default function CampusPage() {
 
       <div className="flex flex-wrap gap-4 text-sm font-semibold">
         <Link href="/campus/nearby" className="underline">
-          Activities in my city
+          Nearby map
         </Link>
         <button
           className="underline"

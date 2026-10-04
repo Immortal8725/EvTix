@@ -1,0 +1,92 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { api, getToken } from "@/lib/api";
+import { Button, Field, Input } from "@/components/ui";
+import { PlacePin } from "@/components/place-pin";
+
+type OrgEvent = {
+  id: string;
+  title: string;
+  venueName?: string;
+  venueAddress?: string;
+  city?: string;
+  lat?: number | null;
+  lng?: number | null;
+};
+
+export default function EditPlace() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const [title, setTitle] = useState("");
+  const [venueName, setVenueName] = useState("");
+  const [venueAddress, setVenueAddress] = useState("");
+  const [city, setCity] = useState("");
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [missing, setMissing] = useState("");
+
+  useEffect(() => {
+    if (!getToken()) {
+      setMissing("login");
+      return;
+    }
+    api<{ events: OrgEvent[] }>("/api/v1/organizer/events")
+      .then((r) => {
+        const event = (r.events || []).find((item) => item.id === params.id);
+        if (!event) {
+          setMissing("This event is not on your organiser list.");
+          return;
+        }
+        setTitle(event.title);
+        setVenueName(event.venueName || "");
+        setVenueAddress(event.venueAddress || "");
+        setCity(event.city || "");
+        if (event.lat != null && event.lng != null) {
+          setPin({ lat: Number(event.lat), lng: Number(event.lng) });
+        }
+      })
+      .catch((e) => setMissing(e.message));
+  }, [params.id]);
+
+  async function save() {
+    try {
+      await api(`/api/v1/events/${params.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          venueName,
+          venueAddress,
+          city,
+          ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
+        }),
+      });
+      toast.success("Place saved");
+      router.push("/organizer");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  if (missing === "login") return <Link href="/login" className="text-gold">Sign in</Link>;
+  if (missing) return <p>{missing}</p>;
+  if (!title) return <p>Loading the place…</p>;
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-5">
+      <p className="text-xs uppercase tracking-[0.2em] text-gold">One pin</p>
+      <h1 className="font-display text-4xl">Pin {title}</h1>
+      <div className="card space-y-4 p-5">
+        <Field label="Place">
+          <Input value={venueName} onChange={(e) => setVenueName(e.target.value)} />
+        </Field>
+        <Field label="City">
+          <Input value={city} onChange={(e) => setCity(e.target.value)} />
+        </Field>
+        <PlacePin city={city} address={venueAddress} onAddress={setVenueAddress} pin={pin} onPin={setPin} />
+        <Button onClick={save}>Save place</Button>
+      </div>
+    </div>
+  );
+}

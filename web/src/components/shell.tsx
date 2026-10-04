@@ -31,6 +31,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-paper/75 md:flex">
             <Link href="/" className="hover:text-gold">Events</Link>
+            <Link href="/campus/nearby" className="hover:text-gold">Map</Link>
             <Link href="/campus" className="hover:text-gold">Campus</Link>
             <Link href="/resale" className="hover:text-gold">Resale</Link>
             <Link href="/jobs" className="hover:text-gold">Crew</Link>
@@ -73,6 +74,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/resale">Resale</Link>
           <Link href="/jobs">Crew</Link>
           <Link href="/stokvels">Stokvels</Link>
+          <Link href="/campus/nearby">Map</Link>
           <Link href="/campus">Campus</Link>
           <Link href="/tickets">Tickets</Link>
           <Link href="/organizer">Organiser</Link>

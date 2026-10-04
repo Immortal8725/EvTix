@@ -289,8 +289,19 @@ public class CatalogService {
 		if (body.containsKey("venueName")) e.setVenueName(str(body, "venueName"));
 		if (body.containsKey("venueAddress")) e.setVenueAddress(str(body, "venueAddress"));
 		if (body.containsKey("city")) e.setCity(str(body, "city"));
-		if (body.get("lat") != null) e.setLat(new BigDecimal(body.get("lat").toString()));
-		if (body.get("lng") != null) e.setLng(new BigDecimal(body.get("lng").toString()));
+		if (body.get("lat") != null || body.get("lng") != null) {
+			if (body.get("lat") == null || body.get("lng") == null) {
+				throw ApiException.bad("Drop one pin for the place");
+			}
+			try {
+				double[] pin = za.vula.api.campus.VenuePin.place(Double.parseDouble(body.get("lat").toString()),
+						Double.parseDouble(body.get("lng").toString()));
+				e.setLat(new BigDecimal(Double.toString(pin[0])));
+				e.setLng(new BigDecimal(Double.toString(pin[1])));
+			} catch (IllegalArgumentException ex) {
+				throw ApiException.bad("Drop one pin for the place");
+			}
+		}
 		if (body.containsKey("ageRestriction")) e.setAgeRestriction(str(body, "ageRestriction"));
 		if (body.containsKey("feeAbsorbed")) e.setFeeAbsorbed(Boolean.parseBoolean(body.get("feeAbsorbed").toString()));
 		if (body.containsKey("refundPolicy")) e.setRefundPolicy(str(body, "refundPolicy"));

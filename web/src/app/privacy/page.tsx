@@ -16,7 +16,8 @@ export default function PrivacyPage() {
           <li>Your mobile number, and the name you choose to give us, so we can sign you in and deliver a ticket.</li>
           <li>Orders, tickets, and the payment reference a bank or card provider sends back.</li>
           <li>A campus email, only after you ask for a code at a real university domain. The code expires and is not logged. You remain a buyer.</li>
-          <li>A city you type, and activities you choose (such as soccer, drama, or singing), so we can show events at places in that city. If you turn on city notices, we use that same city to tell you when an event is published or updated there. The notice names the event, the city, and whether it is free or paid. It is off until you turn it on, and you can turn it off. We do not keep a trail of where you have been, and we do not read your GPS or device location.</li>
+          <li>A city you type, and activities you choose (such as soccer, drama, or singing), so we can show events at places in that city. If you turn on city notices, we use that same saved city to tell you when an event is published or updated there. The notice names the event, the city, and whether it is free or paid. It is off until you turn it on, and you can turn it off. City notices do not read your GPS or device location.</li>
+          <li>If you allow it, your current location is read once in that visit to draw nearby events on a map. It is not stored, it is not kept as a trail, and it is not used to send WhatsApp or other notices. If you refuse, the map uses the city you already saved. An organiser can also set one pin for a venue that is not on Google Maps. That pin is a single point for the event, not a record of where you went.</li>
           <li>Whether you opted in to WhatsApp. That is a booking confirmation, one digest, or a single notice about one event in your city. It is not a message for every nearby event, and it is not sent unless you opted in.</li>
           <li>Gate results for the event you attend: whether a ticket was accepted, and at which gate. That is how we stop a ticket being used twice.</li>
         </ul>
@@ -25,7 +26,7 @@ export default function PrivacyPage() {
       <section className="card space-y-3 p-5">
         <h2 className="font-display text-2xl">What we do not keep</h2>
         <ul className="list-disc space-y-2 pl-5 text-sm text-paper/75">
-          <li>We do not store a trail of where you, or a student, have been. We do not record your GPS path.</li>
+          <li>We do not store a trail of where you, or a student, have been. We do not record your GPS path. A location you allow for the nearby map stays on that screen for the visit and is then discarded.</li>
           <li>We do not store or log one-time sign-in codes, or campus codes. A code is checked as a hash, then discarded. It expires after 5 minutes.</li>
           <li>We do not show staff phone numbers or a shared demo code on the sign-in page.</li>
         </ul>
@@ -43,7 +44,7 @@ export default function PrivacyPage() {
       <section className="card space-y-3 p-5">
         <h2 className="font-display text-2xl">Your choices</h2>
         <p className="text-sm text-paper/75">
-          You can correct your name from your profile after you sign in. City notices stay off until you turn them on from Campus, and you can turn them off there again.
+          You can correct your name from your profile after you sign in. On the nearby map you can allow location for that visit, or use the city you saved. City notices stay off until you turn them on from Campus, and you can turn them off there again.
         </p>
       </section>
 
