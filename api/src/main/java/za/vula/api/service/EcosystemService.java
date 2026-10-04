@@ -103,7 +103,7 @@ public class EcosystemService {
 				"campuses", List.of("Wits", "UCT", "UJ", "UKZN", "Stellenbosch", "UP", "UWC"),
 				"cities", List.of("Johannesburg", "Soweto", "Cape Town", "Durban", "Lagos", "Nairobi", "Alexandra"),
 				"communities", List.of("campus", "nightlife", "gospel", "street-sport", "jazz", "afrobeats"),
-				"note", "ZAR → Peach (card, Capitec Pay, 1Voucher). NGN → Paystack. KES → M-Pesa Daraja STK. Three signed webhooks. Demo complete stays on until live keys are set.");
+				"note", "ZAR → Peach (card, Capitec Pay, 1Voucher). NGN → Paystack. KES → M-Pesa Daraja STK. Three signed webhooks. An order is marked paid only when a provider webhook arrives. Payment is not live until merchant keys are set.");
 	}
 
 	@Transactional

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -79,6 +80,7 @@ public class EcosystemController {
 	}
 
 	@PostMapping("/organizer/jobs")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Object postJob(@RequestBody Map<String, Object> body) {
 		return eco.postJob(me(), body);
 	}
@@ -89,11 +91,13 @@ public class EcosystemController {
 	}
 
 	@PostMapping("/jobs/{id}/award/{bidId}")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> award(@PathVariable UUID id, @PathVariable UUID bidId) {
 		return eco.award(me(), id, bidId);
 	}
 
 	@PostMapping("/milestones/{id}/release")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> release(@PathVariable UUID id) {
 		return eco.releaseMilestone(me(), id);
 	}
@@ -121,22 +125,26 @@ public class EcosystemController {
 	}
 
 	@GetMapping("/organizer/events/{id}/pricing")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> pricing(@PathVariable UUID id) {
 		catalog.owned(me(), id);
 		return eco.pricing(id);
 	}
 
 	@PostMapping("/organizer/events/{id}/pricing/apply")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> applyPrice(@PathVariable UUID id) {
 		return eco.applyPricing(me(), id);
 	}
 
 	@PostMapping("/organizer/advance")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Object advance() {
 		return eco.requestAdvance(me());
 	}
 
 	@GetMapping("/organizer/advances")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> advances() {
 		return Map.of("advances", eco.myAdvances(me()));
 	}
@@ -148,20 +156,23 @@ public class EcosystemController {
 	}
 
 	@PostMapping("/gate/nfc")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
 	public Map<String, Object> nfc(@RequestBody Map<String, Object> body) {
 		return scan.validateNfc(AuthUser.current(), str(body, "nfcUid"),
 				body.get("gate") == null ? "Main" : body.get("gate").toString());
 	}
 
 	@PostMapping("/gate/mesh/push")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
 	@SuppressWarnings("unchecked")
 	public Map<String, Object> meshPush(@RequestBody Map<String, Object> body) {
 		return scan.meshPush(AuthUser.current(), (List<Map<String, Object>>) body.get("scans"));
 	}
 
 	@GetMapping("/gate/mesh/{eventId}")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
 	public Map<String, Object> meshPull(@PathVariable UUID eventId) {
-		return scan.cache(eventId);
+		return scan.cache(AuthUser.current(), eventId);
 	}
 
 	private User me() {

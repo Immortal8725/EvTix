@@ -1,51 +1,25 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
-import { toast } from "sonner";
-import { api } from "@/lib/api";
-import { Button } from "@/components/ui";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 
 export default function ResalePayPage() {
   const { id } = useParams<{ id: string }>();
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-
-  async function finish(success: boolean) {
-    setBusy(true);
-    try {
-      const r = await api<{ status: string; newTicketId?: string }>("/api/v1/payments/demo/complete", {
-        method: "POST",
-        body: JSON.stringify({ listingId: id, success }),
-      });
-      if (success) {
-        toast.success("Ticket transferred. Old QR is dead.");
-        router.push(r.newTicketId ? `/tickets/${r.newTicketId}` : "/tickets");
-      } else {
-        toast.error("Payment failed. Listing is back up.");
-        router.push(`/resale/${id}`);
-      }
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div className="mx-auto max-w-md">
       <div className="card space-y-4 p-6 text-center">
-        <p className="text-xs uppercase tracking-[0.2em] text-gold">Peach · resale</p>
-        <h1 className="font-display text-4xl">Pay the seller</h1>
+        <p className="text-xs uppercase tracking-[0.2em] text-gold">Resale</p>
+        <h1 className="font-display text-4xl">Payment is not live</h1>
         <p className="text-sm text-paper/65">
-          Live Peach webhook kills the seller QR the moment funds clear. Sandbox does the same rotation without merchant keys.
+          This page cannot take money, transfer the ticket, or mark the sale paid. The listing stays as it is until a real payment provider confirms the funds.
         </p>
-        <Button disabled={busy} onClick={() => finish(true)}>
-          Simulate successful pay
-        </Button>
-        <Button variant="ghost" disabled={busy} onClick={() => finish(false)}>
-          Simulate failure
-        </Button>
+        <Link
+          href={`/resale/${id}`}
+          className="inline-flex rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink"
+        >
+          Back to the listing
+        </Link>
       </div>
     </div>
   );

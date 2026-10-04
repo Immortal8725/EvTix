@@ -3,6 +3,7 @@ package za.vula.api.web;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,6 +22,7 @@ import za.vula.api.domain.User;
 import za.vula.api.payments.PaymentGateway;
 import za.vula.api.repo.NotificationRepo;
 import za.vula.api.repo.UserRepo;
+import za.vula.api.security.AccessPolicy;
 import za.vula.api.security.AuthUser;
 import za.vula.api.service.AuthService;
 import za.vula.api.service.CatalogService;
@@ -112,17 +114,20 @@ public class ApiController {
 	}
 
 	@PostMapping("/events")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> create(@RequestBody Map<String, Object> body) {
 		Event e = catalog.createEvent(current(), body);
 		return catalog.eventView(e, true);
 	}
 
 	@PutMapping("/events/{id}")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> update(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
 		return catalog.eventView(catalog.updateEvent(current(), id, body), true);
 	}
 
 	@PutMapping("/events/{id}/publish")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> publish(@PathVariable UUID id) {
 		return catalog.eventView(catalog.publish(current(), id), true);
 	}
@@ -214,6 +219,7 @@ public class ApiController {
 	}
 
 	@PostMapping("/organizer/orders/{id}/refund")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> refund(@PathVariable UUID id, @RequestBody(required = false) Map<String, Object> body) {
 		return commerce.refundOrder(current(), id, body == null ? "Requested" : str(body, "reason"));
 	}
@@ -224,17 +230,20 @@ public class ApiController {
 	}
 
 	@GetMapping("/organizer/dashboard")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> dash() {
 		return scan.organizerDashboard(current());
 	}
 
 	@GetMapping("/organizer/events/{id}/live")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> live(@PathVariable UUID id) {
 		catalog.owned(current(), id);
 		return scan.live(id);
 	}
 
 	@GetMapping("/organizer/events")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> orgEvents() {
 		var o = catalog.requireOrganizer(current());
 		var list = catalog.events().findByOrganizerIdOrderByStartDateTimeDesc(o.getId()).stream()
@@ -243,17 +252,20 @@ public class ApiController {
 	}
 
 	@PostMapping("/organizer/events/{id}/staff")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Object addStaff(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
 		return catalog.addStaff(current(), id, body);
 	}
 
 	@GetMapping("/organizer/events/{id}/staff")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> listStaff(@PathVariable UUID id) {
 		catalog.owned(current(), id);
 		return Map.of("staff", catalog.staff().findByEventId(id));
 	}
 
 	@GetMapping("/organizer/payouts")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> payouts() {
 		var o = catalog.requireOrganizer(current());
 		return Map.of("payouts", commerce.payouts().findByOrganizerIdOrderByCreatedAtDesc(o.getId()));
@@ -266,12 +278,14 @@ public class ApiController {
 	}
 
 	@PostMapping("/scan/validate")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
 	public Map<String, Object> validate(@RequestBody Map<String, Object> body) {
 		return scan.validate(AuthUser.current(), String.valueOf(body.get("qrData")), str(body, "gate"),
 				body.getOrDefault("scanMethod", "qr").toString());
 	}
 
 	@PostMapping("/scan/manual-lookup")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
 	public Map<String, Object> lookup(@RequestBody Map<String, Object> body) {
 		String q = body.get("query") != null ? body.get("query").toString()
 				: body.getOrDefault("phone", body.getOrDefault("bookingReference", "")).toString();
@@ -279,35 +293,41 @@ public class ApiController {
 	}
 
 	@GetMapping("/scan/cache/{eventId}")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
 	public Map<String, Object> cache(@PathVariable UUID eventId) {
-		return scan.cache(eventId);
+		return scan.cache(AuthUser.current(), eventId);
 	}
 
 	@PostMapping("/scan/sync")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
 	@SuppressWarnings("unchecked")
 	public Map<String, Object> sync(@RequestBody Map<String, Object> body) {
 		return scan.sync(AuthUser.current(), (List<Map<String, Object>>) body.get("scans"));
 	}
 
 	@GetMapping("/admin/organizers/pending")
+	@PreAuthorize("hasRole('ADMIN')")
 	public Map<String, Object> pending() {
 		admin();
 		return Map.of("organizers", catalog.organizers().findByStatus("pending_review"));
 	}
 
 	@PutMapping("/admin/organizers/{id}/approve")
+	@PreAuthorize("hasRole('ADMIN')")
 	public Organizer approve(@PathVariable UUID id) {
 		admin();
 		return catalog.approve(id, true, null);
 	}
 
 	@PutMapping("/admin/organizers/{id}/reject")
+	@PreAuthorize("hasRole('ADMIN')")
 	public Organizer reject(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
 		admin();
 		return catalog.approve(id, false, str(body, "reason"));
 	}
 
 	@GetMapping("/support/lookup")
+	@PreAuthorize("hasRole('ADMIN')")
 	public Map<String, Object> support(@RequestParam String q) {
 		admin();
 		var byRef = commerce.tickets().findByBookingReference(q.toUpperCase());
@@ -336,11 +356,13 @@ public class ApiController {
 	}
 
 	@PostMapping("/organizer/promos")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Object createPromo(@RequestBody Map<String, Object> body) {
 		return growth.createPromo(current(), body);
 	}
 
 	@GetMapping("/organizer/promos")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> listPromos() {
 		return Map.of("promos", growth.organizerPromos(current()));
 	}
@@ -400,7 +422,8 @@ public class ApiController {
 	}
 
 	private void admin() {
-		if (!AuthUser.current().isAdmin() && !"admin".equals(current().getRole())) {
+		AccessPolicy.requireAdmin(AuthUser.current());
+		if (!"admin".equals(current().getRole())) {
 			throw ApiException.forbidden("Admin only");
 		}
 	}

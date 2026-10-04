@@ -118,24 +118,8 @@ public class PaymentGateway {
 		};
 	}
 
-	@Transactional
 	public Map<String, Object> demoComplete(Map<String, Object> body) {
-		if (body.get("listingId") != null) {
-			PaymentRail rail = PaymentRail.PEACH;
-			if (isLive(rail) && !props.demo()) {
-				throw ApiException.forbidden("Resale is on Peach. Wait for the signed webhook.");
-			}
-			boolean ok = !Boolean.FALSE.equals(body.get("success"));
-			return growth.completeResale(UUID.fromString(body.get("listingId").toString()), ok);
-		}
-		UUID orderId = UUID.fromString(body.get("orderId").toString());
-		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
-		PaymentRail rail = PaymentRail.of(order.getPaymentMethod(), order.getCurrency());
-		if (isLive(rail) && !props.demo()) {
-			throw ApiException.forbidden("This rail is live. Completion comes from the " + rail.name().toLowerCase() + " webhook.");
-		}
-		boolean ok = !Boolean.FALSE.equals(body.get("success"));
-		return commerce.completePayment(orderId, ok, body.get("reason") == null ? null : body.get("reason").toString());
+		throw SandboxPay.refused();
 	}
 
 	public Map<String, Object> peachWebhook(String raw, String signature) {

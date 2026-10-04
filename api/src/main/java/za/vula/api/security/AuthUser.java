@@ -18,6 +18,6 @@ public record AuthUser(UUID id, String role, String phone, UUID staffId, UUID ev
 	}
 
 	public boolean isStaff() {
-		return "staff".equalsIgnoreCase(role) || "scanner".equalsIgnoreCase(role) || "supervisor".equalsIgnoreCase(role);
+		return AccessPolicy.isGateStaff(role);
 	}
 }

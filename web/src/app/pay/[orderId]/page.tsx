@@ -1,10 +1,10 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
+import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { Button } from "@/components/ui";
 
 const LABELS: Record<string, string> = {
   card: "Peach Payments · card",
@@ -22,10 +22,7 @@ function PayInner() {
   const method = useSearchParams().get("method") || "eft";
   const pendingStk = useSearchParams().get("pending") === "1";
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [live, setLive] = useState(false);
-  const [hint, setHint] = useState("");
-  const label = LABELS[method] || "Peach Payments";
+  const label = LABELS[method] || "Card payment";
 
   useEffect(() => {
     if (!pendingStk) return;
@@ -47,50 +44,23 @@ function PayInner() {
     return () => clearInterval(i);
   }, [orderId, pendingStk, router]);
 
-  async function finish(success: boolean) {
-    setBusy(true);
-    try {
-      await api("/api/v1/payments/demo/complete", {
-        method: "POST",
-        body: JSON.stringify({ orderId, success, reason: success ? null : "Buyer cancelled" }),
-      });
-      if (success) {
-        toast.success("Paid. Ticket is on WhatsApp.");
-        router.push(`/orders/${orderId}`);
-      } else {
-        toast.error("Payment failed. Tickets released.");
-        router.push("/");
-      }
-    } catch (e) {
-      const message = (e as Error).message;
-      setLive(message.toLowerCase().includes("webhook") || message.toLowerCase().includes("live"));
-      setHint(message);
-      toast.error(message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="mx-auto max-w-md space-y-5">
       <div className="card p-6 text-center">
         <p className="text-xs uppercase tracking-[0.28em] text-gold">{label}</p>
-        <h1 className="mt-3 font-display text-4xl">{pendingStk ? "Check your phone" : live ? "Waiting on the bank" : "Confirm payment"}</h1>
+        <h1 className="mt-3 font-display text-4xl">{pendingStk ? "Check your phone" : "Payment is not live"}</h1>
         <p className="mt-3 text-sm text-paper/65">
           {pendingStk
-            ? "Enter your M-Pesa PIN on the STK prompt. This page waits for the Daraja callback."
-            : "ZAR goes to Peach (card, Capitec Pay, 1Voucher). NGN to Paystack. KES to M-Pesa. Each rail has its own signed webhook. Without merchant keys this sandbox still completes the order."}
+            ? "Enter your M-Pesa PIN on the STK prompt. This page only waits for the Daraja callback. It cannot mark the order paid."
+            : "EvTix is not connected to a bank or card provider for this order. Nothing here can mark it paid. When Peach, Paystack, or M-Pesa is connected, they confirm the money with a signed webhook."}
         </p>
-        {hint && <p className="mt-2 text-xs text-ember">{hint}</p>}
         {!pendingStk && (
-          <div className="mt-6 flex flex-col gap-3">
-            <Button disabled={busy} onClick={() => finish(true)}>
-              {live ? "Waiting for webhook" : "Pay in sandbox"}
-            </Button>
-            <Button variant="ghost" disabled={busy} onClick={() => finish(false)}>
-              Cancel
-            </Button>
-          </div>
+          <Link
+            href={`/orders/${orderId}`}
+            className="mt-6 inline-flex rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink"
+          >
+            Back to the order
+          </Link>
         )}
       </div>
     </div>

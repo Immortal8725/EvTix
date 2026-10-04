@@ -1,14 +1,7 @@
 import { useEffect, useState } from "react";
 import { SafeAreaView, ScrollView, Text, TextInput, Pressable, StyleSheet, View } from "react-native";
-import * as Location from "expo-location";
-import * as Notifications from "expo-notifications";
 
 const API = process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:18080";
-const ORBIT = { lat: -26.1928, lng: 28.0337 };
-
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowAlert: true, shouldPlaySound: true, shouldSetBadge: false }),
-});
 
 async function api(path, { token, method = "GET", body } = {}) {
   const res = await fetch(`${API}${path}`, {
@@ -21,26 +14,15 @@ async function api(path, { token, method = "GET", body } = {}) {
   return data;
 }
 
-function haversineKm(a, b) {
-  const toRad = (d) => (d * Math.PI) / 180;
-  const R = 6371;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const s =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(s));
-}
-
 export default function App() {
-  const [phone, setPhone] = useState("0822222222");
-  const [otp, setOtp] = useState("123456");
+  const [phone, setPhone] = useState("");
+  const [otp, setOtp] = useState("");
   const [token, setToken] = useState("");
   const [events, setEvents] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [stokvels, setStokvels] = useState([]);
-  const [msg, setMsg] = useState("Sign in. OTP 123456 in demo.");
-  const [near, setNear] = useState("");
+  const [msg, setMsg] = useState("Sign in with the code sent to your phone.");
+  const [step, setStep] = useState("phone");
 
   useEffect(() => {
     api("/api/v1/events").then((d) => setEvents(d.events || [])).catch(() => {});
@@ -50,27 +32,15 @@ export default function App() {
   useEffect(() => {
     if (!token) return;
     api("/api/v1/tickets/my", { token }).then((d) => setTickets(d.tickets || [])).catch(() => {});
-    (async () => {
-      await Notifications.requestPermissionsAsync();
-      const loc = await Location.requestForegroundPermissionsAsync();
-      if (loc.status !== "granted") return;
-      Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, distanceInterval: 50 }, (p) => {
-        const km = haversineKm({ lat: p.coords.latitude, lng: p.coords.longitude }, ORBIT);
-        if (km <= 1) {
-          setNear("You are " + km.toFixed(2) + " km from The Orbit");
-          Notifications.scheduleNotificationAsync({
-            content: { title: "EvTix", body: "You're about 1km from The Orbit. Have your QR / wristband ready." },
-            trigger: null,
-          });
-        } else {
-          setNear(km.toFixed(1) + " km from The Orbit");
-        }
-      });
-    })();
   }, [token]);
 
-  async function login() {
+  async function requestCode() {
     await api("/api/v1/auth/otp/request", { method: "POST", body: { phone } });
+    setStep("otp");
+    setMsg("If this number can take SMS, a code is on the way.");
+  }
+
+  async function verify() {
     const res = await api("/api/v1/auth/otp/verify", { method: "POST", body: { phone, otp } });
     setToken(res.accessToken);
     setMsg("Hi " + (res.user?.name || "there"));
@@ -92,15 +62,16 @@ export default function App() {
         <Text style={styles.h1}>Tickets in your pocket</Text>
         {!token && (
           <View style={{ gap: 8 }}>
-            <TextInput style={styles.input} value={phone} onChangeText={setPhone} />
-            <TextInput style={styles.input} value={otp} onChangeText={setOtp} />
-            <Pressable style={styles.btn} onPress={() => login().catch((e) => setMsg(e.message))}>
-              <Text style={styles.btnText}>Request + verify OTP</Text>
+            <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="Mobile number" placeholderTextColor="#8a7b68" />
+            {step === "otp" && (
+              <TextInput style={styles.input} value={otp} onChangeText={setOtp} placeholder="One-time code" placeholderTextColor="#8a7b68" />
+            )}
+            <Pressable style={styles.btn} onPress={() => (step === "phone" ? requestCode() : verify()).catch((e) => setMsg(e.message))}>
+              <Text style={styles.btnText}>{step === "phone" ? "Send code" : "Verify code"}</Text>
             </Pressable>
           </View>
         )}
         <Text style={styles.hint}>{msg}</Text>
-        {!!near && <Text style={styles.gold}>{near}</Text>}
         <Text style={styles.h2}>Tonight</Text>
         {events.map((e) => (
           <View key={e.id} style={styles.card}>

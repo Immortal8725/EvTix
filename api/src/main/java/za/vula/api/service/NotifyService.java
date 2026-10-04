@@ -16,6 +16,7 @@ import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.NotificationLog;
 import za.vula.api.domain.User;
 import za.vula.api.repo.NotificationRepo;
+import za.vula.api.security.OtpPolicy;
 
 @Service
 public class NotifyService {
@@ -46,6 +47,34 @@ public class NotifyService {
 		return send(user, "email", template, body, Map.of());
 	}
 
+	/**
+	 * Sends the code to the carrier when Twilio is configured.
+	 * The stored notice and any log line never include the code.
+	 */
+	public void deliverOtp(String phone, String code) {
+		String status = "withheld";
+		if (props.twilio() != null && props.twilio().live()) {
+			try {
+				twilioText(phone, "EvTix code " + code + ". It expires in 5 minutes. Do not share it.");
+				status = "sent";
+			} catch (Exception e) {
+				log.warn("OTP delivery failed");
+				status = "failed";
+			}
+		}
+		String notice = "sent".equals(status)
+				? OtpPolicy.deliveryNotice()
+				: "EvTix sign-in code was not stored.";
+		OtpPolicy.assertNotLogged(notice, code);
+		NotificationLog logRow = new NotificationLog();
+		logRow.setChannel("sms");
+		logRow.setTemplate("otp");
+		logRow.setRecipient(phone);
+		logRow.setBody(notice);
+		logRow.setStatus(status);
+		repo.save(logRow);
+	}
+
 	public NotificationLog send(User user, String channel, String template, String body, Map<String, String> vars) {
 		NotificationLog logRow = new NotificationLog();
 		logRow.setUserId(user == null ? null : user.getId());
@@ -66,6 +95,23 @@ public class NotifyService {
 			logRow.setStatus("logged");
 		}
 		return repo.save(logRow);
+	}
+
+	private void twilioText(String phone, String body) {
+		var tw = props.twilio();
+		LinkedMultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+		form.add("From", tw.whatsappFrom());
+		form.add("To", "whatsapp:" + Util.e164(phone));
+		form.add("Body", body);
+		String auth = Base64.getEncoder().encodeToString(
+				(tw.accountSid() + ":" + tw.authToken()).getBytes(StandardCharsets.UTF_8));
+		http.post()
+				.uri("https://api.twilio.com/2010-04-01/Accounts/" + tw.accountSid() + "/Messages.json")
+				.header("Authorization", "Basic " + auth)
+				.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+				.body(form)
+				.retrieve()
+				.body(String.class);
 	}
 
 	private void twilioWhatsApp(User user, String template, String body, Map<String, String> vars) {
