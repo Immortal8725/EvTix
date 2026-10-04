@@ -51,6 +51,7 @@ public class Event {
 	private boolean musicRights;
 	private boolean studentGated;
 	private boolean whiteLabel;
+	private String activity;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

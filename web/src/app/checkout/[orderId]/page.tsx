@@ -20,26 +20,33 @@ type Order = {
   total: number;
   holdExpiresAt: string;
   secondsLeft: number;
-  event: { title: string; venueName: string; startDateTime: string };
+  free?: boolean;
+  rails?: string[];
+  event: { title: string; venueName: string; startDateTime: string; country?: string };
   items: { name: string; quantity: number; totalPrice: number }[];
 };
 
 const METHODS = [
-  { id: "card", label: "Card (Peach)", note: "Visa / Mastercard" },
-  { id: "eft", label: "Instant EFT (Peach)", note: "Pay from your bank app" },
+  { id: "card", label: "Card", note: "Visa / Mastercard · Peach" },
   { id: "capitec", label: "Capitec Pay", note: "Remote PIN · Peach" },
+  { id: "eft", label: "Instant EFT", note: "Pay from your bank app · Peach" },
   { id: "snapscan", label: "SnapScan", note: "Scan to pay · Peach" },
   { id: "voucher", label: "1Voucher", note: "Shoprite / Checkers / usave · Peach" },
-  { id: "payjustnow", label: "PayJustNow", note: "BNPL · Peach" },
   { id: "paystack", label: "Paystack", note: "Nigeria card / transfer" },
-  { id: "mpesa", label: "M-Pesa", note: "Kenya Lipa Na M-Pesa STK Push" },
+  { id: "mpesa", label: "M-Pesa", note: "Kenya STK push" },
 ];
+
+const RAILS: Record<string, string[]> = {
+  ZA: ["card", "capitec", "eft", "snapscan", "voucher"],
+  NG: ["paystack"],
+  KE: ["mpesa"],
+};
 
 export default function CheckoutPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
-  const [method, setMethod] = useState("eft");
+  const [method, setMethod] = useState("");
   const [left, setLeft] = useState(0);
   const [promo, setPromo] = useState("BRAAM20");
   const [busy, setBusy] = useState(false);
@@ -49,6 +56,9 @@ export default function CheckoutPage() {
       .then((o) => {
         setOrder(o);
         setLeft(o.secondsLeft);
+        const country = o.event.country || "ZA";
+        const offered = o.rails?.length ? o.rails : RAILS[country] || RAILS.ZA;
+        setMethod(offered[0] || "");
       })
       .catch((e) => toast.error(e.message));
     const ref = getReferral();
@@ -69,6 +79,9 @@ export default function CheckoutPage() {
 
   const mm = String(Math.floor(left / 60)).padStart(2, "0");
   const ss = String(left % 60).padStart(2, "0");
+  const country = order.event.country || "ZA";
+  const railIds = order.rails?.length ? order.rails : RAILS[country] || RAILS.ZA;
+  const offered = METHODS.filter((m) => railIds.includes(m.id));
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6 md:grid-cols-2">
@@ -166,40 +179,77 @@ export default function CheckoutPage() {
           {mm}:{ss}
         </p>
         <p className="text-xs text-paper/50">Hold expires. After that these tickets go back on sale — or to the waitlist.</p>
-        {order.cpaQuote && <p className="mt-2 text-xs text-paper/45">{order.cpaQuote.policy}</p>}
+        {order.cpaQuote && <p className="mt-2 text-xs text-paper/70">{order.cpaQuote.policy}</p>}
       </div>
       <div className="card space-y-3 p-5">
-        <h2 className="font-display text-2xl">Pay the South African way</h2>
-        {METHODS.map((m) => (
-          <label key={m.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border p-3 ${method === m.id ? "border-gold" : "border-[var(--line)]"}`}>
-            <span>
-              <span className="block font-semibold">{m.label}</span>
-              <span className="text-xs text-paper/50">{m.note}</span>
-            </span>
-            <input type="radio" checked={method === m.id} onChange={() => setMethod(m.id)} />
-          </label>
-        ))}
-        <Button
-          className="w-full"
-          disabled={left <= 0}
-          onClick={async () => {
-            try {
-              const r = await api<{ checkoutUrl: string; live?: boolean }>(`/api/v1/orders/${orderId}/pay`, {
-                method: "POST",
-                body: JSON.stringify({ paymentMethod: method }),
-              });
-              if (r.checkoutUrl?.startsWith("http")) {
-                window.location.href = r.checkoutUrl;
-                return;
-              }
-              router.push(r.checkoutUrl || `/pay/${orderId}?method=${method}`);
-            } catch (e) {
-              toast.error((e as Error).message);
-            }
-          }}
-        >
-          Continue to {METHODS.find((m) => m.id === method)?.label}
-        </Button>
+        {order.free || Number(order.total) === 0 ? (
+          <>
+            <h2 className="font-display text-2xl">Free claim</h2>
+            <p className="text-sm text-paper/70">These tickets are free. Claiming them does not take a payment.</p>
+            <Button
+              className="w-full"
+              disabled={left <= 0 || busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await api(`/api/v1/orders/${orderId}/claim`, { method: "POST" });
+                  toast.success("Tickets claimed");
+                  router.push(`/orders/${orderId}`);
+                } catch (e) {
+                  toast.error((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Claim tickets
+            </Button>
+          </>
+        ) : (
+          <>
+            <h2 className="font-display text-2xl">
+              {order.event.country === "NG" ? "Pay in naira" : order.event.country === "KE" ? "Pay with M-Pesa" : "Pay in rand"}
+            </h2>
+            {offered.map((m) => (
+              <label key={m.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border p-3 ${method === m.id ? "border-gold" : "border-[var(--line)]"}`}>
+                <span>
+                  <span className="block font-semibold">{m.label}</span>
+                  <span className="text-xs text-paper/70">{m.note}</span>
+                </span>
+                <input type="radio" checked={method === m.id} onChange={() => setMethod(m.id)} />
+              </label>
+            ))}
+            <Button
+              className="w-full"
+              disabled={left <= 0 || !method}
+              onClick={async () => {
+                try {
+                  const r = await api<{ checkoutUrl?: string; configured?: boolean; paid?: boolean; message?: string }>(
+                    `/api/v1/orders/${orderId}/pay`,
+                    {
+                      method: "POST",
+                      body: JSON.stringify({ paymentMethod: method }),
+                    },
+                  );
+                  if (r.configured === false) {
+                    toast.error(r.message || "Payment is not configured");
+                    router.push(r.checkoutUrl || `/pay/${orderId}?unconfigured=1`);
+                    return;
+                  }
+                  if (r.checkoutUrl?.startsWith("http")) {
+                    window.location.href = r.checkoutUrl;
+                    return;
+                  }
+                  router.push(r.checkoutUrl || `/pay/${orderId}?method=${method}`);
+                } catch (e) {
+                  toast.error((e as Error).message);
+                }
+              }}
+            >
+              Continue to {offered.find((m) => m.id === method)?.label}
+            </Button>
+          </>
+        )}
       </div>
     </div>
   );

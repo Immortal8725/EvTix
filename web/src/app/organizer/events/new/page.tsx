@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
+import { PlacePin } from "@/components/place-pin";
 
 type Tier = { name: string; price: string; quantity: string; description: string };
 
@@ -20,6 +21,11 @@ export default function NewEvent() {
   const [endDateTime, setEnd] = useState("");
   const [ageRestriction, setAge] = useState("none");
   const [bannerImageUrl, setBanner] = useState("");
+  const [audience, setAudience] = useState("everyone");
+  const [campus, setCampus] = useState("Wits");
+  const [activity, setActivity] = useState("");
+  const [country, setCountry] = useState("ZA");
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [tiers, setTiers] = useState<Tier[]>([
     { name: "General Admission", price: "250", quantity: "200", description: "Floor access" },
     { name: "VIP", price: "600", quantity: "40", description: "Lounge + skip queue" },
@@ -43,10 +49,15 @@ export default function NewEvent() {
           venueName,
           venueAddress,
           city,
+          ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
           startDateTime: new Date(startDateTime).toISOString(),
           endDateTime: new Date(endDateTime).toISOString(),
           ageRestriction,
           bannerImageUrl,
+          audience,
+          campus: audience === "campus" ? campus : "",
+          activity,
+          country,
           ticketTypes: tiers.map((t) => ({
             name: t.name,
             price: Number(t.price),
@@ -86,12 +97,42 @@ export default function NewEvent() {
           <Field label="City">
             <Input value={city} onChange={(e) => setCity(e.target.value)} />
           </Field>
-          <Field label="Venue">
+          <Field label="Place">
             <Input value={venueName} onChange={(e) => setVenueName(e.target.value)} />
           </Field>
-          <Field label="Address">
-            <Input value={venueAddress} onChange={(e) => setVenueAddress(e.target.value)} />
+          <Field label="Who can see it">
+            <Select value={audience} onChange={(e) => setAudience(e.target.value)}>
+              <option value="everyone">Everyone</option>
+              <option value="campus">Campus only</option>
+            </Select>
           </Field>
+          {audience === "campus" && (
+            <Field label="University">
+              <Select value={campus} onChange={(e) => setCampus(e.target.value)}>
+                {["Wits", "UCT", "UJ", "UKZN", "Stellenbosch", "UP", "UWC", "Rhodes", "UFS", "NWU", "UNISA", "CPUT", "DUT", "TUT", "NMU", "UL"].map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <Field label="Activity">
+            <Select value={activity} onChange={(e) => setActivity(e.target.value)}>
+              <option value="">None</option>
+              {["soccer", "drama", "singing", "dance", "debate", "choir"].map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Country">
+            <Select value={country} onChange={(e) => setCountry(e.target.value)}>
+              <option value="ZA">South Africa · ZAR</option>
+              <option value="NG">Nigeria · NGN</option>
+              <option value="KE">Kenya · KES</option>
+            </Select>
+          </Field>
+          <div className="md:col-span-2">
+            <PlacePin city={city} address={venueAddress} onAddress={setVenueAddress} pin={pin} onPin={setPin} />
+          </div>
           <Field label="Starts">
             <Input type="datetime-local" value={startDateTime} onChange={(e) => setStart(e.target.value)} />
           </Field>

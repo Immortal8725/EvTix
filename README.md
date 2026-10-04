@@ -6,7 +6,7 @@ GitHub: [Immortal8725/EvTix](https://github.com/Immortal8725/EvTix).
 
 ## What works in the browser today
 
-Open [http://127.0.0.1:43123](http://127.0.0.1:43123). OTP `123456`.
+Open [http://127.0.0.1:43123](http://127.0.0.1:43123). Sign-in codes are sent by SMS, expire after 5 minutes, and are not shown on the login page.
 
 Holds, QR, NFC, marketplace, campus, stokvels, ZA/NG/KE rails.
 
@@ -16,11 +16,11 @@ Spring still owns orders.
 
 | Currency | PSP | Methods | Signed webhook |
 | --- | --- | --- | --- |
-| ZAR | Peach Payments | Card, Capitec Pay, 1Voucher (plus EFT / SnapScan / PayJustNow) | `POST /api/v1/webhooks/peach` |
+| ZAR | Peach Payments | Card, Capitec Pay, EFT, SnapScan, 1Voucher | `POST /api/v1/webhooks/peach` |
 | NGN | Paystack | Card / transfer | `POST /api/v1/webhooks/paystack` |
 | KES | M-Pesa Daraja | STK Push | `POST /api/v1/webhooks/mpesa` |
 
-Sandbox settles via `/payments/demo/complete` while keys are empty or `VULA_DEMO=true`.
+`/payments/demo/complete` cannot mark an order paid. Checkout shows only the rails for the event country. If merchant keys are missing, payment is not configured. An order stays unpaid until a signed Peach, Paystack, or M-Pesa webhook.
 
 Platform fee on a R350 GA is **R14.00** (3% + R3.50), covering ~R0.14 WhatsApp. Templates: [`docs/whatsapp-templates.md`](docs/whatsapp-templates.md).
 
@@ -31,7 +31,7 @@ Wallet JSON is issued immediately. Real `.pkpass` / Google JWT need certs in `se
 | App | Path |
 | --- | --- |
 | Gate scanner (QR, NTAG216, CRDT mesh) | `mobile/scanner` |
-| Buyer app (tickets, stokvels, 1km Orbit geofence) | `mobile/buyer` |
+| Buyer app (tickets, stokvels) | `mobile/buyer` |
 
 ## Kafka & ClickHouse
 
@@ -56,14 +56,16 @@ cd live && npm install && cd ../wallet && npm install && cd ..
 
 Copy [`.env.example`](.env.example) when you have merchant keys.
 
-## Demo accounts (OTP `123456`)
+## Seeded accounts
+
+One-time codes are not a shared demo OTP. The gate PIN below is local seed data, not shown on the sign-in screen.
 
 | Phone | Role |
 | --- | --- |
 | 0822222222 | Buyer Thabo |
 | 0821111111 | Organiser Nomsa Live |
 | 0820000000 | Admin |
-| 0823333333 | Gate staff · PIN `123456` |
+| 0823333333 | Gate staff · seeded PIN `123456` |
 | 0825555555 | Vendor Braam Sound Co-op |
 
 NFC: `NFC-VLATHABO1`. Codes: `BRAAM20`, `EVTIX50`, `THABO2222`.

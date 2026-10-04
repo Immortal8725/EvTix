@@ -33,6 +33,7 @@ import za.vula.api.repo.ResaleListingRepo;
 import za.vula.api.repo.TicketRepo;
 import za.vula.api.repo.TicketTypeRepo;
 import za.vula.api.repo.UserRepo;
+import za.vula.api.payments.SandboxPay;
 import za.vula.api.wallet.WalletSigner;
 
 @Service
@@ -348,27 +349,8 @@ public class GrowthService {
 		return listingView(listing, event, tt);
 	}
 
-	@Transactional
 	public Map<String, Object> buyListing(User buyer, UUID listingId) {
-		ResaleListing listing = listings.findById(listingId).orElseThrow(() -> ApiException.notFound("Listing not found"));
-		if (!"listed".equals(listing.getStatus()) && !"payment_pending".equals(listing.getStatus())) {
-			throw ApiException.bad("This ticket is no longer for sale");
-		}
-		if (listing.getSellerId().equals(buyer.getId())) {
-			throw ApiException.bad("You already own this ticket");
-		}
-		listing.setBuyerId(buyer.getId());
-		listing.setStatus("payment_pending");
-		listings.save(listing);
-		BigDecimal fee = Util.platformFee(listing.getAskingPrice(), 1, props.platform().feePercentage(),
-				props.platform().feeFixed());
-		return Map.of(
-				"listingId", listing.getId(),
-				"amount", Util.money(listing.getAskingPrice().add(fee)),
-				"askingPrice", listing.getAskingPrice(),
-				"platformFee", fee,
-				"checkoutUrl", "/pay/resale/" + listing.getId(),
-				"status", listing.getStatus());
+		throw SandboxPay.refused();
 	}
 
 	@Transactional

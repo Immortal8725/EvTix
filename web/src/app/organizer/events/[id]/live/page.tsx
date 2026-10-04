@@ -21,8 +21,8 @@ type Live = {
 export default function LivePage() {
   const { id } = useParams<{ id: string }>();
   const [live, setLive] = useState<Live | null>(null);
-  const [phone, setPhone] = useState("0823333333");
-  const [pin, setPin] = useState("123456");
+  const [phone, setPhone] = useState("");
+  const [pin, setPin] = useState("");
   const [gate, setGate] = useState("Main");
 
   async function load() {

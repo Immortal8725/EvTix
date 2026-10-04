@@ -14,8 +14,8 @@ const CACHE_KEY = "vula.scan.cache";
 export default function ScannerPage() {
   const [eventId, setEventId] = useState("");
   const [events, setEvents] = useState<{ id: string; title: string }[]>([]);
-  const [phone, setPhone] = useState("0823333333");
-  const [pin, setPin] = useState("123456");
+  const [phone, setPhone] = useState("");
+  const [pin, setPin] = useState("");
   const [token, setToken] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
   const [result, setResult] = useState<Result | null>(null);
@@ -145,7 +145,6 @@ export default function ScannerPage() {
             <Button className="w-full" onClick={() => login().catch((e) => toast.error(e.message))}>
               Unlock scanner
             </Button>
-            <p className="text-xs text-paper/60">Demo: sign in as Nomsa, open Live gate, copy the event id from the URL, PIN 123456.</p>
           </div>
         ) : (
           <>

@@ -41,6 +41,58 @@ h1, h2, h3, .font-display {
 
 a { color: inherit; }
 
+/* Small cream type at 40% and 45% on ink fails WCAG. Keep it readable. */
+.text-paper\/40,
+.text-paper\/45 {
+  color: #e4d8c4;
+}
+
+.day {
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 1.5rem;
+}
+
+.day .card {
+  background: #fffdf8;
+  color: var(--ink);
+  border-color: rgba(12, 9, 6, 0.14);
+}
+
+.day input,
+.day textarea,
+.day select {
+  background: #fffdf8;
+  color: var(--ink);
+  border-color: rgba(12, 9, 6, 0.18);
+}
+
+.day .text-paper\/55,
+.day .text-paper\/60,
+.day .text-paper\/65,
+.day .text-paper\/70,
+.day .text-paper\/75 {
+  color: var(--ink);
+}
+
+.leaflet-container {
+  z-index: 0;
+  height: 100%;
+  width: 100%;
+  background: #d9d0c1;
+}
+
+.evtix-pin,
+.evtix-heat {
+  background: transparent;
+  border: none;
+  pointer-events: none;
+}
+
+.evtix-pin {
+  pointer-events: auto;
+}
+
 .card {
   background: color-mix(in srgb, var(--ink-2) 88%, black);
   border: 1px solid var(--line);

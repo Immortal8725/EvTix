@@ -31,6 +31,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-paper/75 md:flex">
             <Link href="/" className="hover:text-gold">Events</Link>
+            <Link href="/campus/nearby" className="hover:text-gold">Map</Link>
+            <Link href="/campus" className="hover:text-gold">Campus</Link>
             <Link href="/resale" className="hover:text-gold">Resale</Link>
             <Link href="/jobs" className="hover:text-gold">Crew</Link>
             <Link href="/stokvels" className="hover:text-gold">Stokvels</Link>
@@ -65,14 +67,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
       <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-paper/45">
         EvTix · South Africa first · 3% + R3.50 per ticket · Fast 24h payouts · WhatsApp delivery
+        <div className="mt-2">
+          <Link href="/privacy" className="hover:text-gold">Privacy notice</Link>
+        </div>
         <div className="mt-2 flex flex-wrap justify-center gap-4 md:hidden">
           <Link href="/resale">Resale</Link>
           <Link href="/jobs">Crew</Link>
           <Link href="/stokvels">Stokvels</Link>
+          <Link href="/campus/nearby">Map</Link>
           <Link href="/campus">Campus</Link>
           <Link href="/tickets">Tickets</Link>
           <Link href="/organizer">Organiser</Link>
           <Link href="/scanner">Scan</Link>
+          <Link href="/privacy">Privacy</Link>
         </div>
       </footer>
     </>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -8,8 +9,8 @@ import { Button, Field, Input } from "@/components/ui";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [phone, setPhone] = useState("0822222222");
-  const [otp, setOtp] = useState("123456");
+  const [phone, setPhone] = useState("");
+  const [otp, setOtp] = useState("");
   const [step, setStep] = useState<"phone" | "otp">("phone");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -18,12 +19,12 @@ export default function LoginPage() {
   async function requestOtp() {
     setBusy(true);
     try {
-      const res = await api<{ demoOtp?: string; hint?: string }>("/api/v1/auth/otp/request", {
+      await api("/api/v1/auth/otp/request", {
         method: "POST",
         body: JSON.stringify({ phone }),
       });
       setStep("otp");
-      toast.success(res.hint || "OTP sent");
+      toast.success("If this number can take SMS, a code is on the way");
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -51,15 +52,17 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md space-y-6">
       <h1 className="font-display text-4xl">Sign in with your phone</h1>
-      <p className="text-paper/65">SA numbers only. Demo OTP is always 123456.</p>
+      <p className="text-paper/65">
+        South African mobile numbers. We text a one-time code. It expires in 5 minutes and is never shown here.
+      </p>
       <div className="card space-y-4 p-5">
         <Field label="Mobile number">
-          <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0821234567" />
+          <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08X XXX XXXX" autoComplete="tel" />
         </Field>
         {step === "otp" && (
           <>
-            <Field label="OTP">
-              <Input value={otp} onChange={(e) => setOtp(e.target.value)} />
+            <Field label="One-time code">
+              <Input value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" autoComplete="one-time-code" />
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="First name">
@@ -72,18 +75,14 @@ export default function LoginPage() {
           </>
         )}
         <Button disabled={busy} onClick={step === "phone" ? requestOtp : verify} className="w-full">
-          {step === "phone" ? "Send OTP" : "Verify and enter"}
+          {step === "phone" ? "Send code" : "Verify and enter"}
         </Button>
       </div>
-      <div className="text-sm text-paper/55">
-        Demo accounts — OTP 123456
-        <ul className="mt-2 space-y-1">
-          <li>0822222222 buyer (Thabo, already has a ticket)</li>
-          <li>0821111111 organiser (Nomsa Live)</li>
-          <li>0820000000 admin</li>
-          <li>0823333333 gate staff · PIN 123456</li>
-        </ul>
-      </div>
+      <p className="text-sm text-paper/55">
+        <Link href="/privacy" className="text-gold hover:underline">
+          Privacy notice
+        </Link>
+      </p>
     </div>
   );
 }

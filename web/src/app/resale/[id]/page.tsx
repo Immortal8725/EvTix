@@ -3,7 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, getToken, zar, when } from "@/lib/api";
+import { api, zar, when } from "@/lib/api";
 import { Button } from "@/components/ui";
 import type { ResaleListing } from "@/lib/server";
 
@@ -11,7 +11,6 @@ export default function ResaleBuyPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [listing, setListing] = useState<ResaleListing | null>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     api<ResaleListing>(`/api/v1/resale/${id}`).then(setListing).catch((e) => toast.error(e.message));
@@ -36,28 +35,10 @@ export default function ResaleBuyPage() {
           <span>{zar(listing.faceValue)}</span>
         </div>
         <p className="text-sm text-paper/60">
-          Status: {listing.status}. Platform fee 3% + R2 is added at pay. Seller QR is revoked on success.
+          Status: {listing.status}. Resale payment is not configured, so this page cannot reserve the ticket or mark it paid.
         </p>
-        <Button
-          className="w-full"
-          disabled={busy || listing.status !== "listed"}
-          onClick={async () => {
-            if (!getToken()) {
-              router.push("/login");
-              return;
-            }
-            setBusy(true);
-            try {
-              await api(`/api/v1/resale/${id}/buy`, { method: "POST" });
-              router.push(`/pay/resale/${id}`);
-            } catch (e) {
-              toast.error((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Buy this ticket
+        <Button className="w-full" onClick={() => router.push(`/pay/resale/${id}`)}>
+          Payment is not configured
         </Button>
       </div>
     </div>

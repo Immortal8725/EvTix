@@ -14,7 +14,8 @@ public record VulaProperties(
 		Payments payments,
 		Twilio twilio,
 		Wallet wallet,
-		Kafka kafka
+		Kafka kafka,
+		Mail mail
 ) {
 	public record Jwt(String secret, int accessHours, int refreshDays) {}
 	public record Qr(String hmacSecret, int windowHours) {}
@@ -55,4 +56,13 @@ public record VulaProperties(
 	}
 	public record Wallet(String serviceUrl) {}
 	public record Kafka(String bootstrap) {}
+	public record Mail(String host, Integer port, String username, String password, String from) {
+		public boolean live() {
+			return host != null && !host.isBlank();
+		}
+
+		public int portOrDefault() {
+			return port == null || port <= 0 ? 587 : port;
+		}
+	}
 }
