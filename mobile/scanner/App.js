@@ -8,8 +8,8 @@ import { initNfc, readWristband, writeWristband } from "./src/nfc";
 const DEVICE = "gate-" + Math.random().toString(36).slice(2, 7);
 
 export default function App() {
-  const [phone, setPhone] = useState("0823333333");
-  const [pin, setPin] = useState("123456");
+  const [phone, setPhone] = useState("");
+  const [pin, setPin] = useState("");
   const [eventId, setEventId] = useState("");
   const [token, setToken] = useState("");
   const [result, setResult] = useState("Sign in, then scan QR or tap a wristband.");

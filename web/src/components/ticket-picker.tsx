@@ -26,12 +26,12 @@ export function TicketPicker({ event }: { event: Event }) {
     .filter((i) => i.quantity > 0);
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
   const count = items.reduce((s, i) => s + i.quantity, 0);
-  const fee = event.feeAbsorbed ? 0 : subtotal * 0.03 + 2 * count;
+  const fee = event.feeAbsorbed || subtotal === 0 ? 0 : subtotal * 0.03 + 2 * count;
   const drinkLines = drinks
     .map((d) => ({ drinkItemId: d.id, quantity: drinkQty[d.id] || 0, price: Number(d.price), name: d.name }))
     .filter((i) => i.quantity > 0);
   const drinkTotal = drinkLines.reduce((s, i) => s + i.price * i.quantity, 0);
-  const levy = event.musicRights ? subtotal * 0.04 : 0;
+  const levy = event.musicRights && subtotal > 0 ? subtotal * 0.04 : 0;
 
   async function buy() {
     if (!getToken()) {
@@ -109,8 +109,8 @@ export function TicketPicker({ event }: { event: Event }) {
             <div>
               <p className="font-semibold">{t.name}</p>
               <p className="text-sm text-paper/55">{t.description}</p>
-              {t.studentOnly && <p className="text-xs text-gold">.ac.za student card</p>}
-              <p className="mt-1 text-gold">{money(t.price, cur)}</p>
+              {t.studentOnly && <p className="text-xs text-gold">Verified university email</p>}
+              <p className="mt-1 text-gold">{Number(t.price) === 0 ? "Free" : money(t.price, cur)}</p>
               <p className="text-xs text-paper/45">{t.quantityAvailable} left</p>
             </div>
             {t.soldOut ? (

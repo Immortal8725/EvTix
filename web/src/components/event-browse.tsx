@@ -33,6 +33,9 @@ export function EventBrowse({ events }: { events: Event[] }) {
   return (
     <>
       <div className="flex flex-col gap-3">
+        <Link href="/campus/nearby" className="text-sm font-semibold text-gold">
+          Nearby map
+        </Link>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -89,7 +92,9 @@ export function EventBrowse({ events }: { events: Event[] }) {
                 <p className="text-sm text-paper/60">
                   {e.venueName} · {e.city}
                 </p>
-                <p className="pt-2 text-sm font-semibold">{from.length ? `From ${money(Math.min(...from), cur)}` : "Waitlist"}</p>
+                <p className="pt-2 text-sm font-semibold">
+                  {from.length ? (Math.min(...from) === 0 ? "Free" : `From ${money(Math.min(...from), cur)}`) : "Waitlist"}
+                </p>
               </div>
             </Link>
           );

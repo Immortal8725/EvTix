@@ -62,6 +62,10 @@ func main() {
 			c.JSON(401, gin.H{"error": "Sign in as staff"})
 			return
 		}
+		if !gateStaff(cl.Role) {
+			c.JSON(403, gin.H{"error": "Only gate staff can scan tickets"})
+			return
+		}
 		var body struct {
 			QRData     string `json:"qrData"`
 			Gate       string `json:"gate"`
@@ -75,11 +79,16 @@ func main() {
 		c.JSON(code, res)
 	})
 	api.GET("/scan/cache/:eventId", func(c *gin.Context) {
-		if _, err := parseJWT(c, jwtSecret); err != nil {
+		cl, err := parseJWT(c, jwtSecret)
+		if err != nil {
 			c.JSON(401, gin.H{"error": "Sign in as staff"})
 			return
 		}
 		eventID := c.Param("eventId")
+		if !cacheAllowed(cl, eventID) {
+			c.JSON(403, gin.H{"error": "Scan cache is only for your gate"})
+			return
+		}
 		rows, err := pool.Query(ctx, `SELECT t.id, t.event_id, t.qr_seed, t.status, t.scan_count, t.booking_reference,
 			COALESCE(u.first_name,'Guest'), COALESCE(tt.name,'Ticket'), COALESCE(t.nfc_uid,'')
 			FROM tickets t JOIN users u ON u.id=t.user_id JOIN ticket_types tt ON tt.id=t.ticket_type_id
@@ -177,6 +186,22 @@ func sign(secret, data string) string {
 	m := hmac.New(sha256.New, []byte(secret))
 	m.Write([]byte(data))
 	return hex.EncodeToString(m.Sum(nil))
+}
+
+func gateStaff(role string) bool {
+	switch strings.ToLower(strings.TrimSpace(role)) {
+	case "staff", "scanner", "supervisor":
+		return true
+	default:
+		return false
+	}
+}
+
+func cacheAllowed(cl *claims, eventID string) bool {
+	if cl == nil || !gateStaff(cl.Role) || cl.EventID == "" {
+		return false
+	}
+	return cl.EventID == eventID
 }
 
 func parseJWT(c *gin.Context, secret string) (*claims, error) {

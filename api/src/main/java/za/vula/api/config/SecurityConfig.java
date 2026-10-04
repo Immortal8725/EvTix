@@ -1,5 +1,7 @@
 package za.vula.api.config;
 
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,6 +33,9 @@ public class SecurityConfig {
 		http.csrf(csrf -> csrf.disable())
 				.cors(Customizer.withDefaults())
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+				.exceptionHandling(ex -> ex
+						.authenticationEntryPoint((req, res, e) -> writeJson(res, 401, "Sign in to continue"))
+						.accessDeniedHandler((req, res, e) -> writeJson(res, 403, "You do not have access to that")))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/actuator/**", "/api/v1/auth/**", "/api/v1/webhooks/**",
 								"/api/v1/health", "/api/v1/staff/login")
@@ -58,5 +63,12 @@ public class SecurityConfig {
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/**", cfg);
 		return source;
+	}
+
+	private static void writeJson(HttpServletResponse res, int status, String error) throws IOException {
+		res.setStatus(status);
+		res.setContentType("application/json");
+		res.setCharacterEncoding("UTF-8");
+		res.getWriter().write("{\"error\":\"" + error + "\",\"status\":" + status + "}");
 	}
 }

@@ -47,10 +47,14 @@ export default function SplitPage() {
                     return;
                   }
                   try {
-                    const pay = await api<{ checkoutUrl: string }>(`/api/v1/group-bookings/${id}/members/${m.id}/pay`, {
-                      method: "POST",
-                    });
-                    router.push(pay.checkoutUrl);
+                    const pay = await api<{ checkoutUrl?: string; configured?: boolean; message?: string }>(
+                      `/api/v1/group-bookings/${id}/members/${m.id}/pay`,
+                      { method: "POST" },
+                    );
+                    if (pay.configured === false) {
+                      toast.error(pay.message || "Payment is not configured");
+                    }
+                    if (pay.checkoutUrl) router.push(pay.checkoutUrl);
                   } catch (e) {
                     toast.error((e as Error).message);
                   }

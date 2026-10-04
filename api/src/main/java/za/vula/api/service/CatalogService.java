@@ -9,13 +9,19 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import za.vula.api.campus.ActivityMatch;
+import za.vula.api.campus.CampusAccess;
+import za.vula.api.campus.UniversityDirectory;
 import za.vula.api.common.ApiException;
+import za.vula.api.payments.PaymentRails;
 import za.vula.api.common.Util;
 import za.vula.api.domain.Event;
+import za.vula.api.domain.EventInterest;
 import za.vula.api.domain.Organizer;
 import za.vula.api.domain.Staff;
 import za.vula.api.domain.TicketType;
 import za.vula.api.domain.User;
+import za.vula.api.repo.EventInterestRepo;
 import za.vula.api.repo.EventRepo;
 import za.vula.api.repo.OrganizerRepo;
 import za.vula.api.repo.PayoutRepo;
@@ -34,10 +40,13 @@ public class CatalogService {
 	private final PayoutRepo payouts;
 	private final JwtService jwt;
 	private final org.springframework.security.crypto.password.PasswordEncoder encoder;
+	private final GeoNoticeService cityNotices;
+	private final EventInterestRepo interests;
 
 	public CatalogService(OrganizerRepo organizers, EventRepo events, TicketTypeRepo types, UserRepo users,
 			StaffRepo staffRepo, PayoutRepo payouts, JwtService jwt,
-			org.springframework.security.crypto.password.PasswordEncoder encoder) {
+			org.springframework.security.crypto.password.PasswordEncoder encoder, GeoNoticeService cityNotices,
+			EventInterestRepo interests) {
 		this.organizers = organizers;
 		this.events = events;
 		this.types = types;
@@ -46,6 +55,8 @@ public class CatalogService {
 		this.payouts = payouts;
 		this.jwt = jwt;
 		this.encoder = encoder;
+		this.cityNotices = cityNotices;
+		this.interests = interests;
 	}
 
 	@Transactional
@@ -110,7 +121,11 @@ public class CatalogService {
 			saveTypes(e, body);
 		}
 		refreshCapacity(e);
-		return events.save(e);
+		e = events.save(e);
+		if ("published".equals(e.getStatus())) {
+			cityNotices.onChange(e);
+		}
+		return e;
 	}
 
 	@Transactional
@@ -119,9 +134,17 @@ public class CatalogService {
 		if (types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId()).isEmpty()) {
 			throw ApiException.bad("Add at least one ticket type before publishing");
 		}
+		if (e.getVenueName() == null || e.getVenueName().isBlank()) {
+			throw ApiException.bad("Add a place before publishing");
+		}
+		if (e.isStudentGated() && !UniversityDirectory.knownName(e.getCampus())) {
+			throw ApiException.bad("Campus-only events need a university");
+		}
 		e.setStatus("published");
 		e.setPublishedAt(OffsetDateTime.now());
-		return events.save(e);
+		e = events.save(e);
+		cityNotices.onChange(e);
+		return e;
 	}
 
 	public Event owned(User user, UUID id) {
@@ -133,7 +156,7 @@ public class CatalogService {
 		return e;
 	}
 
-	public Event publicEvent(String slugOrId) {
+	public Event publicEvent(String slugOrId, User viewer) {
 		Event e = events.findBySlug(slugOrId).orElse(null);
 		if (e == null) {
 			try {
@@ -141,14 +164,16 @@ public class CatalogService {
 			} catch (Exception ignored) {
 			}
 		}
-		if (e == null) {
+		if (e == null || !canSee(e, viewer)) {
 			throw ApiException.notFound("Event not found");
 		}
 		return e;
 	}
 
-	public List<Event> published(String city, String category, String q, String country, String campus, String community) {
+	public List<Event> published(String city, String category, String q, String country, String campus, String community,
+			User viewer) {
 		return events.findByStatusOrderByStartDateTimeAsc("published").stream()
+				.filter(e -> canSee(e, viewer))
 				.filter(e -> city == null || city.isBlank() || e.getCity().equalsIgnoreCase(city))
 				.filter(e -> category == null || category.isBlank() || e.getCategory().equalsIgnoreCase(category))
 				.filter(e -> country == null || country.isBlank() || (e.getCountry() != null && e.getCountry().equalsIgnoreCase(country)))
@@ -206,6 +231,30 @@ public class CatalogService {
 	}
 
 	public Map<String, Object> eventView(Event e, boolean includeInternal) {
+		return eventView(e, includeInternal, null);
+	}
+
+	@Transactional
+	public Map<String, Object> setInterest(User user, UUID eventId, boolean want) {
+		Event e = publicEvent(eventId.toString(), user);
+		if (!"published".equals(e.getStatus())) {
+			throw ApiException.bad("That event is not open");
+		}
+		var existing = interests.findByEventIdAndUserId(e.getId(), user.getId());
+		boolean already = existing.isPresent();
+		if (want && !already) {
+			EventInterest row = new EventInterest();
+			row.setEventId(e.getId());
+			row.setUserId(user.getId());
+			interests.save(row);
+		} else if (!want && already) {
+			interests.delete(existing.get());
+		}
+		int count = (int) interests.countByEventId(e.getId());
+		return Map.of("interestedCount", count, "interested", want);
+	}
+
+	public Map<String, Object> eventView(Event e, boolean includeInternal, UUID viewerId) {
 		Map<String, Object> m = new HashMap<>();
 		m.put("id", e.getId());
 		m.put("title", e.getTitle());
@@ -233,6 +282,13 @@ public class CatalogService {
 		m.put("venueSlug", e.getVenueSlug() == null ? "" : e.getVenueSlug());
 		m.put("musicRights", e.isMusicRights());
 		m.put("studentGated", e.isStudentGated());
+		m.put("activity", e.getActivity() == null ? "" : e.getActivity());
+		m.put("audience", e.isStudentGated() ? "campus" : "everyone");
+		int interestedCount = e.getId() == null ? 0 : (int) interests.countByEventId(e.getId());
+		m.put("interestedCount", interestedCount);
+		if (viewerId != null) {
+			m.put("interested", interests.existsByEventIdAndUserId(e.getId(), viewerId));
+		}
 		List<Map<String, Object>> tix = new ArrayList<>();
 		for (TicketType t : types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId())) {
 			Map<String, Object> tv = new HashMap<>();
@@ -267,8 +323,19 @@ public class CatalogService {
 		if (body.containsKey("venueName")) e.setVenueName(str(body, "venueName"));
 		if (body.containsKey("venueAddress")) e.setVenueAddress(str(body, "venueAddress"));
 		if (body.containsKey("city")) e.setCity(str(body, "city"));
-		if (body.get("lat") != null) e.setLat(new BigDecimal(body.get("lat").toString()));
-		if (body.get("lng") != null) e.setLng(new BigDecimal(body.get("lng").toString()));
+		if (body.get("lat") != null || body.get("lng") != null) {
+			if (body.get("lat") == null || body.get("lng") == null) {
+				throw ApiException.bad("Drop one pin for the place");
+			}
+			try {
+				double[] pin = za.vula.api.campus.VenuePin.place(Double.parseDouble(body.get("lat").toString()),
+						Double.parseDouble(body.get("lng").toString()));
+				e.setLat(new BigDecimal(Double.toString(pin[0])));
+				e.setLng(new BigDecimal(Double.toString(pin[1])));
+			} catch (IllegalArgumentException ex) {
+				throw ApiException.bad("Drop one pin for the place");
+			}
+		}
 		if (body.containsKey("ageRestriction")) e.setAgeRestriction(str(body, "ageRestriction"));
 		if (body.containsKey("feeAbsorbed")) e.setFeeAbsorbed(Boolean.parseBoolean(body.get("feeAbsorbed").toString()));
 		if (body.containsKey("refundPolicy")) e.setRefundPolicy(str(body, "refundPolicy"));
@@ -279,10 +346,29 @@ public class CatalogService {
 		if (body.containsKey("venueSlug")) e.setVenueSlug(str(body, "venueSlug"));
 		if (body.containsKey("musicRights")) e.setMusicRights(Boolean.parseBoolean(body.get("musicRights").toString()));
 		if (body.containsKey("studentGated")) e.setStudentGated(Boolean.parseBoolean(body.get("studentGated").toString()));
+		if (body.containsKey("audience")) {
+			String audience = str(body, "audience");
+			e.setStudentGated(audience != null && (audience.equalsIgnoreCase("campus") || audience.equalsIgnoreCase("campus-only")));
+		}
+		if (body.containsKey("activity")) {
+			String activity = str(body, "activity");
+			if (activity != null && !activity.isBlank() && !ActivityMatch.known(activity)) {
+				throw ApiException.bad("Pick a known activity");
+			}
+			e.setActivity(activity == null || activity.isBlank() ? null : activity.trim().toLowerCase());
+		}
+		if (body.containsKey("country") && !body.containsKey("currency")) {
+			e.setCurrency(PaymentRails.currency(e.getCountry()));
+		}
 		if (e.getTitle() == null) throw ApiException.bad("Title is required");
 		if (e.getStartDateTime() != null && e.getEndDateTime() != null && !e.getEndDateTime().isAfter(e.getStartDateTime())) {
 			throw ApiException.bad("End time must be after start time");
 		}
+	}
+
+	private boolean canSee(Event e, User viewer) {
+		return CampusAccess.visible(e.isStudentGated(), e.getCampus(),
+				viewer != null && viewer.isCampusVerified(), viewer == null ? null : viewer.getCampus());
 	}
 
 	@SuppressWarnings("unchecked")

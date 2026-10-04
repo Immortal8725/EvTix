@@ -13,12 +13,18 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import za.vula.api.campus.CampusAccess;
+import za.vula.api.campus.OrderTotals;
+import za.vula.api.campus.WhatsAppPolicy;
 import za.vula.api.common.ApiException;
 import za.vula.api.common.PhaseMath;
 import za.vula.api.common.Util;
 import za.vula.api.config.VulaProperties;
 import za.vula.api.events.DomainEvents;
+import za.vula.api.payments.PaymentCheckout;
 import za.vula.api.payments.PaymentGateway;
+import za.vula.api.payments.PaymentRail;
+import za.vula.api.payments.PaymentRails;
 import za.vula.api.domain.Event;
 import za.vula.api.domain.GroupBooking;
 import za.vula.api.domain.GroupMember;
@@ -100,6 +106,9 @@ public class CommerceService {
 		if (!"published".equals(event.getStatus())) {
 			throw ApiException.bad("This event is not on sale");
 		}
+		if (!CampusAccess.visible(event.isStudentGated(), event.getCampus(), user.isCampusVerified(), user.getCampus())) {
+			throw ApiException.notFound("Event not found");
+		}
 		if (cart == null || cart.isEmpty()) {
 			throw ApiException.bad("Select tickets first");
 		}
@@ -115,7 +124,7 @@ public class CommerceService {
 				throw ApiException.bad("Ticket does not belong to this event");
 			}
 			if (tt.isStudentOnly() && !user.isCampusVerified()) {
-				throw ApiException.forbidden("Student tickets need a verified .ac.za email — open Campus on your profile");
+				throw ApiException.forbidden("Student tickets need a verified university email — open Campus");
 			}
 			if (qty > tt.getMaxPerOrder()) {
 				throw ApiException.bad(tt.getName() + " is limited to " + tt.getMaxPerOrder() + " per order");
@@ -137,11 +146,12 @@ public class CommerceService {
 		if (totalQty > props.platform().maxTicketsPerOrder()) {
 			throw ApiException.bad("Max " + props.platform().maxTicketsPerOrder() + " tickets per order");
 		}
-		BigDecimal fee = event.isFeeAbsorbed()
+		boolean free = OrderTotals.claim(subtotal);
+		BigDecimal fee = free || event.isFeeAbsorbed()
 				? BigDecimal.ZERO
 				: Util.platformFeeCoveringWhatsapp(subtotal, totalQty, props.platform().feePercentage(),
 						props.platform().feeFixed(), props.platform().whatsappCost());
-		BigDecimal levy = PhaseMath.rightsLevy(event.isMusicRights() || "music".equals(event.getCategory())
+		BigDecimal levy = free ? BigDecimal.ZERO : PhaseMath.rightsLevy(event.isMusicRights() || "music".equals(event.getCategory())
 				|| "nightlife".equals(event.getCategory()), subtotal);
 		Order order = new Order();
 		order.setUserId(user.getId());
@@ -176,18 +186,57 @@ public class CommerceService {
 
 	@Transactional
 	public Map<String, Object> pay(User user, UUID orderId, String method) {
-		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
-		if (!order.getUserId().equals(user.getId()) && !"admin".equals(user.getRole())) {
-			throw ApiException.forbidden("Not your order");
-		}
+		Order order = ownedOrder(user, orderId);
 		releaseIfExpired(order);
 		if (!"held".equals(order.getStatus()) && !"payment_pending".equals(order.getStatus())) {
 			throw ApiException.bad("This order cannot be paid");
 		}
+		if (OrderTotals.claim(order.getTotal())) {
+			throw ApiException.bad("This order is free. Claim the tickets instead of paying.");
+		}
+		Event event = events.findById(order.getEventId()).orElseThrow(() -> ApiException.notFound("Event not found"));
+		if (!PaymentRails.allows(method, event.getCountry())) {
+			throw ApiException.bad("That payment method is not available for this event");
+		}
+		PaymentRail rail = PaymentRail.of(method, order.getCurrency() == null ? event.getCurrency() : order.getCurrency());
+		if (!paymentsGateway.isLive(rail)) {
+			return PaymentCheckout.unconfigured(order.getId(), rail);
+		}
 		order.setPaymentMethod(method);
 		order.setStatus("payment_pending");
 		orders.save(order);
-		return paymentsGateway.initiate(user, order, method);
+		try {
+			return paymentsGateway.initiate(user, order, method);
+		} catch (RuntimeException e) {
+			order.setStatus("held");
+			orders.save(order);
+			throw e;
+		}
+	}
+
+	@Transactional
+	public Map<String, Object> claim(User user, UUID orderId) {
+		Order order = ownedOrder(user, orderId);
+		releaseIfExpired(order);
+		if ("claimed".equals(order.getStatus())) {
+			return orderView(order, user);
+		}
+		if (!"held".equals(order.getStatus())) {
+			throw ApiException.bad("This order cannot be claimed");
+		}
+		if (!OrderTotals.claim(order.getTotal())) {
+			throw ApiException.bad("This order needs payment");
+		}
+		order.setPaymentMethod("claim");
+		return fulfil(order, "claimed", false);
+	}
+
+	private Order ownedOrder(User user, UUID orderId) {
+		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		if (!order.getUserId().equals(user.getId()) && !"admin".equals(user.getRole())) {
+			throw ApiException.forbidden("Not your order");
+		}
+		return order;
 	}
 
 	@Transactional
@@ -208,21 +257,30 @@ public class CommerceService {
 
 	@Transactional
 	public Map<String, Object> markPaid(Order order) {
-		if ("paid".equals(order.getStatus())) {
+		if ("paid".equals(order.getStatus()) || "claimed".equals(order.getStatus())) {
 			return orderView(order, auth.require(order.getUserId()));
 		}
-		if ("held".equals(order.getStatus()) || "payment_pending".equals(order.getStatus()) || "failed".equals(order.getStatus())) {
-			if ("failed".equals(order.getStatus())) {
-				throw ApiException.bad("Order already released");
-			}
+		return fulfil(order, "paid", true);
+	}
+
+	private Map<String, Object> fulfil(Order order, String status, boolean paidSettlement) {
+		if ("failed".equals(order.getStatus()) || "expired".equals(order.getStatus())) {
+			throw ApiException.bad("Order already released");
 		}
-		order.setStatus("paid");
-		order.setPaymentCompletedAt(OffsetDateTime.now());
+		if (!"held".equals(order.getStatus()) && !"payment_pending".equals(order.getStatus())) {
+			throw ApiException.bad("This order cannot be completed");
+		}
+		order.setStatus(status);
+		if (paidSettlement) {
+			order.setPaymentCompletedAt(OffsetDateTime.now());
+		}
 		orders.save(order);
-		for (Payment p : payments.findByOrderId(order.getId())) {
-			p.setStatus("completed");
-			p.setUpdatedAt(OffsetDateTime.now());
-			payments.save(p);
+		if (paidSettlement) {
+			for (Payment p : payments.findByOrderId(order.getId())) {
+				p.setStatus("completed");
+				p.setUpdatedAt(OffsetDateTime.now());
+				payments.save(p);
+			}
 		}
 		List<Ticket> issued = new ArrayList<>();
 		for (OrderItem item : items.findByOrderId(order.getId())) {
@@ -253,10 +311,12 @@ public class CommerceService {
 				+ event.getStartDateTime().format(HUMAN) + "\n"
 				+ event.getVenueName() + ", " + event.getCity() + "\n"
 				+ issued.size() + " ticket(s)\nRef: " + refs + "\n\nShow your QR at the gate. See you there.";
-		notify.whatsapp(user, "ticket_confirmation", msg, Map.of(
-				"1", user.displayName(),
-				"2", event.getTitle(),
-				"3", refs));
+		if (WhatsAppPolicy.bookingConfirmation(user.isWhatsappOptIn())) {
+			notify.whatsapp(user, "ticket_confirmation", msg, Map.of(
+					"1", user.displayName(),
+					"2", event.getTitle(),
+					"3", refs));
+		}
 		notify.email(user, "ticket_confirmation", msg);
 		domainEvents.emit(DomainEvents.TICKET_PURCHASED, Map.of(
 				"eventId", event.getId().toString(),
@@ -264,16 +324,18 @@ public class CommerceService {
 				"amount", order.getTotal(),
 				"currency", order.getCurrency() == null ? "ZAR" : order.getCurrency(),
 				"tickets", issued.size()));
-		schedulePayout(event, order);
+		if (paidSettlement) {
+			schedulePayout(event, order);
+			growth.onOrderPaid(order, user);
+		}
 		members.findByOrderId(order.getId()).ifPresent(m -> {
-			m.setStatus("paid");
+			m.setStatus(paidSettlement ? "paid" : "claimed");
 			if (!issued.isEmpty()) {
 				m.setTicketId(issued.get(0).getId());
 			}
 			m.setUserId(user.getId());
 			members.save(m);
 		});
-		growth.onOrderPaid(order, user);
 		try {
 			redis.delete("hold:" + order.getId());
 		} catch (Exception ignored) {
@@ -562,9 +624,20 @@ public class CommerceService {
 		m.put("paymentMethod", order.getPaymentMethod());
 		m.put("holdExpiresAt", order.getHoldExpiresAt());
 		m.put("createdAt", order.getCreatedAt());
-		m.put("event", Map.of("id", event.getId(), "title", event.getTitle(), "slug", event.getSlug(),
-				"venueName", event.getVenueName(), "startDateTime", event.getStartDateTime(),
-				"bannerImageUrl", event.getBannerImageUrl() == null ? "" : event.getBannerImageUrl()));
+		Map<String, Object> eventView = new HashMap<>();
+		eventView.put("id", event.getId());
+		eventView.put("title", event.getTitle());
+		eventView.put("slug", event.getSlug());
+		eventView.put("venueName", event.getVenueName() == null ? "" : event.getVenueName());
+		eventView.put("startDateTime", event.getStartDateTime());
+		eventView.put("bannerImageUrl", event.getBannerImageUrl() == null ? "" : event.getBannerImageUrl());
+		eventView.put("country", event.getCountry() == null ? "ZA" : event.getCountry());
+		eventView.put("currency", event.getCurrency() == null ? "ZAR" : event.getCurrency());
+		eventView.put("activity", event.getActivity() == null ? "" : event.getActivity());
+		eventView.put("campus", event.getCampus() == null ? "" : event.getCampus());
+		m.put("event", eventView);
+		m.put("free", OrderTotals.claim(order.getTotal()));
+		m.put("rails", PaymentRails.forCountry(event.getCountry()));
 		m.put("items", lines);
 		m.put("tickets", tix);
 		m.put("secondsLeft", Math.max(0, Duration.between(OffsetDateTime.now(), order.getHoldExpiresAt()).getSeconds()));

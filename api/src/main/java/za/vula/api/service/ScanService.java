@@ -26,6 +26,7 @@ import za.vula.api.repo.StaffRepo;
 import za.vula.api.repo.TicketRepo;
 import za.vula.api.repo.TicketTypeRepo;
 import za.vula.api.events.DomainEvents;
+import za.vula.api.security.AccessPolicy;
 import za.vula.api.security.AuthUser;
 
 @Service
@@ -60,6 +61,7 @@ public class ScanService {
 
 	@Transactional
 	public Map<String, Object> validate(AuthUser staff, String qrData, String gate, String method) {
+		AccessPolicy.requireGateStaff(staff);
 		ParsedQr parsed = parse(qrData);
 		Ticket ticket = tickets.findById(parsed.ticketId).orElse(null);
 		if (ticket == null) {
@@ -119,6 +121,7 @@ public class ScanService {
 
 	@Transactional
 	public Map<String, Object> validateNfc(AuthUser staff, String nfcUid, String gate) {
+		AccessPolicy.requireGateStaff(staff);
 		if (nfcUid == null || nfcUid.isBlank()) {
 			throw ApiException.bad("Tap a wristband");
 		}
@@ -134,6 +137,7 @@ public class ScanService {
 
 	@Transactional
 	public Map<String, Object> lookup(AuthUser staff, String q) {
+		AccessPolicy.requireGateStaff(staff);
 		Ticket ticket = tickets.findByBookingReference(q.toUpperCase()).orElse(null);
 		if (ticket == null) {
 			User u = null;
@@ -159,7 +163,8 @@ public class ScanService {
 				"ticketId", ticket.getId(), "scanCount", ticket.getScanCount());
 	}
 
-	public Map<String, Object> cache(UUID eventId) {
+	public Map<String, Object> cache(AuthUser staff, UUID eventId) {
+		AccessPolicy.requireScanCache(staff, eventId);
 		List<Map<String, Object>> list = new ArrayList<>();
 		for (Ticket t : tickets.findByEventIdAndStatus(eventId, "valid")) {
 			User u = auth.require(t.getUserId());
@@ -195,6 +200,7 @@ public class ScanService {
 
 	@Transactional
 	public Map<String, Object> sync(AuthUser staff, List<Map<String, Object>> scans) {
+		AccessPolicy.requireGateStaff(staff);
 		int n = 0;
 		List<String> conflicts = new ArrayList<>();
 		if (scans != null) {
@@ -222,6 +228,7 @@ public class ScanService {
 
 	@Transactional
 	public Map<String, Object> meshPush(AuthUser staff, List<Map<String, Object>> scans) {
+		AccessPolicy.requireGateStaff(staff);
 		int applied = 0;
 		int skipped = 0;
 		List<String> conflicts = new ArrayList<>();

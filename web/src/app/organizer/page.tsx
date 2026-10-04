@@ -100,6 +100,9 @@ export default function OrganizerHome() {
             </div>
             <div className="flex gap-2">
               <Badge>{e.status}</Badge>
+              <Link href={`/organizer/events/${e.id}/edit`} className="text-sm text-gold">
+                Pin the place
+              </Link>
               <Link href={`/organizer/events/${e.id}/live`} className="text-sm text-gold">
                 Live gate
               </Link>

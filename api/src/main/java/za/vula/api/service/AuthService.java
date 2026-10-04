@@ -6,14 +6,15 @@ import java.util.Map;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import za.vula.api.campus.GeoNotice;
 import za.vula.api.common.ApiException;
 import za.vula.api.common.Util;
-import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.OtpRecord;
 import za.vula.api.domain.User;
 import za.vula.api.repo.OtpRepo;
 import za.vula.api.repo.UserRepo;
 import za.vula.api.security.JwtService;
+import za.vula.api.security.OtpPolicy;
 
 @Service
 public class AuthService {
@@ -21,17 +22,15 @@ public class AuthService {
 	private final OtpRepo otps;
 	private final PasswordEncoder encoder;
 	private final JwtService jwt;
-	private final VulaProperties props;
 	private final NotifyService notify;
 	private final GrowthService growth;
 
 	public AuthService(UserRepo users, OtpRepo otps, PasswordEncoder encoder, JwtService jwt,
-			VulaProperties props, NotifyService notify, GrowthService growth) {
+			NotifyService notify, GrowthService growth) {
 		this.users = users;
 		this.otps = otps;
 		this.encoder = encoder;
 		this.jwt = jwt;
-		this.props = props;
 		this.notify = notify;
 		this.growth = growth;
 	}
@@ -39,24 +38,20 @@ public class AuthService {
 	@Transactional
 	public Map<String, Object> requestOtp(String rawPhone) {
 		String phone = Util.normalizePhone(rawPhone);
-		if (otps.countByPhoneAndCreatedAtAfter(phone, OffsetDateTime.now().minusSeconds(60)) > 0) {
-			throw ApiException.tooMany("Wait 60 seconds before requesting another OTP");
-		}
-		String otp = props.demo() ? "123456" : String.valueOf(100000 + (int) (Math.random() * 900000));
+		OffsetDateTime now = OffsetDateTime.now();
+		OtpPolicy.assertCanRequest(
+				otps.countByPhoneAndCreatedAtAfter(phone, now.minus(OtpPolicy.REQUEST_GAP)),
+				otps.countByPhoneAndCreatedAtAfter(phone, now.minus(OtpPolicy.REQUEST_WINDOW)));
+		otps.findTopByPhoneOrderByCreatedAtDesc(phone).ifPresent(latest ->
+				OtpPolicy.assertNotLocked(latest.getAttempts(), latest.getCreatedAt(), now));
+		String otp = OtpPolicy.newCode();
 		OtpRecord rec = new OtpRecord();
 		rec.setPhone(phone);
 		rec.setOtpHash(encoder.encode(otp));
-		rec.setExpiresAt(OffsetDateTime.now().plusMinutes(5));
+		rec.setExpiresAt(now.plus(OtpPolicy.CODE_TTL));
 		otps.save(rec);
-		Map<String, Object> res = new HashMap<>();
-		res.put("message", "OTP sent by SMS");
-		res.put("expiresIn", 300);
-		res.put("phone", phone);
-		if (props.demo()) {
-			res.put("demoOtp", otp);
-			res.put("hint", "Demo mode: use 123456");
-		}
-		return res;
+		notify.deliverOtp(phone, otp);
+		return OtpPolicy.publicResponse(phone);
 	}
 
 	@Transactional
@@ -65,13 +60,9 @@ public class AuthService {
 		String phone = Util.normalizePhone(rawPhone);
 		OtpRecord rec = otps.findTopByPhoneAndUsedFalseOrderByCreatedAtDesc(phone)
 				.orElseThrow(() -> ApiException.unauthorized("Request an OTP first"));
-		if (rec.getExpiresAt().isBefore(OffsetDateTime.now())) {
-			throw ApiException.unauthorized("OTP expired. Request a new one.");
-		}
-		if (rec.getAttempts() >= 3) {
-			throw ApiException.forbidden("Too many attempts. Wait 30 minutes.");
-		}
-		if (!encoder.matches(otp, rec.getOtpHash()) && !(props.demo() && "123456".equals(otp))) {
+		OffsetDateTime now = OffsetDateTime.now();
+		OtpPolicy.assertUsable(rec.getExpiresAt(), rec.getAttempts(), now);
+		if (!OtpPolicy.matches(encoder, otp, rec.getOtpHash())) {
 			rec.setAttempts(rec.getAttempts() + 1);
 			otps.save(rec);
 			throw ApiException.unauthorized("Invalid OTP");
@@ -136,6 +127,10 @@ public class AuthService {
 		m.put("campusEmail", user.getCampusEmail());
 		m.put("campusVerified", user.isCampusVerified());
 		m.put("country", user.getCountry() == null ? "ZA" : user.getCountry());
+		m.put("city", user.getCity() == null ? "" : user.getCity());
+		m.put("affiliations", user.getAffiliations() == null ? "" : user.getAffiliations());
+		m.put("whatsappOptIn", user.isWhatsappOptIn());
+		m.put("cityNotices", user.isCityNotices());
 		return m;
 	}
 
@@ -148,10 +143,20 @@ public class AuthService {
 
 	@Transactional
 	public Map<String, Object> updateProfile(User user, String firstName, String lastName, String email, String province) {
+		return updateProfile(user, firstName, lastName, email, province, null, null, null, null);
+	}
+
+	@Transactional
+	public Map<String, Object> updateProfile(User user, String firstName, String lastName, String email, String province,
+			String city, String affiliations, Boolean whatsappOptIn, Boolean cityNotices) {
 		if (firstName != null) user.setFirstName(firstName.trim());
 		if (lastName != null) user.setLastName(lastName.trim());
 		if (email != null) user.setEmail(email.trim());
 		if (province != null) user.setProvince(province);
+		if (city != null) user.setCity(GeoNotice.savedPlace(city, null, null));
+		if (affiliations != null) user.setAffiliations(za.vula.api.campus.ActivityMatch.normalize(affiliations));
+		if (whatsappOptIn != null) user.setWhatsappOptIn(whatsappOptIn);
+		if (cityNotices != null) user.setCityNotices(cityNotices);
 		return userView(users.save(user));
 	}
 
