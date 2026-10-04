@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { TicketPicker } from "@/components/ticket-picker";
 import { MemoryWall } from "@/components/memory-wall";
 import { Badge } from "@/components/ui";
+import { InterestCount } from "@/components/interest-count";
 import { when } from "@/lib/api";
 import { fetchEvent } from "@/lib/server";
 
@@ -40,6 +41,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           {event.studentGated && <Badge>Campus only</Badge>}
           {event.musicRights && <Badge tone="mute">SAMRO / SAMPRA on checkout</Badge>}
         </div>
+        <InterestCount eventId={event.id} count={event.interestedCount ?? 0} />
         <p className="mt-6 max-w-2xl whitespace-pre-wrap text-paper/80">{event.description}</p>
         <p className="mt-6 text-sm text-paper/50">CPA refunds: full cash 48h+ before doors, 50/50 inside 48h, credit inside 24h. {event.refundPolicy}</p>
         <div className="mt-6 flex flex-wrap gap-3 text-sm">

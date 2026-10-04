@@ -203,6 +203,48 @@ class ProductRulesTest {
 	}
 
 	@Test
+	void heatFollowsPinsAndWarmsWithInterestWithoutNamingPeople() {
+		NearbyMap.Place freeNearby = new NearbyMap.Place("choir", "Choir night", "Cape Town", -33.93, 18.42, false, null,
+				"singing", true);
+		NearbyMap.Place paidNearby = new NearbyMap.Place("derby", "Derby", "Cape Town", -33.95, 18.45, false, null, "soccer",
+				false);
+		NearbyMap.Place far = new NearbyMap.Place("durban-show", "Durban show", "Durban", -29.85, 31.02, false, null, null,
+				false);
+		NearbyMap.Place unpinned = new NearbyMap.Place("no-pin", "No pin", "Cape Town", null, null, false, null, null, true);
+		var events = java.util.List.of(freeNearby, paidNearby, far, unpinned);
+		var here = NearbyMap.pins(-33.9249, 18.4241, "Durban", false, null, "soccer", events);
+
+		var cold = NearbyMap.Heat.spots(true, here, java.util.Map.of());
+		assertEquals(2, cold.size());
+		assertEquals(1, cold.stream().filter(s -> s.slug().equals("choir")).findFirst().orElseThrow().weight());
+		assertTrue(cold.stream().anyMatch(s -> s.slug().equals("derby")));
+		assertTrue(here.stream().anyMatch(p -> p.slug().equals("choir") && p.free()));
+		assertTrue(here.stream().anyMatch(p -> p.slug().equals("derby") && !p.free()));
+		assertFalse(cold.stream().anyMatch(s -> s.slug().equals("durban-show") || s.slug().equals("no-pin")));
+
+		var warm = NearbyMap.Heat.spots(true, here, java.util.Map.of("choir", 9, "durban-show", 40));
+		NearbyMap.Heat.Spot choir = warm.stream().filter(s -> s.slug().equals("choir")).findFirst().orElseThrow();
+		assertEquals(9, choir.interested());
+		assertEquals(10, choir.weight());
+		assertFalse(warm.stream().anyMatch(s -> s.slug().equals("durban-show")));
+		assertTrue(choir.weight() > cold.stream().mapToInt(NearbyMap.Heat.Spot::weight).sum());
+		assertTrue(NearbyMap.Heat.spots(false, here, java.util.Map.of("choir", 9)).isEmpty());
+		assertEquals(2, here.size());
+		assertEquals(4, NearbyMap.Heat.nextCount(3, false, true));
+		assertEquals(3, NearbyMap.Heat.nextCount(3, true, true));
+		assertEquals(2, NearbyMap.Heat.nextCount(3, true, false));
+		assertEquals(1, NearbyMap.Heat.weight(0));
+		assertEquals(1, NearbyMap.Heat.weight(-4));
+		assertFalse(NearbyMap.Heat.namesPeople());
+		assertFalse(NearbyMap.Heat.keepsTrail());
+		assertFalse(NearbyMap.Heat.notifiesFromLivePosition());
+		for (var component : NearbyMap.Heat.Spot.class.getRecordComponents()) {
+			String name = component.getName().toLowerCase();
+			assertFalse(name.contains("user") || name.contains("people") || name.contains("phone") || name.equals("name"));
+		}
+	}
+
+	@Test
 	void organiserPinIsOnePoint() throws Exception {
 		double[] first = VenuePin.place(-26.19, 28.03);
 		double[] moved = VenuePin.replace(first, -33.92, 18.42);

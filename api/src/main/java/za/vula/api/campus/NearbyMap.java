@@ -77,6 +77,62 @@ public final class NearbyMap {
 		};
 	}
 
+	/**
+	 * Heat for the pins already on the map. Weight grows with the interest count,
+	 * and nearby pins add together. The count is a number, never a list of people.
+	 */
+	public static final class Heat {
+		private Heat() {}
+
+		public static boolean namesPeople() {
+			return false;
+		}
+
+		public static boolean keepsTrail() {
+			return false;
+		}
+
+		public static boolean notifiesFromLivePosition() {
+			return false;
+		}
+
+		/** One event still glows. Each interested person makes that spot warmer. */
+		public static int weight(int interested) {
+			return 1 + Math.max(interested, 0);
+		}
+
+		public static int nextCount(int count, boolean already, boolean want) {
+			int safe = Math.max(count, 0);
+			if (want && !already) {
+				return safe + 1;
+			}
+			if (!want && already) {
+				return Math.max(0, safe - 1);
+			}
+			return safe;
+		}
+
+		public record Spot(String slug, double lat, double lng, int interested, int weight) {}
+
+		public static List<Spot> spots(boolean on, List<Place> shown, java.util.Map<String, Integer> interested) {
+			List<Spot> out = new ArrayList<>();
+			if (!on || shown == null) {
+				return out;
+			}
+			for (Place event : shown) {
+				if (event.lat() == null || event.lng() == null) {
+					continue;
+				}
+				int count = 0;
+				if (interested != null && event.slug() != null && interested.get(event.slug()) != null) {
+					count = Math.max(0, interested.get(event.slug()));
+				}
+				out.add(new Spot(event.slug(), event.lat(), event.lng(), count, weight(count)));
+			}
+			return out;
+		}
+	}
+
 	static double km(double lat1, double lng1, double lat2, double lng2) {
 		double r = 6371.0;
 		double dLat = Math.toRadians(lat2 - lat1);

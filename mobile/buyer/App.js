@@ -79,6 +79,27 @@ export default function App() {
     setPlaceNote(savedCity.trim() ? `Showing ${savedCity.trim()}.` : "Type the city you already saved.");
   }
 
+  async function markInterest(event) {
+    if (!token) {
+      setMsg("Sign in to mark interested.");
+      return;
+    }
+    try {
+      const res = await api(`/api/v1/events/${event.id}/interest`, {
+        token,
+        method: "POST",
+        body: { interested: !event.interested },
+      });
+      setEvents((current) =>
+        current.map((item) =>
+          item.id === event.id ? { ...item, interestedCount: res.interestedCount, interested: res.interested } : item,
+        ),
+      );
+    } catch (err) {
+      setMsg(err.message);
+    }
+  }
+
   async function requestCode() {
     await api("/api/v1/auth/otp/request", { method: "POST", body: { phone } });
     setStep("otp");
@@ -131,6 +152,7 @@ export default function App() {
           onOpen={setOpened}
           onAllow={allowHere}
           onCityMode={useSavedCity}
+          onInterest={markInterest}
         />
         <Text style={styles.h2}>Tonight</Text>
         {events.map((e) => (
@@ -212,9 +234,12 @@ function mapEvents(events, placeMode, here, savedCity, verified, campus, affilia
       const max = prices.length ? Math.max(...prices) : 1;
       const min = prices.length ? Math.min(...prices) : 1;
       return {
+        id: event.id,
         slug: event.slug,
         title: event.title,
         city: event.city || "",
+        interestedCount: Number(event.interestedCount || 0),
+        interested: !!event.interested,
         lat: event.lat == null ? null : Number(event.lat),
         lng: event.lng == null ? null : Number(event.lng),
         campusOnly: !!event.studentGated,
@@ -242,7 +267,11 @@ function world(lat, lng) {
   return { x, y };
 }
 
-function Slippy({ lat, lng, pins, onOpen }) {
+function heatWeight(interested) {
+  return 1 + Math.max(0, Number(interested) || 0);
+}
+
+function Slippy({ lat, lng, pins, heat, onOpen }) {
   const origin = world(lat, lng);
   const cx = Math.floor(origin.x);
   const cy = Math.floor(origin.y);
@@ -264,6 +293,20 @@ function Slippy({ lat, lng, pins, onOpen }) {
       {tiles.map((tile) => (
         <Image key={tile.key} source={{ uri: tile.uri }} style={{ position: "absolute", left: tile.left, top: tile.top, width: TILE, height: TILE }} />
       ))}
+      {heat && pins.map((pin) => {
+        const point = world(pin.lat, pin.lng);
+        const size = 36 + Math.min(80, heatWeight(pin.interestedCount) * 8);
+        const left = (point.x - (cx - 1)) * TILE - size / 2;
+        const top = (point.y - (cy - 1)) * TILE - size / 2;
+        const hot = Math.min(0.55, 0.18 + heatWeight(pin.interestedCount) * 0.04);
+        return (
+          <View
+            key={`heat-${pin.slug}`}
+            pointerEvents="none"
+            style={{ position: "absolute", left, top, width: size, height: size, borderRadius: size / 2, backgroundColor: `rgba(216, 90, 42, ${hot})` }}
+          />
+        );
+      })}
       {pins.map((pin) => {
         const point = world(pin.lat, pin.lng);
         const left = (point.x - (cx - 1)) * TILE - 8;
@@ -281,9 +324,10 @@ function Slippy({ lat, lng, pins, onOpen }) {
   );
 }
 
-function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, here, placeMode, placeNote, opened, onOpen, onAllow, onCityMode }) {
+function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, here, placeMode, placeNote, opened, onOpen, onAllow, onCityMode, onInterest }) {
   const shown = mapEvents(events, placeMode, here, savedCity, verified, campus, affiliations);
   const [lat, lng] = placeMode === "here" && here ? [here.lat, here.lng] : cityCenter(savedCity);
+  const [heat, setHeat] = useState(true);
   return (
     <View style={{ gap: 8 }}>
       <Text style={styles.h2}>Nearby</Text>
@@ -296,15 +340,21 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
         <Pressable style={styles.ghost} onPress={onCityMode}>
           <Text style={styles.ghostText}>Use my saved city</Text>
         </Pressable>
+        <Pressable style={heat ? [styles.btn, { flex: 1, backgroundColor: "#d85a2a" }] : styles.ghost} onPress={() => setHeat((on) => !on)}>
+          <Text style={heat ? styles.btnText : styles.ghostText}>{heat ? "Heat on" : "Heat off"}</Text>
+        </Pressable>
       </View>
-      <Slippy lat={lat} lng={lng} pins={shown} onOpen={onOpen} />
+      <Slippy lat={lat} lng={lng} pins={shown} heat={heat} onOpen={onOpen} />
       <Text style={styles.hint}>Map tiles © OpenStreetMap. This position is not kept, and it does not send a notice.</Text>
       {opened ? <Text style={styles.title}>{opened}</Text> : null}
       {shown.map((event) => (
         <Pressable key={event.slug} style={styles.card} onPress={() => onOpen(event.title)}>
-          <Text style={styles.gold}>{event.city} · {event.admission}</Text>
+          <Text style={styles.gold}>{event.city} · {event.admission} · {event.interestedCount} interested</Text>
           <Text style={styles.title}>{event.title}</Text>
           <Text style={styles.hint}>{event.venueName}</Text>
+          <Pressable onPress={() => onInterest && onInterest(event)}>
+            <Text style={styles.gold}>{event.interested ? "Interested" : "Mark interested"}</Text>
+          </Pressable>
         </Pressable>
       ))}
     </View>

@@ -26,6 +26,15 @@ export function notifiesFromLivePosition() {
   return false;
 }
 
+/** One event still glows. Each interested person makes that spot warmer. The value is a count. */
+export function heatWeight(interested: number) {
+  return 1 + Math.max(0, interested || 0);
+}
+
+export function namesPeople() {
+  return false;
+}
+
 export function knownActivity(activity: string) {
   return ACTIVITIES.includes(activity.trim().toLowerCase());
 }

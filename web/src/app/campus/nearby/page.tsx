@@ -4,12 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api, getToken, when } from "@/lib/api";
-import { cityCenter, pins, type MapEvent } from "@/lib/nearby";
+import { cityCenter, heatWeight, pins, type MapEvent } from "@/lib/nearby";
 import { OsmMap } from "@/components/osm-map";
 
 type ApiEvent = {
+  id?: string;
   slug: string;
   title: string;
+  interestedCount?: number;
+  interested?: boolean;
   city?: string;
   lat?: number | null;
   lng?: number | null;
@@ -46,6 +49,7 @@ export default function NearbyPage() {
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
   const [note, setNote] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [heat, setHeat] = useState(true);
 
   useEffect(() => {
     api<{ events: ApiEvent[] }>("/api/v1/events")
@@ -112,6 +116,26 @@ export default function NearbyPage() {
     [events],
   );
 
+  async function mark(slug: string, id: string | undefined, want: boolean) {
+    if (!id || !getToken()) {
+      router.push("/login");
+      return;
+    }
+    try {
+      const result = await api<{ interestedCount: number; interested: boolean }>(`/api/v1/events/${id}/interest`, {
+        method: "POST",
+        body: JSON.stringify({ interested: want }),
+      });
+      setEvents((current) =>
+        current.map((item) =>
+          item.slug === slug ? { ...item, interestedCount: result.interestedCount, interested: result.interested } : item,
+        ),
+      );
+    } catch (err) {
+      setNote((err as Error).message);
+    }
+  }
+
   const shown = pins(
     mode === "here" ? here?.lat ?? null : null,
     mode === "here" ? here?.lng ?? null : null,
@@ -121,6 +145,15 @@ export default function NearbyPage() {
     profile.affiliations || "",
     mapped,
   );
+  const listed = shown.map((event) => {
+    const raw = events.find((item) => item.slug === event.slug);
+    return {
+      ...event,
+      id: raw?.id,
+      interestedCount: raw?.interestedCount ?? 0,
+      interested: !!raw?.interested,
+    };
+  });
   const [centerLat, centerLng] =
     mode === "here" && here ? [here.lat, here.lng] : cityCenter(city);
 
@@ -130,7 +163,7 @@ export default function NearbyPage() {
       <h1 className="font-display text-5xl">Events close to you</h1>
       <p>
         Public events, plus campus activities that match what you already follow. Free and paid both appear. A pin opens the event.
-        If you skip location, the map uses the city you saved.
+        Heat is warmer where more people are interested, and where those events sit together. If you skip location, the map uses the city you saved.
       </p>
       <div className="flex flex-wrap gap-3">
         <button type="button" className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink" onClick={allow}>
@@ -138,6 +171,14 @@ export default function NearbyPage() {
         </button>
         <button type="button" className="rounded-full border border-ink/30 px-5 py-2.5 text-sm font-semibold text-ink" onClick={useCity}>
           Use my saved city
+        </button>
+        <button
+          type="button"
+          aria-pressed={heat}
+          className={`rounded-full px-5 py-2.5 text-sm font-semibold ${heat ? "bg-ember text-ink" : "border border-ink/30 text-ink"}`}
+          onClick={() => setHeat((on) => !on)}
+        >
+          {heat ? "Heat on" : "Heat off"}
         </button>
       </div>
       <label className="block space-y-1.5">
@@ -153,27 +194,55 @@ export default function NearbyPage() {
       <OsmMap
         centerLat={centerLat}
         centerLng={centerLng}
-        pins={shown.map((event) => ({ slug: event.slug, title: event.title, lat: event.lat as number, lng: event.lng as number }))}
+        pins={listed.map((event) => ({
+          slug: event.slug,
+          title: event.title,
+          lat: event.lat as number,
+          lng: event.lng as number,
+          interested: event.interestedCount,
+        }))}
+        heat={
+          heat
+            ? listed.map((event) => ({
+                lat: event.lat as number,
+                lng: event.lng as number,
+                weight: heatWeight(event.interestedCount),
+              }))
+            : []
+        }
         onOpen={(slug) => router.push(`/events/${slug}`)}
       />
-      <p className="text-xs text-ink/70">Map tiles © OpenStreetMap. Your position is used to draw this map and is not kept.</p>
+      <p className="text-xs text-ink/70">
+        Map tiles © OpenStreetMap. Heat uses these pins and the interest count. Your position is not kept, and it does not send a notice.
+      </p>
       {!loaded && <p>Loading events…</p>}
-      {loaded && shown.length === 0 && <p>No pinned events in this view. An organiser pin is what places an event on the map.</p>}
+      {loaded && listed.length === 0 && <p>No pinned events in this view. An organiser pin is what places an event on the map.</p>}
       <div className="space-y-3">
-        {shown.map((event) => {
+        {listed.map((event) => {
           const raw = events.find((item) => item.slug === event.slug);
           return (
-            <Link key={event.slug} href={`/events/${event.slug}`} className="card block p-4">
-              <p className="text-xs uppercase tracking-[0.16em] text-ink/60">{event.activity || event.city}</p>
-              <h2 className="font-display text-3xl">{event.title}</h2>
-              <p className="text-sm">
-                {event.venueName} · {event.city}
-                {raw?.startDateTime ? ` · ${when(raw.startDateTime)}` : ""}
-              </p>
-              <p className="mt-2 text-sm font-semibold">
-                {event.admission === "free" ? "Free" : event.admission === "free-and-paid" ? "Free and paid" : "Paid"}
-              </p>
-            </Link>
+            <div key={event.slug} className="card block p-4">
+              <Link href={`/events/${event.slug}`} className="block">
+                <p className="text-xs uppercase tracking-[0.16em] text-ink/60">{event.activity || event.city}</p>
+                <h2 className="font-display text-3xl">{event.title}</h2>
+                <p className="text-sm">
+                  {event.venueName} · {event.city}
+                  {raw?.startDateTime ? ` · ${when(raw.startDateTime)}` : ""}
+                </p>
+                <p className="mt-2 text-sm font-semibold">
+                  {event.admission === "free" ? "Free" : event.admission === "free-and-paid" ? "Free and paid" : "Paid"}
+                  {" · "}
+                  {event.interestedCount} interested
+                </p>
+              </Link>
+              <button
+                type="button"
+                className="mt-3 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-ink"
+                onClick={() => mark(event.slug, event.id, !event.interested)}
+              >
+                {event.interested ? "Interested" : "Mark interested"}
+              </button>
+            </div>
           );
         })}
       </div>

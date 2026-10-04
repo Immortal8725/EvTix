@@ -16,10 +16,12 @@ import za.vula.api.common.ApiException;
 import za.vula.api.payments.PaymentRails;
 import za.vula.api.common.Util;
 import za.vula.api.domain.Event;
+import za.vula.api.domain.EventInterest;
 import za.vula.api.domain.Organizer;
 import za.vula.api.domain.Staff;
 import za.vula.api.domain.TicketType;
 import za.vula.api.domain.User;
+import za.vula.api.repo.EventInterestRepo;
 import za.vula.api.repo.EventRepo;
 import za.vula.api.repo.OrganizerRepo;
 import za.vula.api.repo.PayoutRepo;
@@ -39,10 +41,12 @@ public class CatalogService {
 	private final JwtService jwt;
 	private final org.springframework.security.crypto.password.PasswordEncoder encoder;
 	private final GeoNoticeService cityNotices;
+	private final EventInterestRepo interests;
 
 	public CatalogService(OrganizerRepo organizers, EventRepo events, TicketTypeRepo types, UserRepo users,
 			StaffRepo staffRepo, PayoutRepo payouts, JwtService jwt,
-			org.springframework.security.crypto.password.PasswordEncoder encoder, GeoNoticeService cityNotices) {
+			org.springframework.security.crypto.password.PasswordEncoder encoder, GeoNoticeService cityNotices,
+			EventInterestRepo interests) {
 		this.organizers = organizers;
 		this.events = events;
 		this.types = types;
@@ -52,6 +56,7 @@ public class CatalogService {
 		this.jwt = jwt;
 		this.encoder = encoder;
 		this.cityNotices = cityNotices;
+		this.interests = interests;
 	}
 
 	@Transactional
@@ -226,6 +231,30 @@ public class CatalogService {
 	}
 
 	public Map<String, Object> eventView(Event e, boolean includeInternal) {
+		return eventView(e, includeInternal, null);
+	}
+
+	@Transactional
+	public Map<String, Object> setInterest(User user, UUID eventId, boolean want) {
+		Event e = publicEvent(eventId.toString(), user);
+		if (!"published".equals(e.getStatus())) {
+			throw ApiException.bad("That event is not open");
+		}
+		var existing = interests.findByEventIdAndUserId(e.getId(), user.getId());
+		boolean already = existing.isPresent();
+		if (want && !already) {
+			EventInterest row = new EventInterest();
+			row.setEventId(e.getId());
+			row.setUserId(user.getId());
+			interests.save(row);
+		} else if (!want && already) {
+			interests.delete(existing.get());
+		}
+		int count = (int) interests.countByEventId(e.getId());
+		return Map.of("interestedCount", count, "interested", want);
+	}
+
+	public Map<String, Object> eventView(Event e, boolean includeInternal, UUID viewerId) {
 		Map<String, Object> m = new HashMap<>();
 		m.put("id", e.getId());
 		m.put("title", e.getTitle());
@@ -255,6 +284,11 @@ public class CatalogService {
 		m.put("studentGated", e.isStudentGated());
 		m.put("activity", e.getActivity() == null ? "" : e.getActivity());
 		m.put("audience", e.isStudentGated() ? "campus" : "everyone");
+		int interestedCount = e.getId() == null ? 0 : (int) interests.countByEventId(e.getId());
+		m.put("interestedCount", interestedCount);
+		if (viewerId != null) {
+			m.put("interested", interests.existsByEventIdAndUserId(e.getId(), viewerId));
+		}
 		List<Map<String, Object>> tix = new ArrayList<>();
 		for (TicketType t : types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId())) {
 			Map<String, Object> tv = new HashMap<>();

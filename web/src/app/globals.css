@@ -82,9 +82,15 @@ a { color: inherit; }
   background: #d9d0c1;
 }
 
-.evtix-pin {
+.evtix-pin,
+.evtix-heat {
   background: transparent;
   border: none;
+  pointer-events: none;
+}
+
+.evtix-pin {
+  pointer-events: auto;
 }
 
 .card {

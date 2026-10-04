@@ -94,14 +94,24 @@ public class ApiController {
 			@RequestParam(required = false) String category, @RequestParam(required = false) String q,
 			@RequestParam(required = false) String country, @RequestParam(required = false) String campus,
 			@RequestParam(required = false) String community) {
-		var list = catalog.published(city, category, q, country, campus, community, viewer()).stream()
-				.map(e -> catalog.eventView(e, false)).toList();
+		User viewer = viewer();
+		UUID viewerId = viewer == null ? null : viewer.getId();
+		var list = catalog.published(city, category, q, country, campus, community, viewer).stream()
+				.map(e -> catalog.eventView(e, false, viewerId)).toList();
 		return Map.of("events", list, "total", list.size());
 	}
 
 	@GetMapping("/events/{slug}")
 	public Map<String, Object> event(@PathVariable String slug) {
-		return catalog.eventView(catalog.publicEvent(slug, viewer()), false);
+		User viewer = viewer();
+		return catalog.eventView(catalog.publicEvent(slug, viewer), false, viewer == null ? null : viewer.getId());
+	}
+
+	@PostMapping("/events/{id}/interest")
+	public Map<String, Object> interest(@PathVariable UUID id, @RequestBody(required = false) Map<String, Object> body) {
+		boolean want = body == null || body.get("interested") == null
+				|| Boolean.parseBoolean(body.get("interested").toString());
+		return catalog.setInterest(current(), id, want);
 	}
 
 	@PostMapping("/organizers/apply")
