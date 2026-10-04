@@ -58,8 +58,11 @@ export default function OrganizerHome() {
         <Link href="/organizer/promos">
           <Button variant="ghost">Promo codes</Button>
         </Link>
+        <Link href="/organizer/crew">
+          <Button variant="ghost">Hire crew</Button>
+        </Link>
         <Link href="/organizer/jobs">
-          <Button variant="ghost">Crew briefs</Button>
+          <Button variant="ghost">Vendor briefs</Button>
         </Link>
         <Button
           variant="ghost"
@@ -100,6 +103,9 @@ export default function OrganizerHome() {
             </div>
             <div className="flex gap-2">
               <Badge>{e.status}</Badge>
+              <Link href={`/organizer/crew?event=${e.id}`} className="text-sm text-gold">
+                Crew
+              </Link>
               <Link href={`/organizer/events/${e.id}/live`} className="text-sm text-gold">
                 Live gate
               </Link>

@@ -30,7 +30,7 @@ export default async function HomePage() {
           <ul className="mt-3 space-y-1.5">
             <li>Holds, waitlist, split pay, resale cap</li>
             <li>Campus .ac.za gate + stokvel pools</li>
-            <li>Crew marketplace with escrow</li>
+            <li>EvTix crew roster — hire, bid, or show interest</li>
             <li>Live heat map + NFC wristband tap</li>
           </ul>
         </div>

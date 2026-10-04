@@ -40,7 +40,8 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/v1/split/**", "/api/v1/resale",
 								"/api/v1/resale/**", "/api/v1/promos/validate", "/api/v1/meta",
 								"/api/v1/venues/**", "/api/v1/jobs", "/api/v1/jobs/**", "/api/v1/stokvels",
-								"/api/v1/stokvels/**", "/api/v1/events/*/drinks", "/api/v1/events/*/memories")
+								"/api/v1/stokvels/**", "/api/v1/events/*/drinks", "/api/v1/events/*/memories",
+								"/api/v1/crew", "/api/v1/crew/needs", "/api/v1/crew/needs/**")
 						.permitAll()
 						.anyRequest()
 						.authenticated())

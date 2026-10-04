@@ -98,6 +98,49 @@ export async function fetchVenue(slug: string) {
   };
 }
 
+export type CrewPerson = {
+  id: string;
+  name: string;
+  city: string;
+  roles: string[];
+  dayRate?: number;
+  bio: string;
+  roster: string;
+};
+
+export type CrewNeedCard = {
+  id: string;
+  eventId: string;
+  eventTitle: string;
+  city: string;
+  role: string;
+  shift: string;
+  headcount: number;
+  filled: number;
+  rate: number;
+  note: string;
+  status: string;
+  responseCount: number;
+};
+
+export async function fetchCrew(role?: string) {
+  const url = new URL("/api/v1/crew", API);
+  if (role) url.searchParams.set("role", role);
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { crew: CrewPerson[] };
+  return data.crew || [];
+}
+
+export async function fetchCrewNeeds(role?: string) {
+  const url = new URL("/api/v1/crew/needs", API);
+  if (role) url.searchParams.set("role", role);
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { needs: CrewNeedCard[] };
+  return data.needs || [];
+}
+
 export async function fetchJobs() {
   const res = await fetch(`${API}/api/v1/jobs`, { cache: "no-store" });
   if (!res.ok) return [];
