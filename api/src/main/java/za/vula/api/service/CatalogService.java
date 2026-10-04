@@ -38,10 +38,11 @@ public class CatalogService {
 	private final PayoutRepo payouts;
 	private final JwtService jwt;
 	private final org.springframework.security.crypto.password.PasswordEncoder encoder;
+	private final GeoNoticeService cityNotices;
 
 	public CatalogService(OrganizerRepo organizers, EventRepo events, TicketTypeRepo types, UserRepo users,
 			StaffRepo staffRepo, PayoutRepo payouts, JwtService jwt,
-			org.springframework.security.crypto.password.PasswordEncoder encoder) {
+			org.springframework.security.crypto.password.PasswordEncoder encoder, GeoNoticeService cityNotices) {
 		this.organizers = organizers;
 		this.events = events;
 		this.types = types;
@@ -50,6 +51,7 @@ public class CatalogService {
 		this.payouts = payouts;
 		this.jwt = jwt;
 		this.encoder = encoder;
+		this.cityNotices = cityNotices;
 	}
 
 	@Transactional
@@ -114,7 +116,11 @@ public class CatalogService {
 			saveTypes(e, body);
 		}
 		refreshCapacity(e);
-		return events.save(e);
+		e = events.save(e);
+		if ("published".equals(e.getStatus())) {
+			cityNotices.onChange(e);
+		}
+		return e;
 	}
 
 	@Transactional
@@ -131,7 +137,9 @@ public class CatalogService {
 		}
 		e.setStatus("published");
 		e.setPublishedAt(OffsetDateTime.now());
-		return events.save(e);
+		e = events.save(e);
+		cityNotices.onChange(e);
+		return e;
 	}
 
 	public Event owned(User user, UUID id) {

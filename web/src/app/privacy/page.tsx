@@ -16,8 +16,8 @@ export default function PrivacyPage() {
           <li>Your mobile number, and the name you choose to give us, so we can sign you in and deliver a ticket.</li>
           <li>Orders, tickets, and the payment reference a bank or card provider sends back.</li>
           <li>A campus email, only after you ask for a code at a real university domain. The code expires and is not logged. You remain a buyer.</li>
-          <li>A city you type, and activities you choose (such as soccer, drama, or singing), so we can show events at places in that city. We do not keep a trail of where you have been.</li>
-          <li>Whether you opted in to WhatsApp. That is a booking confirmation or one digest, not a message for every nearby event.</li>
+          <li>A city you type, and activities you choose (such as soccer, drama, or singing), so we can show events at places in that city. If you turn on city notices, we use that same city to tell you when an event is published or updated there. The notice names the event, the city, and whether it is free or paid. It is off until you turn it on, and you can turn it off. We do not keep a trail of where you have been, and we do not read your GPS or device location.</li>
+          <li>Whether you opted in to WhatsApp. That is a booking confirmation, one digest, or a single notice about one event in your city. It is not a message for every nearby event, and it is not sent unless you opted in.</li>
           <li>Gate results for the event you attend: whether a ticket was accepted, and at which gate. That is how we stop a ticket being used twice.</li>
         </ul>
       </section>
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
       <section className="card space-y-3 p-5">
         <h2 className="font-display text-2xl">Your choices</h2>
         <p className="text-sm text-paper/75">
-          You can correct your name from your profile after you sign in.
+          You can correct your name from your profile after you sign in. City notices stay off until you turn them on from Campus, and you can turn them off there again.
         </p>
       </section>
 

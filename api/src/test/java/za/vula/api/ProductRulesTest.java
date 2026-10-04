@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
@@ -12,9 +13,11 @@ import org.junit.jupiter.api.Test;
 import za.vula.api.campus.ActivityMatch;
 import za.vula.api.campus.CampusAccess;
 import za.vula.api.campus.CampusMail;
+import za.vula.api.campus.GeoNotice;
 import za.vula.api.campus.OrderTotals;
 import za.vula.api.campus.UniversityDirectory;
 import za.vula.api.campus.WhatsAppPolicy;
+import za.vula.api.domain.User;
 import za.vula.api.payments.PaymentCheckout;
 import za.vula.api.payments.PaymentRail;
 import za.vula.api.payments.PaymentRails;
@@ -116,5 +119,45 @@ class ProductRulesTest {
 		assertTrue(WhatsAppPolicy.digest(true));
 		assertFalse(WhatsAppPolicy.bookingConfirmation(false));
 		assertTrue(WhatsAppPolicy.bookingConfirmation(true));
+	}
+
+	@Test
+	void cityNoticeReachesOnlyAnOptedInPersonInThatCity() {
+		assertTrue(GeoNotice.matches(true, "Cape Town", false, null, "", "cape town", false, null, "soccer"));
+		assertFalse(GeoNotice.matches(true, "Durban", false, null, "soccer", "Cape Town", false, null, "soccer"));
+		assertFalse(GeoNotice.matches(false, "Cape Town", false, null, "soccer", "Cape Town", false, null, "soccer"));
+		assertFalse(new User().isCityNotices());
+
+		assertTrue(GeoNotice.matches(true, "Johannesburg", true, "Wits", "soccer,drama", "Johannesburg", true, "Wits", "soccer"));
+		assertFalse(GeoNotice.matches(true, "Johannesburg", true, "Wits", "singing", "Johannesburg", true, "Wits", "soccer"));
+		assertFalse(GeoNotice.matches(true, "Johannesburg", true, "UCT", "soccer", "Johannesburg", true, "Wits", "soccer"));
+		assertFalse(GeoNotice.matches(true, "Johannesburg", false, null, "", "Johannesburg", true, "Wits", null));
+		assertTrue(GeoNotice.matches(true, "Johannesburg", true, "Wits", "", "Johannesburg", true, "Wits", null));
+
+		String free = GeoNotice.message("Choir night", "Cape Town", "choir-night", false);
+		String paid = GeoNotice.message("Derby", "Cape Town", "derby", true);
+		assertTrue(free.contains("Choir night"));
+		assertTrue(free.contains("Cape Town"));
+		assertTrue(free.contains("free"));
+		assertTrue(free.contains("/events/choir-night"));
+		assertTrue(paid.contains("paid"));
+		assertTrue(paid.contains("/events/derby"));
+		assertFalse(free.contains("-33"));
+		assertFalse(GeoNotice.tracksCoordinates());
+		assertEquals("Cape Town", GeoNotice.savedPlace("Cape Town", "-33.9", "18.4"));
+		assertFalse(GeoNotice.savedPlace("Cape Town", "-33.9", "18.4").contains("-33"));
+		for (Field field : User.class.getDeclaredFields()) {
+			String name = field.getName().toLowerCase();
+			assertFalse(name.equals("lat") || name.equals("lng") || name.equals("latitude") || name.equals("longitude")
+					|| name.contains("gps"));
+		}
+
+		assertFalse(GeoNotice.allowSend(GeoNotice.MAX_PER_WINDOW, false));
+		assertTrue(GeoNotice.allowSend(GeoNotice.MAX_PER_WINDOW - 1, false));
+		assertFalse(GeoNotice.allowSend(0, true));
+		assertFalse(GeoNotice.whatsAppForThisEvent(true, false));
+		assertFalse(GeoNotice.whatsAppForThisEvent(false, true));
+		assertTrue(GeoNotice.whatsAppForThisEvent(true, true));
+		assertFalse(WhatsAppPolicy.nearbyBlast());
 	}
 }

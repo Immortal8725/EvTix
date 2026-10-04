@@ -53,6 +53,18 @@ public class NotifyService {
 		return send(user, "email", template, body, Map.of());
 	}
 
+	/** In-app city notice. The stored body is the event text, not a phone number or a location trail. */
+	public NotificationLog inApp(User user, String template, String body) {
+		NotificationLog logRow = new NotificationLog();
+		logRow.setUserId(user == null ? null : user.getId());
+		logRow.setChannel("inapp");
+		logRow.setTemplate(template);
+		logRow.setRecipient("in-app");
+		logRow.setBody(body);
+		logRow.setStatus("logged");
+		return repo.save(logRow);
+	}
+
 	/**
 	 * Sends the code to the carrier when Twilio is configured.
 	 * The stored notice and any log line never include the code.

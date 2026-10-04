@@ -43,6 +43,7 @@ public class User {
 	private String city;
 	private String affiliations;
 	private boolean whatsappOptIn;
+	private boolean cityNotices;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

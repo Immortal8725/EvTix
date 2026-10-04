@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import za.vula.api.campus.GeoNotice;
 import za.vula.api.common.ApiException;
 import za.vula.api.common.Util;
 import za.vula.api.domain.OtpRecord;
@@ -129,6 +130,7 @@ public class AuthService {
 		m.put("city", user.getCity() == null ? "" : user.getCity());
 		m.put("affiliations", user.getAffiliations() == null ? "" : user.getAffiliations());
 		m.put("whatsappOptIn", user.isWhatsappOptIn());
+		m.put("cityNotices", user.isCityNotices());
 		return m;
 	}
 
@@ -141,19 +143,20 @@ public class AuthService {
 
 	@Transactional
 	public Map<String, Object> updateProfile(User user, String firstName, String lastName, String email, String province) {
-		return updateProfile(user, firstName, lastName, email, province, null, null, null);
+		return updateProfile(user, firstName, lastName, email, province, null, null, null, null);
 	}
 
 	@Transactional
 	public Map<String, Object> updateProfile(User user, String firstName, String lastName, String email, String province,
-			String city, String affiliations, Boolean whatsappOptIn) {
+			String city, String affiliations, Boolean whatsappOptIn, Boolean cityNotices) {
 		if (firstName != null) user.setFirstName(firstName.trim());
 		if (lastName != null) user.setLastName(lastName.trim());
 		if (email != null) user.setEmail(email.trim());
 		if (province != null) user.setProvince(province);
-		if (city != null) user.setCity(city.trim());
+		if (city != null) user.setCity(GeoNotice.savedPlace(city, null, null));
 		if (affiliations != null) user.setAffiliations(za.vula.api.campus.ActivityMatch.normalize(affiliations));
 		if (whatsappOptIn != null) user.setWhatsappOptIn(whatsappOptIn);
+		if (cityNotices != null) user.setCityNotices(cityNotices);
 		return userView(users.save(user));
 	}
 

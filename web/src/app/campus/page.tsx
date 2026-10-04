@@ -14,12 +14,36 @@ export default function CampusPage() {
   const [city, setCity] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [whatsapp, setWhatsapp] = useState(false);
+  const [cityNotices, setCityNotices] = useState(false);
+  const [notices, setNotices] = useState<string[]>([]);
   const [sent, setSent] = useState(false);
   const [authed, setAuthed] = useState(false);
 
   useEffect(() => {
     setAuthed(!!getToken());
   }, []);
+
+  useEffect(() => {
+    if (!authed) return;
+    api<{ city?: string; affiliations?: string; whatsappOptIn?: boolean; cityNotices?: boolean }>("/api/v1/users/me")
+      .then((me) => {
+        setCity(me.city || "");
+        setPicked((me.affiliations || "").split(",").map((a) => a.trim()).filter(Boolean));
+        setWhatsapp(!!me.whatsappOptIn);
+        setCityNotices(!!me.cityNotices);
+      })
+      .catch(() => undefined);
+    api<{ notifications: { template?: string; body?: string }[] }>("/api/v1/notifications/my")
+      .then((r) =>
+        setNotices(
+          (r.notifications || [])
+            .filter((n) => (n.template || "").startsWith("city_notice"))
+            .map((n) => n.body || "")
+            .filter(Boolean),
+        ),
+      )
+      .catch(() => undefined);
+  }, [authed]);
 
   if (!authed) {
     return (
@@ -130,7 +154,12 @@ export default function CampusPage() {
           try {
             await api(`/api/v1/users/profile`, {
               method: "PUT",
-              body: JSON.stringify({ city, affiliations: picked.join(","), whatsappOptIn: whatsapp }),
+              body: JSON.stringify({
+                city,
+                affiliations: picked.join(","),
+                whatsappOptIn: whatsapp,
+                cityNotices,
+              }),
             });
             toast.success("City and activities saved");
           } catch (err) {
@@ -155,12 +184,25 @@ export default function CampusPage() {
             </button>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={cityNotices} onChange={(e) => setCityNotices(e.target.checked)} />
+          <span>Tell me when an event is published or updated in this city. Off until you tick this. It uses the city you typed, not your location.</span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} />
-          WhatsApp me a digest or a booking confirmation. Do not send every nearby event.
+          <span>WhatsApp me a digest, a booking confirmation, or one notice about that event. Do not send every nearby event.</span>
         </label>
         <Button>Save</Button>
       </form>
+
+      {notices.length > 0 && (
+        <div className="card space-y-2 p-5">
+          <h2 className="font-display text-2xl">City notices</h2>
+          {notices.map((notice) => (
+            <p key={notice} className="text-sm">{notice}</p>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-4 text-sm font-semibold">
         <Link href="/campus/nearby" className="underline">
