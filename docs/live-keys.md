@@ -6,11 +6,11 @@ Keep Spring + Go + Next. Fill `.env` from `.env.example`.
 
 | Rail | Currency | Methods | Webhook |
 | --- | --- | --- | --- |
-| Peach | ZAR | card, Capitec Pay, 1Voucher, EFT, SnapScan, PayJustNow | `POST /api/v1/webhooks/peach` header `X-Peach-Signature` = hex HMAC-SHA256(secret, raw body) |
+| Peach | ZAR | card, Capitec Pay, EFT, SnapScan, 1Voucher | `POST /api/v1/webhooks/peach` header `X-Peach-Signature` = hex HMAC-SHA256(secret, raw body) |
 | Paystack | NGN | card / transfer | `POST /api/v1/webhooks/paystack` header `x-paystack-signature` = hex HMAC-SHA512(secret, raw body) |
 | M-Pesa Daraja | KES | STK Push | `POST /api/v1/webhooks/mpesa` optional `X-EvTix-Mpesa-Secret` |
 
-Point each PSP dashboard at those URLs. Until secrets are set, checkout cannot mark an order paid. `/api/v1/payments/demo/complete` refuses.
+Point each PSP dashboard at those URLs. Until secrets are set, checkout says payment is not configured and leaves the order unpaid. `/api/v1/payments/demo/complete` refuses. Only a signed webhook marks an order paid.
 
 ## Apple Wallet
 

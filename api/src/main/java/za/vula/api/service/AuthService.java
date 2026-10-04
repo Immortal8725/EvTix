@@ -126,6 +126,9 @@ public class AuthService {
 		m.put("campusEmail", user.getCampusEmail());
 		m.put("campusVerified", user.isCampusVerified());
 		m.put("country", user.getCountry() == null ? "ZA" : user.getCountry());
+		m.put("city", user.getCity() == null ? "" : user.getCity());
+		m.put("affiliations", user.getAffiliations() == null ? "" : user.getAffiliations());
+		m.put("whatsappOptIn", user.isWhatsappOptIn());
 		return m;
 	}
 
@@ -138,10 +141,19 @@ public class AuthService {
 
 	@Transactional
 	public Map<String, Object> updateProfile(User user, String firstName, String lastName, String email, String province) {
+		return updateProfile(user, firstName, lastName, email, province, null, null, null);
+	}
+
+	@Transactional
+	public Map<String, Object> updateProfile(User user, String firstName, String lastName, String email, String province,
+			String city, String affiliations, Boolean whatsappOptIn) {
 		if (firstName != null) user.setFirstName(firstName.trim());
 		if (lastName != null) user.setLastName(lastName.trim());
 		if (email != null) user.setEmail(email.trim());
 		if (province != null) user.setProvince(province);
+		if (city != null) user.setCity(city.trim());
+		if (affiliations != null) user.setAffiliations(za.vula.api.campus.ActivityMatch.normalize(affiliations));
+		if (whatsappOptIn != null) user.setWhatsappOptIn(whatsappOptIn);
 		return userView(users.save(user));
 	}
 

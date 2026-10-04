@@ -40,6 +40,9 @@ public class User {
 	private boolean campusVerified;
 	private String country = "ZA";
 	private String preferredCurrency = "ZAR";
+	private String city;
+	private String affiliations;
+	private boolean whatsappOptIn;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

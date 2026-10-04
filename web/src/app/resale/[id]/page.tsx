@@ -35,10 +35,10 @@ export default function ResaleBuyPage() {
           <span>{zar(listing.faceValue)}</span>
         </div>
         <p className="text-sm text-paper/60">
-          Status: {listing.status}. Resale payment is not live, so this page cannot reserve the ticket or mark it paid.
+          Status: {listing.status}. Resale payment is not configured, so this page cannot reserve the ticket or mark it paid.
         </p>
         <Button className="w-full" onClick={() => router.push(`/pay/resale/${id}`)}>
-          Payment is not live
+          Payment is not configured
         </Button>
       </div>
     </div>

@@ -89,7 +89,9 @@ export function EventBrowse({ events }: { events: Event[] }) {
                 <p className="text-sm text-paper/60">
                   {e.venueName} · {e.city}
                 </p>
-                <p className="pt-2 text-sm font-semibold">{from.length ? `From ${money(Math.min(...from), cur)}` : "Waitlist"}</p>
+                <p className="pt-2 text-sm font-semibold">
+                  {from.length ? (Math.min(...from) === 0 ? "Free" : `From ${money(Math.min(...from), cur)}`) : "Waitlist"}
+                </p>
               </div>
             </Link>
           );

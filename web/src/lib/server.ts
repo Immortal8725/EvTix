@@ -31,6 +31,8 @@ export type Event = {
   venueSlug?: string;
   musicRights?: boolean;
   studentGated?: boolean;
+  activity?: string;
+  audience?: string;
   lat?: number;
   lng?: number;
   ageRestriction: string;

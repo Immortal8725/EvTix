@@ -84,7 +84,8 @@ public class ApiController {
 	@PutMapping("/users/profile")
 	public Map<String, Object> profile(@RequestBody Map<String, Object> body) {
 		return auth.updateProfile(current(), str(body, "firstName"), str(body, "lastName"), str(body, "email"),
-				str(body, "province"));
+				str(body, "province"), str(body, "city"), str(body, "affiliations"),
+				body.get("whatsappOptIn") == null ? null : Boolean.parseBoolean(body.get("whatsappOptIn").toString()));
 	}
 
 	@GetMapping("/events")
@@ -92,14 +93,14 @@ public class ApiController {
 			@RequestParam(required = false) String category, @RequestParam(required = false) String q,
 			@RequestParam(required = false) String country, @RequestParam(required = false) String campus,
 			@RequestParam(required = false) String community) {
-		var list = catalog.published(city, category, q, country, campus, community).stream()
+		var list = catalog.published(city, category, q, country, campus, community, viewer()).stream()
 				.map(e -> catalog.eventView(e, false)).toList();
 		return Map.of("events", list, "total", list.size());
 	}
 
 	@GetMapping("/events/{slug}")
 	public Map<String, Object> event(@PathVariable String slug) {
-		return catalog.eventView(catalog.publicEvent(slug), false);
+		return catalog.eventView(catalog.publicEvent(slug, viewer()), false);
 	}
 
 	@PostMapping("/organizers/apply")
@@ -161,6 +162,11 @@ public class ApiController {
 	@PostMapping("/orders/{id}/pay")
 	public Map<String, Object> pay(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
 		return commerce.pay(current(), id, body.getOrDefault("paymentMethod", "eft").toString());
+	}
+
+	@PostMapping("/orders/{id}/claim")
+	public Map<String, Object> claim(@PathVariable UUID id) {
+		return commerce.claim(current(), id);
 	}
 
 	@PostMapping("/payments/demo/complete")
@@ -419,6 +425,10 @@ public class ApiController {
 
 	private User current() {
 		return auth.require(AuthUser.current().id());
+	}
+
+	private User viewer() {
+		return AuthUser.optional().map(a -> auth.require(a.id())).orElse(null);
 	}
 
 	private void admin() {

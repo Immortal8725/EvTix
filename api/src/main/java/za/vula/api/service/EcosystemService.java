@@ -10,7 +10,10 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import za.vula.api.campus.CampusAccess;
+import za.vula.api.campus.UniversityDirectory;
 import za.vula.api.common.ApiException;
+import za.vula.api.payments.PaymentRails;
 import za.vula.api.common.PhaseMath;
 import za.vula.api.common.Util;
 import za.vula.api.domain.DrinkItem;
@@ -97,32 +100,23 @@ public class EcosystemService {
 		return Map.of(
 				"fx", PhaseMath.FX,
 				"countries", List.of(
-						Map.of("code", "ZA", "name", "South Africa", "currency", "ZAR", "rails", List.of("eft", "capitec", "snapscan", "voucher", "card", "payjustnow")),
-						Map.of("code", "NG", "name", "Nigeria", "currency", "NGN", "rails", List.of("paystack", "card")),
-						Map.of("code", "KE", "name", "Kenya", "currency", "KES", "rails", List.of("mpesa", "card"))),
-				"campuses", List.of("Wits", "UCT", "UJ", "UKZN", "Stellenbosch", "UP", "UWC"),
+						Map.of("code", "ZA", "name", "South Africa", "currency", "ZAR", "rails", PaymentRails.forCountry("ZA")),
+						Map.of("code", "NG", "name", "Nigeria", "currency", "NGN", "rails", PaymentRails.forCountry("NG")),
+						Map.of("code", "KE", "name", "Kenya", "currency", "KES", "rails", PaymentRails.forCountry("KE"))),
+				"campuses", UniversityDirectory.names(),
+				"activities", za.vula.api.campus.ActivityMatch.ACTIVITIES,
 				"cities", List.of("Johannesburg", "Soweto", "Cape Town", "Durban", "Lagos", "Nairobi", "Alexandra"),
 				"communities", List.of("campus", "nightlife", "gospel", "street-sport", "jazz", "afrobeats"),
-				"note", "ZAR → Peach (card, Capitec Pay, 1Voucher). NGN → Paystack. KES → M-Pesa Daraja STK. Three signed webhooks. An order is marked paid only when a provider webhook arrives. Payment is not live until merchant keys are set.");
-	}
-
-	@Transactional
-	public Map<String, Object> verifyCampus(User user, String email, String campus) {
-		if (!PhaseMath.acZa(email)) {
-			throw ApiException.bad("Campus tickets need a .ac.za email");
-		}
-		user.setCampusEmail(email.trim().toLowerCase());
-		user.setCampus(campus == null || campus.isBlank() ? guessCampus(email) : campus);
-		user.setCampusVerified(true);
-		users.save(user);
-		notify.email(user, "campus_verified", "Student card locked to " + user.getCampus() + " via " + user.getCampusEmail());
-		return Map.of("campus", user.getCampus(), "email", user.getCampusEmail(), "verified", true);
+				"note", "ZAR uses Peach (card, Capitec Pay, EFT, SnapScan, 1Voucher). NGN uses Paystack. KES uses M-Pesa STK. An order stays unpaid until a signed webhook. If keys are missing, payment is not configured.");
 	}
 
 	public Map<String, Object> venuePortal(String slug) {
 		Venue v = venues.findBySlug(slug).orElseThrow(() -> ApiException.notFound("Venue not found"));
 		List<Map<String, Object>> evs = new ArrayList<>();
 		for (Event e : events.findByVenueSlugAndStatusOrderByStartDateTimeAsc(slug, "published")) {
+			if (!CampusAccess.visible(e.isStudentGated(), e.getCampus(), false, null)) {
+				continue;
+			}
 			evs.add(Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug(),
 					"startDateTime", e.getStartDateTime(), "city", e.getCity(),
 					"bannerImageUrl", e.getBannerImageUrl() == null ? "" : e.getBannerImageUrl()));
@@ -478,16 +472,6 @@ public class EcosystemService {
 
 	private static BigDecimal nz(BigDecimal v) {
 		return v == null ? BigDecimal.ZERO : v;
-	}
-
-	private static String guessCampus(String email) {
-		String e = email.toLowerCase();
-		if (e.contains("wits")) return "Wits";
-		if (e.contains("uct") || e.contains("capetown")) return "UCT";
-		if (e.contains("uj.ac")) return "UJ";
-		if (e.contains("ukzn") || e.contains("natal")) return "UKZN";
-		if (e.contains("sun.ac") || e.contains("stellenbosch")) return "Stellenbosch";
-		return "SA campus";
 	}
 
 	public DrinkItemRepo drinks() {

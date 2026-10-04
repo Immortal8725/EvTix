@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import za.vula.api.domain.User;
 import za.vula.api.security.AuthUser;
 import za.vula.api.service.AuthService;
+import za.vula.api.service.CampusService;
 import za.vula.api.service.CatalogService;
 import za.vula.api.service.EcosystemService;
 import za.vula.api.service.ScanService;
@@ -26,12 +27,15 @@ public class EcosystemController {
 	private final AuthService auth;
 	private final CatalogService catalog;
 	private final ScanService scan;
+	private final CampusService campus;
 
-	public EcosystemController(EcosystemService eco, AuthService auth, CatalogService catalog, ScanService scan) {
+	public EcosystemController(EcosystemService eco, AuthService auth, CatalogService catalog, ScanService scan,
+			CampusService campus) {
 		this.eco = eco;
 		this.auth = auth;
 		this.catalog = catalog;
 		this.scan = scan;
+		this.campus = campus;
 	}
 
 	@GetMapping("/meta")
@@ -61,7 +65,28 @@ public class EcosystemController {
 
 	@PostMapping("/users/campus")
 	public Map<String, Object> campus(@RequestBody Map<String, Object> body) {
-		return eco.verifyCampus(me(), str(body, "email"), str(body, "campus"));
+		return campus.requestCode(me(), str(body, "email"));
+	}
+
+	@PostMapping("/users/campus/verify")
+	public Map<String, Object> campusVerify(@RequestBody Map<String, Object> body) {
+		return campus.verify(me(), str(body, "code"));
+	}
+
+	@PostMapping("/users/campus/resend")
+	public Map<String, Object> campusResend() {
+		return campus.resend(me());
+	}
+
+	@GetMapping("/campus/nearby")
+	public Map<String, Object> nearby() {
+		var list = campus.nearby(me());
+		return Map.of("events", list, "total", list.size());
+	}
+
+	@PostMapping("/campus/digest")
+	public Map<String, Object> digest() {
+		return campus.digest(me());
 	}
 
 	@GetMapping("/jobs")

@@ -12,17 +12,17 @@ const LABELS: Record<string, string> = {
   capitec: "Peach · Capitec Pay",
   voucher: "Peach · 1Voucher",
   eft: "Peach · Instant EFT",
-  payjustnow: "Peach · PayJustNow",
   paystack: "Paystack Nigeria",
-  mpesa: "M-Pesa Daraja STK Push",
+  mpesa: "M-Pesa STK push",
 };
 
 function PayInner() {
   const { orderId } = useParams<{ orderId: string }>();
-  const method = useSearchParams().get("method") || "eft";
-  const pendingStk = useSearchParams().get("pending") === "1";
+  const params = useSearchParams();
+  const method = params.get("method") || "";
+  const pendingStk = params.get("pending") === "1";
   const router = useRouter();
-  const label = LABELS[method] || "Card payment";
+  const label = LABELS[method] || "Payment";
 
   useEffect(() => {
     if (!pendingStk) return;
@@ -30,12 +30,12 @@ function PayInner() {
       try {
         const o = await api<{ status: string }>(`/api/v1/orders/${orderId}`);
         if (o.status === "paid") {
-          toast.success("M-Pesa paid. Ticket is on WhatsApp.");
+          toast.success("M-Pesa paid. Your ticket is ready.");
           router.push(`/orders/${orderId}`);
         }
         if (o.status === "failed" || o.status === "expired") {
           toast.error("Payment did not land.");
-          router.push("/");
+          router.push(`/orders/${orderId}`);
         }
       } catch {
         /* keep polling */
@@ -48,11 +48,11 @@ function PayInner() {
     <div className="mx-auto max-w-md space-y-5">
       <div className="card p-6 text-center">
         <p className="text-xs uppercase tracking-[0.28em] text-gold">{label}</p>
-        <h1 className="mt-3 font-display text-4xl">{pendingStk ? "Check your phone" : "Payment is not live"}</h1>
-        <p className="mt-3 text-sm text-paper/65">
+        <h1 className="mt-3 font-display text-4xl">{pendingStk ? "Check your phone" : "Payment is not configured"}</h1>
+        <p className="mt-3 text-sm text-paper/70">
           {pendingStk
-            ? "Enter your M-Pesa PIN on the STK prompt. This page only waits for the Daraja callback. It cannot mark the order paid."
-            : "EvTix is not connected to a bank or card provider for this order. Nothing here can mark it paid. When Peach, Paystack, or M-Pesa is connected, they confirm the money with a signed webhook."}
+            ? "Enter your M-Pesa PIN on the STK prompt. This page only waits for the signed Daraja webhook. It cannot mark the order paid."
+            : "Peach, Paystack, or M-Pesa keys are not set for this checkout. The order stays unpaid until a signed webhook says it is paid. Nothing on this page can mark it paid."}
         </p>
         {!pendingStk && (
           <Link

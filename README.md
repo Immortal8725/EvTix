@@ -16,11 +16,11 @@ Spring still owns orders.
 
 | Currency | PSP | Methods | Signed webhook |
 | --- | --- | --- | --- |
-| ZAR | Peach Payments | Card, Capitec Pay, 1Voucher (plus EFT / SnapScan / PayJustNow) | `POST /api/v1/webhooks/peach` |
+| ZAR | Peach Payments | Card, Capitec Pay, EFT, SnapScan, 1Voucher | `POST /api/v1/webhooks/peach` |
 | NGN | Paystack | Card / transfer | `POST /api/v1/webhooks/paystack` |
 | KES | M-Pesa Daraja | STK Push | `POST /api/v1/webhooks/mpesa` |
 
-`/payments/demo/complete` cannot mark an order paid. Settlement waits for a signed Peach, Paystack, or M-Pesa webhook.
+`/payments/demo/complete` cannot mark an order paid. Checkout shows only the rails for the event country. If merchant keys are missing, payment is not configured. An order stays unpaid until a signed Peach, Paystack, or M-Pesa webhook.
 
 Platform fee on a R350 GA is **R14.00** (3% + R3.50), covering ~R0.14 WhatsApp. Templates: [`docs/whatsapp-templates.md`](docs/whatsapp-templates.md).
 

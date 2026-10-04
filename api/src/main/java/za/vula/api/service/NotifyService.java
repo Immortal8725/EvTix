@@ -1,10 +1,15 @@
 package za.vula.api.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.mail.Session;
+import jakarta.mail.Transport;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -16,6 +21,7 @@ import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.NotificationLog;
 import za.vula.api.domain.User;
 import za.vula.api.repo.NotificationRepo;
+import za.vula.api.campus.CampusMail;
 import za.vula.api.security.OtpPolicy;
 
 @Service
@@ -73,6 +79,56 @@ public class NotifyService {
 		logRow.setBody(notice);
 		logRow.setStatus(status);
 		repo.save(logRow);
+	}
+
+	/**
+	 * Sends a campus code only when mail is configured.
+	 * The stored notice never includes the code.
+	 */
+	public boolean deliverCampusCode(String email, String code) {
+		String notice = CampusMail.notice();
+		CampusMail.assertNotLogged(notice, code);
+		String status = "withheld";
+		if (props.mail() != null && props.mail().live()) {
+			try {
+				smtp(email, "Your EvTix campus code",
+						"Your EvTix campus code is " + code + ". It expires in 5 minutes. Do not share it.");
+				status = "sent";
+			} catch (Exception e) {
+				log.warn("Campus mail delivery failed");
+				status = "failed";
+			}
+		}
+		NotificationLog logRow = new NotificationLog();
+		logRow.setChannel("email");
+		logRow.setTemplate("campus_code");
+		logRow.setRecipient(email);
+		logRow.setBody(notice);
+		logRow.setStatus(status);
+		repo.save(logRow);
+		return "sent".equals(status);
+	}
+
+	private void smtp(String to, String subject, String body) throws Exception {
+		var mail = props.mail();
+		Properties properties = new Properties();
+		properties.put("mail.smtp.host", mail.host());
+		properties.put("mail.smtp.port", String.valueOf(mail.portOrDefault()));
+		boolean auth = mail.username() != null && !mail.username().isBlank();
+		properties.put("mail.smtp.auth", Boolean.toString(auth));
+		properties.put("mail.smtp.starttls.enable", "true");
+		Session session = Session.getInstance(properties, auth ? new jakarta.mail.Authenticator() {
+			@Override
+			protected jakarta.mail.PasswordAuthentication getPasswordAuthentication() {
+				return new jakarta.mail.PasswordAuthentication(mail.username(), mail.password() == null ? "" : mail.password());
+			}
+		} : null);
+		MimeMessage message = new MimeMessage(session);
+		message.setFrom(new InternetAddress(mail.from() == null || mail.from().isBlank() ? "noreply@evtix.local" : mail.from()));
+		message.setRecipients(MimeMessage.RecipientType.TO, InternetAddress.parse(to));
+		message.setSubject(subject);
+		message.setText(body);
+		Transport.send(message);
 	}
 
 	public NotificationLog send(User user, String channel, String template, String body, Map<String, String> vars) {

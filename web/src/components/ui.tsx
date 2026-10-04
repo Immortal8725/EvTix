@@ -13,7 +13,7 @@ export function Button({
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "gold" | "ghost" | "ember" | "paper" }) {
   const styles = {
     gold: "bg-gold text-ink hover:bg-[#f3d27a]",
-    ember: "bg-ember text-paper hover:brightness-110",
+    ember: "bg-ember text-ink hover:bg-[#c44e22]",
     paper: "bg-paper text-ink hover:bg-white",
     ghost: "bg-transparent border border-[var(--line)] text-paper hover:border-gold/50",
   }[variant];

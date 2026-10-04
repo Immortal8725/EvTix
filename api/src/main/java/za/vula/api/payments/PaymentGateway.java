@@ -55,41 +55,42 @@ public class PaymentGateway {
 	@Transactional
 	public Map<String, Object> initiate(User user, Order order, String method) {
 		Event event = events.findById(order.getEventId()).orElseThrow(() -> ApiException.notFound("Event not found"));
-		PaymentRail rail = PaymentRail.of(method, order.getCurrency() == null ? event.getCurrency() : order.getCurrency());
+		String currency = order.getCurrency() == null ? event.getCurrency() : order.getCurrency();
+		PaymentRail rail = PaymentRail.of(method, currency);
+		if (!isLive(rail)) {
+			return PaymentCheckout.unconfigured(order.getId(), rail);
+		}
+		Map<String, Object> extra = new HashMap<>();
+		String checkoutUrl;
+		String providerRef;
+		try {
+			if (rail == PaymentRail.PEACH) {
+				Map<String, String> peach = peachCheckout(order, method);
+				providerRef = peach.get("id");
+				checkoutUrl = peach.get("checkoutUrl");
+			} else if (rail == PaymentRail.PAYSTACK) {
+				Map<String, String> ps = paystackInit(user, order);
+				providerRef = ps.get("reference");
+				checkoutUrl = ps.get("authorizationUrl");
+			} else {
+				Map<String, String> stk = mpesaStk(user, order);
+				providerRef = stk.get("checkoutRequestId");
+				extra.put("stkPush", true);
+				extra.put("customerMessage", stk.get("customerMessage"));
+				checkoutUrl = "/pay/" + order.getId() + "?method=mpesa&pending=1";
+			}
+		} catch (ApiException e) {
+			throw e;
+		} catch (Exception e) {
+			log.warn("{} checkout did not start", rail);
+			throw ApiException.bad("Payment provider did not start checkout");
+		}
 		Payment p = new Payment();
 		p.setOrderId(order.getId());
 		p.setProvider(rail.name().toLowerCase());
 		p.setAmount(order.getTotal());
-		p.setCurrency(order.getCurrency() == null ? "ZAR" : order.getCurrency());
-		p.setStatus("initiated");
-		boolean live = isLive(rail);
-		String checkoutUrl = "/pay/" + order.getId() + "?method=" + method;
-		String providerRef = "DEMO-" + Util.randomHex(4).toUpperCase();
-		Map<String, Object> extra = new HashMap<>();
-		if (live) {
-			try {
-				if (rail == PaymentRail.PEACH) {
-					Map<String, String> peach = peachCheckout(order, method);
-					providerRef = peach.get("id");
-					checkoutUrl = peach.get("checkoutUrl");
-				} else if (rail == PaymentRail.PAYSTACK) {
-					Map<String, String> ps = paystackInit(user, order);
-					providerRef = ps.get("reference");
-					checkoutUrl = ps.get("authorizationUrl");
-				} else {
-					Map<String, String> stk = mpesaStk(user, order);
-					providerRef = stk.get("checkoutRequestId");
-					extra.put("stkPush", true);
-					extra.put("customerMessage", stk.get("customerMessage"));
-					checkoutUrl = "/pay/" + order.getId() + "?method=mpesa&pending=1";
-				}
-			} catch (ApiException e) {
-				throw e;
-			} catch (Exception e) {
-				log.warn("{} initiate failed, falling back to demo: {}", rail, e.getMessage());
-				live = false;
-			}
-		}
+		p.setCurrency(currency == null ? "ZAR" : currency);
+		p.setStatus("pending");
 		p.setProviderRef(providerRef);
 		payments.save(p);
 		Map<String, Object> out = new HashMap<>();
@@ -99,8 +100,11 @@ public class PaymentGateway {
 		out.put("amount", order.getTotal());
 		out.put("currency", p.getCurrency());
 		out.put("checkoutUrl", checkoutUrl);
-		out.put("status", order.getStatus());
-		out.put("live", live);
+		out.put("status", "unpaid");
+		out.put("orderStatus", order.getStatus());
+		out.put("live", true);
+		out.put("configured", true);
+		out.put("paid", false);
 		out.put("providerRef", providerRef);
 		out.putAll(extra);
 		return out;
@@ -187,7 +191,8 @@ public class PaymentGateway {
 				+ "&paymentType=DB"
 				+ "&merchantTransactionId=" + url(order.getId().toString())
 				+ "&shopperResultUrl=" + url("http://127.0.0.1:43123/orders/" + order.getId())
-				+ "&customParameters[paymentMethod]=" + url(method);
+				+ "&customParameters[paymentMethod]=" + url(method)
+				+ "&customParameters[paymentBrand]=" + url(PaymentRails.peachBrand(method));
 		String json = http.post()
 				.uri(trimSlash(pay.peachBaseUrl()) + "/v1/checkouts")
 				.header("Authorization", "Bearer " + pay.peachBearer())

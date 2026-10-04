@@ -82,6 +82,12 @@ vula:
     service-url: ${WALLET_URL:http://127.0.0.1:18082}
   kafka:
     bootstrap: ${KAFKA_BOOTSTRAP:}
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    from: ${MAIL_FROM:noreply@evtix.local}
 
 logging:
   level:

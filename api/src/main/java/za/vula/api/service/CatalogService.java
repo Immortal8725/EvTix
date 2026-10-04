@@ -9,7 +9,11 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import za.vula.api.campus.ActivityMatch;
+import za.vula.api.campus.CampusAccess;
+import za.vula.api.campus.UniversityDirectory;
 import za.vula.api.common.ApiException;
+import za.vula.api.payments.PaymentRails;
 import za.vula.api.common.Util;
 import za.vula.api.domain.Event;
 import za.vula.api.domain.Organizer;
@@ -119,6 +123,12 @@ public class CatalogService {
 		if (types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId()).isEmpty()) {
 			throw ApiException.bad("Add at least one ticket type before publishing");
 		}
+		if (e.getVenueName() == null || e.getVenueName().isBlank()) {
+			throw ApiException.bad("Add a place before publishing");
+		}
+		if (e.isStudentGated() && !UniversityDirectory.knownName(e.getCampus())) {
+			throw ApiException.bad("Campus-only events need a university");
+		}
 		e.setStatus("published");
 		e.setPublishedAt(OffsetDateTime.now());
 		return events.save(e);
@@ -133,7 +143,7 @@ public class CatalogService {
 		return e;
 	}
 
-	public Event publicEvent(String slugOrId) {
+	public Event publicEvent(String slugOrId, User viewer) {
 		Event e = events.findBySlug(slugOrId).orElse(null);
 		if (e == null) {
 			try {
@@ -141,14 +151,16 @@ public class CatalogService {
 			} catch (Exception ignored) {
 			}
 		}
-		if (e == null) {
+		if (e == null || !canSee(e, viewer)) {
 			throw ApiException.notFound("Event not found");
 		}
 		return e;
 	}
 
-	public List<Event> published(String city, String category, String q, String country, String campus, String community) {
+	public List<Event> published(String city, String category, String q, String country, String campus, String community,
+			User viewer) {
 		return events.findByStatusOrderByStartDateTimeAsc("published").stream()
+				.filter(e -> canSee(e, viewer))
 				.filter(e -> city == null || city.isBlank() || e.getCity().equalsIgnoreCase(city))
 				.filter(e -> category == null || category.isBlank() || e.getCategory().equalsIgnoreCase(category))
 				.filter(e -> country == null || country.isBlank() || (e.getCountry() != null && e.getCountry().equalsIgnoreCase(country)))
@@ -233,6 +245,8 @@ public class CatalogService {
 		m.put("venueSlug", e.getVenueSlug() == null ? "" : e.getVenueSlug());
 		m.put("musicRights", e.isMusicRights());
 		m.put("studentGated", e.isStudentGated());
+		m.put("activity", e.getActivity() == null ? "" : e.getActivity());
+		m.put("audience", e.isStudentGated() ? "campus" : "everyone");
 		List<Map<String, Object>> tix = new ArrayList<>();
 		for (TicketType t : types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId())) {
 			Map<String, Object> tv = new HashMap<>();
@@ -279,10 +293,29 @@ public class CatalogService {
 		if (body.containsKey("venueSlug")) e.setVenueSlug(str(body, "venueSlug"));
 		if (body.containsKey("musicRights")) e.setMusicRights(Boolean.parseBoolean(body.get("musicRights").toString()));
 		if (body.containsKey("studentGated")) e.setStudentGated(Boolean.parseBoolean(body.get("studentGated").toString()));
+		if (body.containsKey("audience")) {
+			String audience = str(body, "audience");
+			e.setStudentGated(audience != null && (audience.equalsIgnoreCase("campus") || audience.equalsIgnoreCase("campus-only")));
+		}
+		if (body.containsKey("activity")) {
+			String activity = str(body, "activity");
+			if (activity != null && !activity.isBlank() && !ActivityMatch.known(activity)) {
+				throw ApiException.bad("Pick a known activity");
+			}
+			e.setActivity(activity == null || activity.isBlank() ? null : activity.trim().toLowerCase());
+		}
+		if (body.containsKey("country") && !body.containsKey("currency")) {
+			e.setCurrency(PaymentRails.currency(e.getCountry()));
+		}
 		if (e.getTitle() == null) throw ApiException.bad("Title is required");
 		if (e.getStartDateTime() != null && e.getEndDateTime() != null && !e.getEndDateTime().isAfter(e.getStartDateTime())) {
 			throw ApiException.bad("End time must be after start time");
 		}
+	}
+
+	private boolean canSee(Event e, User viewer) {
+		return CampusAccess.visible(e.isStudentGated(), e.getCampus(),
+				viewer != null && viewer.isCampusVerified(), viewer == null ? null : viewer.getCampus());
 	}
 
 	@SuppressWarnings("unchecked")

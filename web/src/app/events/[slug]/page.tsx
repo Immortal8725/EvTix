@@ -36,6 +36,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <Badge tone="mute">{event.ageRestriction === "none" ? "All ages" : event.ageRestriction}</Badge>
           {event.organizer && <Badge tone="moss">{event.organizer.businessName}</Badge>}
           {event.campus && <Badge>Campus · {event.campus}</Badge>}
+          {event.activity && <Badge tone="moss">{event.activity}</Badge>}
+          {event.studentGated && <Badge>Campus only</Badge>}
           {event.musicRights && <Badge tone="mute">SAMRO / SAMPRA on checkout</Badge>}
         </div>
         <p className="mt-6 max-w-2xl whitespace-pre-wrap text-paper/80">{event.description}</p>
