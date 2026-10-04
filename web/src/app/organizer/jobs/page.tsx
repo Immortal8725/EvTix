@@ -24,7 +24,10 @@ export default function OrganizerJobs() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-5xl">Crew briefs</h1>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h1 className="font-display text-5xl">Vendor briefs</h1>
+        <a href="/organizer/crew" className="text-sm text-gold">Hire EvTix crew</a>
+      </div>
       <form
         className="card grid gap-3 p-5 md:grid-cols-2"
         onSubmit={async (e) => {
@@ -58,7 +61,7 @@ export default function OrganizerJobs() {
         <Button className="self-end">Post brief</Button>
       </form>
       {jobs.map((j) => (
-        <a key={j.id} href={`/jobs/${j.id}`} className="card block p-4">
+        <a key={j.id} href={`/vendors/${j.id}`} className="card block p-4">
           {j.title} · {j.trade} · {zar(j.budget)} · {j.status}
         </a>
       ))}
