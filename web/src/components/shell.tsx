@@ -9,7 +9,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const scan = path.startsWith("/scanner");
+  const scan = path.startsWith("/scanner") || path.startsWith("/embed");
 
   useEffect(() => {
     setUser(getUser());
@@ -40,6 +40,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/invite" className="hover:text-gold">Invite</Link>
             <Link href="/organizer" className="hover:text-gold">Organiser</Link>
             <Link href="/scanner" className="hover:text-gold">Scanner</Link>
+            <Link href="/door" className="hover:text-gold">Door</Link>
           </nav>
           <div className="flex items-center gap-2">
             {user ? (
@@ -79,6 +80,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/tickets">Tickets</Link>
           <Link href="/organizer">Organiser</Link>
           <Link href="/scanner">Scan</Link>
+          <Link href="/door">Door</Link>
           <Link href="/privacy">Privacy</Link>
         </div>
       </footer>

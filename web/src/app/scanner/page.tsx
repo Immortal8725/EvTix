@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Html5Qrcode } from "html5-qrcode";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -7,7 +8,7 @@ import { api, setSession } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 
 type Result = { valid: boolean; duplicate?: boolean; severity: string; message: string; firstName?: string; ticketType?: string };
-type CacheTicket = { ticketId: string; qrSeed: string; eventId: string; firstName: string; ticketType: string; status: string; scanCount: number; bookingReference: string };
+type CacheTicket = { ticketId: string; qrSeed: string; eventId: string; firstName: string; ticketType: string; status: string; scanCount: number; bookingReference: string; unsealsAt?: string };
 
 const CACHE_KEY = "vula.scan.cache";
 
@@ -38,12 +39,12 @@ export default function ScannerPage() {
   }, []);
 
   async function login() {
-    const res = await api<{ staffToken: string; event: { id: string } }>("/api/v1/staff/login", {
+    const res = await api<{ staffToken: string; role: string; event: { id: string } }>("/api/v1/staff/login", {
       method: "POST",
       body: JSON.stringify({ phone, pin, eventId }),
     });
     setToken(res.staffToken);
-    setSession(res.staffToken, { id: phone, phone, name: "Staff", role: "scanner" });
+    setSession(res.staffToken, { id: "gate", phone: "", name: "Gate", role: res.role || "scanner" });
     const cache = await api<{ tickets: CacheTicket[] }>(`/api/v1/scan/cache/${eventId}`);
     localStorage.setItem(CACHE_KEY, JSON.stringify(cache.tickets));
     toast.success("Offline cache ready");
@@ -83,6 +84,14 @@ export default function ScannerPage() {
         setResult({ valid: false, severity: "red", message: "Unknown ticket (offline)" });
         return;
       }
+      if (t.status === "transferred" || (t.qrSeed && data[2] && t.qrSeed !== data[2])) {
+        setResult({ valid: false, severity: "red", message: "This code was replaced after resale" });
+        return;
+      }
+      if (t.unsealsAt && new Date(t.unsealsAt).getTime() > Date.now()) {
+        setResult({ valid: false, severity: "red", message: "This ticket is still sealed" });
+        return;
+      }
       if (t.status !== "valid" || t.scanCount > 0) {
         setResult({ valid: false, duplicate: true, severity: "yellow", message: "Already scanned", firstName: t.firstName, ticketType: t.ticketType });
         t.scanCount += 1;
@@ -118,6 +127,7 @@ export default function ScannerPage() {
       <div className="mx-auto max-w-md space-y-4">
         <div className="flex items-center justify-between">
           <h1 className="font-display text-3xl">EvTix gate</h1>
+          <Link href="/door" className="text-sm text-gold">Door till</Link>
           <span className="text-xs">{online ? "Online" : "Offline cache"}</span>
         </div>
         {!token ? (
