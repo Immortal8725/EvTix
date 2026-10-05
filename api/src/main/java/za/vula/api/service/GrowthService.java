@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
 import za.vula.api.common.GrowthMath;
 import za.vula.api.common.Util;
+import za.vula.api.organiser.ResaleCode;
+import za.vula.api.organiser.SealRules;
 import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.Event;
 import za.vula.api.domain.Order;
@@ -20,6 +22,8 @@ import za.vula.api.domain.PromoCode;
 import za.vula.api.domain.PromoRedemption;
 import za.vula.api.domain.Referral;
 import za.vula.api.domain.ResaleListing;
+import za.vula.api.domain.RevokedQrSeed;
+import za.vula.api.domain.Seat;
 import za.vula.api.domain.Ticket;
 import za.vula.api.domain.TicketType;
 import za.vula.api.domain.User;
@@ -30,6 +34,8 @@ import za.vula.api.repo.PromoCodeRepo;
 import za.vula.api.repo.PromoRedemptionRepo;
 import za.vula.api.repo.ReferralRepo;
 import za.vula.api.repo.ResaleListingRepo;
+import za.vula.api.repo.RevokedQrRepo;
+import za.vula.api.repo.SeatRepo;
 import za.vula.api.repo.TicketRepo;
 import za.vula.api.repo.TicketTypeRepo;
 import za.vula.api.repo.UserRepo;
@@ -52,11 +58,13 @@ public class GrowthService {
 	private final NotifyService notify;
 	private final VulaProperties props;
 	private final WalletSigner walletSigner;
+	private final RevokedQrRepo revokedSeeds;
+	private final SeatRepo seats;
 
 	public GrowthService(PromoCodeRepo promos, PromoRedemptionRepo redemptions, ReferralRepo referrals,
 			ResaleListingRepo listings, OrderRepo orders, TicketRepo tickets, TicketTypeRepo types, EventRepo events,
 			UserRepo users, OrganizerRepo organizers, NotifyService notify, VulaProperties props,
-			WalletSigner walletSigner) {
+			WalletSigner walletSigner, RevokedQrRepo revokedSeeds, SeatRepo seats) {
 		this.promos = promos;
 		this.redemptions = redemptions;
 		this.referrals = referrals;
@@ -70,6 +78,8 @@ public class GrowthService {
 		this.notify = notify;
 		this.props = props;
 		this.walletSigner = walletSigner;
+		this.revokedSeeds = revokedSeeds;
+		this.seats = seats;
 	}
 
 	public String ensureReferralCode(User user) {
@@ -349,6 +359,46 @@ public class GrowthService {
 		return listingView(listing, event, tt);
 	}
 
+	public ResaleListing requireListed(UUID listingId) {
+		ResaleListing listing = listings.findById(listingId).orElseThrow(() -> ApiException.notFound("Listing not found"));
+		if (!"listed".equals(listing.getStatus())) {
+			throw ApiException.conflict("This listing is not available");
+		}
+		BigDecimal cap = GrowthMath.maxAsk(listing.getFaceValue(), props.growth().resaleCap());
+		if (listing.getAskingPrice().compareTo(cap) > 0) {
+			throw ApiException.bad("Asking price cannot exceed " + cap + " (10% above face, anti-scalp)");
+		}
+		return listing;
+	}
+
+	@Transactional
+	public Order reserveResale(User buyer, UUID listingId) {
+		ResaleListing listing = requireListed(listingId);
+		if (listing.getSellerId().equals(buyer.getId())) {
+			throw ApiException.bad("You cannot buy your own listing");
+		}
+		Event event = events.findById(listing.getEventId()).orElseThrow();
+		listing.setStatus("pending");
+		listing.setBuyerId(buyer.getId());
+		listings.save(listing);
+		Order order = new Order();
+		order.setUserId(buyer.getId());
+		order.setEventId(event.getId());
+		order.setStatus("payment_pending");
+		order.setChannel("resale");
+		order.setResaleListingId(listing.getId());
+		order.setSubtotal(listing.getAskingPrice());
+		order.setPlatformFee(BigDecimal.ZERO);
+		order.setRightsLevy(BigDecimal.ZERO);
+		order.setAddonsTotal(BigDecimal.ZERO);
+		order.setDiscountAmount(BigDecimal.ZERO);
+		order.setCreditApplied(BigDecimal.ZERO);
+		order.setCurrency(event.getCurrency() == null ? "ZAR" : event.getCurrency());
+		order.setTotal(listing.getAskingPrice());
+		order.setHoldExpiresAt(OffsetDateTime.now().plusSeconds(props.platform().holdSeconds()));
+		return orders.save(order);
+	}
+
 	public Map<String, Object> buyListing(User buyer, UUID listingId) {
 		throw SandboxPay.refused();
 	}
@@ -370,8 +420,19 @@ public class GrowthService {
 			throw ApiException.bad("No buyer on this listing");
 		}
 		Ticket old = tickets.findById(listing.getTicketId()).orElseThrow();
+		String retired = old.getQrSeed();
+		String live = Util.randomHex(16);
+		while (live.equals(retired)) {
+			live = Util.randomHex(16);
+		}
+		ResaleCode.Pass pass = ResaleCode.reissue(retired, live);
+		RevokedQrSeed revoked = new RevokedQrSeed();
+		revoked.setTicketId(old.getId());
+		revoked.setQrSeed(pass.retiredSeed());
+		revoked.setReason("resale");
+		revokedSeeds.save(revoked);
 		old.setStatus("transferred");
-		old.setQrSeed(Util.randomHex(16));
+		old.setQrSeed(pass.liveSeed());
 		tickets.save(old);
 		Ticket fresh = new Ticket();
 		fresh.setOrderId(old.getOrderId());
@@ -383,8 +444,22 @@ public class GrowthService {
 		fresh.setStatus("valid");
 		fresh.setQrSeed(Util.randomHex(16));
 		fresh.setTransferredFrom(old.getId());
+		fresh.setUnsealsAt(old.getUnsealsAt());
+		fresh.setHolderName(old.getHolderName());
 		fresh.setNfcUid(za.vula.api.common.PhaseMath.nfcUid(fresh.getBookingReference()));
+		if (old.getSeatId() != null) {
+			fresh.setSeatId(old.getSeatId());
+			fresh.setSeatLabel(old.getSeatLabel());
+		}
 		fresh = tickets.save(fresh);
+		if (old.getSeatId() != null) {
+			Ticket issued = fresh;
+			seats.findById(old.getSeatId()).ifPresent(seat -> {
+				seat.setTicketId(issued.getId());
+				seat.setStatus("sold");
+				seats.save(seat);
+			});
+		}
 		listing.setStatus("sold");
 		listing.setSoldAt(OffsetDateTime.now());
 		listing.setNewTicketId(fresh.getId());
@@ -409,8 +484,11 @@ public class GrowthService {
 		Event e = events.findById(t.getEventId()).orElseThrow();
 		TicketType tt = types.findById(t.getTicketTypeId()).orElseThrow();
 		int window = Util.qrWindow(OffsetDateTime.now(), props.qr().windowHours());
-		String qr = Util.qrPayload(t.getId().toString(), t.getEventId().toString(), t.getQrSeed(), window,
-				props.qr().hmacSecret());
+		OffsetDateTime unseals = SealRules.effective(t.getUnsealsAt(), e.getStartDateTime(), e.getSealHoursBefore());
+		boolean showCode = SealRules.showCode(unseals, OffsetDateTime.now()) && "valid".equals(t.getStatus());
+		String qr = showCode
+				? Util.qrPayload(t.getId().toString(), t.getEventId().toString(), t.getQrSeed(), window, props.qr().hmacSecret())
+				: "";
 		String uid = t.getBookingReference();
 		String ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//EvTix//Ticket//EN\nBEGIN:VEVENT\nUID:" + uid
 				+ "@evtix.test\nSUMMARY:" + e.getTitle() + "\nDTSTART:" + e.getStartDateTime().format(ICS)
@@ -425,7 +503,11 @@ public class GrowthService {
 		m.put("foregroundColor", "rgb(246,239,227)");
 		m.put("backgroundColor", "rgb(12,9,6)");
 		m.put("labelColor", "rgb(228,185,59)");
-		m.put("qrData", qr);
+		m.put("sealed", !showCode);
+		m.put("unsealsAt", unseals == null ? "" : unseals.toString());
+		if (showCode) {
+			m.put("qrData", qr);
+		}
 		m.put("bookingReference", t.getBookingReference());
 		m.put("ticketType", tt.getName());
 		m.put("status", t.getStatus());
@@ -500,6 +582,7 @@ public class GrowthService {
 		m.put("askingPrice", listing.getAskingPrice());
 		m.put("faceValue", listing.getFaceValue());
 		m.put("maxAsk", cap);
+		m.put("qrReissued", true);
 		m.put("ticketType", tt.getName());
 		m.put("ticketId", listing.getTicketId());
 		m.put("newTicketId", listing.getNewTicketId());
