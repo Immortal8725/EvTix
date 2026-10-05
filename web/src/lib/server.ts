@@ -40,6 +40,10 @@ export type Event = {
   soldOut: boolean;
   feeAbsorbed: boolean;
   refundPolicy: string;
+  queueEnabled?: boolean;
+  queueStartsAt?: string;
+  queueBatchSize?: number;
+  sealHoursBefore?: number | null;
   ticketTypes: TicketType[];
   organizer?: { businessName: string };
 };
