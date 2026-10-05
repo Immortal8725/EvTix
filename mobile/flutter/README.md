@@ -7,6 +7,13 @@ cd mobile/flutter
 flutter pub get
 flutter test
 flutter build apk
+flutter run -d chrome --dart-define=API_URL=http://127.0.0.1:18080
+flutter run -d linux --dart-define=API_URL=http://127.0.0.1:18080
+```
+
+On an Android device or emulator:
+
+```bash
 flutter run --dart-define=API_URL=http://10.0.2.2:18080
 ```
 
