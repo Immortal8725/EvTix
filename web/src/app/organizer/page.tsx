@@ -106,6 +106,9 @@ export default function OrganizerHome() {
               <Link href={`/organizer/events/${e.id}/edit`} className="text-sm text-gold">
                 Pin the place
               </Link>
+              <Link href={`/organizer/events/${e.id}/house`} className="text-sm text-gold">
+                Shop, queue, seats
+              </Link>
               <Link href={`/organizer/crew?event=${e.id}`} className="text-sm text-gold">
                 Crew
               </Link>

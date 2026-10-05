@@ -52,6 +52,11 @@ public class Event {
 	private boolean studentGated;
 	private boolean whiteLabel;
 	private String activity;
+	private boolean queueEnabled;
+	private OffsetDateTime queueStartsAt;
+	private int queueBatchSize = 25;
+	private int queueBatchSeconds = 60;
+	private Integer sealHoursBefore;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

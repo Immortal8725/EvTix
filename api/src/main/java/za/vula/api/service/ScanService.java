@@ -10,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
 import za.vula.api.common.Util;
+import za.vula.api.organiser.ResaleCode;
+import za.vula.api.organiser.SealRules;
 import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.Event;
 import za.vula.api.domain.ScanLog;
@@ -21,6 +23,7 @@ import za.vula.api.repo.EventRepo;
 import za.vula.api.repo.OrderRepo;
 import za.vula.api.repo.OrganizerRepo;
 import za.vula.api.repo.PayoutRepo;
+import za.vula.api.repo.RevokedQrRepo;
 import za.vula.api.repo.ScanLogRepo;
 import za.vula.api.repo.StaffRepo;
 import za.vula.api.repo.TicketRepo;
@@ -42,10 +45,11 @@ public class ScanService {
 	private final VulaProperties props;
 	private final AuthService auth;
 	private final DomainEvents domainEvents;
+	private final RevokedQrRepo revokedSeeds;
 
 	public ScanService(TicketRepo tickets, TicketTypeRepo types, EventRepo events, ScanLogRepo logs,
 			StaffRepo staffRepo, OrderRepo orders, OrganizerRepo organizers, PayoutRepo payouts,
-			VulaProperties props, AuthService auth, DomainEvents domainEvents) {
+			VulaProperties props, AuthService auth, DomainEvents domainEvents, RevokedQrRepo revokedSeeds) {
 		this.tickets = tickets;
 		this.types = types;
 		this.events = events;
@@ -57,6 +61,7 @@ public class ScanService {
 		this.props = props;
 		this.auth = auth;
 		this.domainEvents = domainEvents;
+		this.revokedSeeds = revokedSeeds;
 	}
 
 	@Transactional
@@ -69,6 +74,17 @@ public class ScanService {
 		}
 		if (staff.eventId() != null && !staff.eventId().equals(ticket.getEventId())) {
 			return reject(ticket, staff, gate, method, "Wrong event");
+		}
+		boolean revoked = revokedSeeds.existsByTicketIdAndQrSeed(ticket.getId(), parsed.seed());
+		ResaleCode.Decision resale = ResaleCode.gate(ticket.getStatus(), parsed.seed(), ticket.getQrSeed(), revoked);
+		if (!resale.allowed()) {
+			return reject(ticket, staff, gate, method, resale.message());
+		}
+		Event event = events.findById(ticket.getEventId()).orElseThrow();
+		OffsetDateTime unseals = SealRules.effective(ticket.getUnsealsAt(), event.getStartDateTime(), event.getSealHoursBefore());
+		SealRules.Decision seal = SealRules.gate(unseals, OffsetDateTime.now());
+		if (!seal.allowed()) {
+			return reject(ticket, staff, gate, method, seal.message());
 		}
 		int current = Util.qrWindow(OffsetDateTime.now(), props.qr().windowHours());
 		int prev = Math.floorMod(current - 1, 24 / Math.max(props.qr().windowHours(), 1));
@@ -165,34 +181,13 @@ public class ScanService {
 
 	public Map<String, Object> cache(AuthUser staff, UUID eventId) {
 		AccessPolicy.requireScanCache(staff, eventId);
+		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
 		List<Map<String, Object>> list = new ArrayList<>();
 		for (Ticket t : tickets.findByEventIdAndStatus(eventId, "valid")) {
-			User u = auth.require(t.getUserId());
-			TicketType tt = types.findById(t.getTicketTypeId()).orElseThrow();
-			list.add(Map.of(
-					"ticketId", t.getId(),
-					"qrSeed", t.getQrSeed(),
-					"eventId", t.getEventId(),
-					"nfcUid", t.getNfcUid() == null ? "" : t.getNfcUid(),
-					"firstName", u.getFirstName() == null ? "Guest" : u.getFirstName(),
-					"ticketType", tt.getName(),
-					"status", t.getStatus(),
-					"scanCount", t.getScanCount(),
-					"bookingReference", t.getBookingReference()));
+			list.add(cacheRow(t, event));
 		}
 		for (Ticket t : tickets.findByEventIdAndStatus(eventId, "used")) {
-			User u = auth.require(t.getUserId());
-			TicketType tt = types.findById(t.getTicketTypeId()).orElseThrow();
-			list.add(Map.of(
-					"ticketId", t.getId(),
-					"qrSeed", t.getQrSeed(),
-					"eventId", t.getEventId(),
-					"nfcUid", t.getNfcUid() == null ? "" : t.getNfcUid(),
-					"firstName", u.getFirstName() == null ? "Guest" : u.getFirstName(),
-					"ticketType", tt.getName(),
-					"status", t.getStatus(),
-					"scanCount", t.getScanCount(),
-					"bookingReference", t.getBookingReference()));
+			list.add(cacheRow(t, event));
 		}
 		return Map.of("tickets", list, "hmacSecret", props.qr().hmacSecret(), "windowHours", props.qr().windowHours(),
 				"downloadedAt", OffsetDateTime.now());
@@ -357,6 +352,24 @@ public class ScanService {
 				pay.stream().limit(12).map(p -> Map.<String, Object>of("id", p.getId(), "amount", p.getAmount(),
 						"status", p.getStatus(), "scheduledFor", p.getScheduledFor(),
 						"eventId", p.getEventId())).toList());
+	}
+
+	private Map<String, Object> cacheRow(Ticket t, Event event) {
+		User u = auth.require(t.getUserId());
+		TicketType tt = types.findById(t.getTicketTypeId()).orElseThrow();
+		OffsetDateTime unseals = SealRules.effective(t.getUnsealsAt(), event.getStartDateTime(), event.getSealHoursBefore());
+		Map<String, Object> row = new HashMap<>();
+		row.put("ticketId", t.getId());
+		row.put("qrSeed", t.getQrSeed());
+		row.put("eventId", t.getEventId());
+		row.put("nfcUid", t.getNfcUid() == null ? "" : t.getNfcUid());
+		row.put("firstName", u.getFirstName() == null ? "Guest" : u.getFirstName());
+		row.put("ticketType", tt.getName());
+		row.put("status", t.getStatus());
+		row.put("scanCount", t.getScanCount());
+		row.put("bookingReference", t.getBookingReference());
+		row.put("unsealsAt", unseals == null ? "" : unseals.toString());
+		return row;
 	}
 
 	private Map<String, Object> reject(Ticket ticket, AuthUser staff, String gate, String method, String reason) {

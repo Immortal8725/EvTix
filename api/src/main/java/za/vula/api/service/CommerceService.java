@@ -26,6 +26,8 @@ import za.vula.api.payments.PaymentGateway;
 import za.vula.api.payments.PaymentRail;
 import za.vula.api.payments.PaymentRails;
 import za.vula.api.domain.Event;
+import za.vula.api.domain.Seat;
+import za.vula.api.organiser.SealRules;
 import za.vula.api.domain.GroupBooking;
 import za.vula.api.domain.GroupMember;
 import za.vula.api.domain.Order;
@@ -47,6 +49,7 @@ import za.vula.api.repo.OrganizerRepo;
 import za.vula.api.repo.PaymentRepo;
 import za.vula.api.repo.PayoutRepo;
 import za.vula.api.repo.RefundRepo;
+import za.vula.api.repo.SeatRepo;
 import za.vula.api.repo.TicketRepo;
 import za.vula.api.repo.TicketTypeRepo;
 import za.vula.api.repo.WaitlistRepo;
@@ -73,12 +76,15 @@ public class CommerceService {
 	private final GrowthService growth;
 	private final PaymentGateway paymentsGateway;
 	private final DomainEvents domainEvents;
+	private final QueueService queue;
+	private final SeatRepo seats;
 
 	public CommerceService(OrderRepo orders, OrderItemRepo items, TicketRepo tickets, TicketTypeRepo types,
 			EventRepo events, PaymentRepo payments, WaitlistRepo waitlist, GroupBookingRepo groups,
 			GroupMemberRepo members, RefundRepo refunds, PayoutRepo payouts, OrganizerRepo organizers,
 			NotifyService notify, AuthService auth, VulaProperties props, StringRedisTemplate redis,
-			GrowthService growth, PaymentGateway paymentsGateway, DomainEvents domainEvents) {
+			GrowthService growth, PaymentGateway paymentsGateway, DomainEvents domainEvents, QueueService queue,
+			SeatRepo seats) {
 		this.orders = orders;
 		this.items = items;
 		this.tickets = tickets;
@@ -98,6 +104,8 @@ public class CommerceService {
 		this.growth = growth;
 		this.paymentsGateway = paymentsGateway;
 		this.domainEvents = domainEvents;
+		this.queue = queue;
+		this.seats = seats;
 	}
 
 	@Transactional
@@ -109,6 +117,7 @@ public class CommerceService {
 		if (!CampusAccess.visible(event.isStudentGated(), event.getCampus(), user.isCampusVerified(), user.getCampus())) {
 			throw ApiException.notFound("Event not found");
 		}
+		queue.requireAdmitted(user, event);
 		if (cart == null || cart.isEmpty()) {
 			throw ApiException.bad("Select tickets first");
 		}
@@ -122,6 +131,9 @@ public class CommerceService {
 			TicketType tt = types.lockById(typeId).orElseThrow(() -> ApiException.notFound("Ticket type not found"));
 			if (!tt.getEventId().equals(eventId)) {
 				throw ApiException.bad("Ticket does not belong to this event");
+			}
+			if (HouseService.SEATED.equals(tt.getDescription())) {
+				throw ApiException.bad("Choose a seat on the map");
 			}
 			if (tt.isStudentOnly() && !user.isCampusVerified()) {
 				throw ApiException.forbidden("Student tickets need a verified university email — open Campus");
@@ -242,6 +254,15 @@ public class CommerceService {
 	@Transactional
 	public Map<String, Object> completePayment(UUID orderId, boolean success, String reason) {
 		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		if ("resale".equals(order.getChannel()) || order.getResaleListingId() != null) {
+			if (order.getResaleListingId() == null) {
+				throw ApiException.bad("Resale order is missing its listing");
+			}
+			Map<String, Object> result = growth.completeResale(order.getResaleListingId(), success);
+			order.setStatus(success ? "resold" : "failed");
+			orders.save(order);
+			return result;
+		}
 		if (success) {
 			return markPaid(order);
 		}
@@ -275,6 +296,7 @@ public class CommerceService {
 			order.setPaymentCompletedAt(OffsetDateTime.now());
 		}
 		orders.save(order);
+		Event event = events.findById(order.getEventId()).orElseThrow();
 		if (paidSettlement) {
 			for (Payment p : payments.findByOrderId(order.getId())) {
 				p.setStatus("completed");
@@ -299,12 +321,16 @@ public class CommerceService {
 				t.setStatus("valid");
 				t.setQrSeed(Util.randomHex(16));
 				t.setNfcUid(PhaseMath.nfcUid(t.getBookingReference()));
+				t.setUnsealsAt(SealRules.unsealsAt(event.getStartDateTime(), event.getSealHoursBefore()));
+				if (order.getBuyerName() != null && !order.getBuyerName().isBlank()) {
+					t.setHolderName(order.getBuyerName());
+				}
 				issued.add(tickets.save(t));
 			}
 		}
+		assignSeats(order, issued);
 		refreshSoldOut(order.getEventId());
 		User user = auth.require(order.getUserId());
-		Event event = events.findById(order.getEventId()).orElseThrow();
 		String refs = issued.stream().map(Ticket::getBookingReference).reduce((a, b) -> a + ", " + b).orElse("");
 		String msg = "🎫 Booking confirmed!\n\nHi " + user.displayName() + "! Your tickets are ready.\n\n"
 				+ event.getTitle() + "\n"
@@ -352,6 +378,9 @@ public class CommerceService {
 			order.setStatus("failed");
 			orders.save(order);
 			releaseInventory(order);
+			if (order.getResaleListingId() != null) {
+				growth.completeResale(order.getResaleListingId(), false);
+			}
 		}
 	}
 
@@ -366,6 +395,9 @@ public class CommerceService {
 			order.setStatus("expired");
 			orders.save(order);
 			releaseInventory(order);
+			if (order.getResaleListingId() != null) {
+				growth.completeResale(order.getResaleListingId(), false);
+			}
 			notifyWaitlist(order.getEventId());
 		}
 	}
@@ -378,7 +410,32 @@ public class CommerceService {
 				types.save(tt);
 			});
 		}
+		for (Seat seat : seats.findByHoldOrderId(order.getId())) {
+			if ("held".equals(seat.getStatus())) {
+				seat.setStatus("available");
+				seat.setHoldOrderId(null);
+				seat.setHoldExpiresAt(null);
+				seat.setTicketId(null);
+				seats.save(seat);
+			}
+		}
 		refreshSoldOut(order.getEventId());
+	}
+
+	private void assignSeats(Order order, List<Ticket> issued) {
+		int i = 0;
+		for (Seat seat : seats.findByHoldOrderId(order.getId())) {
+			seat.setStatus("sold");
+			seat.setHoldExpiresAt(null);
+			if (i < issued.size()) {
+				Ticket ticket = issued.get(i++);
+				seat.setTicketId(ticket.getId());
+				ticket.setSeatId(seat.getId());
+				ticket.setSeatLabel(seat.getRowLabel() + seat.getSeatNumber());
+				tickets.save(ticket);
+			}
+			seats.save(seat);
+		}
 	}
 
 	private void refreshSoldOut(UUID eventId) {
@@ -622,6 +679,9 @@ public class CommerceService {
 		m.put("cpaQuote", PhaseMath.cpaRefund(order.getTotal(), event.getStartDateTime(), OffsetDateTime.now()));
 		m.put("total", order.getTotal());
 		m.put("paymentMethod", order.getPaymentMethod());
+		m.put("channel", order.getChannel() == null ? "online" : order.getChannel());
+		m.put("doorTender", order.getDoorTender() == null ? "" : order.getDoorTender());
+		m.put("buyerName", order.getBuyerName() == null ? "" : order.getBuyerName());
 		m.put("holdExpiresAt", order.getHoldExpiresAt());
 		m.put("createdAt", order.getCreatedAt());
 		Map<String, Object> eventView = new HashMap<>();
@@ -655,11 +715,17 @@ public class CommerceService {
 		m.put("faceValue", tt.getPrice());
 		m.put("resaleCap", tt.getPrice().multiply(props.growth().resaleCap()));
 		m.put("nfcUid", t.getNfcUid() == null ? "" : t.getNfcUid());
+		m.put("seatLabel", t.getSeatLabel() == null ? "" : t.getSeatLabel());
+		m.put("holderName", t.getHolderName() == null ? "" : t.getHolderName());
+		OffsetDateTime unseals = SealRules.effective(t.getUnsealsAt(), event.getStartDateTime(), event.getSealHoursBefore());
+		boolean show = SealRules.showCode(unseals, OffsetDateTime.now());
+		m.put("sealed", !show);
+		m.put("unsealsAt", unseals);
 		m.put("event", Map.of("id", event.getId(), "title", event.getTitle(), "slug", event.getSlug(),
 				"venueName", event.getVenueName(), "startDateTime", event.getStartDateTime(),
 				"endDateTime", event.getEndDateTime(), "city", event.getCity(),
 				"bannerImageUrl", event.getBannerImageUrl() == null ? "" : event.getBannerImageUrl()));
-		if (withQr) {
+		if (withQr && show && "valid".equals(t.getStatus())) {
 			int window = Util.qrWindow(OffsetDateTime.now(), props.qr().windowHours());
 			m.put("qrData", Util.qrPayload(t.getId().toString(), t.getEventId().toString(), t.getQrSeed(), window,
 					props.qr().hmacSecret()));

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TicketPicker } from "@/components/ticket-picker";
+import { SaleDesk } from "@/components/sale-desk";
 import { MemoryWall } from "@/components/memory-wall";
 import { Badge } from "@/components/ui";
 import { InterestCount } from "@/components/interest-count";
@@ -65,7 +65,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </div>
         <MemoryWall eventId={event.id} />
       </div>
-      <TicketPicker event={event} />
+      <SaleDesk event={event} />
     </div>
   );
 }

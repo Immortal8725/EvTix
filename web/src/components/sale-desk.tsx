@@ -1,0 +1,192 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { api, getToken, money, when } from "@/lib/api";
+import type { Event } from "@/lib/server";
+import { TicketPicker } from "@/components/ticket-picker";
+import { Button } from "@/components/ui";
+
+type QueueState = {
+  enabled: boolean;
+  startsAt?: string;
+  batchSize?: number;
+  position?: number;
+  ahead?: number;
+  status?: string;
+  admitted?: boolean;
+  joined?: boolean;
+};
+
+type SeatCell = { id: string; number: number; status: string };
+type SeatMap = {
+  seated: boolean;
+  sections: {
+    id: string;
+    name: string;
+    price: number;
+    colour: string;
+    rows: { label: string; seats: SeatCell[] }[];
+  }[];
+};
+
+export function SaleDesk({ event, embedded = false }: { event: Event; embedded?: boolean }) {
+  const router = useRouter();
+  const [queue, setQueue] = useState<QueueState | null>(null);
+  const [map, setMap] = useState<SeatMap | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api<SeatMap>(`/api/v1/events/${event.id}/seats`)
+      .then(setMap)
+      .catch(() => setMap({ seated: false, sections: [] }));
+  }, [event.id]);
+
+  useEffect(() => {
+    if (!event.queueEnabled) return;
+    let stop = false;
+    const load = () =>
+      api<QueueState>(`/api/v1/events/${event.id}/queue`)
+        .then((q) => {
+          if (!stop) setQueue(q);
+        })
+        .catch(() => undefined);
+    load();
+    const timer = setInterval(load, 3000);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, [event.id, event.queueEnabled]);
+
+  const waiting = !!event.queueEnabled && !queue?.admitted;
+  const batch = queue?.batchSize || event.queueBatchSize || 25;
+  const gaTypes = event.ticketTypes.filter((t) => t.description !== "seated-section");
+
+  function go(path: string) {
+    if (embedded && typeof window !== "undefined") {
+      window.top?.location.assign(path);
+      return;
+    }
+    router.push(path);
+  }
+
+  async function join() {
+    if (!getToken()) {
+      go("/login");
+      return;
+    }
+    try {
+      setQueue(await api<QueueState>(`/api/v1/events/${event.id}/queue/join`, { method: "POST" }));
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function holdSeats() {
+    if (!getToken()) {
+      go("/login");
+      return;
+    }
+    if (!picked.length) {
+      toast.error("Choose a seat");
+      return;
+    }
+    setBusy(true);
+    try {
+      const order = await api<{ id: string }>(`/api/v1/events/${event.id}/seats/hold`, {
+        method: "POST",
+        body: JSON.stringify({ seatIds: picked }),
+      });
+      go(`/checkout/${order.id}`);
+    } catch (e) {
+      toast.error((e as Error).message);
+      api<SeatMap>(`/api/v1/events/${event.id}/seats`).then(setMap).catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggle(id: string, status: string) {
+    if (status !== "available") return;
+    setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  }
+
+  return (
+    <div className="space-y-4">
+      {event.queueEnabled && (
+        <div className="card space-y-3 p-5">
+          <p className="text-xs uppercase tracking-[0.2em] text-gold">Drop queue</p>
+          <h2 className="font-display text-3xl">Wait for your batch</h2>
+          <p className="text-sm text-paper/70">
+            {batch} {batch === 1 ? "person" : "people"} at a time
+            {event.queueStartsAt ? ` from ${when(event.queueStartsAt)}` : ""}. Checkout stays closed until your batch is called.
+          </p>
+          {queue?.admitted ? (
+            <p className="text-sm text-[#9ee0b8]">Your batch is in. Seats and tickets are open.</p>
+          ) : queue?.joined ? (
+            <p className="text-sm text-paper/80">
+              You are #{queue.position}. {queue.ahead || 0} waiting ahead. Status: {queue.status}.
+            </p>
+          ) : (
+            <Button onClick={join}>Join the queue</Button>
+          )}
+        </div>
+      )}
+      {event.sealHoursBefore != null && event.sealHoursBefore !== "" && (
+        <p className="text-sm text-paper/70">
+          Ticket QR codes stay sealed until {event.sealHoursBefore} hours before doors. The gate rejects them before then.
+        </p>
+      )}
+      {waiting ? null : map?.seated ? (
+        <div className="card space-y-4 p-5">
+          <h2 className="font-display text-2xl">Choose seats</h2>
+          {map.sections.map((section) => (
+            <div key={section.id} className="space-y-2">
+              <div className="flex items-baseline justify-between">
+                <p className="font-semibold">{section.name}</p>
+                <p className="text-gold">{money(section.price, event.currency || "ZAR")}</p>
+              </div>
+              {section.rows.map((row) => (
+                <div key={row.label} className="flex flex-wrap items-center gap-1.5">
+                  <span className="w-6 text-xs text-paper/70">{row.label}</span>
+                  {row.seats.map((seat) => {
+                    const selected = picked.includes(seat.id);
+                    const taken = seat.status !== "available";
+                    return (
+                      <button
+                        key={seat.id}
+                        type="button"
+                        disabled={taken}
+                        onClick={() => toggle(seat.id, seat.status)}
+                        className="h-8 w-8 rounded-md text-xs font-semibold"
+                        style={{
+                          background: selected ? "#e4b93b" : taken ? "#1c1612" : "transparent",
+                          color: selected ? "#0c0906" : taken ? "#e4d8c4" : "#f6efe3",
+                          border: `1px solid ${selected ? "#e4b93b" : taken ? "#d85a2a" : section.colour || "#e4b93b"}`,
+                          textDecoration: taken ? "line-through" : "none",
+                        }}
+                        aria-label={`${section.name} ${row.label}${seat.number} ${seat.status}`}
+                        title={taken ? `${row.label}${seat.number} is ${seat.status} and cannot be sold again` : `${row.label}${seat.number}`}
+                      >
+                        {seat.number}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          ))}
+          <p className="text-sm text-paper/75">Gold is your hold. Struck seats are already held or sold and cannot be taken again.</p>
+          <Button className="w-full" disabled={busy} onClick={holdSeats}>
+            Hold {picked.length || ""} {picked.length === 1 ? "seat" : "seats"} · 10 min
+          </Button>
+        </div>
+      ) : (
+        <TicketPicker event={{ ...event, ticketTypes: gaTypes.length ? gaTypes : event.ticketTypes }} embedded={embedded} />
+      )}
+    </div>
+  );
+}

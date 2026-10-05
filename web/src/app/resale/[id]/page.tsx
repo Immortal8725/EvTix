@@ -34,11 +34,11 @@ export default function ResaleBuyPage() {
           <span>Face value</span>
           <span>{zar(listing.faceValue)}</span>
         </div>
-        <p className="text-sm text-paper/60">
-          Status: {listing.status}. Resale payment is not configured, so this page cannot reserve the ticket or mark it paid.
+        <p className="text-sm text-paper/70">
+          Capped at {zar(listing.maxAsk)}. When the sale clears through the event rails, the seller’s code dies and you get a new one. The gate rejects the old code. This page cannot mark the sale paid.
         </p>
         <Button className="w-full" onClick={() => router.push(`/pay/resale/${id}`)}>
-          Payment is not configured
+          Continue to payment
         </Button>
       </div>
     </div>

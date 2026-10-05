@@ -23,6 +23,7 @@ import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.Event;
 import za.vula.api.domain.Order;
 import za.vula.api.domain.Payment;
+import za.vula.api.domain.ResaleListing;
 import za.vula.api.domain.User;
 import za.vula.api.repo.EventRepo;
 import za.vula.api.repo.OrderRepo;
@@ -108,6 +109,36 @@ public class PaymentGateway {
 		out.put("providerRef", providerRef);
 		out.putAll(extra);
 		return out;
+	}
+
+	@Transactional
+	public Map<String, Object> startResale(User buyer, UUID listingId) {
+		ResaleListing listing = growth.requireListed(listingId);
+		if (listing.getSellerId().equals(buyer.getId())) {
+			throw ApiException.bad("You cannot buy your own listing");
+		}
+		Event event = events.findById(listing.getEventId()).orElseThrow(() -> ApiException.notFound("Event not found"));
+		String method = PaymentRails.forCountry(event.getCountry()).get(0);
+		PaymentRail rail = PaymentRail.of(method, event.getCurrency());
+		if (!isLive(rail)) {
+			Map<String, Object> out = new HashMap<>(PaymentCheckout.unconfigured(listingId, rail));
+			out.put("listingId", listingId);
+			out.put("reissued", false);
+			out.put("paid", false);
+			out.put("checkoutUrl", "/pay/resale/" + listingId + "?unconfigured=1");
+			return out;
+		}
+		Order order = growth.reserveResale(buyer, listingId);
+		try {
+			Map<String, Object> out = new HashMap<>(initiate(buyer, order, method));
+			out.put("listingId", listingId);
+			out.put("reissued", false);
+			out.put("paid", false);
+			return out;
+		} catch (RuntimeException ex) {
+			growth.completeResale(listingId, false);
+			throw ex;
+		}
 	}
 
 	public boolean isLive(PaymentRail rail) {

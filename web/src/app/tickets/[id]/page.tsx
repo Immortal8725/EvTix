@@ -13,6 +13,9 @@ type Ticket = {
   ticketType: string;
   status: string;
   qrData?: string;
+  sealed?: boolean;
+  unsealsAt?: string;
+  seatLabel?: string;
   faceValue?: number;
   resaleCap?: number;
   nfcUid?: string;
@@ -75,8 +78,16 @@ export default function TicketView() {
         {when(ticket.event.startDateTime)} · {ticket.event.venueName}, {ticket.event.city}
       </p>
       <Badge tone={ticket.status === "valid" ? "moss" : "mute"}>{ticket.ticketType} · {ticket.status}</Badge>
+      {ticket.seatLabel && <p className="text-gold">{ticket.seatLabel}</p>}
       <div className="card mx-auto w-fit p-5">
-        {ticket.qrData && ticket.status === "valid" ? (
+        {ticket.sealed ? (
+          <div className="max-w-xs space-y-2 px-4 py-8">
+            <p className="font-display text-3xl">Sealed</p>
+            <p className="text-sm text-paper/75">
+              The QR opens {ticket.unsealsAt ? when(ticket.unsealsAt) : "closer to the event"}. The gate rejects a code before then.
+            </p>
+          </div>
+        ) : ticket.qrData && ticket.status === "valid" ? (
           <div className="bg-paper p-3">
             <QRCodeSVG value={ticket.qrData} size={240} level="M" />
           </div>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -90,7 +91,7 @@ func main() {
 			return
 		}
 		rows, err := pool.Query(ctx, `SELECT t.id, t.event_id, t.qr_seed, t.status, t.scan_count, t.booking_reference,
-			COALESCE(u.first_name,'Guest'), COALESCE(tt.name,'Ticket'), COALESCE(t.nfc_uid,'')
+			COALESCE(u.first_name,'Guest'), COALESCE(tt.name,'Ticket'), COALESCE(t.nfc_uid,''), t.unseals_at
 			FROM tickets t JOIN users u ON u.id=t.user_id JOIN ticket_types tt ON tt.id=t.ticket_type_id
 			WHERE t.event_id=$1 AND t.status IN ('valid','used')`, eventID)
 		if err != nil {
@@ -102,11 +103,19 @@ func main() {
 		for rows.Next() {
 			var id, eid, seed, status, ref, first, ttype, nfc string
 			var scans int
-			if err := rows.Scan(&id, &eid, &seed, &status, &scans, &ref, &first, &ttype, &nfc); err != nil {
+			var unseals sqlNullTime
+			if err := rows.Scan(&id, &eid, &seed, &status, &scans, &ref, &first, &ttype, &nfc, &unseals); err != nil {
 				continue
 			}
+			var unseal any
+			if unseals.Valid {
+				unseal = unseals.Time.UTC().Format(time.RFC3339)
+			} else {
+				unseal = ""
+			}
 			list = append(list, gin.H{"ticketId": id, "eventId": eid, "qrSeed": seed, "status": status,
-				"scanCount": scans, "bookingReference": ref, "firstName": first, "ticketType": ttype, "nfcUid": nfc})
+				"scanCount": scans, "bookingReference": ref, "firstName": first, "ticketType": ttype, "nfcUid": nfc,
+				"unsealsAt": unseal})
 		}
 		c.JSON(200, gin.H{"tickets": list, "hmacSecret": hmacSecret, "windowHours": windowHours, "downloadedAt": time.Now()})
 	})
@@ -133,12 +142,46 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 	var scanCount int
 	var first, ttype, ref, dbSeed string
 	var userID uuid.UUID
+	var unsealsAt, doors sqlNullTime
+	var sealHours sqlNullInt32
+	var revoked bool
 	err = pool.QueryRow(ctx, `SELECT t.status, t.scan_count, t.qr_seed, t.booking_reference, t.user_id,
-		COALESCE(u.first_name,'Guest'), COALESCE(tt.name,'Ticket')
-		FROM tickets t JOIN users u ON u.id=t.user_id JOIN ticket_types tt ON tt.id=t.ticket_type_id
-		WHERE t.id=$1`, ticketID).Scan(&status, &scanCount, &dbSeed, &ref, &userID, &first, &ttype)
+		t.unseals_at, e.start_date_time, e.seal_hours_before,
+		COALESCE(u.first_name,'Guest'), COALESCE(tt.name,'Ticket'),
+		EXISTS(SELECT 1 FROM revoked_qr_seeds r WHERE r.ticket_id = t.id AND r.qr_seed = $2)
+		FROM tickets t
+		JOIN users u ON u.id=t.user_id
+		JOIN ticket_types tt ON tt.id=t.ticket_type_id
+		JOIN events e ON e.id=t.event_id
+		WHERE t.id=$1`, ticketID, seed).Scan(&status, &scanCount, &dbSeed, &ref, &userID, &unsealsAt, &doors, &sealHours, &first, &ttype, &revoked)
 	if err != nil {
 		return gin.H{"valid": false, "severity": "red", "message": "Unknown ticket"}, 200
+	}
+	if msg, no := resaleRejected(status, seed, dbSeed, revoked); no {
+		logInvalid(ctx, pool, ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"), msg)
+		return gin.H{"valid": false, "severity": "red", "message": msg, "bookingReference": ref}, 200
+	}
+	var ticketUnseal *time.Time
+	if unsealsAt.Valid {
+		t := unsealsAt.Time
+		ticketUnseal = &t
+	}
+	var hours *int
+	if sealHours.Valid {
+		h := int(sealHours.Int32)
+		hours = &h
+	}
+	var doorTime time.Time
+	if doors.Valid {
+		doorTime = doors.Time
+	}
+	if msg, no := sealedRejected(effectiveUnseal(ticketUnseal, doorTime, hours), time.Now()); no {
+		logInvalid(ctx, pool, ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"), msg)
+		return gin.H{"valid": false, "severity": "red", "message": msg, "bookingReference": ref}, 200
+	}
+	if status != "valid" && status != "used" {
+		logInvalid(ctx, pool, ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"), "Ticket not valid")
+		return gin.H{"valid": false, "severity": "red", "message": "Ticket not valid (" + status + ")"}, 200
 	}
 	data := ticketID + "|" + eventID + "|" + dbSeed + "|" + strconv.Itoa(window)
 	if !hmac.Equal([]byte(strings.ToLower(sig)), []byte(sign(secret, data))) && seed != dbSeed {
@@ -189,12 +232,15 @@ func sign(secret, data string) string {
 }
 
 func gateStaff(role string) bool {
-	switch strings.ToLower(strings.TrimSpace(role)) {
-	case "staff", "scanner", "supervisor":
-		return true
-	default:
-		return false
-	}
+	return doorTillAllowed(role)
+}
+
+type sqlNullTime = sql.NullTime
+type sqlNullInt32 = sql.NullInt32
+
+func logInvalid(ctx context.Context, pool *pgxpool.Pool, ticketID, eventID, gate, method, reason string) {
+	_, _ = pool.Exec(ctx, `INSERT INTO scan_logs (id, ticket_id, event_id, gate, scan_method, result, invalid_reason, scanned_at)
+		VALUES ($1,$2,$3,$4,$5,'invalid',$6,NOW())`, uuid.New(), ticketID, eventID, gate, method, reason)
 }
 
 func cacheAllowed(cl *claims, eventID string) bool {

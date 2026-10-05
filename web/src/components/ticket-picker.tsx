@@ -7,7 +7,7 @@ import { api, getToken, money } from "@/lib/api";
 import type { Event } from "@/lib/server";
 import { Button } from "@/components/ui";
 
-export function TicketPicker({ event }: { event: Event }) {
+export function TicketPicker({ event, embedded = false }: { event: Event; embedded?: boolean }) {
   const router = useRouter();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
@@ -21,7 +21,9 @@ export function TicketPicker({ event }: { event: Event }) {
       .catch(() => {});
   }, [event.id]);
 
-  const items = event.ticketTypes
+  const ga = event.ticketTypes.filter((t) => t.description !== "seated-section");
+  const types = ga.length ? ga : event.ticketTypes;
+  const items = types
     .map((t) => ({ ticketTypeId: t.id, quantity: qty[t.id] || 0, price: Number(t.price), name: t.name }))
     .filter((i) => i.quantity > 0);
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
@@ -54,7 +56,8 @@ export function TicketPicker({ event }: { event: Event }) {
           body: JSON.stringify({ items: drinkLines }),
         });
       }
-      router.push(`/checkout/${order.id}`);
+      if (embedded && typeof window !== "undefined") window.top?.location.assign(`/checkout/${order.id}`);
+      else router.push(`/checkout/${order.id}`);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -103,7 +106,7 @@ export function TicketPicker({ event }: { event: Event }) {
   return (
     <aside className="card h-fit space-y-4 p-5">
       <h2 className="font-display text-2xl">Tickets</h2>
-      {event.ticketTypes.map((t) => (
+      {types.map((t) => (
         <div key={t.id} className="rounded-2xl border border-[var(--line)] p-3">
           <div className="flex items-start justify-between gap-3">
             <div>
