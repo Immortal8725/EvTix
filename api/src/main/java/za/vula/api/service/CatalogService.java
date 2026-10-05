@@ -284,6 +284,11 @@ public class CatalogService {
 		m.put("studentGated", e.isStudentGated());
 		m.put("activity", e.getActivity() == null ? "" : e.getActivity());
 		m.put("audience", e.isStudentGated() ? "campus" : "everyone");
+		m.put("queueEnabled", e.isQueueEnabled());
+		m.put("queueStartsAt", e.getQueueStartsAt());
+		m.put("queueBatchSize", e.getQueueBatchSize());
+		m.put("queueBatchSeconds", e.getQueueBatchSeconds());
+		m.put("sealHoursBefore", e.getSealHoursBefore());
 		int interestedCount = e.getId() == null ? 0 : (int) interests.countByEventId(e.getId());
 		m.put("interestedCount", interestedCount);
 		if (viewerId != null) {
