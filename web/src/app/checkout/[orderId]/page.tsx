@@ -22,6 +22,8 @@ type Order = {
   secondsLeft: number;
   free?: boolean;
   rails?: string[];
+  channel?: string;
+  doorTender?: string;
   event: { title: string; venueName: string; startDateTime: string; country?: string };
   items: { name: string; quantity: number; totalPrice: number }[];
 };
@@ -87,6 +89,11 @@ export default function CheckoutPage() {
     <div className="mx-auto grid max-w-3xl gap-6 md:grid-cols-2">
       <div className="card p-5">
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Tickets held</p>
+        {order.channel === "door" && (
+          <p className="mt-2 text-sm text-paper/75">
+            Door card sale. This uses the event rails and does not record cash. It stays unpaid until the provider webhook.
+          </p>
+        )}
         <h1 className="mt-2 font-display text-3xl">{order.event.title}</h1>
         <p className="text-sm text-paper/60">
           {when(order.event.startDateTime)} · {order.event.venueName}
