@@ -1,0 +1,123 @@
+import 'package:flutter/material.dart';
+
+/// EvTix brand. Ember buttons use ink labels so the orange stays readable.
+abstract final class EvtixColors {
+  static const ink = Color(0xFF0C0906);
+  static const paper = Color(0xFFF6EFE3);
+  static const gold = Color(0xFFE4B93B);
+  static const gold2 = Color(0xFFF3D27A);
+  static const ember = Color(0xFFD85A2A);
+  static const moss = Color(0xFF2F6A4A);
+  static const line = Color(0xFF3A2F22);
+  static const paperMuted = Color(0xFFD9CBB6);
+}
+
+ThemeData evtixTheme() {
+  const outfit = TextStyle(fontFamily: 'Outfit', color: EvtixColors.paper);
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    scaffoldBackgroundColor: EvtixColors.ink,
+    canvasColor: EvtixColors.ink,
+    fontFamily: 'Outfit',
+    colorScheme: const ColorScheme.dark(
+      surface: EvtixColors.ink,
+      primary: EvtixColors.gold,
+      onPrimary: EvtixColors.ink,
+      secondary: EvtixColors.ember,
+      onSecondary: EvtixColors.ink,
+      error: EvtixColors.ember,
+      onError: EvtixColors.ink,
+      onSurface: EvtixColors.paper,
+    ),
+    textTheme: const TextTheme(
+      bodyLarge: outfit,
+      bodyMedium: TextStyle(fontFamily: 'Outfit', color: EvtixColors.paper, fontSize: 16, height: 1.35),
+      bodySmall: TextStyle(fontFamily: 'Outfit', color: EvtixColors.paperMuted, fontSize: 13, height: 1.35),
+      titleMedium: TextStyle(fontFamily: 'Outfit', color: EvtixColors.paper, fontSize: 16, fontWeight: FontWeight.w600),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: const Color(0xFF16110C),
+      hintStyle: const TextStyle(color: EvtixColors.paperMuted, fontFamily: 'Outfit'),
+      labelStyle: const TextStyle(color: EvtixColors.paperMuted, fontFamily: 'Outfit'),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: EvtixColors.line),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: EvtixColors.gold, width: 1.4),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: EvtixColors.ink,
+      indicatorColor: EvtixColors.gold,
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          fontFamily: 'Outfit',
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: selected ? EvtixColors.gold : EvtixColors.paperMuted,
+        );
+      }),
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return IconThemeData(color: selected ? EvtixColors.ink : EvtixColors.paper);
+      }),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: EvtixColors.ink,
+      foregroundColor: EvtixColors.paper,
+      elevation: 0,
+      centerTitle: false,
+      titleTextStyle: TextStyle(fontFamily: 'Fraunces', color: EvtixColors.paper, fontSize: 22, fontWeight: FontWeight.w600),
+    ),
+    splashFactory: InkRipple.splashFactory,
+  );
+}
+
+class Display extends StatelessWidget {
+  const Display(this.text, {super.key, this.size = 32, this.color = EvtixColors.paper});
+
+  final String text;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontFamily: 'Fraunces',
+        fontSize: size,
+        fontWeight: FontWeight.w600,
+        fontVariations: const [FontVariation('wght', 600)],
+        color: color,
+        height: 1.05,
+      ),
+    );
+  }
+}
+
+class Kicker extends StatelessWidget {
+  const Kicker(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text.toUpperCase(),
+      style: const TextStyle(
+        color: EvtixColors.gold,
+        fontSize: 12,
+        letterSpacing: 1.8,
+        fontWeight: FontWeight.w600,
+        fontFamily: 'Outfit',
+      ),
+    );
+  }
+}

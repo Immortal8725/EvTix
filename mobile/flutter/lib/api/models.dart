@@ -1,0 +1,466 @@
+class UserProfile {
+  const UserProfile({
+    required this.id,
+    required this.phone,
+    required this.name,
+    this.firstName = '',
+    this.lastName = '',
+    this.role = 'buyer',
+    this.city = '',
+    this.campus = '',
+    this.campusEmail = '',
+    this.campusVerified = false,
+    this.affiliations = '',
+    this.whatsappOptIn = false,
+    this.cityNotices = false,
+    this.referralCode = '',
+  });
+
+  final String id;
+  final String phone;
+  final String name;
+  final String firstName;
+  final String lastName;
+  final String role;
+  final String city;
+  final String campus;
+  final String campusEmail;
+  final bool campusVerified;
+  final String affiliations;
+  final bool whatsappOptIn;
+  final bool cityNotices;
+  final String referralCode;
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) {
+    return UserProfile(
+      id: _s(json['id']),
+      phone: _s(json['phone']),
+      name: _s(json['name'], 'there'),
+      firstName: _s(json['firstName']),
+      lastName: _s(json['lastName']),
+      role: _s(json['role'], 'buyer'),
+      city: _s(json['city']),
+      campus: _s(json['campus']),
+      campusEmail: _s(json['campusEmail']),
+      campusVerified: _b(json['campusVerified']),
+      affiliations: _s(json['affiliations']),
+      whatsappOptIn: _b(json['whatsappOptIn']),
+      cityNotices: _b(json['cityNotices']),
+      referralCode: _s(json['referralCode']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'phone': phone,
+        'name': name,
+        'firstName': firstName,
+        'lastName': lastName,
+        'role': role,
+        'city': city,
+        'campus': campus,
+        'campusEmail': campusEmail,
+        'campusVerified': campusVerified,
+        'affiliations': affiliations,
+        'whatsappOptIn': whatsappOptIn,
+        'cityNotices': cityNotices,
+        'referralCode': referralCode,
+      };
+}
+
+class TicketType {
+  const TicketType({
+    required this.id,
+    required this.name,
+    required this.price,
+    required this.quantityAvailable,
+    required this.maxPerOrder,
+    this.description = '',
+    this.soldOut = false,
+    this.studentOnly = false,
+  });
+
+  final String id;
+  final String name;
+  final num price;
+  final int quantityAvailable;
+  final int maxPerOrder;
+  final String description;
+  final bool soldOut;
+  final bool studentOnly;
+
+  factory TicketType.fromJson(Map<String, dynamic> json) {
+    return TicketType(
+      id: _s(json['id']),
+      name: _s(json['name']),
+      price: _n(json['price']),
+      quantityAvailable: _i(json['quantityAvailable']),
+      maxPerOrder: _i(json['maxPerOrder'], 8),
+      description: _s(json['description']),
+      soldOut: _b(json['soldOut']),
+      studentOnly: _b(json['studentOnly']),
+    );
+  }
+}
+
+class EvtixEvent {
+  const EvtixEvent({
+    required this.id,
+    required this.slug,
+    required this.title,
+    this.description = '',
+    this.category = '',
+    this.bannerImageUrl = '',
+    this.startDateTime = '',
+    this.venueName = '',
+    this.venueAddress = '',
+    this.city = '',
+    this.lat,
+    this.lng,
+    this.country = 'ZA',
+    this.currency = 'ZAR',
+    this.campus = '',
+    this.activity = '',
+    this.studentGated = false,
+    this.musicRights = false,
+    this.feeAbsorbed = false,
+    this.soldOut = false,
+    this.interestedCount = 0,
+    this.interested,
+    this.ageRestriction = '',
+    this.refundPolicy = '',
+    this.organizerName = '',
+    this.ticketTypes = const [],
+  });
+
+  final String id;
+  final String slug;
+  final String title;
+  final String description;
+  final String category;
+  final String bannerImageUrl;
+  final String startDateTime;
+  final String venueName;
+  final String venueAddress;
+  final String city;
+  final double? lat;
+  final double? lng;
+  final String country;
+  final String currency;
+  final String campus;
+  final String activity;
+  final bool studentGated;
+  final bool musicRights;
+  final bool feeAbsorbed;
+  final bool soldOut;
+  final int interestedCount;
+  final bool? interested;
+  final String ageRestriction;
+  final String refundPolicy;
+  final String organizerName;
+  final List<TicketType> ticketTypes;
+
+  EvtixEvent copyWith({int? interestedCount, bool? interested}) {
+    return EvtixEvent(
+      id: id,
+      slug: slug,
+      title: title,
+      description: description,
+      category: category,
+      bannerImageUrl: bannerImageUrl,
+      startDateTime: startDateTime,
+      venueName: venueName,
+      venueAddress: venueAddress,
+      city: city,
+      lat: lat,
+      lng: lng,
+      country: country,
+      currency: currency,
+      campus: campus,
+      activity: activity,
+      studentGated: studentGated,
+      musicRights: musicRights,
+      feeAbsorbed: feeAbsorbed,
+      soldOut: soldOut,
+      interestedCount: interestedCount ?? this.interestedCount,
+      interested: interested ?? this.interested,
+      ageRestriction: ageRestriction,
+      refundPolicy: refundPolicy,
+      organizerName: organizerName,
+      ticketTypes: ticketTypes,
+    );
+  }
+
+  factory EvtixEvent.fromJson(Map<String, dynamic> json) {
+    final types = json['ticketTypes'];
+    final organizer = json['organizer'];
+    return EvtixEvent(
+      id: _s(json['id']),
+      slug: _s(json['slug']),
+      title: _s(json['title']),
+      description: _s(json['description']),
+      category: _s(json['category']),
+      bannerImageUrl: _s(json['bannerImageUrl']),
+      startDateTime: _s(json['startDateTime']),
+      venueName: _s(json['venueName']),
+      venueAddress: _s(json['venueAddress']),
+      city: _s(json['city']),
+      lat: _d(json['lat']),
+      lng: _d(json['lng']),
+      country: _s(json['country'], 'ZA'),
+      currency: _s(json['currency'], 'ZAR'),
+      campus: _s(json['campus']),
+      activity: _s(json['activity']),
+      studentGated: _b(json['studentGated']),
+      musicRights: _b(json['musicRights']),
+      feeAbsorbed: _b(json['feeAbsorbed']),
+      soldOut: _b(json['soldOut']),
+      interestedCount: _i(json['interestedCount']),
+      interested: json.containsKey('interested') ? _b(json['interested']) : null,
+      ageRestriction: _s(json['ageRestriction']),
+      refundPolicy: _s(json['refundPolicy']),
+      organizerName: organizer is Map ? _s(organizer['businessName']) : '',
+      ticketTypes: types is List
+          ? types.whereType<Map>().map((row) => TicketType.fromJson(_map(row))).toList()
+          : const [],
+    );
+  }
+}
+
+class OrderLine {
+  const OrderLine({required this.name, required this.quantity, required this.totalPrice});
+
+  final String name;
+  final int quantity;
+  final num totalPrice;
+
+  factory OrderLine.fromJson(Map<String, dynamic> json) {
+    return OrderLine(name: _s(json['name']), quantity: _i(json['quantity']), totalPrice: _n(json['totalPrice']));
+  }
+}
+
+class OrderTicket {
+  const OrderTicket({required this.id, required this.bookingReference, required this.ticketType, required this.status});
+
+  final String id;
+  final String bookingReference;
+  final String ticketType;
+  final String status;
+
+  factory OrderTicket.fromJson(Map<String, dynamic> json) {
+    return OrderTicket(
+      id: _s(json['id']),
+      bookingReference: _s(json['bookingReference']),
+      ticketType: _s(json['ticketType']),
+      status: _s(json['status']),
+    );
+  }
+}
+
+class Order {
+  const Order({
+    required this.id,
+    required this.status,
+    required this.total,
+    this.subtotal = 0,
+    this.platformFee = 0,
+    this.discountAmount = 0,
+    this.creditApplied = 0,
+    this.rightsLevy = 0,
+    this.addonsTotal = 0,
+    this.currency = 'ZAR',
+    this.free = false,
+    this.secondsLeft = 0,
+    this.rails = const [],
+    this.eventTitle = '',
+    this.venueName = '',
+    this.startDateTime = '',
+    this.country = 'ZA',
+    this.cpaPolicy = '',
+    this.items = const [],
+    this.tickets = const [],
+  });
+
+  final String id;
+  final String status;
+  final num total;
+  final num subtotal;
+  final num platformFee;
+  final num discountAmount;
+  final num creditApplied;
+  final num rightsLevy;
+  final num addonsTotal;
+  final String currency;
+  final bool free;
+  final int secondsLeft;
+  final List<String> rails;
+  final String eventTitle;
+  final String venueName;
+  final String startDateTime;
+  final String country;
+  final String cpaPolicy;
+  final List<OrderLine> items;
+  final List<OrderTicket> tickets;
+
+  bool get isFree => free || total == 0;
+
+  factory Order.fromJson(Map<String, dynamic> json) {
+    final event = json['event'];
+    final eventMap = event is Map ? _map(event) : const <String, dynamic>{};
+    final cpa = json['cpaQuote'];
+    final rails = json['rails'];
+    final items = json['items'];
+    final tickets = json['tickets'];
+    return Order(
+      id: _s(json['id']),
+      status: _s(json['status']),
+      total: _n(json['total']),
+      subtotal: _n(json['subtotal']),
+      platformFee: _n(json['platformFee']),
+      discountAmount: _n(json['discountAmount']),
+      creditApplied: _n(json['creditApplied']),
+      rightsLevy: _n(json['rightsLevy']),
+      addonsTotal: _n(json['addonsTotal']),
+      currency: _s(json['currency'], _s(eventMap['currency'], 'ZAR')),
+      free: _b(json['free']),
+      secondsLeft: _i(json['secondsLeft']),
+      rails: rails is List ? rails.map((e) => e.toString()).toList() : const [],
+      eventTitle: _s(eventMap['title']),
+      venueName: _s(eventMap['venueName']),
+      startDateTime: _s(eventMap['startDateTime']),
+      country: _s(eventMap['country'], 'ZA'),
+      cpaPolicy: cpa is Map ? _s(cpa['policy']) : '',
+      items: items is List ? items.whereType<Map>().map((row) => OrderLine.fromJson(_map(row))).toList() : const [],
+      tickets: tickets is List ? tickets.whereType<Map>().map((row) => OrderTicket.fromJson(_map(row))).toList() : const [],
+    );
+  }
+}
+
+class Ticket {
+  const Ticket({
+    required this.id,
+    required this.bookingReference,
+    required this.status,
+    required this.ticketType,
+    this.qrData = '',
+    this.nfcUid = '',
+    this.eventTitle = '',
+    this.venueName = '',
+    this.city = '',
+    this.startDateTime = '',
+    this.windowHours = 4,
+  });
+
+  final String id;
+  final String bookingReference;
+  final String status;
+  final String ticketType;
+  final String qrData;
+  final String nfcUid;
+  final String eventTitle;
+  final String venueName;
+  final String city;
+  final String startDateTime;
+  final int windowHours;
+
+  factory Ticket.fromJson(Map<String, dynamic> json) {
+    final event = json['event'];
+    final eventMap = event is Map ? _map(event) : const <String, dynamic>{};
+    return Ticket(
+      id: _s(json['id']),
+      bookingReference: _s(json['bookingReference']),
+      status: _s(json['status']),
+      ticketType: _s(json['ticketType']),
+      qrData: _s(json['qrData']),
+      nfcUid: _s(json['nfcUid']),
+      eventTitle: _s(eventMap['title']),
+      venueName: _s(eventMap['venueName']),
+      city: _s(eventMap['city']),
+      startDateTime: _s(eventMap['startDateTime']),
+      windowHours: _i(json['windowHours'], 4),
+    );
+  }
+}
+
+class CartLine {
+  const CartLine(this.ticketTypeId, this.quantity);
+  final String ticketTypeId;
+  final int quantity;
+}
+
+class StokvelPool {
+  const StokvelPool({
+    required this.id,
+    required this.name,
+    required this.status,
+    required this.target,
+    required this.pooled,
+    required this.eventTitle,
+  });
+
+  final String id;
+  final String name;
+  final String status;
+  final num target;
+  final num pooled;
+  final String eventTitle;
+
+  factory StokvelPool.fromJson(Map<String, dynamic> json) {
+    final event = json['event'];
+    return StokvelPool(
+      id: _s(json['id']),
+      name: _s(json['name']),
+      status: _s(json['status']),
+      target: _n(json['targetAmount']),
+      pooled: _n(json['pooled']),
+      eventTitle: event is Map ? _s(event['title']) : '',
+    );
+  }
+}
+
+class ApiException implements Exception {
+  ApiException(this.message, this.status);
+  final String message;
+  final int status;
+
+  @override
+  String toString() => message;
+}
+
+String _s(Object? value, [String fallback = '']) {
+  if (value == null) return fallback;
+  final text = value.toString();
+  return text == 'null' ? fallback : text;
+}
+
+bool _b(Object? value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  if (value is String) return value.toLowerCase() == 'true';
+  return false;
+}
+
+int _i(Object? value, [int fallback = 0]) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '') ?? fallback;
+}
+
+num _n(Object? value) {
+  if (value is num) return value;
+  return num.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+double? _d(Object? value) {
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString());
+}
+
+Map<String, dynamic> _map(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) return value.map((key, val) => MapEntry(key.toString(), val));
+  return {};
+}
+
+Map<String, dynamic> asJsonMap(Object? value) => _map(value);

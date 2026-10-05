@@ -1,0 +1,41 @@
+import 'models.dart';
+import '../logic/pay.dart';
+
+abstract class EvtixApi {
+  Future<void> requestOtp(String phone);
+  Future<({String accessToken, UserProfile user})> verifyOtp({
+    required String phone,
+    required String otp,
+    String? firstName,
+    String? lastName,
+  });
+  Future<UserProfile> me();
+  Future<UserProfile> updateProfile({
+    String? firstName,
+    String? lastName,
+    String? city,
+    String? affiliations,
+    bool? whatsappOptIn,
+    bool? cityNotices,
+  });
+  Future<List<EvtixEvent>> events();
+  Future<EvtixEvent> event(String slug);
+  Future<({int interestedCount, bool interested})> setInterest(String eventId, bool interested);
+  Future<Order> createOrder(String eventId, List<CartLine> items);
+  Future<Order> order(String id);
+  Future<PayResult> pay(String orderId, String method);
+  Future<Order> claim(String orderId);
+  Future<Order> applyPromo(String orderId, String code);
+  Future<Order> applyCredit(String orderId);
+  Future<void> refund(String orderId, String reason);
+  Future<List<Ticket>> myTickets();
+  Future<Ticket> ticketQr(String id);
+  Future<int> joinWaitlist(String ticketTypeId);
+  Future<({String message, bool sent, String campus})> requestCampus(String email);
+  Future<String> verifyCampus(String code);
+  Future<String> resendCampus();
+  Future<List<String>> cityNotices();
+  Future<String> sendDigest();
+  Future<List<StokvelPool>> stokvels();
+  Future<StokvelPool> contribute(String id, num amount);
+}

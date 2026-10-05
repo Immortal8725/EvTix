@@ -31,7 +31,8 @@ Wallet JSON is issued immediately. Real `.pkpass` / Google JWT need certs in `se
 | App | Path |
 | --- | --- |
 | Gate scanner (QR, NTAG216, CRDT mesh) | `mobile/scanner` |
-| Buyer app (tickets, stokvels) | `mobile/buyer` |
+| Buyer app (Expo, stays until the Flutter app matches it) | `mobile/buyer` |
+| Buyer app (Flutter) | `mobile/flutter` |
 
 ## Kafka & ClickHouse
 

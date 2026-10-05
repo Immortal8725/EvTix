@@ -1,0 +1,109 @@
+import 'package:evtix_buyer/api/evtix_api.dart';
+import 'package:evtix_buyer/api/models.dart';
+import 'package:evtix_buyer/logic/pay.dart';
+
+class FakeApi implements EvtixApi {
+  FakeApi({this.held, this.catalog = const []});
+
+  Order? held;
+  List<EvtixEvent> catalog;
+  final List<String> calls = [];
+
+  @override
+  Future<void> requestOtp(String phone) async {
+    calls.add('otp:$phone');
+  }
+
+  @override
+  Future<({String accessToken, UserProfile user})> verifyOtp({
+    required String phone,
+    required String otp,
+    String? firstName,
+    String? lastName,
+  }) async {
+    return (
+      accessToken: 'token',
+      user: UserProfile(id: 'u1', phone: phone, name: firstName ?? 'Buyer', city: 'Cape Town'),
+    );
+  }
+
+  @override
+  Future<UserProfile> me() async => const UserProfile(id: 'u1', phone: '0712345678', name: 'Buyer', city: 'Cape Town');
+
+  @override
+  Future<UserProfile> updateProfile({
+    String? firstName,
+    String? lastName,
+    String? city,
+    String? affiliations,
+    bool? whatsappOptIn,
+    bool? cityNotices,
+  }) async {
+    return UserProfile(id: 'u1', phone: '0712345678', name: 'Buyer', city: city ?? '', whatsappOptIn: whatsappOptIn ?? false, cityNotices: cityNotices ?? false);
+  }
+
+  @override
+  Future<List<EvtixEvent>> events() async => catalog;
+
+  @override
+  Future<EvtixEvent> event(String slug) async => catalog.firstWhere((event) => event.slug == slug);
+
+  @override
+  Future<({int interestedCount, bool interested})> setInterest(String eventId, bool interested) async => (interestedCount: 2, interested: interested);
+
+  @override
+  Future<Order> createOrder(String eventId, List<CartLine> items) async => held!;
+
+  @override
+  Future<Order> order(String id) async => held!;
+
+  @override
+  Future<PayResult> pay(String orderId, String method) async {
+    calls.add('pay:$method');
+    return const PayResult(configured: false, paid: false, message: 'Payment is not configured', status: 'unpaid', checkoutUrl: '/pay/o1?unconfigured=1');
+  }
+
+  @override
+  Future<Order> claim(String orderId) async => held!;
+
+  @override
+  Future<Order> applyPromo(String orderId, String code) async => held!;
+
+  @override
+  Future<Order> applyCredit(String orderId) async => held!;
+
+  @override
+  Future<void> refund(String orderId, String reason) async {}
+
+  @override
+  Future<List<Ticket>> myTickets() async => const [];
+
+  @override
+  Future<Ticket> ticketQr(String id) async => const Ticket(id: 't1', bookingReference: 'EVT-7K2M', status: 'valid', ticketType: 'GA', qrData: 'evtix.ticket.EVT-7K2M.window');
+
+  @override
+  Future<int> joinWaitlist(String ticketTypeId) async => 1;
+
+  @override
+  Future<({String message, bool sent, String campus})> requestCampus(String email) async => (message: 'A code was sent to your university email. It expires in 5 minutes.', sent: true, campus: 'Wits');
+
+  @override
+  Future<String> verifyCampus(String code) async => 'Wits';
+
+  @override
+  Future<String> resendCampus() async => 'Resent';
+
+  @override
+  Future<List<String>> cityNotices() async => const [];
+
+  @override
+  Future<String> sendDigest() async => 'Nothing to send';
+
+  @override
+  Future<List<StokvelPool>> stokvels() async => const [];
+
+  @override
+  Future<StokvelPool> contribute(String id, num amount) async {
+    return StokvelPool(id: id, name: 'Pool', status: 'saving', target: 1000, pooled: amount, eventTitle: 'Show');
+  }
+}

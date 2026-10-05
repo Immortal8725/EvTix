@@ -1,0 +1,31 @@
+name: evtix_buyer
+description: EvTix buyer app for South Africa, Nigeria, and Kenya.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  geolocator: ^14.0.2
+  http: ^1.5.0
+  qr_flutter: ^4.1.0
+  shared_preferences: ^2.5.3
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces.ttf
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit.ttf
