@@ -421,7 +421,7 @@ public class ApiController {
 
 	@PostMapping("/resale/{id}/buy")
 	public Map<String, Object> buyResale(@PathVariable UUID id) {
-		return growth.buyListing(current(), id);
+		return payments.startResale(current(), id);
 	}
 
 	@PostMapping("/resale/{id}/cancel")

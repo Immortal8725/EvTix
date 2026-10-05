@@ -1,0 +1,127 @@
+package za.vula.api.web;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import za.vula.api.security.AuthUser;
+import za.vula.api.service.AuthService;
+import za.vula.api.service.HouseService;
+
+@RestController
+@RequestMapping("/api/v1")
+public class HouseController {
+	private final HouseService house;
+	private final AuthService auth;
+
+	public HouseController(HouseService house, AuthService auth) {
+		this.house = house;
+		this.auth = auth;
+	}
+
+	@GetMapping("/events/{id}/embed")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> embedSettings(@PathVariable UUID id,
+			@RequestParam(required = false) String webOrigin) {
+		return house.embedSettings(auth.require(AuthUser.current().id()), id, webOrigin);
+	}
+
+	@PutMapping("/events/{id}/embed")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> saveEmbed(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return house.saveEmbed(auth.require(AuthUser.current().id()), id, body, str(body, "webOrigin"));
+	}
+
+	@GetMapping("/embed/{slug}/policy")
+	public Map<String, Object> embedPolicy(@PathVariable String slug) {
+		return house.embedPolicy(slug);
+	}
+
+	@GetMapping("/embed/{slug}")
+	public Map<String, Object> embedShop(@PathVariable String slug, @RequestParam(required = false) String parent,
+			@RequestHeader(value = "Origin", required = false) String origin,
+			@RequestHeader(value = "Referer", required = false) String referer) {
+		return house.embedShop(slug, origin, referer, parent);
+	}
+
+	@PutMapping("/events/{id}/queue")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> saveQueue(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return house.saveQueue(auth.require(AuthUser.current().id()), id, body);
+	}
+
+	@PostMapping("/events/{id}/queue/join")
+	public Map<String, Object> joinQueue(@PathVariable UUID id) {
+		return house.joinQueue(auth.require(AuthUser.current().id()), id);
+	}
+
+	@GetMapping("/events/{id}/queue")
+	public Map<String, Object> queueStatus(@PathVariable UUID id) {
+		return house.queueStatus(id, AuthUser.optional().map(AuthUser::id).orElse(null));
+	}
+
+	@PutMapping("/events/{id}/seal")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> saveSeal(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return house.saveSeal(auth.require(AuthUser.current().id()), id, body);
+	}
+
+	@PutMapping("/events/{id}/seat-map")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> saveSeatMap(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return house.saveSeatMap(auth.require(AuthUser.current().id()), id, body);
+	}
+
+	@GetMapping("/events/{id}/seats")
+	public Map<String, Object> seats(@PathVariable UUID id) {
+		return house.seatMap(id);
+	}
+
+	@PostMapping("/events/{id}/seats/hold")
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> holdSeats(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		List<UUID> seatIds = new ArrayList<>();
+		Object raw = body.get("seatIds");
+		if (raw instanceof List<?> list) {
+			for (Object item : list) {
+				seatIds.add(UUID.fromString(item.toString()));
+			}
+		}
+		return house.holdSeats(auth.require(AuthUser.current().id()), id, seatIds);
+	}
+
+	@PostMapping("/door/sales")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
+	public Map<String, Object> doorSale(@RequestBody Map<String, Object> body) {
+		return house.doorSale(AuthUser.current(), body);
+	}
+
+	@PostMapping("/door/badges")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
+	public Map<String, Object> doorBadge(@RequestBody Map<String, Object> body) {
+		return house.doorBadge(AuthUser.current(), body);
+	}
+
+	@GetMapping("/door/audit")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
+	public Map<String, Object> doorAudit(@RequestParam UUID eventId) {
+		return house.doorAudit(AuthUser.current(), eventId);
+	}
+
+	private static String str(Map<String, Object> body, String key) {
+		if (body == null || body.get(key) == null) {
+			return null;
+		}
+		return body.get(key).toString();
+	}
+}
