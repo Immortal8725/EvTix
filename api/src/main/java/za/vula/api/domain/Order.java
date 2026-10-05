@@ -43,6 +43,11 @@ public class Order {
 	private BigDecimal addonsTotal = BigDecimal.ZERO;
 	private String currency = "ZAR";
 	private BigDecimal fxRate = BigDecimal.ONE;
+	private String channel = "online";
+	private UUID doorStaffId;
+	private String doorTender;
+	private String buyerName;
+	private UUID resaleListingId;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 
