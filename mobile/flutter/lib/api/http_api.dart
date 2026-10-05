@@ -1,0 +1,217 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../logic/pay.dart';
+import '../logic/safety.dart';
+import 'evtix_api.dart';
+import 'models.dart';
+
+class HttpEvtixApi implements EvtixApi {
+  HttpEvtixApi({
+    required this.baseUrl,
+    http.Client? client,
+    this.token,
+    this.onUnauthorized,
+  }) : _http = client ?? http.Client();
+
+  final String baseUrl;
+  final http.Client _http;
+  final String? Function()? token;
+  final void Function()? onUnauthorized;
+
+  @override
+  Future<void> requestOtp(String phone) async {
+    await _send('POST', '/api/v1/auth/otp/request', body: {'phone': phone});
+  }
+
+  @override
+  Future<({String accessToken, UserProfile user})> verifyOtp({
+    required String phone,
+    required String otp,
+    String? firstName,
+    String? lastName,
+  }) async {
+    final data = await _send('POST', '/api/v1/auth/otp/verify', body: {
+      'phone': phone,
+      'otp': otp,
+      if (firstName != null && firstName.trim().isNotEmpty) 'firstName': firstName.trim(),
+      if (lastName != null && lastName.trim().isNotEmpty) 'lastName': lastName.trim(),
+    });
+    return (accessToken: data['accessToken']?.toString() ?? '', user: UserProfile.fromJson(asJsonMap(data['user'])));
+  }
+
+  @override
+  Future<UserProfile> me() async => UserProfile.fromJson(await _send('GET', '/api/v1/users/me'));
+
+  @override
+  Future<UserProfile> updateProfile({
+    String? firstName,
+    String? lastName,
+    String? city,
+    String? affiliations,
+    bool? whatsappOptIn,
+    bool? cityNotices,
+  }) async {
+    final data = await _send('PUT', '/api/v1/users/profile', body: {
+      'firstName': ?firstName,
+      'lastName': ?lastName,
+      'city': ?city,
+      'affiliations': ?affiliations,
+      'whatsappOptIn': ?whatsappOptIn,
+      'cityNotices': ?cityNotices,
+    });
+    return UserProfile.fromJson(data);
+  }
+
+  @override
+  Future<List<EvtixEvent>> events() async {
+    final data = await _send('GET', '/api/v1/events');
+    final rows = data['events'];
+    if (rows is! List) return const [];
+    return rows.whereType<Map>().map((row) => EvtixEvent.fromJson(asJsonMap(row))).where((event) => event.id.isNotEmpty).toList();
+  }
+
+  @override
+  Future<EvtixEvent> event(String slug) async => EvtixEvent.fromJson(await _send('GET', '/api/v1/events/$slug'));
+
+  @override
+  Future<({int interestedCount, bool interested})> setInterest(String eventId, bool interested) async {
+    final data = await _send('POST', '/api/v1/events/$eventId/interest', body: {'interested': interested});
+    return (interestedCount: int.tryParse('${data['interestedCount']}') ?? 0, interested: data['interested'] == true);
+  }
+
+  @override
+  Future<Order> createOrder(String eventId, List<CartLine> items) async {
+    final data = await _send('POST', '/api/v1/orders', body: {
+      'eventId': eventId,
+      'items': [
+        for (final line in items) {'ticketTypeId': line.ticketTypeId, 'quantity': line.quantity},
+      ],
+    });
+    return Order.fromJson(data);
+  }
+
+  @override
+  Future<Order> order(String id) async => Order.fromJson(await _send('GET', '/api/v1/orders/$id'));
+
+  @override
+  Future<PayResult> pay(String orderId, String method) async {
+    final data = await _send('POST', '/api/v1/orders/$orderId/pay', body: {'paymentMethod': method});
+    return PayResult.fromJson(data);
+  }
+
+  @override
+  Future<Order> claim(String orderId) async => Order.fromJson(await _send('POST', '/api/v1/orders/$orderId/claim', body: {}));
+
+  @override
+  Future<Order> applyPromo(String orderId, String code) async {
+    await _send('POST', '/api/v1/orders/$orderId/promo', body: {'code': code});
+    return order(orderId);
+  }
+
+  @override
+  Future<Order> applyCredit(String orderId) async {
+    await _send('POST', '/api/v1/orders/$orderId/credit', body: {});
+    return order(orderId);
+  }
+
+  @override
+  Future<void> refund(String orderId, String reason) async {
+    await _send('POST', '/api/v1/orders/$orderId/refund', body: {'reason': reason});
+  }
+
+  @override
+  Future<List<Ticket>> myTickets() async {
+    final data = await _send('GET', '/api/v1/tickets/my');
+    final rows = data['tickets'];
+    if (rows is! List) return const [];
+    return rows.whereType<Map>().map((row) => Ticket.fromJson(asJsonMap(row))).toList();
+  }
+
+  @override
+  Future<Ticket> ticketQr(String id) async => Ticket.fromJson(await _send('GET', '/api/v1/tickets/$id/qr'));
+
+  @override
+  Future<int> joinWaitlist(String ticketTypeId) async {
+    final data = await _send('POST', '/api/v1/waitlist/$ticketTypeId/join', body: {});
+    return int.tryParse('${data['position']}') ?? 0;
+  }
+
+  @override
+  Future<({String message, bool sent, String campus})> requestCampus(String email) async {
+    final data = await _send('POST', '/api/v1/users/campus', body: {'email': email});
+    return (message: scrubCode(data['message']?.toString() ?? 'A code was sent if that inbox can take it.'), sent: data['sent'] == true, campus: data['campus']?.toString() ?? '');
+  }
+
+  @override
+  Future<String> verifyCampus(String code) async {
+    final data = await _send('POST', '/api/v1/users/campus/verify', body: {'code': code});
+    return data['campus']?.toString() ?? '';
+  }
+
+  @override
+  Future<String> resendCampus() async {
+    final data = await _send('POST', '/api/v1/users/campus/resend', body: {});
+    return scrubCode(data['message']?.toString() ?? 'Resent if mail is configured.');
+  }
+
+  @override
+  Future<List<String>> cityNotices() async {
+    final data = await _send('GET', '/api/v1/notifications/my');
+    final rows = data['notifications'];
+    if (rows is! List) return const [];
+    final notices = <String>[];
+    for (final row in rows.whereType<Map>()) {
+      final template = row['template']?.toString() ?? '';
+      final body = row['body']?.toString() ?? '';
+      if (template.startsWith('city_notice') && body.isNotEmpty) notices.add(body);
+    }
+    return notices;
+  }
+
+  @override
+  Future<String> sendDigest() async {
+    final data = await _send('POST', '/api/v1/campus/digest', body: {});
+    if (data['sent'] == true) return 'Digest sent (${data['count'] ?? 0})';
+    return data['message']?.toString() ?? 'Nothing to send';
+  }
+
+  @override
+  Future<List<StokvelPool>> stokvels() async {
+    final data = await _send('GET', '/api/v1/stokvels');
+    final rows = data['stokvels'];
+    if (rows is! List) return const [];
+    return rows.whereType<Map>().map((row) => StokvelPool.fromJson(asJsonMap(row))).toList();
+  }
+
+  @override
+  Future<StokvelPool> contribute(String id, num amount) async {
+    final data = await _send('POST', '/api/v1/stokvels/$id/contribute', body: {'amount': amount, 'method': 'eft'});
+    return StokvelPool.fromJson(data);
+  }
+
+  Future<Map<String, dynamic>> _send(String method, String path, {Object? body}) async {
+    assertSafePath(path);
+    final root = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+    final uri = Uri.parse('$root$path');
+    final headers = {'Accept': 'application/json', 'Content-Type': 'application/json'};
+    final tok = token?.call();
+    final hadToken = tok != null && tok.isNotEmpty;
+    if (hadToken) headers['Authorization'] = 'Bearer $tok';
+    final request = http.Request(method, uri)..headers.addAll(headers);
+    if (body != null) request.body = jsonEncode(body);
+    final streamed = await _http.send(request).timeout(const Duration(seconds: 25));
+    final text = await streamed.stream.bytesToString();
+    Map<String, dynamic> data = {};
+    if (text.isNotEmpty) {
+      final decoded = jsonDecode(text);
+      if (decoded is Map) data = asJsonMap(decoded);
+    }
+    if (streamed.statusCode == 401 && hadToken) onUnauthorized?.call();
+    if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+      throw ApiException(scrubCode(data['error']?.toString() ?? 'Request failed (${streamed.statusCode})'), streamed.statusCode);
+    }
+    return data;
+  }
+}

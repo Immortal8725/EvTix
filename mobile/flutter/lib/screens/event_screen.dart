@@ -1,0 +1,249 @@
+import 'package:flutter/material.dart';
+
+import '../api/models.dart';
+import '../logic/money.dart';
+import '../logic/safety.dart';
+import '../routes.dart';
+import '../scope.dart';
+import '../theme/brand.dart';
+import '../theme/controls.dart';
+
+class EventScreen extends StatefulWidget {
+  const EventScreen({super.key, required this.slug, this.initial});
+
+  final String slug;
+  final EvtixEvent? initial;
+
+  @override
+  State<EventScreen> createState() => _EventScreenState();
+}
+
+class _EventScreenState extends State<EventScreen> {
+  EvtixEvent? _event;
+  final Map<String, int> _qty = {};
+  var _busy = false;
+  var _note = '';
+  var _started = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _event = widget.initial;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started || widget.initial != null) return;
+    _started = true;
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final event = await EvtixScope.of(context).api.event(widget.slug);
+      if (!mounted) return;
+      setState(() => _event = event);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _note = scrubCode(error.toString()));
+    }
+  }
+
+  int _max(TicketType type) {
+    final cap = type.maxPerOrder <= 0 ? 1 : type.maxPerOrder;
+    final left = type.quantityAvailable < 0 ? 0 : type.quantityAvailable;
+    final max = cap < left ? cap : left;
+    return max < 0 ? 0 : max;
+  }
+
+  Future<void> _interest() async {
+    final event = _event;
+    if (event == null) return;
+    final session = EvtixScope.of(context).session;
+    if (!session.signedIn) {
+      await Navigator.of(context).pushNamed(Routes.signIn);
+      return;
+    }
+    try {
+      final next = !(event.interested ?? false);
+      final result = await EvtixScope.of(context).api.setInterest(event.id, next);
+      if (!mounted) return;
+      setState(() => _event = event.copyWith(interested: result.interested, interestedCount: result.interestedCount));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _note = scrubCode(error.toString()));
+    }
+  }
+
+  Future<void> _hold() async {
+    final event = _event;
+    if (event == null) return;
+    if (!EvtixScope.of(context).session.signedIn) {
+      await Navigator.of(context).pushNamed(Routes.signIn);
+      return;
+    }
+    final items = [
+      for (final type in event.ticketTypes)
+        if ((_qty[type.id] ?? 0) > 0) CartLine(type.id, _qty[type.id]!),
+    ];
+    if (items.isEmpty) {
+      setState(() => _note = 'Pick a ticket type');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final order = await EvtixScope.of(context).api.createOrder(event.id, items);
+      if (!mounted) return;
+      await Navigator.of(context).pushNamed(Routes.checkout, arguments: order.id);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _note = scrubCode(error.toString()));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _waitlist(String ticketTypeId) async {
+    if (!EvtixScope.of(context).session.signedIn) {
+      await Navigator.of(context).pushNamed(Routes.signIn);
+      return;
+    }
+    try {
+      final position = await EvtixScope.of(context).api.joinWaitlist(ticketTypeId);
+      if (!mounted) return;
+      setState(() => _note = 'You’re #$position on the waitlist.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _note = scrubCode(error.toString()));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final event = _event;
+    return Scaffold(
+      appBar: AppBar(title: Text(event?.city ?? 'Event')),
+      body: event == null
+          ? const Center(child: CircularProgressIndicator(color: EvtixColors.gold))
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+              children: [
+                Text(whenLabel(event.startDateTime), style: const TextStyle(color: EvtixColors.gold)),
+                const SizedBox(height: 6),
+                Display(event.title, size: 36),
+                const SizedBox(height: 8),
+                Text('${event.venueName}${event.venueAddress.isEmpty ? '' : ' · ${event.venueAddress}'} · ${event.city} · ${event.country}'),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (event.category.isNotEmpty) MossBadge(event.category),
+                    if (event.campus.isNotEmpty) MossBadge(event.campus),
+                    if (event.studentGated) const MossBadge('Campus only'),
+                    if (event.activity.isNotEmpty) MossBadge(event.activity),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: _interest,
+                  child: Text(
+                    '${event.interested == true ? 'Interested' : 'Mark interested'} · ${event.interestedCount}',
+                    style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (event.description.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(event.description),
+                ],
+                const SizedBox(height: 18),
+                const Display('Tickets', size: 26),
+                const SizedBox(height: 8),
+                for (final type in event.ticketTypes) ...[
+                  EvtixCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(type.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                        if (type.description.isNotEmpty) Text(type.description, style: const TextStyle(color: EvtixColors.paperMuted)),
+                        if (type.studentOnly) const Text('Verified university email', style: TextStyle(color: EvtixColors.gold)),
+                        const SizedBox(height: 6),
+                        Text(type.price == 0 ? 'Free' : money(type.price, event.currency), style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+                        Text('${type.quantityAvailable} left', style: const TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
+                        const SizedBox(height: 8),
+                        if (type.soldOut || type.quantityAvailable <= 0)
+                          GhostButton(label: 'Waitlist', onPressed: () => _waitlist(type.id))
+                        else
+                          _Stepper(
+                            value: _qty[type.id] ?? 0,
+                            max: _max(type),
+                            onChanged: (value) => setState(() => _qty[type.id] = value),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (_note.isNotEmpty) ...[NoteText(_note), const SizedBox(height: 10)],
+                EvtixButton(label: 'Hold tickets · 10 min', busy: _busy, onPressed: _hold),
+                if (event.lat != null && event.lng != null) ...[
+                  const SizedBox(height: 8),
+                  GhostButton(
+                    label: 'Open the venue pin',
+                    onPressed: () {
+                      final uri = Uri.parse('https://www.openstreetmap.org/?mlat=${event.lat}&mlon=${event.lng}#map=16/${event.lat}/${event.lng}');
+                      EvtixScope.of(context).openUrl(uri);
+                    },
+                  ),
+                ],
+              ],
+            ),
+    );
+  }
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({required this.value, required this.max, required this.onChanged});
+
+  final int value;
+  final int max;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _Step(label: '−', onTap: value > 0 ? () => onChanged(value - 1) : null),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Text('$value', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+        ),
+        _Step(label: '+', onTap: value < max ? () => onChanged(value + 1) : null),
+      ],
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  const _Step({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: onTap == null ? EvtixColors.line : EvtixColors.gold,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(child: Text(label, style: const TextStyle(color: EvtixColors.ink, fontSize: 22, fontWeight: FontWeight.w700))),
+        ),
+      ),
+    );
+  }
+}
