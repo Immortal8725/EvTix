@@ -23,10 +23,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/icon.png
+    - assets/brand/ax.png
   fonts:
-    - family: Fraunces
+    - family: Syne
       fonts:
-        - asset: assets/fonts/Fraunces.ttf
+        - asset: assets/fonts/Syne.ttf
     - family: Outfit
       fonts:
         - asset: assets/fonts/Outfit.ttf

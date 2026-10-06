@@ -1,10 +1,14 @@
 package za.vula.api.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.activation.DataHandler;
 import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
+import jakarta.mail.util.ByteArrayDataSource;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
@@ -149,8 +153,61 @@ public class NotifyService {
 		message.setFrom(new InternetAddress(from));
 		message.setRecipients(MimeMessage.RecipientType.TO, InternetAddress.parse(to));
 		message.setSubject(subject);
-		message.setText(body);
+		byte[] logo = brandMark();
+		MimeBodyPart text = new MimeBodyPart();
+		text.setText(body, StandardCharsets.UTF_8.name());
+		MimeBodyPart html = new MimeBodyPart();
+		html.setContent(brandHtml(body, logo != null), "text/html; charset=UTF-8");
+		MimeMultipart alternative = new MimeMultipart("alternative");
+		alternative.addBodyPart(text);
+		alternative.addBodyPart(html);
+		if (logo == null) {
+			message.setContent(alternative);
+		} else {
+			MimeBodyPart holder = new MimeBodyPart();
+			holder.setContent(alternative);
+			MimeBodyPart image = new MimeBodyPart();
+			image.setDataHandler(new DataHandler(new ByteArrayDataSource(logo, "image/png")));
+			image.setHeader("Content-ID", "<ax>");
+			image.setDisposition(MimeBodyPart.INLINE);
+			image.setFileName("azantix.png");
+			MimeMultipart related = new MimeMultipart("related");
+			related.addBodyPart(holder);
+			related.addBodyPart(image);
+			message.setContent(related);
+		}
 		Transport.send(message);
+	}
+
+	private static byte[] brandMark() {
+		try (var in = NotifyService.class.getResourceAsStream("/brand/ax-icon.png")) {
+			return in == null ? null : in.readAllBytes();
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
+	/** Obsidian mail with the AX mark. The text part stays the original notice, including a campus code when one is sent. */
+	static String brandHtml(String body, boolean logo) {
+		String safe = body == null ? "" : body
+				.replace("&", "&amp;")
+				.replace("<", "&lt;")
+				.replace(">", "&gt;")
+				.replace("\n", "<br>");
+		String mark = logo
+				? "<img src=\"cid:ax\" width=\"72\" height=\"72\" alt=\"Azantix\" style=\"border-radius:16px;display:block\"/>"
+				: "";
+		return """
+				<!DOCTYPE html><html><body style="margin:0;background:#0A0A0A;color:#FFFFFF;">
+				<div style="max-width:560px;margin:0 auto;padding:32px 24px;font-family:Arial,Helvetica,sans-serif;">
+				%s
+				<div style="margin-top:16px;font-size:22px;letter-spacing:6px;font-weight:700;color:#D4AF37;">AZANTIX</div>
+				<div style="margin-top:10px;height:1px;width:180px;background:#D4AF37;"></div>
+				<div style="margin-top:10px;font-size:11px;letter-spacing:2px;color:#E8D3A8;">EVENT ACTIVITIES &amp; TICKET SELLING</div>
+				<p style="margin-top:28px;font-size:16px;line-height:1.5;color:#FFFFFF;">%s</p>
+				<div style="margin-top:28px;font-size:12px;letter-spacing:3px;color:#D4AF37;">ACCESS, ELEVATED.</div>
+				</div></body></html>
+				""".formatted(mark, safe);
 	}
 
 	public NotificationLog send(User user, String channel, String template, String body, Map<String, String> vars) {

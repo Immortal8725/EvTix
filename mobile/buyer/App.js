@@ -185,17 +185,18 @@ export default function App() {
   return (
     <SafeAreaView style={styles.wrap}>
       <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>
-        <Text style={styles.kicker}>Azantix buyer</Text>
+        <Image source={require("./assets/icon.png")} style={{ width: 64, height: 64, borderRadius: 16 }} />
+        <Text style={styles.kicker}>ACCESS, ELEVATED.</Text>
         <Text style={styles.hint}>
           {SUPPORT_EMAIL}
           {SUPPORT_IS_PLACEHOLDER ? " · placeholder until the mailbox is live" : ""}
         </Text>
-        <Text style={styles.h1}>Tickets in your pocket</Text>
+        <Text style={styles.h1}>AZANTIX</Text>
         {!token && (
           <View style={{ gap: 8 }}>
-            <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="Mobile number" placeholderTextColor="#8a7b68" />
+            <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="Mobile number" placeholderTextColor="#E8D3A8" />
             {step === "otp" && (
-              <TextInput style={styles.input} value={otp} onChangeText={setOtp} placeholder="One-time code" placeholderTextColor="#8a7b68" />
+              <TextInput style={styles.input} value={otp} onChangeText={setOtp} placeholder="One-time code" placeholderTextColor="#E8D3A8" />
             )}
             <Pressable style={styles.btn} onPress={() => (step === "phone" ? requestCode() : verify()).catch((e) => setMsg(e.message))}>
               <Text style={styles.btnText}>{step === "phone" ? "Send code" : "Verify code"}</Text>
@@ -387,7 +388,7 @@ function Slippy({ lat, lng, pins, heat, onOpen }) {
           <Pressable
             key={pin.slug}
             onPress={() => onOpen(pin.title)}
-            style={{ position: "absolute", left, top, width: 16, height: 16, borderRadius: 8, backgroundColor: "#0c0906", borderWidth: 3, borderColor: "#e4b93b" }}
+            style={{ position: "absolute", left, top, width: 16, height: 16, borderRadius: 8, backgroundColor: "#0A0A0A", borderWidth: 3, borderColor: "#D4AF37" }}
           />
         );
       })}
@@ -403,7 +404,7 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
     <View style={{ gap: 8 }}>
       <Text style={styles.h2}>Nearby</Text>
       <Text style={styles.hint}>{placeNote}</Text>
-      <TextInput style={styles.input} value={savedCity} onChangeText={onCity} placeholder="Saved city" placeholderTextColor="#8a7b68" />
+      <TextInput style={styles.input} value={savedCity} onChangeText={onCity} placeholder="Saved city" placeholderTextColor="#E8D3A8" />
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Pressable style={[styles.btn, { flex: 1 }]} onPress={onAllow}>
           <Text style={styles.btnText}>Allow location</Text>
@@ -411,7 +412,7 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
         <Pressable style={styles.ghost} onPress={onCityMode}>
           <Text style={styles.ghostText}>Use my saved city</Text>
         </Pressable>
-        <Pressable style={heat ? [styles.btn, { flex: 1, backgroundColor: "#f07a45" }] : styles.ghost} onPress={() => setHeat((on) => !on)}>
+        <Pressable style={heat ? [styles.btn, { flex: 1, backgroundColor: "#E8D3A8" }] : styles.ghost} onPress={() => setHeat((on) => !on)}>
           <Text style={heat ? styles.btnText : styles.ghostText}>{heat ? "Heat on" : "Heat off"}</Text>
         </Pressable>
       </View>
@@ -434,24 +435,24 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
 
 function heatFill(count, hot) {
   const weight = 1 + Math.max(0, Number(count) || 0);
-  const hex = weight >= 16 ? "156,42,16" : weight >= 8 ? "216,90,42" : weight >= 3 ? "240,122,69" : "243,210,122";
+  const hex = weight >= 16 ? "110,69,16" : weight >= 8 ? "168,119,31" : weight >= 3 ? "212,175,55" : "243,230,200";
   return `rgba(${hex}, ${hot})`;
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: "#0c0906" },
-  kicker: { color: "#e4b93b", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
-  h1: { color: "#f6efe3", fontSize: 32, fontWeight: "700" },
-  h2: { color: "#f6efe3", fontSize: 22, marginTop: 8 },
-  input: { borderColor: "#75664f", borderWidth: 1, color: "#f6efe3", padding: 12, borderRadius: 12 },
-  btn: { backgroundColor: "#e4b93b", padding: 14, borderRadius: 14, alignItems: "center" },
-  whatsapp: { backgroundColor: "#25D366", padding: 14, borderRadius: 14, alignItems: "center" },
-  btnText: { color: "#0c0906", fontWeight: "700" },
-  ghost: { flex: 1, borderColor: "#75664f", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
-  ghostText: { color: "#f6efe3", fontWeight: "700" },
-  map: { width: TILE * 3, height: TILE * 3, position: "relative", overflow: "hidden", borderRadius: 16, backgroundColor: "#d9d0c1" },
-  hint: { color: "#d9cbb6" },
-  gold: { color: "#e4b93b" },
-  title: { color: "#f6efe3", fontSize: 18, fontWeight: "600" },
-  card: { backgroundColor: "#1a140e", borderColor: "#75664f", borderWidth: 1, padding: 14, borderRadius: 16, gap: 8 },
+  wrap: { flex: 1, backgroundColor: "#0A0A0A" },
+  kicker: { color: "#D4AF37", letterSpacing: 3, textTransform: "uppercase", fontSize: 12 },
+  h1: { color: "#FFFFFF", fontSize: 32, fontWeight: "700", letterSpacing: 4 },
+  h2: { color: "#FFFFFF", fontSize: 22, marginTop: 8 },
+  input: { borderColor: "#6E5A32", borderWidth: 1, color: "#FFFFFF", padding: 12, borderRadius: 12 },
+  btn: { backgroundColor: "#D4AF37", padding: 14, borderRadius: 999, alignItems: "center" },
+  whatsapp: { backgroundColor: "#25D366", padding: 14, borderRadius: 999, alignItems: "center" },
+  btnText: { color: "#0A0A0A", fontWeight: "700" },
+  ghost: { flex: 1, borderColor: "rgba(212,175,55,0.45)", borderWidth: 1, padding: 14, borderRadius: 999, alignItems: "center" },
+  ghostText: { color: "#FFFFFF", fontWeight: "700" },
+  map: { width: TILE * 3, height: TILE * 3, position: "relative", overflow: "hidden", borderRadius: 16, backgroundColor: "#121212" },
+  hint: { color: "#E8D3A8" },
+  gold: { color: "#D4AF37" },
+  title: { color: "#FFFFFF", fontSize: 18, fontWeight: "600" },
+  card: { backgroundColor: "#121212", borderColor: "rgba(212,175,55,0.38)", borderWidth: 1, padding: 14, borderRadius: 16, gap: 8 },
 });

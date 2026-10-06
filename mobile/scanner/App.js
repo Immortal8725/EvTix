@@ -163,20 +163,21 @@ export default function App() {
         <Text style={styles.btnText}>Read NTAG216</Text>
       </Pressable>
       <Pressable style={styles.ghost} onPress={writeDemoBand}>
-        <Text style={styles.btnText}>Write NFC-VLATHABO1</Text>
+        <Text style={styles.ghostText}>Write NFC-VLATHABO1</Text>
       </Pressable>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: "#0c0906", padding: 20, gap: 10 },
-  kicker: { color: "#e4b93b", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
-  h1: { color: "#f6efe3", fontSize: 22, fontWeight: "700" },
-  input: { borderColor: "#3a2f22", borderWidth: 1, color: "#f6efe3", padding: 12, borderRadius: 12 },
-  btn: { backgroundColor: "#e4b93b", padding: 14, borderRadius: 14, alignItems: "center" },
-  ghost: { borderColor: "#e4b93b", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
-  btnText: { color: "#0c0906", fontWeight: "700" },
-  hint: { color: "#cbbba0" },
+  wrap: { flex: 1, backgroundColor: "#0A0A0A", padding: 20, gap: 10 },
+  kicker: { color: "#D4AF37", letterSpacing: 3, textTransform: "uppercase", fontSize: 12 },
+  h1: { color: "#FFFFFF", fontSize: 22, fontWeight: "700" },
+  input: { borderColor: "#6E5A32", borderWidth: 1, color: "#FFFFFF", padding: 12, borderRadius: 12 },
+  btn: { backgroundColor: "#D4AF37", padding: 14, borderRadius: 999, alignItems: "center" },
+  ghost: { borderColor: "#D4AF37", borderWidth: 1, padding: 14, borderRadius: 999, alignItems: "center" },
+  btnText: { color: "#0A0A0A", fontWeight: "700" },
+  ghostText: { color: "#FFFFFF", fontWeight: "700" },
+  hint: { color: "#E8D3A8" },
   cam: { height: 240, borderRadius: 16, overflow: "hidden" },
 });

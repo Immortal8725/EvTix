@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, getReferral, safeNext, setSession, type User } from "@/lib/api";
+import { AxMark } from "@/components/brand-mark";
 import { Button, Field, Input } from "@/components/ui";
 
 export default function LoginPage() {
@@ -52,8 +53,15 @@ export default function LoginPage() {
 
   return (
     <div className="mx-auto max-w-md space-y-6">
+      <div className="flex items-center gap-3">
+        <AxMark className="h-12 w-12" title="Azantix" />
+        <div>
+          <p className="font-display text-2xl tracking-[0.22em]">AZANTIX</p>
+          <p className="text-[10px] tracking-[0.28em] text-gold">ACCESS, ELEVATED.</p>
+        </div>
+      </div>
       <h1 className="font-display text-4xl">Sign in with your phone</h1>
-      <p className="text-[#d9cbb6]">
+      <p className="text-champagne">
         South African mobile numbers. We text a one-time code. It expires in 5 minutes and is never shown here.
       </p>
       <Reason />

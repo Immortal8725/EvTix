@@ -107,7 +107,7 @@ export default function HousePage() {
     await api(`/api/v1/events/${id}/seat-map`, {
       method: "PUT",
       body: JSON.stringify({
-        sections: [{ name: section, price: Number(price), colour: "#e4b93b", rows: parsed }],
+        sections: [{ name: section, price: Number(price), colour: "#D4AF37", rows: parsed }],
       }),
     });
     toast.success("Seat map saved");
@@ -192,7 +192,7 @@ export default function HousePage() {
         <Field label="Rows">
           <Textarea value={rows} onChange={(e) => setRows(e.target.value)} />
         </Field>
-        <Button variant="ember" onClick={() => saveMap().catch((e) => toast.error(e.message))}>Save seat map</Button>
+        <Button onClick={() => saveMap().catch((e) => toast.error(e.message))}>Save seat map</Button>
       </section>
     </div>
   );

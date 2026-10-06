@@ -13,19 +13,23 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
   const [caption, setCaption] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState(false);
-  const me = getUser();
+  const [me, setMe] = useState<ReturnType<typeof getUser>>(null);
+  const [signedIn, setSignedIn] = useState(false);
 
-  async function load() {
+  async function load(viewer: ReturnType<typeof getUser>) {
     const d = await api<{ posts: Post[] }>(`/api/v1/events/${eventId}/memories`);
     setPosts(d.posts || []);
-    if (getToken() && (me?.role === "organizer" || me?.role === "organiser" || me?.role === "admin")) {
+    if (getToken() && (viewer?.role === "organizer" || viewer?.role === "organiser" || viewer?.role === "admin")) {
       const q = await api<{ posts: Post[] }>(`/api/v1/organizer/events/${eventId}/memories`).catch(() => ({ posts: [] }));
       setQueue(q.posts || []);
     }
   }
 
   useEffect(() => {
-    load().catch(() => {});
+    const viewer = getUser();
+    setMe(viewer);
+    setSignedIn(Boolean(getToken()));
+    load(viewer).catch(() => {});
   }, [eventId]);
 
   async function moderate(id: string, status: string) {
@@ -33,13 +37,13 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
       method: "POST",
       body: JSON.stringify({ status }),
     });
-    load();
+    load(me);
   }
 
   return (
     <section className="mt-10 space-y-4">
       <h2 className="font-display text-3xl">Memory box</h2>
-      <p className="text-sm text-[#d9cbb6]">
+      <p className="text-sm text-champagne">
         Ticket holders can add a photo after the night. Photos are stripped of location data. Names stay off the wall.
         {minors ? " This event may include minors, so uploads stay hidden until the organiser approves them." : ""}
       </p>
@@ -52,13 +56,13 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
             )}
             <figcaption className="p-3 text-sm">
               <p>{p.caption}</p>
-              <p className="mt-1 text-xs text-[#d9cbb6]">{[p.name, when(p.at)].filter(Boolean).join(" · ")}</p>
+              <p className="mt-1 text-xs text-champagne">{[p.name, when(p.at)].filter(Boolean).join(" · ")}</p>
               {me && p.userId === me.id && (
                 <button
-                  className="mt-2 text-xs text-[#FF6B5E]"
+                  className="mt-2 text-xs text-danger"
                   onClick={async () => {
                     await api(`/api/v1/events/${eventId}/memories/${p.id}`, { method: "DELETE" });
-                    load();
+                    load(me);
                   }}
                 >
                   Delete my photo
@@ -68,7 +72,7 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
           </figure>
         ))}
       </div>
-      {getToken() && (
+      {signedIn && (
         <form
           className="card space-y-3 p-4"
           onSubmit={async (e) => {
@@ -94,7 +98,7 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
               setCaption("");
               setFile(null);
               setConsent(false);
-              load();
+              load(me);
               toast.success(saved.status === "pending" ? "Saved. It stays hidden until the organiser approves it." : "Posted to the memory box");
             } catch (err) {
               toast.error((err as Error).message);
@@ -112,7 +116,7 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
               onChange={(e) => setFile(e.target.files?.[0] || null)}
             />
           </Field>
-          <label className="flex items-start gap-2 text-sm text-[#d9cbb6]">
+          <label className="flex items-start gap-2 text-sm text-champagne">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             I took this photo, the people in it are fine with it being shown, and it has no one else’s private details.
           </label>
@@ -127,7 +131,7 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
               <span>{p.caption || "Photo"} · {p.status}</span>
               <span className="flex gap-2">
                 <button className="text-gold" onClick={() => moderate(p.id, "approved")}>Approve</button>
-                <button className="text-[#FF6B5E]" onClick={() => moderate(p.id, "rejected")}>Hide</button>
+                <button className="text-danger" onClick={() => moderate(p.id, "rejected")}>Hide</button>
               </span>
             </div>
           ))}

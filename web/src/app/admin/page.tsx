@@ -46,7 +46,7 @@ export default function AdminPage() {
               Approve
             </Button>
             <Button
-              variant="ember"
+              variant="danger"
               onClick={async () => {
                 await api(`/api/v1/admin/organizers/${o.id}/reject`, {
                   method: "PUT",

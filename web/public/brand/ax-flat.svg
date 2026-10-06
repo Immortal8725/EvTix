@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Azantix AX monogram">
+  <title>Azantix</title>
+  <g fill="none" stroke="#D4AF37" stroke-linecap="butt" stroke-linejoin="miter" stroke-miterlimit="2.4">
+    <path d="M20 110 L52 16 L84 110" stroke-width="16"/>
+    <path d="M114 30 L72 110" stroke-width="14.5"/>
+    <path d="M70 32 L114 110" stroke-width="14.5"/>
+  </g>
+</svg>

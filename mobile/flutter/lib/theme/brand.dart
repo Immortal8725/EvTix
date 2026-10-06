@@ -1,23 +1,27 @@
 import 'package:flutter/material.dart';
 
-/// Azantix brand. Ember buttons use ink labels so the orange stays readable.
+/// Azantix Obsidian-gold brand. One theme. Syne is the display face;
+/// Outfit is the interface face. Heat is a gold-to-brass ramp, not a second colour.
 abstract final class EvtixColors {
-  static const ink = Color(0xFF0C0906);
-  static const paper = Color(0xFFF6EFE3);
-  static const gold = Color(0xFFE4B93B);
-  static const gold2 = Color(0xFFF3D27A);
-  static const goldDeep = Color(0xFF7A5C0E);
-  static const ember = Color(0xFFF07A45);
-  static const emberHover = Color(0xFFFF8C5A);
-  static const emberDeep = Color(0xFFD85A2A);
-  static const heatHot = Color(0xFF9C2A10);
-  static const error = Color(0xFFFF6B5E);
-  static const success = Color(0xFF5CC98D);
-  static const moss = Color(0xFF2F6A4A);
-  static const line = Color(0xFF75664F);
-  static const card = Color(0xFF1A140E);
+  static const ink = Color(0xFF0A0A0A);
+  static const paper = Color(0xFFFFFFFF);
+  static const gold = Color(0xFFD4AF37);
+  static const gold2 = Color(0xFFF3E6C8);
+  static const goldDeep = Color(0xFFC9A227);
+  static const champagne = Color(0xFFE8D3A8);
+  static const brass = Color(0xFFA8771F);
+  static const ember = Color(0xFFC9A227);
+  static const emberHover = Color(0xFFD4AF37);
+  static const emberDeep = Color(0xFFA8771F);
+  static const heatHot = Color(0xFF6E4510);
+  static const error = Color(0xFFFF5A6A);
+  static const warning = Color(0xFFFF6B3D);
+  static const success = Color(0xFF3DDC97);
+  static const moss = Color(0xFF145C3A);
+  static const line = Color(0xFF6E5A32);
+  static const card = Color(0xFF121212);
   static const whatsapp = Color(0xFF25D366);
-  static const paperMuted = Color(0xFFD9CBB6);
+  static const paperMuted = Color(0xFFE8D3A8);
 }
 
 ThemeData evtixTheme() {
@@ -32,7 +36,7 @@ ThemeData evtixTheme() {
       surface: EvtixColors.ink,
       primary: EvtixColors.gold,
       onPrimary: EvtixColors.ink,
-      secondary: EvtixColors.ember,
+      secondary: EvtixColors.champagne,
       onSecondary: EvtixColors.ink,
       error: EvtixColors.error,
       onError: EvtixColors.ink,
@@ -46,7 +50,7 @@ ThemeData evtixTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF16110C),
+      fillColor: const Color(0xFF121212),
       hintStyle: const TextStyle(color: EvtixColors.paperMuted, fontFamily: 'Outfit'),
       labelStyle: const TextStyle(color: EvtixColors.paperMuted, fontFamily: 'Outfit'),
       enabledBorder: OutlineInputBorder(
@@ -81,7 +85,13 @@ ThemeData evtixTheme() {
       foregroundColor: EvtixColors.paper,
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontFamily: 'Fraunces', color: EvtixColors.paper, fontSize: 22, fontWeight: FontWeight.w600),
+      titleTextStyle: TextStyle(
+        fontFamily: 'Syne',
+        color: EvtixColors.paper,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 3,
+      ),
     ),
     splashFactory: InkRipple.splashFactory,
   );
@@ -99,10 +109,9 @@ class Display extends StatelessWidget {
     return Text(
       text,
       style: TextStyle(
-        fontFamily: 'Fraunces',
+        fontFamily: 'Syne',
         fontSize: size,
-        fontWeight: FontWeight.w600,
-        fontVariations: const [FontVariation('wght', 600)],
+        fontWeight: FontWeight.w700,
         color: color,
         height: 1.05,
       ),
@@ -122,7 +131,7 @@ class Kicker extends StatelessWidget {
       style: const TextStyle(
         color: EvtixColors.gold,
         fontSize: 12,
-        letterSpacing: 1.8,
+        letterSpacing: 2.2,
         fontWeight: FontWeight.w600,
         fontFamily: 'Outfit',
       ),

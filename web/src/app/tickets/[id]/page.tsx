@@ -1,12 +1,12 @@
 "use client";
 
-import { QRCodeSVG } from "qrcode.react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, zar, when } from "@/lib/api";
 import { whatsAppHref } from "@/lib/share";
 import { Badge, Button, Field, Input } from "@/components/ui";
+import { VipPass } from "@/components/vip-pass";
 
 type Ticket = {
   id: string;
@@ -73,32 +73,25 @@ export default function TicketView() {
     window.location.href = wallet.applePassUrl;
   }
 
+  const access = /vip/i.test(ticket.ticketType) ? "VIP ACCESS" : ticket.ticketType.toUpperCase();
+  const showQr = Boolean(ticket.qrData && ticket.status === "valid" && !ticket.sealed);
+
   return (
-    <div className="mx-auto max-w-md space-y-4 text-center">
-      <p className="text-xs uppercase tracking-[0.2em] text-gold">{ticket.bookingReference}</p>
+    <div className="mx-auto max-w-md space-y-5 text-center">
+      <VipPass
+        value={showQr ? ticket.qrData : undefined}
+        sealed={Boolean(ticket.sealed)}
+        access={access}
+        caption={ticket.bookingReference}
+        note={ticket.sealed ? `The QR opens ${ticket.unsealsAt ? when(ticket.unsealsAt) : "closer to the event"}. The gate rejects a code before then.` : undefined}
+      />
       <h1 className="font-display text-4xl">{ticket.event.title}</h1>
-      <p className="text-paper/65">
+      <p className="text-champagne">
         {when(ticket.event.startDateTime)} · {ticket.event.venueName}, {ticket.event.city}
       </p>
       <Badge tone={ticket.status === "valid" ? "moss" : "mute"}>{ticket.ticketType} · {ticket.status}</Badge>
       {ticket.seatLabel && <p className="text-gold">{ticket.seatLabel}</p>}
-      <div className="card mx-auto w-fit p-5">
-        {ticket.sealed ? (
-          <div className="max-w-xs space-y-2 px-4 py-8">
-            <p className="font-display text-3xl text-gold-2">🔒 Sealed</p>
-            <p className="text-sm text-paper/75">
-              The QR opens {ticket.unsealsAt ? when(ticket.unsealsAt) : "closer to the event"}. The gate rejects a code before then.
-            </p>
-          </div>
-        ) : ticket.qrData && ticket.status === "valid" ? (
-          <div className="bg-paper p-3">
-            <QRCodeSVG value={ticket.qrData} size={240} level="M" />
-          </div>
-        ) : (
-          <p>QR unavailable for this status</p>
-        )}
-      </div>
-      <p className="text-sm text-paper/55">QR rotates every 4 hours. Brightness up. Screenshots of old codes will fail.</p>
+      <p className="text-sm text-champagne">QR rotates every 4 hours. Brightness up. Screenshots of old codes will fail.</p>
       {ticket.nfcUid && (
         <p className="font-mono text-xs text-gold">Wristband · {ticket.nfcUid}</p>
       )}
@@ -116,11 +109,11 @@ export default function TicketView() {
         )}
       </div>
       {ticket.status === "valid" && (
-        <div className="card space-y-3 p-5 text-left">
+        <div className="ticket-foil space-y-3 p-5 text-left">
           <h2 className="font-display text-2xl">Send to a friend</h2>
-          <p className="text-sm text-[#d9cbb6]">One claim link. Their QR is new. Yours stops working. The price stays inside the resale cap, at R0.</p>
+          <p className="text-sm text-champagne">One claim link. Their QR is new. Yours stops working. The price stays inside the resale cap, at R0.</p>
           {claimUrl ? (
-            <a className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-ink" href={whatsAppHref(`Your ticket for ${ticket.event.title}: ${claimUrl}`)}>
+            <a className="btn-whatsapp inline-flex rounded-full px-5 py-2.5 text-sm font-semibold" href={whatsAppHref(`Your ticket for ${ticket.event.title}: ${claimUrl}`)}>
               Send the claim link
             </a>
           ) : (
@@ -142,7 +135,7 @@ export default function TicketView() {
         </div>
       )}
       {ticket.status === "valid" && (
-        <div className="card space-y-3 p-5 text-left">
+        <div className="ticket-foil space-y-3 p-5 text-left">
           <h2 className="font-display text-2xl">Official resale</h2>
           <p className="text-sm text-paper/60">
             Capped at {zar(ticket.resaleCap)} (10% above face). Your QR dies the second it sells. Buyer gets a new one.

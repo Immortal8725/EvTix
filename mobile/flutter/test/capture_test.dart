@@ -100,7 +100,7 @@ Future<void> loadBrandFonts() async {
   }
 
   await family('Outfit', 'Outfit.ttf');
-  await family('Fraunces', 'Fraunces.ttf');
+  await family('Syne', 'Syne.ttf');
 }
 
 Future<void> shoot(WidgetTester tester, String name) async {

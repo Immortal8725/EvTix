@@ -28,8 +28,8 @@ export default function ClaimPage() {
     <div className="mx-auto max-w-md space-y-4">
       <p className="text-xs uppercase tracking-[0.2em] text-gold">A ticket for you</p>
       <h1 className="font-display text-4xl">{preview.event.title}</h1>
-      <p className="text-[#d9cbb6]">{when(preview.event.startDateTime)} · {preview.event.venueName}</p>
-      <p className="text-sm text-[#d9cbb6]">Claiming it once retires the sender’s QR. It is a gift, still inside the resale cap.</p>
+      <p className="text-champagne">{when(preview.event.startDateTime)} · {preview.event.venueName}</p>
+      <p className="text-sm text-champagne">Claiming it once retires the sender’s QR. It is a gift, still inside the resale cap.</p>
       {preview.claimable ? (
         getToken() ? (
           <Button

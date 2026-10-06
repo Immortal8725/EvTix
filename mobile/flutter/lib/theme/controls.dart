@@ -20,8 +20,13 @@ class EvtixButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = color ?? (ember ? EvtixColors.ember : EvtixColors.gold);
-    return SizedBox(
+    final background = color ?? (ember ? EvtixColors.champagne : EvtixColors.gold);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: [BoxShadow(color: background.withValues(alpha: 0.38), blurRadius: 18)],
+      ),
+      child: SizedBox(
       height: 48,
       child: FilledButton(
         onPressed: busy ? null : onPressed,
@@ -29,12 +34,14 @@ class EvtixButton extends StatelessWidget {
           backgroundColor: background,
           disabledBackgroundColor: background.withValues(alpha: 0.45),
           foregroundColor: EvtixColors.ink,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+          elevation: 0,
         ),
         child: busy
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: EvtixColors.ink))
             : Text(label, style: const TextStyle(color: EvtixColors.ink, fontWeight: FontWeight.w700, fontFamily: 'Outfit')),
       ),
+    ),
     );
   }
 }
@@ -54,7 +61,7 @@ class GhostButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           foregroundColor: EvtixColors.paper,
           side: const BorderSide(color: EvtixColors.line),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
         ),
         child: Text(label, style: const TextStyle(color: EvtixColors.paper, fontWeight: FontWeight.w700, fontFamily: 'Outfit')),
       ),
@@ -75,8 +82,8 @@ class EvtixCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: EvtixColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: EvtixColors.line),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0x66D4AF37)),
       ),
       child: child,
     );
@@ -98,11 +105,11 @@ class NoteText extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: const BoxDecoration(border: Border(left: BorderSide(color: EvtixColors.gold2, width: 3))),
+      decoration: const BoxDecoration(border: Border(left: BorderSide(color: EvtixColors.warning, width: 3))),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.warning_amber_rounded, color: EvtixColors.gold2, size: 18),
+          const Icon(Icons.warning_amber_rounded, color: EvtixColors.warning, size: 18),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: const TextStyle(color: EvtixColors.paper, height: 1.35))),
         ],
@@ -119,8 +126,8 @@ class MossBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: EvtixColors.moss, borderRadius: BorderRadius.circular(999)),
-      child: Text(text, style: const TextStyle(color: EvtixColors.paper, fontSize: 12, fontWeight: FontWeight.w600)),
+      decoration: BoxDecoration(color: EvtixColors.success, borderRadius: BorderRadius.circular(999)),
+      child: Text(text, style: const TextStyle(color: EvtixColors.ink, fontSize: 12, fontWeight: FontWeight.w700)),
     );
   }
 }

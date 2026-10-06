@@ -86,9 +86,9 @@ export default function CheckoutPage() {
   const offered = METHODS.filter((m) => railIds.includes(m.id));
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-6 md:grid-cols-2">
-      <div className="card p-5">
-        <p className="text-xs uppercase tracking-[0.2em] text-gold">Tickets held</p>
+    <div className="mx-auto grid max-w-md gap-6 md:max-w-3xl md:grid-cols-2">
+      <div className="ticket-foil p-5">
+        <p className="text-xs uppercase tracking-[0.28em] text-gold">Tickets held</p>
         {order.channel === "door" && (
           <p className="mt-2 text-sm text-paper/75">
             Door card sale. This uses the event rails and does not record cash. It stays unpaid until the provider webhook.
@@ -112,13 +112,13 @@ export default function CheckoutPage() {
             <span>{zar(order.platformFee)}</span>
           </div>
           {Number(order.discountAmount) > 0 && (
-            <div className="flex justify-between text-[#9ee0b8]">
+            <div className="flex justify-between text-success">
               <span>Promo</span>
               <span>−{zar(order.discountAmount)}</span>
             </div>
           )}
           {Number(order.creditApplied) > 0 && (
-            <div className="flex justify-between text-[#9ee0b8]">
+            <div className="flex justify-between text-success">
               <span>Referral credit</span>
               <span>−{zar(order.creditApplied)}</span>
             </div>
@@ -182,13 +182,13 @@ export default function CheckoutPage() {
             Use my referral wallet
           </button>
         </div>
-        <p className={`mt-4 font-display text-3xl ${left < 60 ? "text-gold-2" : "text-gold"}`}>
+        <p className={`mt-4 font-display text-4xl tracking-[0.08em] ${left < 60 ? "text-warning" : "text-gold"}`}>
           {left < 60 ? "⏱ " : ""}{mm}:{ss}
         </p>
         <p className="text-xs text-paper/50">Hold expires. After that these tickets go back on sale — or to the waitlist.</p>
         {order.cpaQuote && <p className="mt-2 text-xs text-paper/70">{order.cpaQuote.policy}</p>}
       </div>
-      <div className="card space-y-3 p-5">
+      <div className="card space-y-3 p-5 shadow-[0_0_40px_rgba(212,175,55,0.08)]">
         {order.free || Number(order.total) === 0 ? (
           <>
             <h2 className="font-display text-2xl">Free claim</h2>
@@ -218,7 +218,7 @@ export default function CheckoutPage() {
               {order.event.country === "NG" ? "Pay in naira" : order.event.country === "KE" ? "Pay with M-Pesa" : "Pay in rand"}
             </h2>
             {offered.map((m) => (
-              <label key={m.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border p-3 ${method === m.id ? "border-gold" : "border-[var(--line)]"}`}>
+              <label key={m.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border p-3 ${method === m.id ? "border-gold bg-gold/10 shadow-[0_0_18px_rgba(212,175,55,0.18)]" : "border-[rgba(212,175,55,0.28)]"}`}>
                 <span>
                   <span className="block font-semibold">{m.label}</span>
                   <span className="text-xs text-paper/70">{m.note}</span>

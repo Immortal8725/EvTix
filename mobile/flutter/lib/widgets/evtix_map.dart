@@ -260,9 +260,9 @@ class _PaperMapPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFD9D0C1));
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF121212));
     final line = Paint()
-      ..color = const Color(0xFFC4B49A)
+      ..color = const Color(0xFF2A2418)
       ..strokeWidth = 1;
     for (var x = 0.0; x < size.width; x += 28) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);

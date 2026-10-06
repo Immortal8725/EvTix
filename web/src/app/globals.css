@@ -1,22 +1,29 @@
 @import "tailwindcss";
 
+/*
+  Azantix is one Obsidian-gold brand. There is no light theme and no toggle.
+  Display face: Syne (OFL geometric sans) — the closest open face to the
+  wide architectural wordmark on the brand board. Interface face: Outfit.
+  Palette: Obsidian #0A0A0A / #121212, champagne #E8D3A8, metallic gold
+  #D4AF37 / #C9A227, brass #A8771F, white. Success, warning, and error
+  stay green, vermillion, and rose so they never read as gold.
+*/
+
 :root {
-  --ink: #0c0906;
-  --ink-2: #1a140e;
-  --paper: #f6efe3;
-  --gold: #e4b93b;
-  --gold-2: #f3d27a;
-  --gold-deep: #7a5c0e;
-  --ember: #f07a45;
-  --ember-deep: #d85a2a;
-  --ember-hover: #ff8c5a;
-  --moss: #2f6a4a;
-  --success: #5cc98d;
-  --success-ink: #24563b;
-  --danger: #ff6b5e;
-  --danger-ink: #b42318;
-  --muted: #d9cbb6;
-  --line: #75664f;
+  --ink: #0a0a0a;
+  --ink-2: #121212;
+  --paper: #ffffff;
+  --champagne: #e8d3a8;
+  --gold: #d4af37;
+  --gold-2: #c9a227;
+  --gold-bright: #f3e6c8;
+  --brass: #a8771f;
+  --success: #3ddc97;
+  --success-ink: #06281a;
+  --warning: #ff6b3d;
+  --danger: #ff5a6a;
+  --muted: #e8d3a8;
+  --line: rgba(212, 175, 55, 0.38);
   --whatsapp: #25d366;
 }
 
@@ -25,11 +32,13 @@
   --color-paper: var(--paper);
   --color-gold: var(--gold);
   --color-gold-2: var(--gold-2);
-  --color-ember: var(--ember);
+  --color-champagne: var(--champagne);
+  --color-brass: var(--brass);
   --color-danger: var(--danger);
   --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-muted: var(--muted);
-  --font-display: var(--font-fraunces);
+  --font-display: var(--font-syne);
   --font-sans: var(--font-outfit);
 }
 
@@ -42,20 +51,21 @@ body {
 
 body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  font-weight: 500;
+  font-weight: 450;
+  background-color: #0a0a0a;
   background-image:
-    radial-gradient(1200px 500px at 10% -10%, rgba(228, 185, 59, 0.16), transparent 50%),
-    radial-gradient(900px 400px at 100% 0%, rgba(240, 122, 69, 0.12), transparent 45%);
+    radial-gradient(980px 460px at 12% -12%, rgba(212, 175, 55, 0.16), transparent 58%),
+    radial-gradient(720px 380px at 100% 0%, rgba(168, 119, 31, 0.12), transparent 52%);
 }
 
 h1, h2, h3, .font-display {
-  font-family: var(--font-display), ui-serif, Georgia, serif;
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
   letter-spacing: -0.03em;
+  font-weight: 700;
 }
 
 a { color: inherit; }
 
-/* Secondary type is one token, so it still reads outdoors. */
 .text-paper\/40,
 .text-paper\/45,
 .text-paper\/50,
@@ -64,58 +74,19 @@ a { color: inherit; }
 .text-paper\/65,
 .text-paper\/70,
 .text-paper\/75 {
-  color: var(--muted);
+  color: var(--champagne);
 }
 
 .text-danger { color: var(--danger); }
 .text-success { color: var(--success); }
-
-.day {
-  background: var(--paper);
-  color: var(--ink);
-  border-radius: 1.5rem;
-}
-
-.day .card {
-  background: #fffdf8;
-  color: var(--ink);
-  border-color: rgba(12, 9, 6, 0.14);
-}
-
-.day input,
-.day textarea,
-.day select {
-  background: #fffdf8;
-  color: var(--ink);
-  border-color: rgba(12, 9, 6, 0.18);
-}
-
-.day .text-paper\/40,
-.day .text-paper\/45,
-.day .text-paper\/50,
-.day .text-paper\/55,
-.day .text-paper\/60,
-.day .text-paper\/65,
-.day .text-paper\/70,
-.day .text-paper\/75 {
-  color: var(--ink);
-}
-
-.day .text-gold {
-  color: var(--gold-deep);
-}
-
-.day input,
-.day textarea,
-.day select {
-  border-color: #75664f;
-}
+.text-warning { color: var(--warning); }
 
 .leaflet-container {
   z-index: 0;
   height: 100%;
   width: 100%;
-  background: #d9d0c1;
+  background: #121212;
+  border-radius: 1.25rem;
 }
 
 .evtix-pin,
@@ -130,11 +101,124 @@ a { color: inherit; }
 }
 
 .card {
-  background: #1a140e;
-  border: 1px solid var(--line);
-  border-radius: 1.25rem;
+  background:
+    linear-gradient(180deg, rgba(232, 211, 168, 0.05), transparent 42%),
+    #121212;
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  border-radius: 1.35rem;
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(243, 230, 200, 0.08);
+}
+
+.card:hover {
+  border-color: rgba(232, 211, 168, 0.62);
+}
+
+.ticket-foil {
+  background-color: #101010;
+  background-image:
+    repeating-linear-gradient(
+      -16deg,
+      transparent,
+      transparent 12px,
+      rgba(212, 175, 55, 0.075) 12px,
+      rgba(212, 175, 55, 0.075) 13px
+    ),
+    linear-gradient(180deg, rgba(232, 211, 168, 0.05), transparent 40%);
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  border-radius: 1.35rem;
+  box-shadow:
+    inset 0 1px 0 rgba(243, 230, 200, 0.14),
+    0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+.vip-phone {
+  background:
+    radial-gradient(420px 200px at 50% 0%, rgba(212, 175, 55, 0.2), transparent 62%),
+    #0a0a0a;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 2rem;
+  padding: 1.75rem 1.15rem 1.4rem;
+  text-align: center;
+  box-shadow:
+    0 0 0 1px rgba(168, 119, 31, 0.25),
+    0 0 72px rgba(212, 175, 55, 0.1);
+}
+
+.gold-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #d4af37, transparent);
+}
+
+.qr-glow {
+  position: relative;
+  width: fit-content;
+  padding: 16px;
+  border-radius: 1.35rem;
+  background: #0a0a0a;
+  box-shadow:
+    0 0 0 1.5px rgba(212, 175, 55, 0.95),
+    0 0 28px rgba(212, 175, 55, 0.48),
+    inset 0 0 22px rgba(212, 175, 55, 0.14);
+}
+
+.qr-glow::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 1rem;
+  border: 1px solid rgba(232, 211, 168, 0.35);
+  pointer-events: none;
+}
+
+.btn-metal {
+  background-image: linear-gradient(180deg, #f6edd4 0%, #e8d3a8 26%, #d4af37 64%, #c9a227 100%);
+  color: #0a0a0a;
+  box-shadow:
+    0 0 0 1px rgba(168, 119, 31, 0.55),
+    0 0 26px rgba(212, 175, 55, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.btn-metal:hover {
+  filter: brightness(1.06);
+}
+
+.bg-gold {
+  background-image: linear-gradient(180deg, #f6edd4 0%, #e8d3a8 28%, #d4af37 66%, #c9a227 100%);
+  box-shadow:
+    0 0 18px rgba(212, 175, 55, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.btn-whatsapp {
+  background: #25d366;
+  color: #0a0a0a;
+}
+
+.btn-danger {
+  background: #ff5a6a;
+  color: #0a0a0a;
+}
+
+.btn-warn {
+  background: #ff6b3d;
+  color: #0a0a0a;
+}
+
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: #d4af37;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  background: #121212;
+  color: #e8d3a8;
+  border-color: rgba(212, 175, 55, 0.45);
 }
 
 .grain {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
 }

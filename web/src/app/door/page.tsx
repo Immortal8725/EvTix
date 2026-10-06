@@ -171,26 +171,26 @@ export default function DoorPage() {
               </Field>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="ember" onClick={() => sell("cash").catch((e) => toast.error(e.message))}>Record cash</Button>
+              <Button onClick={() => sell("cash").catch((e) => toast.error(e.message))}>Record cash</Button>
               <Button variant="ghost" onClick={() => sell("card").catch((e) => toast.error(e.message))}>Card checkout</Button>
             </div>
             <p className="text-sm text-paper/70">Card checkout does not mark the order paid. Cash never touches the online paid state.</p>
           </section>
 
           {sale?.cashRecorded && (
-            <section className="day space-y-3 p-5">
+            <section className="ticket-foil space-y-3 p-5">
               <p className="text-xs uppercase tracking-[0.2em]">Cash slip · not an online payment</p>
               <h2 className="font-display text-3xl">{sale.buyerName}</h2>
               <p>{sale.message}</p>
               <p className="font-semibold">{money(sale.amount, sale.currency)} · {sale.status}</p>
               {(sale.tickets || []).map((ticket) => (
-                <div key={ticket.bookingReference} className="rounded-2xl border border-black/10 bg-white p-4 text-center">
+                <div key={ticket.bookingReference} className="vip-phone">
                   <p className="font-display text-2xl">{ticket.holderName}</p>
                   <p>{ticket.seatLabel}</p>
                   <p className="font-mono">{ticket.bookingReference}</p>
                   {ticket.qrData ? (
-                    <div className="mt-3 inline-block bg-white p-2">
-                      <QRCodeSVG value={ticket.qrData} size={180} />
+                    <div className="qr-glow mx-auto mt-3">
+                      <QRCodeSVG value={ticket.qrData} size={180} bgColor="#0A0A0A" fgColor="#E8D3A8" />
                     </div>
                   ) : (
                     <p className="mt-3">QR is still sealed.</p>
@@ -221,7 +221,7 @@ export default function DoorPage() {
             </div>
             <Button onClick={() => printBadge().catch((e) => toast.error(e.message))} disabled={!eventId}>Print badge</Button>
             {badge && (
-              <div className="day mx-auto max-w-sm space-y-2 p-6 text-center">
+              <div className="ticket-foil mx-auto max-w-sm space-y-2 p-6 text-center">
                 <p className="text-xs uppercase tracking-[0.2em]">Azantix · {badge.kind}</p>
                 <h3 className="font-display text-4xl">{badge.name}</h3>
                 <p>{badge.detail}</p>
