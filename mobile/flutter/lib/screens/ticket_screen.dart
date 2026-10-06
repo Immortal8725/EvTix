@@ -79,6 +79,12 @@ class _TicketScreenState extends State<TicketScreen> {
                 Center(child: Text('${whenLabel(ticket.startDateTime)} · ${ticket.venueName}${ticket.city.isEmpty ? '' : ', ${ticket.city}'}')),
                 const SizedBox(height: 8),
                 Center(child: MossBadge('${ticket.ticketType} · ${ticket.status}')),
+                const SizedBox(height: 12),
+                Text(
+                  'QR rotates every ${ticket.windowHours} hours. Brightness up. Screenshots of old codes will fail at the gate.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: EvtixColors.paperMuted),
+                ),
                 const SizedBox(height: 16),
                 Center(
                   child: Container(
@@ -118,12 +124,6 @@ class _TicketScreenState extends State<TicketScreen> {
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'QR rotates every ${ticket.windowHours} hours. Brightness up. Screenshots of old codes will fail at the gate.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: EvtixColors.paperMuted),
                 ),
                 if (ticket.nfcUid.isNotEmpty) ...[
                   const SizedBox(height: 8),
