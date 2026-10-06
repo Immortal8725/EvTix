@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -60,7 +62,30 @@ public class EcosystemController {
 
 	@PostMapping("/events/{id}/memories")
 	public Object postMemory(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
-		return eco.postMemory(me(), id, str(body, "caption"), str(body, "imageUrl"));
+		boolean consent = body.get("consent") != null && Boolean.parseBoolean(body.get("consent").toString());
+		return eco.postMemory(me(), id, str(body, "caption"), str(body, "image"), consent, str(body, "imageUrl"));
+	}
+
+	@GetMapping(value = "/memories/{id}/photo", produces = MediaType.IMAGE_JPEG_VALUE)
+	public byte[] memoryPhoto(@PathVariable UUID id) {
+		return eco.memoryPhoto(id);
+	}
+
+	@DeleteMapping("/events/{id}/memories/{postId}")
+	public Map<String, Object> deleteMemory(@PathVariable UUID id, @PathVariable UUID postId) {
+		return eco.deleteMemory(me(), id, postId);
+	}
+
+	@GetMapping("/organizer/events/{id}/memories")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> memoryQueue(@PathVariable UUID id) {
+		return Map.of("posts", eco.moderateQueue(me(), id));
+	}
+
+	@PostMapping("/organizer/events/{id}/memories/{postId}")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> moderateMemory(@PathVariable UUID id, @PathVariable UUID postId, @RequestBody Map<String, Object> body) {
+		return eco.moderateMemory(me(), id, postId, str(body, "status"));
 	}
 
 	@PostMapping("/users/campus")
@@ -134,13 +159,18 @@ public class EcosystemController {
 
 	@PostMapping("/stokvels")
 	public Map<String, Object> createStokvel(@RequestBody Map<String, Object> body) {
-		return eco.stokvelView(eco.createStokvel(me(), body));
+		return eco.stokvelView(eco.createStokvel(me(), body), me());
 	}
 
 	@GetMapping("/stokvels/{id}")
 	public Map<String, Object> getStokvel(@PathVariable UUID id) {
 		var s = eco.stokvels().findById(id).orElseThrow(() -> za.vula.api.common.ApiException.notFound("Stokvel not found"));
-		return eco.stokvelView(s);
+		return eco.stokvelView(s, me());
+	}
+
+	@PostMapping("/stokvels/{id}/join")
+	public Map<String, Object> joinStokvel(@PathVariable UUID id) {
+		return eco.joinStokvel(me(), id);
 	}
 
 	@PostMapping("/stokvels/{id}/contribute")

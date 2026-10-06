@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../api/models.dart';
+import '../logic/links.dart';
 import '../logic/money.dart';
 import '../logic/safety.dart';
+import '../logic/share_actions.dart';
 import '../routes.dart';
 import '../scope.dart';
 import '../theme/brand.dart';
@@ -60,10 +62,9 @@ class _EventScreenState extends State<EventScreen> {
   Future<void> _interest() async {
     final event = _event;
     if (event == null) return;
-    final session = EvtixScope.of(context).session;
-    if (!session.signedIn) {
+    if (!EvtixScope.of(context).session.signedIn) {
       await Navigator.of(context).pushNamed(Routes.signIn);
-      return;
+      if (!mounted || !EvtixScope.of(context).session.signedIn) return;
     }
     try {
       final next = !(event.interested ?? false);
@@ -149,10 +150,14 @@ class _EventScreenState extends State<EventScreen> {
                 TextButton(
                   onPressed: _interest,
                   child: Text(
-                    '${event.interested == true ? 'Interested' : 'Mark interested'} · ${event.interestedCount}',
+                    event.interestedCount > 0
+                        ? '${event.interested == true ? 'Interested' : 'Mark interested'} · ${event.interestedCount}'
+                        : (event.interested == true ? 'Interested' : 'Mark interested'),
                     style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700),
                   ),
                 ),
+                const SizedBox(height: 8),
+                _ShareRow(event: event),
                 if (event.description.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(event.description),
@@ -199,6 +204,43 @@ class _EventScreenState extends State<EventScreen> {
                 ],
               ],
             ),
+    );
+  }
+}
+
+class _ShareRow extends StatelessWidget {
+  const _ShareRow({required this.event});
+
+  final EvtixEvent event;
+
+  String get _url => eventPage(event.slug);
+
+  String get _text => eventBlurb(event.title, whenLabel(event.startDateTime), _url);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EvtixButton(
+          label: 'Send on WhatsApp',
+          color: EvtixColors.whatsapp,
+          onPressed: () => EvtixScope.of(context).openUrl(whatsAppShare(_text)),
+        ),
+        const SizedBox(height: 8),
+        GhostButton(label: 'Share…', onPressed: () => sharePlain(_text)),
+        const SizedBox(height: 8),
+        GhostButton(
+          label: 'Story image',
+          onPressed: () => shareStory(
+            title: event.title,
+            whenLabel: whenLabel(event.startDateTime),
+            venue: '${event.venueName}, ${event.city}',
+            url: _url,
+            text: _text,
+          ),
+        ),
+      ],
     );
   }
 }

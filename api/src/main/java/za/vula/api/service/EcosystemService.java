@@ -13,6 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.campus.CampusAccess;
 import za.vula.api.campus.UniversityDirectory;
 import za.vula.api.common.ApiException;
+import za.vula.api.common.MemoryImage;
+import za.vula.api.common.MemoryRules;
+import za.vula.api.common.PhoneMask;
+import za.vula.api.common.SplitAccess;
+import za.vula.api.common.WebOrigin;
+import za.vula.api.config.VulaProperties;
 import za.vula.api.payments.PaymentRails;
 import za.vula.api.common.PhaseMath;
 import za.vula.api.common.Util;
@@ -46,6 +52,7 @@ import za.vula.api.repo.ServiceVendorRepo;
 import za.vula.api.repo.StokvelContributionRepo;
 import za.vula.api.repo.StokvelMemberRepo;
 import za.vula.api.repo.StokvelRepo;
+import za.vula.api.repo.TicketRepo;
 import za.vula.api.repo.TicketTypeRepo;
 import za.vula.api.repo.UserRepo;
 import za.vula.api.repo.VenueRepo;
@@ -70,12 +77,15 @@ public class EcosystemService {
 	private final OrderRepo orders;
 	private final OrderAddonRepo addons;
 	private final NotifyService notify;
+	private final TicketRepo tickets;
+	private final VulaProperties props;
 
 	public EcosystemService(VenueRepo venues, ServiceVendorRepo vendors, ServiceJobRepo jobs, ServiceBidRepo bids,
 			ServiceMilestoneRepo milestones, StokvelRepo stokvels, StokvelMemberRepo members,
 			StokvelContributionRepo contributions, MemoryPostRepo memories, DrinkItemRepo drinks,
 			OrganizerAdvanceRepo advances, EventRepo events, OrganizerRepo organizers, TicketTypeRepo types,
-			UserRepo users, OrderRepo orders, OrderAddonRepo addons, NotifyService notify) {
+			UserRepo users, OrderRepo orders, OrderAddonRepo addons, NotifyService notify, TicketRepo tickets,
+			VulaProperties props) {
 		this.venues = venues;
 		this.vendors = vendors;
 		this.jobs = jobs;
@@ -94,6 +104,8 @@ public class EcosystemService {
 		this.orders = orders;
 		this.addons = addons;
 		this.notify = notify;
+		this.tickets = tickets;
+		this.props = props;
 	}
 
 	public Map<String, Object> meta() {
@@ -254,7 +266,12 @@ public class EcosystemService {
 		s.setTicketTypeId(tt.getId());
 		s.setName(String.valueOf(body.get("name")));
 		s.setTargetTickets(tickets);
-		s.setTargetAmount(Util.money(tt.getPrice().multiply(BigDecimal.valueOf(tickets))));
+		Event priced = events.findById(tt.getEventId()).orElseThrow();
+		BigDecimal face = tt.getPrice().multiply(BigDecimal.valueOf(tickets));
+		BigDecimal fee = priced.isFeeAbsorbed() || face.signum() == 0 ? BigDecimal.ZERO
+				: Util.platformFeeCoveringWhatsapp(face, tickets, props.platform().feePercentage(),
+						props.platform().feeFixed(), props.platform().whatsappCost());
+		s.setTargetAmount(Util.money(face.add(fee)));
 		s.setStatus("saving");
 		s = stokvels.save(s);
 		addMember(s, leader.getId(), leader.getPhone());
@@ -269,6 +286,7 @@ public class EcosystemService {
 	@Transactional
 	public Map<String, Object> contribute(User user, UUID stokvelId, BigDecimal amount, String method) {
 		Stokvel s = stokvels.findById(stokvelId).orElseThrow(() -> ApiException.notFound("Stokvel not found"));
+		requirePool(s, user);
 		StokvelMember member = members.findByStokvelIdAndPhone(stokvelId, user.getPhone())
 				.orElseGet(() -> addMember(s, user.getId(), user.getPhone()));
 		member.setUserId(user.getId());
@@ -292,47 +310,188 @@ public class EcosystemService {
 			notify.whatsapp(user, "stokvel_funded",
 					s.getName() + " hit R" + s.getTargetAmount() + ". Buy the tickets before they vanish.");
 		}
-		return stokvelView(s);
+		return stokvelView(s, user);
+	}
+
+	@Transactional
+	public Map<String, Object> joinStokvel(User user, UUID stokvelId) {
+		Stokvel s = stokvels.findById(stokvelId).orElseThrow(() -> ApiException.notFound("Stokvel not found"));
+		members.findByStokvelIdAndPhone(stokvelId, user.getPhone()).orElseGet(() -> addMember(s, user.getId(), user.getPhone()));
+		return stokvelView(s, user);
+	}
+
+	public Map<String, Object> stokvelView(Stokvel s, User viewer) {
+		if (viewer == null || !poolMember(s, viewer)) {
+			throw ApiException.forbidden("Only the pool can see this stokvel");
+		}
+		return stokvelBody(s, viewer.getId().equals(s.getLeaderId()));
 	}
 
 	public Map<String, Object> stokvelView(Stokvel s) {
+		return stokvelCard(s);
+	}
+
+	private Map<String, Object> stokvelCard(Stokvel s) {
+		Event e = events.findById(s.getEventId()).orElseThrow();
+		BigDecimal pooled = pooled(s);
+		String url = WebOrigin.join(props.publicWeb(), "/stokvels/" + s.getId());
+		return Map.of("id", s.getId(), "name", s.getName(), "status", s.getStatus(),
+				"targetAmount", s.getTargetAmount(), "pooled", Util.money(pooled),
+				"targetTickets", s.getTargetTickets(),
+				"event", Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug()),
+				"shareUrl", url);
+	}
+
+	private Map<String, Object> stokvelBody(Stokvel s, boolean leader) {
 		Event e = events.findById(s.getEventId()).orElseThrow();
 		TicketType tt = types.findById(s.getTicketTypeId()).orElseThrow();
 		List<Map<String, Object>> ms = new ArrayList<>();
 		BigDecimal pooled = BigDecimal.ZERO;
 		for (StokvelMember m : members.findByStokvelId(s.getId())) {
 			pooled = pooled.add(nz(m.getContributed()));
-			ms.add(Map.of("phone", m.getPhone(), "contributed", nz(m.getContributed()), "status", m.getStatus()));
+			ms.add(Map.of("phone", PhoneMask.show(m.getPhone(), leader), "contributed", nz(m.getContributed()), "status", m.getStatus()));
 		}
-		return Map.of("id", s.getId(), "name", s.getName(), "status", s.getStatus(),
-				"targetAmount", s.getTargetAmount(), "pooled", Util.money(pooled),
-				"targetTickets", s.getTargetTickets(),
-				"event", Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug()),
-				"ticketType", Map.of("id", tt.getId(), "name", tt.getName(), "price", tt.getPrice()),
-				"members", ms);
+		String url = WebOrigin.join(props.publicWeb(), "/stokvels/" + s.getId());
+		Map<String, Object> view = new HashMap<>();
+		view.put("id", s.getId());
+		view.put("name", s.getName());
+		view.put("status", s.getStatus());
+		view.put("targetAmount", s.getTargetAmount());
+		view.put("pooled", Util.money(pooled));
+		view.put("targetTickets", s.getTargetTickets());
+		view.put("event", Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug()));
+		view.put("ticketType", Map.of("id", tt.getId(), "name", tt.getName(), "price", tt.getPrice()));
+		view.put("members", ms);
+		view.put("leader", leader);
+		view.put("shareUrl", url);
+		return view;
 	}
 
 	public List<Map<String, Object>> publicStokvels() {
-		return stokvels.findByStatusOrderByCreatedAtDesc("saving").stream().map(this::stokvelView).toList();
+		return stokvels.findByStatusOrderByCreatedAtDesc("saving").stream().map(this::stokvelCard).toList();
+	}
+
+	private boolean poolMember(Stokvel s, User viewer) {
+		List<UUID> ids = new ArrayList<>();
+		List<String> phones = new ArrayList<>();
+		for (StokvelMember m : members.findByStokvelId(s.getId())) {
+			if (m.getUserId() != null) ids.add(m.getUserId());
+			phones.add(m.getPhone());
+		}
+		return SplitAccess.canRead(viewer.getId(), s.getLeaderId(), ids, phones, viewer.getPhone());
+	}
+
+	private void requirePool(Stokvel s, User viewer) {
+		if (!poolMember(s, viewer)) {
+			throw ApiException.forbidden("Join this stokvel before paying in");
+		}
+	}
+
+	private BigDecimal pooled(Stokvel s) {
+		return members.findByStokvelId(s.getId()).stream().map(m -> nz(m.getContributed())).reduce(BigDecimal.ZERO, BigDecimal::add);
 	}
 
 	public List<Map<String, Object>> memories(UUID eventId) {
-		return memories.findByEventIdOrderByCreatedAtDesc(eventId).stream().map(p -> {
-			User u = users.findById(p.getUserId()).orElse(null);
-			return Map.<String, Object>of("id", p.getId(), "caption", p.getCaption() == null ? "" : p.getCaption(),
-					"imageUrl", p.getImageUrl(), "at", p.getCreatedAt(),
-					"name", u == null ? "Guest" : u.displayName());
-		}).toList();
+		return memories.findByEventIdAndStatusOrderByCreatedAtDesc(eventId, "approved").stream()
+				.filter(p -> p.getImageBytes() != null && p.getImageBytes().length > 0)
+				.map(p -> memoryCard(p, false)).toList();
+	}
+
+	public List<Map<String, Object>> moderateQueue(User user, UUID eventId) {
+		Event event = ownedEvent(user, eventId);
+		return memories.findByEventIdOrderByCreatedAtDesc(event.getId()).stream().map(p -> memoryCard(p, true)).toList();
 	}
 
 	@Transactional
-	public MemoryPost postMemory(User user, UUID eventId, String caption, String imageUrl) {
+	public Map<String, Object> postMemory(User user, UUID eventId, String caption, String imageBase64, boolean consent, String imageUrl) {
+		MemoryRules.rejectRemote(imageUrl);
+		MemoryRules.requireConsent(consent);
+		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		if (event.getStartDateTime() == null || event.getStartDateTime().isAfter(OffsetDateTime.now())) {
+			throw ApiException.bad("The memory box opens after the event");
+		}
+		boolean holder = tickets.existsByEventIdAndUserIdAndStatusIn(eventId, user.getId(), List.of("valid", "used"));
+		if (!holder) {
+			throw ApiException.forbidden("Only ticket holders can add a photo");
+		}
+		byte[] jpeg = MemoryImage.fromBase64(imageBase64);
 		MemoryPost p = new MemoryPost();
 		p.setEventId(eventId);
 		p.setUserId(user.getId());
-		p.setCaption(caption);
-		p.setImageUrl(imageUrl);
-		return memories.save(p);
+		p.setCaption(caption == null ? "" : caption);
+		p.setConsent(true);
+		p.setDisplayLabel(MemoryRules.publicLabel(user.getFirstName()));
+		p.setImageBytes(jpeg);
+		p.setImageUrl(null);
+		p.setStatus(MemoryRules.initialStatus(MemoryRules.minors(event.getAgeRestriction())));
+		p = memories.save(p);
+		return memoryCard(p, true);
+	}
+
+	public byte[] memoryPhoto(UUID id) {
+		MemoryPost p = memories.findById(id).orElseThrow(() -> ApiException.notFound("Photo not found"));
+		if (!"approved".equals(p.getStatus()) || p.getImageBytes() == null) {
+			throw ApiException.notFound("Photo not found");
+		}
+		return p.getImageBytes();
+	}
+
+	@Transactional
+	public Map<String, Object> moderateMemory(User user, UUID eventId, UUID postId, String status) {
+		ownedEvent(user, eventId);
+		MemoryPost p = memories.findById(postId).orElseThrow(() -> ApiException.notFound("Photo not found"));
+		if (!p.getEventId().equals(eventId)) {
+			throw ApiException.notFound("Photo not found");
+		}
+		if (!"approved".equals(status) && !"rejected".equals(status)) {
+			throw ApiException.bad("Choose approved or rejected");
+		}
+		p.setStatus(status);
+		memories.save(p);
+		return memoryCard(p, true);
+	}
+
+	@Transactional
+	public Map<String, Object> deleteMemory(User user, UUID eventId, UUID postId) {
+		MemoryPost p = memories.findById(postId).orElseThrow(() -> ApiException.notFound("Photo not found"));
+		if (!p.getEventId().equals(eventId)) {
+			throw ApiException.notFound("Photo not found");
+		}
+		boolean own = p.getUserId().equals(user.getId());
+		boolean organiser = false;
+		try {
+			ownedEvent(user, eventId);
+			organiser = true;
+		} catch (ApiException ignored) {
+		}
+		if (!own && !organiser) {
+			throw ApiException.forbidden("You can delete your own photo");
+		}
+		memories.delete(p);
+		return Map.of("deleted", postId);
+	}
+
+	private Event ownedEvent(User user, UUID eventId) {
+		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		var org = organizers.findByUserId(user.getId()).orElse(null);
+		if (!"admin".equals(user.getRole()) && (org == null || !org.getId().equals(event.getOrganizerId()))) {
+			throw ApiException.forbidden("Not your event");
+		}
+		return event;
+	}
+
+	private Map<String, Object> memoryCard(MemoryPost p, boolean staff) {
+		Map<String, Object> row = new HashMap<>();
+		row.put("id", p.getId());
+		row.put("caption", p.getCaption() == null ? "" : p.getCaption());
+		row.put("imageUrl", p.getImageBytes() == null ? "" : "/api/v1/memories/" + p.getId() + "/photo");
+		row.put("at", p.getCreatedAt());
+		row.put("name", p.getDisplayLabel() == null ? "" : p.getDisplayLabel());
+		row.put("userId", p.getUserId());
+		if (staff) {
+			row.put("status", p.getStatus());
+		}
+		return row;
 	}
 
 	public Map<String, Object> pricing(UUID eventId) {

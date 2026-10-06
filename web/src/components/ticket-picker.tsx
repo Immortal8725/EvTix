@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, getToken, money } from "@/lib/api";
+import { api, getSource, getToken, money, safeNext } from "@/lib/api";
 import type { Event } from "@/lib/server";
 import { Button } from "@/components/ui";
 
@@ -13,7 +13,24 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
   const [busy, setBusy] = useState(false);
   const [drinks, setDrinks] = useState<{ id: string; name: string; price: number }[]>([]);
   const [drinkQty, setDrinkQty] = useState<Record<string, number>>({});
+  const [splitFor, setSplitFor] = useState<{ id: string; name: string; price: number } | null>(null);
+  const [splitCount, setSplitCount] = useState(4);
   const cur = event.currency || "ZAR";
+
+  useEffect(() => {
+    const raw = sessionStorage.getItem(`evtix.qty.${event.id}`);
+    if (!raw) return;
+    try {
+      setQty(JSON.parse(raw) as Record<string, number>);
+    } catch {
+      sessionStorage.removeItem(`evtix.qty.${event.id}`);
+    }
+  }, [event.id]);
+
+  function signIn() {
+    sessionStorage.setItem(`evtix.qty.${event.id}`, JSON.stringify(qty));
+    router.push(`/login?next=${encodeURIComponent(safeNext(`/events/${event.slug}`))}`);
+  }
 
   useEffect(() => {
     api<{ drinks: { id: string; name: string; price: number }[] }>(`/api/v1/events/${event.id}/drinks`)
@@ -28,7 +45,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
     .filter((i) => i.quantity > 0);
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0);
   const count = items.reduce((s, i) => s + i.quantity, 0);
-  const fee = event.feeAbsorbed || subtotal === 0 ? 0 : subtotal * 0.03 + 2 * count;
+  const fee = event.feeAbsorbed || subtotal === 0 ? 0 : subtotal * 0.03 + 3.5 * count;
   const drinkLines = drinks
     .map((d) => ({ drinkItemId: d.id, quantity: drinkQty[d.id] || 0, price: Number(d.price), name: d.name }))
     .filter((i) => i.quantity > 0);
@@ -37,7 +54,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
 
   async function buy() {
     if (!getToken()) {
-      router.push("/login");
+      signIn();
       return;
     }
     if (!items.length) {
@@ -48,7 +65,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
     try {
       const order = await api<{ id: string }>("/api/v1/orders", {
         method: "POST",
-        body: JSON.stringify({ eventId: event.id, items }),
+        body: JSON.stringify({ eventId: event.id, items, trackingCode: getSource() }),
       });
       if (drinkLines.length) {
         await api(`/api/v1/orders/${order.id}/drinks`, {
@@ -67,7 +84,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
 
   async function waitlist(id: string) {
     if (!getToken()) {
-      router.push("/login");
+      signIn();
       return;
     }
     try {
@@ -78,22 +95,25 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
     }
   }
 
-  async function split(typeId: string) {
+  function openSplit(type: { id: string; name: string; price: number }) {
     if (!getToken()) {
-      router.push("/login");
+      signIn();
       return;
     }
-    const n = Number(prompt("How many tickets to split?", "4") || "0");
-    if (n < 2) return;
-    const phones = prompt("Friend numbers, comma separated", "0823333333") || "";
+    setSplitFor(type);
+    setSplitCount(4);
+  }
+
+  async function createSplit() {
+    if (!splitFor) return;
     try {
-      const g = await api<{ id: string }>("/api/v1/group-bookings", {
+      const g = await api<{ id: string; shareUrl?: string; perPerson?: number }>("/api/v1/group-bookings", {
         method: "POST",
         body: JSON.stringify({
           eventId: event.id,
-          ticketTypeId: typeId,
-          totalTickets: n,
-          phones: phones.split(",").map((p) => p.trim()).filter(Boolean),
+          ticketTypeId: splitFor.id,
+          totalTickets: splitCount,
+          phones: [],
           paymentDeadlineHours: 24,
         }),
       });
@@ -135,7 +155,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
             )}
           </div>
           {!t.soldOut && (
-            <button className="mt-2 text-xs text-gold underline" onClick={() => split(t.id)}>
+            <button className="mt-2 text-xs text-gold underline" onClick={() => openSplit({ id: t.id, name: t.name, price: Number(t.price) })}>
               Split with friends
             </button>
           )}
@@ -187,6 +207,29 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
       <Button className="w-full" disabled={busy} onClick={buy}>
         Hold tickets · 10 min
       </Button>
+      {splitFor && (
+        <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border border-[#75664F] bg-[#1a140e] p-5 shadow-2xl">
+          <p className="text-xs uppercase tracking-[0.18em] text-gold">Split {splitFor.name}</p>
+          <h3 className="mt-1 font-display text-3xl">How many shares?</h3>
+          <div className="mt-4 flex items-center gap-4">
+            <button className="h-10 w-10 rounded-full border border-[#75664F]" onClick={() => setSplitCount((n) => Math.max(2, n - 1))} type="button">−</button>
+            <span className="font-display text-4xl">{splitCount}</span>
+            <button className="h-10 w-10 rounded-full border border-[#75664F]" onClick={() => setSplitCount((n) => Math.min(10, n + 1))} type="button">+</button>
+          </div>
+          <p className="mt-3 text-sm text-[#d9cbb6]">
+            Each person pays {money(shareEach(splitFor.price, event.feeAbsorbed), cur)}, fee included. You’ll send the link on WhatsApp. No one else can pay your seat.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Button className="flex-1" onClick={createSplit}>Add from WhatsApp</Button>
+            <Button variant="ghost" onClick={() => setSplitFor(null)}>Close</Button>
+          </div>
+        </div>
+      )}
     </aside>
   );
+}
+
+function shareEach(price: number, absorbed?: boolean) {
+  if (!price || absorbed) return price;
+  return Math.round((price * 1.03 + 3.5) * 100) / 100;
 }

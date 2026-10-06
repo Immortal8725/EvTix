@@ -3,18 +3,21 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { captureReferral, clearSession, getUser, type User } from "@/lib/api";
+import { captureReferral, captureSource, clearSession, getUser, type User } from "@/lib/api";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [more, setMore] = useState(false);
   const scan = path.startsWith("/scanner") || path.startsWith("/embed");
 
   useEffect(() => {
     setUser(getUser());
     if (typeof window !== "undefined") {
-      captureReferral(new URLSearchParams(window.location.search).get("ref"));
+      const query = new URLSearchParams(window.location.search);
+      captureReferral(query.get("ref"));
+      captureSource(query.get("src"));
     }
   }, [path]);
 
@@ -29,25 +32,38 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="font-display text-2xl tracking-tight">
             EvTix<span className="text-gold">.</span>
           </Link>
-          <nav className="hidden items-center gap-6 text-sm text-paper/75 md:flex">
+          <nav className="hidden items-center gap-5 text-sm text-[#d9cbb6] md:flex">
             <Link href="/" className="hover:text-gold">Events</Link>
             <Link href="/campus/nearby" className="hover:text-gold">Map</Link>
-            <Link href="/campus" className="hover:text-gold">Campus</Link>
-            <Link href="/resale" className="hover:text-gold">Resale</Link>
-            <Link href="/jobs" className="hover:text-gold">Crew</Link>
-            <Link href="/stokvels" className="hover:text-gold">Stokvels</Link>
             <Link href="/tickets" className="hover:text-gold">My tickets</Link>
             <Link href="/invite" className="hover:text-gold">Invite</Link>
-            <Link href="/organizer" className="hover:text-gold">Organiser</Link>
-            <Link href="/scanner" className="hover:text-gold">Scanner</Link>
-            <Link href="/door" className="hover:text-gold">Door</Link>
+            <details className="relative">
+              <summary className="cursor-pointer list-none hover:text-gold">More</summary>
+              <div className="absolute right-0 z-40 mt-2 w-48 rounded-2xl border border-[#75664F] bg-[#1a140e] p-3">
+                <Link className="block py-1 hover:text-gold" href="/campus">Campus</Link>
+                <Link className="block py-1 hover:text-gold" href="/resale">Resale</Link>
+                <Link className="block py-1 hover:text-gold" href="/stokvels">Stokvels</Link>
+                <Link className="block py-1 hover:text-gold" href="/jobs">Crew</Link>
+              </div>
+            </details>
+            <details className="relative">
+              <summary className="cursor-pointer list-none hover:text-gold">For organisers</summary>
+              <div className="absolute right-0 z-40 mt-2 w-48 rounded-2xl border border-[#75664F] bg-[#1a140e] p-3">
+                <Link className="block py-1 hover:text-gold" href="/organizer">Organiser</Link>
+                <Link className="block py-1 hover:text-gold" href="/scanner">Scanner</Link>
+                <Link className="block py-1 hover:text-gold" href="/door">Door</Link>
+              </div>
+            </details>
           </nav>
           <div className="flex items-center gap-2">
+            <button className="text-sm text-[#d9cbb6] md:hidden" onClick={() => setMore((v) => !v)} type="button">
+              Menu
+            </button>
             {user ? (
               <>
-                <span className="hidden text-sm text-paper/60 sm:inline">{user.name}</span>
+                <span className="hidden text-sm text-[#d9cbb6] sm:inline">{user.name}</span>
                 <button
-                  className="rounded-full border border-[var(--line)] px-3 py-1.5 text-sm hover:border-gold/50"
+                  className="rounded-full border border-[#75664F] px-3 py-1.5 text-sm hover:border-gold"
                   onClick={() => {
                     clearSession();
                     setUser(null);
@@ -64,24 +80,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
             )}
           </div>
         </div>
+        {more && (
+          <div className="grid gap-2 px-4 pb-4 text-sm md:hidden">
+            <Link href="/">Events</Link>
+            <Link href="/campus/nearby">Map</Link>
+            <Link href="/tickets">My tickets</Link>
+            <Link href="/invite">Invite</Link>
+            <Link href="/organizer">For organisers</Link>
+            <Link href="/scanner">Scanner</Link>
+            <Link href="/door">Door</Link>
+          </div>
+        )}
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
-      <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-paper/45">
+      <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-[#d9cbb6]">
         EvTix · South Africa first · 3% + R3.50 per ticket · Fast 24h payouts · WhatsApp delivery
         <div className="mt-2">
           <Link href="/privacy" className="hover:text-gold">Privacy notice</Link>
-        </div>
-        <div className="mt-2 flex flex-wrap justify-center gap-4 md:hidden">
-          <Link href="/resale">Resale</Link>
-          <Link href="/jobs">Crew</Link>
-          <Link href="/stokvels">Stokvels</Link>
-          <Link href="/campus/nearby">Map</Link>
-          <Link href="/campus">Campus</Link>
-          <Link href="/tickets">Tickets</Link>
-          <Link href="/organizer">Organiser</Link>
-          <Link href="/scanner">Scan</Link>
-          <Link href="/door">Door</Link>
-          <Link href="/privacy">Privacy</Link>
         </div>
       </footer>
     </>

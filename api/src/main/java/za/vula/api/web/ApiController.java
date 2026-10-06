@@ -149,7 +149,7 @@ public class ApiController {
 	public Map<String, Object> order(@RequestBody Map<String, Object> body) {
 		UUID eventId = UUID.fromString(body.get("eventId").toString());
 		List<Map<String, Object>> items = (List<Map<String, Object>>) body.get("items");
-		return commerce.createOrder(current(), eventId, items, null);
+		return commerce.createOrder(current(), eventId, items, null, str(body, "trackingCode"));
 	}
 
 	@GetMapping("/orders/my")
@@ -222,7 +222,7 @@ public class ApiController {
 
 	@GetMapping("/group-bookings/{id}")
 	public Map<String, Object> getGroup(@PathVariable UUID id) {
-		return commerce.groupView(commerce.groups().findById(id).orElseThrow(() -> ApiException.notFound("Group not found")));
+		return commerce.groupView(commerce.groups().findById(id).orElseThrow(() -> ApiException.notFound("Group not found")), current());
 	}
 
 	@GetMapping("/split/{id}")
@@ -432,6 +432,49 @@ public class ApiController {
 	@GetMapping("/tickets/{id}/wallet")
 	public Map<String, Object> wallet(@PathVariable UUID id) {
 		return growth.walletPass(current(), id);
+	}
+
+	@PostMapping("/tickets/{id}/transfer")
+	public Map<String, Object> transfer(@PathVariable UUID id) {
+		return growth.openTransfer(current(), id);
+	}
+
+	@GetMapping("/transfers/{token}")
+	public Map<String, Object> transferPreview(@PathVariable String token) {
+		return growth.previewTransfer(token);
+	}
+
+	@PostMapping("/transfers/{token}/claim")
+	public Map<String, Object> claimTransfer(@PathVariable String token) {
+		return growth.claimTransfer(current(), token);
+	}
+
+	@PostMapping("/organizer/events/{id}/links")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> createLink(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return growth.createTrackingLink(current(), id, str(body, "label"));
+	}
+
+	@GetMapping("/organizer/events/{id}/links")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> links(@PathVariable UUID id) {
+		return Map.of("links", growth.listTrackingLinks(current(), id));
+	}
+
+	@PostMapping("/organizers/{id}/follow")
+	public Map<String, Object> follow(@PathVariable UUID id) {
+		return growth.follow(current(), id, true);
+	}
+
+	@DeleteMapping("/organizers/{id}/follow")
+	public Map<String, Object> unfollow(@PathVariable UUID id) {
+		return growth.follow(current(), id, false);
+	}
+
+	@GetMapping("/o/{slug}")
+	public Map<String, Object> organiser(@PathVariable String slug) {
+		User viewer = viewer();
+		return growth.organiserProfile(slug, viewer == null ? null : viewer.getId());
 	}
 
 	private User current() {

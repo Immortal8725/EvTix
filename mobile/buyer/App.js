@@ -1,7 +1,31 @@
 import { useEffect, useState } from "react";
-import { SafeAreaView, ScrollView, Text, TextInput, Pressable, StyleSheet, View, Image } from "react-native";
+import { SafeAreaView, ScrollView, Text, TextInput, Pressable, StyleSheet, View, Image, Share, Linking } from "react-native";
 
 const API = process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:18080";
+const SITE = "https://scan-xi.vercel.app";
+
+function eventPage(slug) {
+  return `${SITE}/events/${encodeURIComponent(slug)}`;
+}
+
+function eventBlurb(event) {
+  return `${event.title}\n${eventPage(event.slug)}`;
+}
+
+function eventSlugFrom(url) {
+  if (!url) return "";
+  try {
+    const parsed = new URL(url);
+    const hostOk = parsed.protocol === "evtix:" || parsed.protocol === "vula:" || parsed.hostname === "scan-xi.vercel.app";
+    if (!hostOk) return "";
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if (parsed.protocol === "evtix:" && parsed.hostname === "events" && parts[0]) return decodeURIComponent(parts[0]);
+    if (parts[0] === "events" && parts[1]) return decodeURIComponent(parts[1]);
+  } catch {
+    return "";
+  }
+  return "";
+}
 
 async function api(path, { token, method = "GET", body } = {}) {
   const res = await fetch(`${API}${path}`, {
@@ -31,6 +55,17 @@ export default function App() {
   const [placeMode, setPlaceMode] = useState("city");
   const [placeNote, setPlaceNote] = useState("Allow location for this visit, or use the city you saved.");
   const [opened, setOpened] = useState("");
+  const [pendingInterest, setPendingInterest] = useState("");
+
+  useEffect(() => {
+    function take(url) {
+      const slug = eventSlugFrom(url);
+      if (slug) setOpened(slug);
+    }
+    Linking.getInitialURL().then(take).catch(() => {});
+    const sub = Linking.addEventListener("url", (event) => take(event.url));
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     api("/api/v1/events").then((d) => setEvents(d.events || [])).catch(() => {});
@@ -79,14 +114,15 @@ export default function App() {
     setPlaceNote(savedCity.trim() ? `Showing ${savedCity.trim()}.` : "Type the city you already saved.");
   }
 
-  async function markInterest(event) {
-    if (!token) {
-      setMsg("Sign in to mark interested.");
+  async function markInterest(event, accessToken = token) {
+    if (!accessToken) {
+      setPendingInterest(event.id);
+      setMsg("Sign in to save your interest. We ask only after you tap.");
       return;
     }
     try {
       const res = await api(`/api/v1/events/${event.id}/interest`, {
-        token,
+        token: accessToken,
         method: "POST",
         body: { interested: !event.interested },
       });
@@ -110,6 +146,20 @@ export default function App() {
     const res = await api("/api/v1/auth/otp/verify", { method: "POST", body: { phone, otp } });
     setToken(res.accessToken);
     setMsg("Hi " + (res.user?.name || "there"));
+    if (pendingInterest) {
+      const event = events.find((item) => item.id === pendingInterest);
+      setPendingInterest("");
+      if (event) await markInterest(event, res.accessToken);
+    }
+  }
+
+  async function sendWhatsApp(event) {
+    const url = `https://wa.me/?text=${encodeURIComponent(eventBlurb(event))}`;
+    await Linking.openURL(url);
+  }
+
+  async function nativeShare(event) {
+    await Share.share({ message: eventBlurb(event) });
   }
 
   async function contribute(id) {
@@ -157,8 +207,14 @@ export default function App() {
         <Text style={styles.h2}>Tonight</Text>
         {events.map((e) => (
           <View key={e.id} style={styles.card}>
-            <Text style={styles.gold}>{e.city} · {e.currency || "ZAR"}</Text>
+            <Text style={styles.gold}>{e.city} · {e.currency || "ZAR"}{e.interestedCount > 0 ? ` · ${e.interestedCount} interested` : ""}</Text>
             <Text style={styles.title}>{e.title}</Text>
+            <Pressable style={styles.whatsapp} onPress={() => sendWhatsApp(e).catch((err) => setMsg(err.message))}>
+              <Text style={styles.btnText}>Send on WhatsApp</Text>
+            </Pressable>
+            <Pressable style={styles.ghost} onPress={() => nativeShare(e).catch((err) => setMsg(err.message))}>
+              <Text style={styles.ghostText}>Share…</Text>
+            </Pressable>
           </View>
         ))}
         <Text style={styles.h2}>My tickets</Text>
@@ -303,7 +359,7 @@ function Slippy({ lat, lng, pins, heat, onOpen }) {
           <View
             key={`heat-${pin.slug}`}
             pointerEvents="none"
-            style={{ position: "absolute", left, top, width: size, height: size, borderRadius: size / 2, backgroundColor: `rgba(216, 90, 42, ${hot})` }}
+            style={{ position: "absolute", left, top, width: size, height: size, borderRadius: size / 2, backgroundColor: heatFill(pin.interestedCount, hot) }}
           />
         );
       })}
@@ -316,7 +372,7 @@ function Slippy({ lat, lng, pins, heat, onOpen }) {
           <Pressable
             key={pin.slug}
             onPress={() => onOpen(pin.title)}
-            style={{ position: "absolute", left, top, width: 16, height: 16, borderRadius: 8, backgroundColor: "#e4b93b", borderWidth: 2, borderColor: "#0c0906" }}
+            style={{ position: "absolute", left, top, width: 16, height: 16, borderRadius: 8, backgroundColor: "#0c0906", borderWidth: 3, borderColor: "#e4b93b" }}
           />
         );
       })}
@@ -340,7 +396,7 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
         <Pressable style={styles.ghost} onPress={onCityMode}>
           <Text style={styles.ghostText}>Use my saved city</Text>
         </Pressable>
-        <Pressable style={heat ? [styles.btn, { flex: 1, backgroundColor: "#d85a2a" }] : styles.ghost} onPress={() => setHeat((on) => !on)}>
+        <Pressable style={heat ? [styles.btn, { flex: 1, backgroundColor: "#f07a45" }] : styles.ghost} onPress={() => setHeat((on) => !on)}>
           <Text style={heat ? styles.btnText : styles.ghostText}>{heat ? "Heat on" : "Heat off"}</Text>
         </Pressable>
       </View>
@@ -349,7 +405,7 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
       {opened ? <Text style={styles.title}>{opened}</Text> : null}
       {shown.map((event) => (
         <Pressable key={event.slug} style={styles.card} onPress={() => onOpen(event.title)}>
-          <Text style={styles.gold}>{event.city} · {event.admission} · {event.interestedCount} interested</Text>
+          <Text style={styles.gold}>{event.city} · {event.admission}{event.interestedCount > 0 ? ` · ${event.interestedCount} interested` : ""}</Text>
           <Text style={styles.title}>{event.title}</Text>
           <Text style={styles.hint}>{event.venueName}</Text>
           <Pressable onPress={() => onInterest && onInterest(event)}>
@@ -361,19 +417,26 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
   );
 }
 
+function heatFill(count, hot) {
+  const weight = 1 + Math.max(0, Number(count) || 0);
+  const hex = weight >= 16 ? "156,42,16" : weight >= 8 ? "216,90,42" : weight >= 3 ? "240,122,69" : "243,210,122";
+  return `rgba(${hex}, ${hot})`;
+}
+
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: "#0c0906" },
   kicker: { color: "#e4b93b", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
   h1: { color: "#f6efe3", fontSize: 32, fontWeight: "700" },
   h2: { color: "#f6efe3", fontSize: 22, marginTop: 8 },
-  input: { borderColor: "#3a2f22", borderWidth: 1, color: "#f6efe3", padding: 12, borderRadius: 12 },
+  input: { borderColor: "#75664f", borderWidth: 1, color: "#f6efe3", padding: 12, borderRadius: 12 },
   btn: { backgroundColor: "#e4b93b", padding: 14, borderRadius: 14, alignItems: "center" },
+  whatsapp: { backgroundColor: "#25D366", padding: 14, borderRadius: 14, alignItems: "center" },
   btnText: { color: "#0c0906", fontWeight: "700" },
-  ghost: { flex: 1, borderColor: "#e4b93b", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
+  ghost: { flex: 1, borderColor: "#75664f", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
   ghostText: { color: "#f6efe3", fontWeight: "700" },
   map: { width: TILE * 3, height: TILE * 3, position: "relative", overflow: "hidden", borderRadius: 16, backgroundColor: "#d9d0c1" },
-  hint: { color: "#cbbba0" },
+  hint: { color: "#d9cbb6" },
   gold: { color: "#e4b93b" },
   title: { color: "#f6efe3", fontSize: 18, fontWeight: "600" },
-  card: { borderColor: "#3a2f22", borderWidth: 1, padding: 14, borderRadius: 16, gap: 4 },
+  card: { backgroundColor: "#1a140e", borderColor: "#75664f", borderWidth: 1, padding: 14, borderRadius: 16, gap: 8 },
 });

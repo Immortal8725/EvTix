@@ -4,7 +4,7 @@ import { fetchEvents } from "@/lib/server";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  let events = [];
+  let events: Awaited<ReturnType<typeof fetchEvents>> = [];
   let loadError = "";
   try {
     events = await fetchEvents();
@@ -35,7 +35,7 @@ export default async function HomePage() {
           </ul>
         </div>
       </section>
-      {loadError ? <p className="text-ember">{loadError}</p> : <EventBrowse events={events} />}
+      {loadError ? <p className="text-danger">{loadError}</p> : <EventBrowse events={events} />}
     </div>
   );
 }

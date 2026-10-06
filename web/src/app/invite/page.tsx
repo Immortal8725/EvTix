@@ -3,18 +3,22 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { api, getToken, zar } from "@/lib/api";
+import { api, getToken, safeNext, zar } from "@/lib/api";
+import { whatsAppHref } from "@/lib/share";
 import { Button } from "@/components/ui";
 
 type Invite = {
   code: string;
   credit: number;
-  sharePath: string;
-  referrals: { id: string; name: string; amount: number; status: string }[];
+  referrals: { id: string; amount: number; status: string }[];
 };
+
+type EventRow = { slug: string; title: string };
 
 export default function InvitePage() {
   const [invite, setInvite] = useState<Invite | null>(null);
+  const [events, setEvents] = useState<EventRow[]>([]);
+  const [slug, setSlug] = useState("");
   const [needLogin, setNeedLogin] = useState(false);
 
   useEffect(() => {
@@ -23,51 +27,70 @@ export default function InvitePage() {
       return;
     }
     api<Invite>("/api/v1/invite").then(setInvite).catch((e) => toast.error(e.message));
+    api<{ events: EventRow[] }>("/api/v1/events").then((d) => {
+      setEvents(d.events || []);
+      if (d.events?.[0]) setSlug(d.events[0].slug);
+    }).catch(() => {});
   }, []);
 
   if (needLogin) {
     return (
       <p>
-        <Link href="/login" className="text-gold">Sign in</Link> to get your referral code.
+        <Link href={`/login?next=${encodeURIComponent(safeNext("/invite"))}`} className="text-gold">Sign in</Link> to get your referral code.
       </p>
     );
   }
   if (!invite) return <p>Loading invite…</p>;
 
-  const url = typeof window !== "undefined" ? `${window.location.origin}${invite.sharePath}` : invite.sharePath;
+  const url = typeof window !== "undefined" && slug
+    ? `${window.location.origin}/events/${slug}?ref=${invite.code}`
+    : "";
+  const text = slug ? `Come with me. ${url}` : invite.code;
 
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Bring a friend</p>
         <h1 className="font-display text-5xl">R20 when they buy</h1>
-        <p className="mt-2 text-paper/65">
-          Share your code. First paid order from that friend drops R20 into your EvTix wallet. Use it at checkout.
+        <p className="mt-2 text-[#d9cbb6]">
+          The link opens that event, with your code attached. You see how many friends paid, not their names.
         </p>
       </div>
       <div className="card space-y-4 p-6 text-center">
-        <p className="text-xs uppercase text-paper/50">Your code</p>
+        <p className="text-xs uppercase text-[#d9cbb6]">Your code</p>
         <p className="font-display text-5xl text-gold">{invite.code}</p>
-        <p className="text-sm text-paper/55">Wallet balance {zar(invite.credit)}</p>
+        <p className="text-sm text-[#d9cbb6]">Wallet balance {zar(invite.credit)}</p>
+        <label className="block text-left text-sm">
+          Event
+          <select className="mt-1 w-full rounded-xl border border-[#75664F] bg-black/30 px-3 py-2" value={slug} onChange={(e) => setSlug(e.target.value)}>
+            {events.map((event) => (
+              <option key={event.slug} value={event.slug}>{event.title}</option>
+            ))}
+          </select>
+        </label>
+        <a className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-ink" href={whatsAppHref(text)}>
+          Send on WhatsApp
+        </a>
         <Button
+          variant="ghost"
           onClick={async () => {
             await navigator.clipboard.writeText(url);
-            toast.success("Link copied. WhatsApp it.");
+            toast.success("Event link copied");
           }}
         >
-          Copy WhatsApp link
+          Copy event link
         </Button>
       </div>
       <div className="card p-5">
         <h2 className="font-display text-2xl">Friends who paid</h2>
         <ul className="mt-3 space-y-2 text-sm">
-          {invite.referrals.map((r) => (
+          {invite.referrals.map((r, index) => (
             <li key={r.id} className="flex justify-between border-b border-[var(--line)] py-2">
-              <span>{r.name}</span>
-              <span className="text-gold">{zar(r.amount)}</span>
+              <span>Friend {index + 1}</span>
+              <span className="text-gold">{zar(r.amount)} · {r.status}</span>
             </li>
           ))}
-          {!invite.referrals.length && <p className="text-paper/50">Nobody has used your code yet.</p>}
+          {!invite.referrals.length && <p className="text-[#d9cbb6]">Nobody has used your code yet.</p>}
         </ul>
       </div>
     </div>

@@ -9,16 +9,18 @@ class EvtixButton extends StatelessWidget {
     required this.onPressed,
     this.ember = false,
     this.busy = false,
+    this.color,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool ember;
   final bool busy;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    final background = ember ? EvtixColors.ember : EvtixColors.gold;
+    final background = color ?? (ember ? EvtixColors.ember : EvtixColors.gold);
     return SizedBox(
       height: 48,
       child: FilledButton(
@@ -51,7 +53,7 @@ class GhostButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: EvtixColors.paper,
-          side: const BorderSide(color: EvtixColors.gold),
+          side: const BorderSide(color: EvtixColors.line),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
         child: Text(label, style: const TextStyle(color: EvtixColors.paper, fontWeight: FontWeight.w700, fontFamily: 'Outfit')),
@@ -72,6 +74,7 @@ class EvtixCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
+        color: EvtixColors.card,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: EvtixColors.line),
       ),
@@ -95,8 +98,15 @@ class NoteText extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: const BoxDecoration(border: Border(left: BorderSide(color: EvtixColors.ember, width: 3))),
-      child: Text(text, style: const TextStyle(color: EvtixColors.paper, height: 1.35)),
+      decoration: const BoxDecoration(border: Border(left: BorderSide(color: EvtixColors.gold2, width: 3))),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: EvtixColors.gold2, size: 18),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: const TextStyle(color: EvtixColors.paper, height: 1.35))),
+        ],
+      ),
     );
   }
 }

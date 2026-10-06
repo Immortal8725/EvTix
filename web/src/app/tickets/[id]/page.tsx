@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, zar, when } from "@/lib/api";
+import { whatsAppHref } from "@/lib/share";
 import { Badge, Button, Field, Input } from "@/components/ui";
 
 type Ticket = {
@@ -39,6 +40,7 @@ export default function TicketView() {
   const [ticket, setTicket] = useState<Ticket | null>(null);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [ask, setAsk] = useState("");
+  const [claimUrl, setClaimUrl] = useState("");
 
   async function load() {
     const t = await api<Ticket>(`/api/v1/tickets/${id}/qr`);
@@ -54,20 +56,21 @@ export default function TicketView() {
   }, [id]);
 
   if (!ticket) return <p>Opening ticket…</p>;
+  const booking = ticket.bookingReference;
 
-  function downloadWallet() {
+  function downloadCalendar() {
     if (!wallet) return;
-    const blob = new Blob([JSON.stringify(wallet, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${ticket.bookingReference}.evtix-pass.json`;
-    a.click();
     const ics = new Blob([wallet.ics], { type: "text/calendar" });
     const b = document.createElement("a");
     b.href = URL.createObjectURL(ics);
-    b.download = `${ticket.bookingReference}.ics`;
+    b.download = `${booking}.ics`;
     b.click();
-    toast.success("Pass + calendar invite saved to your downloads");
+    toast.success("Calendar invite saved");
+  }
+
+  function downloadSignedPass() {
+    if (!wallet?.applePassUrl) return;
+    window.location.href = wallet.applePassUrl;
   }
 
   return (
@@ -82,7 +85,7 @@ export default function TicketView() {
       <div className="card mx-auto w-fit p-5">
         {ticket.sealed ? (
           <div className="max-w-xs space-y-2 px-4 py-8">
-            <p className="font-display text-3xl">Sealed</p>
+            <p className="font-display text-3xl text-gold-2">🔒 Sealed</p>
             <p className="text-sm text-paper/75">
               The QR opens {ticket.unsealsAt ? when(ticket.unsealsAt) : "closer to the event"}. The gate rejects a code before then.
             </p>
@@ -100,16 +103,44 @@ export default function TicketView() {
         <p className="font-mono text-xs text-gold">Wristband · {ticket.nfcUid}</p>
       )}
       <div className="flex flex-col gap-2">
-        <Button onClick={downloadWallet} disabled={!wallet}>
-          Add to Wallet + calendar
+        <Button onClick={downloadCalendar} disabled={!wallet}>
+          Add to calendar (.ics)
         </Button>
-        {wallet?.googleSaveUrl && (
+        {wallet?.signed && wallet.applePassUrl && (
+          <Button variant="ghost" onClick={downloadSignedPass}>Add the signed pass</Button>
+        )}
+        {wallet?.signed && wallet.googleSaveUrl && (
           <a className="text-gold text-sm" href={wallet.googleSaveUrl}>
             Save to Google Wallet
           </a>
         )}
-        <p className="text-xs text-paper/45">{wallet?.appleWalletHint}</p>
       </div>
+      {ticket.status === "valid" && (
+        <div className="card space-y-3 p-5 text-left">
+          <h2 className="font-display text-2xl">Send to a friend</h2>
+          <p className="text-sm text-[#d9cbb6]">One claim link. Their QR is new. Yours stops working. The price stays inside the resale cap, at R0.</p>
+          {claimUrl ? (
+            <a className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-ink" href={whatsAppHref(`Your ticket for ${ticket.event.title}: ${claimUrl}`)}>
+              Send the claim link
+            </a>
+          ) : (
+            <Button
+              variant="ghost"
+              onClick={async () => {
+                try {
+                  const link = await api<{ url: string }>(`/api/v1/tickets/${id}/transfer`, { method: "POST" });
+                  setClaimUrl(link.url);
+                  toast.success("Claim link is ready");
+                } catch (e) {
+                  toast.error((e as Error).message);
+                }
+              }}
+            >
+              Create a claim link
+            </Button>
+          )}
+        </div>
+      )}
       {ticket.status === "valid" && (
         <div className="card space-y-3 p-5 text-left">
           <h2 className="font-display text-2xl">Official resale</h2>

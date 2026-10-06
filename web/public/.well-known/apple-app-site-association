@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "TEAMID.za.evtix.evtixBuyer",
+        "paths": ["/events/*"]
+      },
+      {
+        "appID": "TEAMID.za.evtix.expoBuyer",
+        "paths": ["/events/*"]
+      }
+    ]
+  }
+}

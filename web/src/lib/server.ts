@@ -34,6 +34,7 @@ export type Event = {
   activity?: string;
   audience?: string;
   interestedCount?: number;
+  holdersCount?: number;
   lat?: number;
   lng?: number;
   ageRestriction: string;
@@ -45,7 +46,7 @@ export type Event = {
   queueBatchSize?: number;
   sealHoursBefore?: number | null;
   ticketTypes: TicketType[];
-  organizer?: { businessName: string };
+  organizer?: { id?: string; businessName: string; slug?: string; followerCount?: number; following?: boolean };
 };
 
 export async function fetchEvents(query = "") {

@@ -22,6 +22,7 @@ import za.vula.api.domain.NotificationLog;
 import za.vula.api.domain.User;
 import za.vula.api.repo.NotificationRepo;
 import za.vula.api.campus.CampusMail;
+import za.vula.api.campus.WhatsAppPolicy;
 import za.vula.api.security.OtpPolicy;
 
 @Service
@@ -47,6 +48,11 @@ public class NotifyService {
 
 	public NotificationLog whatsapp(User user, String template, String body, Map<String, String> vars) {
 		return send(user, "whatsapp", template, body, vars);
+	}
+
+	/** The single gate for WhatsApp. False means in-app (or nothing, if there is no user). */
+	public static boolean deliverOnWhatsApp(User user) {
+		return WhatsAppPolicy.outbound(user != null && user.isWhatsappOptIn());
 	}
 
 	public NotificationLog email(User user, String template, String body) {
@@ -150,6 +156,12 @@ public class NotifyService {
 		logRow.setTemplate(template);
 		logRow.setRecipient(user == null ? "" : user.getPhone());
 		logRow.setBody(body);
+		if ("whatsapp".equals(channel) && !deliverOnWhatsApp(user)) {
+			logRow.setChannel(user == null ? "whatsapp" : "inapp");
+			logRow.setRecipient(user == null ? "" : "in-app");
+			logRow.setStatus(user == null ? "withheld" : "logged");
+			return repo.save(logRow);
+		}
 		if ("whatsapp".equals(channel) && props.twilio() != null && props.twilio().live() && user != null) {
 			try {
 				twilioWhatsApp(user, template, body, vars);

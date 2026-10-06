@@ -144,6 +144,10 @@ class SecurityRulesTest {
 		assertGuarded(EcosystemController.class.getMethod("release", UUID.class), "ORGANIZER");
 		assertGuarded(EcosystemController.class.getMethod("applyPrice", UUID.class), "ORGANIZER");
 		assertGuarded(EcosystemController.class.getMethod("advance"), "ORGANIZER");
+		assertGuarded(EcosystemController.class.getMethod("memoryQueue", UUID.class), "ORGANIZER");
+		assertGuarded(EcosystemController.class.getMethod("moderateMemory", UUID.class, UUID.class, Map.class), "ORGANIZER");
+		assertGuarded(ApiController.class.getMethod("createLink", UUID.class, Map.class), "ORGANIZER");
+		assertGuarded(ApiController.class.getMethod("links", UUID.class), "ORGANIZER");
 	}
 
 	private static void assertGuarded(Method method, String role) {

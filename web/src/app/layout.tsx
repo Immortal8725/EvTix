@@ -16,6 +16,7 @@ const sans = Outfit({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://127.0.0.1:43123"),
   title: "EvTix — SA event tickets that still scan when the signal dies",
   description: "Create events, sell GA/VIP/Early Bird, pay the South African way, deliver tickets on WhatsApp, and scan offline at the gate.",
 };

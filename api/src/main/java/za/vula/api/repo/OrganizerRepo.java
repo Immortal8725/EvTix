@@ -8,5 +8,6 @@ import za.vula.api.domain.Organizer;
 
 public interface OrganizerRepo extends JpaRepository<Organizer, UUID> {
 	Optional<Organizer> findByUserId(UUID userId);
+	Optional<Organizer> findBySlug(String slug);
 	List<Organizer> findByStatus(String status);
 }

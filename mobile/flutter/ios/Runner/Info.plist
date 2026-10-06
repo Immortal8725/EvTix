@@ -8,6 +8,19 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>EvTix</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>za.evtix.evtixBuyer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>evtix</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>EvTix uses your location once, after you allow it, to show events near you for this visit. It is not saved.</string>
 	<key>NSAppTransportSecurity</key>

@@ -24,6 +24,7 @@ public class Organizer {
 	private UUID userId;
 
 	private String businessName;
+	private String slug;
 	private String businessType;
 	private String cipcNumber;
 	private String bankName;

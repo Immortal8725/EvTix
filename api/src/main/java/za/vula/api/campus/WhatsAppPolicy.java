@@ -15,4 +15,9 @@ public final class WhatsAppPolicy {
 	public static boolean nearbyBlast() {
 		return false;
 	}
+
+	/** Every WhatsApp send uses this. Opted-out people stay on in-app or email. */
+	public static boolean outbound(boolean optIn) {
+		return optIn;
+	}
 }

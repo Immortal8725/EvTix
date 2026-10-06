@@ -19,7 +19,7 @@ export default async function ResalePage() {
           Asking price is capped at 10% above face. Seller QR is revoked on sale. Buyer gets a fresh rotating code. No screenshot double-spend.
         </p>
       </div>
-      {error ? <p className="text-ember">{error}</p> : <Marketplace listings={listings} />}
+      {error ? <p className="text-danger">{error}</p> : <Marketplace listings={listings} />}
       <p className="text-sm text-paper/50">
         Have a ticket you cannot use? Open <Link href="/tickets" className="text-gold">My tickets</Link> and list it.
       </p>

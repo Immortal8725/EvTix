@@ -11,7 +11,6 @@ import za.vula.api.common.PhaseMath;
 import za.vula.api.common.Util;
 import za.vula.api.domain.DrinkItem;
 import za.vula.api.domain.Event;
-import za.vula.api.domain.MemoryPost;
 import za.vula.api.domain.ServiceBid;
 import za.vula.api.domain.ServiceJob;
 import za.vula.api.domain.ServiceVendor;
@@ -210,12 +209,7 @@ public class PhaseSeeder implements CommandLineRunner {
 		m.setContributed(new BigDecimal("200"));
 		members.save(m);
 
-		MemoryPost p = new MemoryPost();
-		p.setEventId(amapiano.getId());
-		p.setUserId(thabo.getId());
-		p.setCaption("Last season at The Orbit. Bring back the log drums.");
-		p.setImageUrl("https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=900&q=80");
-		memories.save(p);
+		// Memory photos are uploads from ticket holders. Nothing is pre-filled.
 	}
 
 	private Venue venue(java.util.UUID orgId, String name, String slug, String city, String tagline) {

@@ -48,6 +48,7 @@ public class Order {
 	private String doorTender;
 	private String buyerName;
 	private UUID resaleListingId;
+	private String trackingCode;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

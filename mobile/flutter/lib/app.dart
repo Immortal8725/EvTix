@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api/evtix_api.dart';
 import 'location/geo_fix.dart';
+import 'logic/links.dart';
 import 'logic/pay.dart';
 import 'routes.dart';
 import 'scope.dart';
@@ -47,13 +48,17 @@ class EvtixApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: evtixTheme(),
         home: const HomeShell(),
-        onGenerateRoute: _route,
+        onGenerateRoute: evtixRoute,
       ),
     );
   }
 }
 
-Route<dynamic> _route(RouteSettings settings) {
+Route<dynamic> evtixRoute(RouteSettings settings) {
+  final link = parseAppLink(settings.name ?? '');
+  if (link?.kind == 'event') {
+    return MaterialPageRoute<void>(settings: settings, builder: (_) => EventScreen(slug: link!.id));
+  }
   final page = switch (settings.name) {
     Routes.signIn => const SignInScreen(),
     Routes.privacy => const PrivacyScreen(),

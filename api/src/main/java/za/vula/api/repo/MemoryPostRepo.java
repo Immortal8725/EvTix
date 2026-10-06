@@ -7,4 +7,5 @@ import za.vula.api.domain.MemoryPost;
 
 public interface MemoryPostRepo extends JpaRepository<MemoryPost, UUID> {
 	List<MemoryPost> findByEventIdOrderByCreatedAtDesc(UUID eventId);
+	List<MemoryPost> findByEventIdAndStatusOrderByCreatedAtDesc(UUID eventId, String status);
 }

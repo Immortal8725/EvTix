@@ -182,8 +182,8 @@ export default function CheckoutPage() {
             Use my referral wallet
           </button>
         </div>
-        <p className={`mt-4 font-display text-3xl ${left < 60 ? "text-ember" : "text-gold"}`}>
-          {mm}:{ss}
+        <p className={`mt-4 font-display text-3xl ${left < 60 ? "text-gold-2" : "text-gold"}`}>
+          {left < 60 ? "⏱ " : ""}{mm}:{ss}
         </p>
         <p className="text-xs text-paper/50">Hold expires. After that these tickets go back on sale — or to the waitlist.</p>
         {order.cpaQuote && <p className="mt-2 text-xs text-paper/70">{order.cpaQuote.policy}</p>}

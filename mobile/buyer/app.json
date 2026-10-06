@@ -3,8 +3,23 @@
     "name": "EvTix",
     "slug": "vula-buyer",
     "version": "1.0.0",
-    "scheme": "vula",
-    "android": { "permissions": ["POST_NOTIFICATIONS"] },
+    "scheme": "evtix",
+    "ios": {
+      "bundleIdentifier": "za.evtix.expoBuyer",
+      "associatedDomains": ["applinks:scan-xi.vercel.app"]
+    },
+    "android": {
+      "package": "za.evtix.expo.buyer",
+      "permissions": ["POST_NOTIFICATIONS"],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "scan-xi.vercel.app", "pathPrefix": "/events" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
     "plugins": ["expo-notifications"]
   }
 }

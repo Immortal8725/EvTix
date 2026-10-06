@@ -31,3 +31,5 @@ Your {{1}} stokvel is due R{{2}} this week so the group does not miss {{3}}.
 {{1}} invited you to split tickets for {{2}}. Your share is R{{3}}. Pay in EvTix before the hold drops.
 
 After Meta approves, paste each Content SID into `TWILIO_TPL_*`.
+
+Every template above is sent only when that person has opted in to WhatsApp. The API gate is `WhatsAppPolicy.outbound` / `NotifyService.deliverOnWhatsApp`. A missing opt-in stores an in-app notice instead, and never calls Twilio. There is no broadcast. OTP codes stay on SMS and are a separate path.

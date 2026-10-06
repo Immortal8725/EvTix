@@ -23,9 +23,11 @@ import za.vula.api.domain.TicketType;
 import za.vula.api.domain.User;
 import za.vula.api.repo.EventInterestRepo;
 import za.vula.api.repo.EventRepo;
+import za.vula.api.repo.OrganizerFollowRepo;
 import za.vula.api.repo.OrganizerRepo;
 import za.vula.api.repo.PayoutRepo;
 import za.vula.api.repo.StaffRepo;
+import za.vula.api.repo.TicketRepo;
 import za.vula.api.repo.TicketTypeRepo;
 import za.vula.api.repo.UserRepo;
 import za.vula.api.security.JwtService;
@@ -42,11 +44,14 @@ public class CatalogService {
 	private final org.springframework.security.crypto.password.PasswordEncoder encoder;
 	private final GeoNoticeService cityNotices;
 	private final EventInterestRepo interests;
+	private final GrowthService growth;
+	private final TicketRepo tickets;
+	private final OrganizerFollowRepo follows;
 
 	public CatalogService(OrganizerRepo organizers, EventRepo events, TicketTypeRepo types, UserRepo users,
 			StaffRepo staffRepo, PayoutRepo payouts, JwtService jwt,
 			org.springframework.security.crypto.password.PasswordEncoder encoder, GeoNoticeService cityNotices,
-			EventInterestRepo interests) {
+			EventInterestRepo interests, GrowthService growth, TicketRepo tickets, OrganizerFollowRepo follows) {
 		this.organizers = organizers;
 		this.events = events;
 		this.types = types;
@@ -57,6 +62,9 @@ public class CatalogService {
 		this.encoder = encoder;
 		this.cityNotices = cityNotices;
 		this.interests = interests;
+		this.growth = growth;
+		this.tickets = tickets;
+		this.follows = follows;
 	}
 
 	@Transactional
@@ -131,6 +139,7 @@ public class CatalogService {
 	@Transactional
 	public Event publish(User user, UUID id) {
 		Event e = owned(user, id);
+		boolean fresh = !"published".equals(e.getStatus());
 		if (types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId()).isEmpty()) {
 			throw ApiException.bad("Add at least one ticket type before publishing");
 		}
@@ -144,6 +153,9 @@ public class CatalogService {
 		e.setPublishedAt(OffsetDateTime.now());
 		e = events.save(e);
 		cityNotices.onChange(e);
+		if (fresh) {
+			growth.onEventPublished(e);
+		}
 		return e;
 	}
 
@@ -291,6 +303,7 @@ public class CatalogService {
 		m.put("sealHoursBefore", e.getSealHoursBefore());
 		int interestedCount = e.getId() == null ? 0 : (int) interests.countByEventId(e.getId());
 		m.put("interestedCount", interestedCount);
+		m.put("holdersCount", e.getId() == null ? 0 : tickets.countByEventIdAndStatus(e.getId(), "valid"));
 		if (viewerId != null) {
 			m.put("interested", interests.existsByEventIdAndUserId(e.getId(), viewerId));
 		}
@@ -313,8 +326,17 @@ public class CatalogService {
 			tix.add(tv);
 		}
 		m.put("ticketTypes", tix);
-		organizers.findById(e.getOrganizerId()).ifPresent(o -> m.put("organizer", Map.of(
-				"id", o.getId(), "businessName", o.getBusinessName())));
+		organizers.findById(e.getOrganizerId()).ifPresent(o -> {
+			Map<String, Object> org = new HashMap<>();
+			org.put("id", o.getId());
+			org.put("businessName", o.getBusinessName());
+			org.put("slug", o.getSlug() == null ? "" : o.getSlug());
+			org.put("followerCount", follows.countByOrganizerId(o.getId()));
+			if (viewerId != null) {
+				org.put("following", follows.existsByUserIdAndOrganizerId(viewerId, o.getId()));
+			}
+			m.put("organizer", org);
+		});
 		return m;
 	}
 

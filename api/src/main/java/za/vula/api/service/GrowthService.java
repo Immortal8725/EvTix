@@ -12,12 +12,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
 import za.vula.api.common.GrowthMath;
+import za.vula.api.common.TransferRules;
 import za.vula.api.common.Util;
+import za.vula.api.common.WebOrigin;
 import za.vula.api.organiser.ResaleCode;
 import za.vula.api.organiser.SealRules;
 import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.Event;
 import za.vula.api.domain.Order;
+import za.vula.api.domain.Organizer;
+import za.vula.api.domain.OrganizerFollow;
 import za.vula.api.domain.PromoCode;
 import za.vula.api.domain.PromoRedemption;
 import za.vula.api.domain.Referral;
@@ -25,10 +29,13 @@ import za.vula.api.domain.ResaleListing;
 import za.vula.api.domain.RevokedQrSeed;
 import za.vula.api.domain.Seat;
 import za.vula.api.domain.Ticket;
+import za.vula.api.domain.TicketTransfer;
 import za.vula.api.domain.TicketType;
+import za.vula.api.domain.TrackingLink;
 import za.vula.api.domain.User;
 import za.vula.api.repo.EventRepo;
 import za.vula.api.repo.OrderRepo;
+import za.vula.api.repo.OrganizerFollowRepo;
 import za.vula.api.repo.OrganizerRepo;
 import za.vula.api.repo.PromoCodeRepo;
 import za.vula.api.repo.PromoRedemptionRepo;
@@ -37,7 +44,9 @@ import za.vula.api.repo.ResaleListingRepo;
 import za.vula.api.repo.RevokedQrRepo;
 import za.vula.api.repo.SeatRepo;
 import za.vula.api.repo.TicketRepo;
+import za.vula.api.repo.TicketTransferRepo;
 import za.vula.api.repo.TicketTypeRepo;
+import za.vula.api.repo.TrackingLinkRepo;
 import za.vula.api.repo.UserRepo;
 import za.vula.api.payments.SandboxPay;
 import za.vula.api.wallet.WalletSigner;
@@ -60,11 +69,15 @@ public class GrowthService {
 	private final WalletSigner walletSigner;
 	private final RevokedQrRepo revokedSeeds;
 	private final SeatRepo seats;
+	private final TicketTransferRepo transfers;
+	private final TrackingLinkRepo trackingLinks;
+	private final OrganizerFollowRepo follows;
 
 	public GrowthService(PromoCodeRepo promos, PromoRedemptionRepo redemptions, ReferralRepo referrals,
 			ResaleListingRepo listings, OrderRepo orders, TicketRepo tickets, TicketTypeRepo types, EventRepo events,
 			UserRepo users, OrganizerRepo organizers, NotifyService notify, VulaProperties props,
-			WalletSigner walletSigner, RevokedQrRepo revokedSeeds, SeatRepo seats) {
+			WalletSigner walletSigner, RevokedQrRepo revokedSeeds, SeatRepo seats, TicketTransferRepo transfers,
+			TrackingLinkRepo trackingLinks, OrganizerFollowRepo follows) {
 		this.promos = promos;
 		this.redemptions = redemptions;
 		this.referrals = referrals;
@@ -80,6 +93,9 @@ public class GrowthService {
 		this.walletSigner = walletSigner;
 		this.revokedSeeds = revokedSeeds;
 		this.seats = seats;
+		this.transfers = transfers;
+		this.trackingLinks = trackingLinks;
+		this.follows = follows;
 	}
 
 	public String ensureReferralCode(User user) {
@@ -220,7 +236,7 @@ public class GrowthService {
 		order.setReferralCode(referrer.getReferralCode());
 		orders.save(order);
 		attachReferrer(user, code);
-		return Map.of("referralCode", referrer.getReferralCode(), "referrer", referrer.displayName());
+		return Map.of("referralCode", referrer.getReferralCode());
 	}
 
 	@Transactional
@@ -245,6 +261,12 @@ public class GrowthService {
 		if (referrerId == null && order.getReferralCode() != null) {
 			referrerId = users.findByReferralCodeIgnoreCase(order.getReferralCode()).map(User::getId).orElse(null);
 		}
+		if (order.getTrackingCode() != null && !order.getTrackingCode().isBlank()) {
+			trackingLinks.findByEventIdAndCodeIgnoreCase(order.getEventId(), order.getTrackingCode().trim()).ifPresent(link -> {
+				link.setSalesCount(link.getSalesCount() + 1);
+				trackingLinks.save(link);
+			});
+		}
 		if (referrerId != null && !referrals.existsByRefereeIdAndStatus(buyer.getId(), "credited")) {
 			User referrer = users.findById(referrerId).orElse(null);
 			if (referrer != null && !referrer.getId().equals(buyer.getId())) {
@@ -259,8 +281,8 @@ public class GrowthService {
 				ref.setStatus("credited");
 				referrals.save(ref);
 				notify.whatsapp(referrer, "referral_credit",
-						"R" + credit + " referral credit landed. " + buyer.displayName()
-								+ " bought tickets with your code " + ensureReferralCode(referrer) + ".");
+						"R" + credit + " referral credit landed. A friend bought tickets with your code "
+								+ ensureReferralCode(referrer) + ".");
 			}
 		}
 	}
@@ -269,10 +291,8 @@ public class GrowthService {
 		ensureReferralCode(user);
 		List<Map<String, Object>> history = new ArrayList<>();
 		for (Referral r : referrals.findByReferrerIdOrderByCreatedAtDesc(user.getId())) {
-			User referee = users.findById(r.getRefereeId()).orElse(null);
 			history.add(Map.of(
 					"id", r.getId(),
-					"name", referee == null ? "Friend" : referee.displayName(),
 					"amount", r.getCreditAmount(),
 					"status", r.getStatus(),
 					"at", r.getCreatedAt()));
@@ -280,7 +300,6 @@ public class GrowthService {
 		return Map.of(
 				"code", user.getReferralCode(),
 				"credit", nz(user.getReferralCredit()),
-				"sharePath", "/?ref=" + user.getReferralCode(),
 				"referrals", history);
 	}
 
@@ -420,6 +439,24 @@ public class GrowthService {
 			throw ApiException.bad("No buyer on this listing");
 		}
 		Ticket old = tickets.findById(listing.getTicketId()).orElseThrow();
+		Ticket fresh = reissueTo(old, listing.getBuyerId(), "resale");
+		listing.setStatus("sold");
+		listing.setSoldAt(OffsetDateTime.now());
+		listing.setNewTicketId(fresh.getId());
+		listings.save(listing);
+		User buyer = users.findById(listing.getBuyerId()).orElseThrow();
+		User seller = users.findById(listing.getSellerId()).orElseThrow();
+		Event event = events.findById(listing.getEventId()).orElseThrow();
+		notify.whatsapp(buyer, "resale_bought",
+				"You’re in. " + event.getTitle() + " ticket transferred. New QR: " + fresh.getBookingReference()
+						+ ". The old code is dead.");
+		notify.whatsapp(seller, "resale_sold",
+				"Your " + event.getTitle() + " ticket sold for R" + listing.getAskingPrice()
+						+ ". Payout after the 24h rolling reserve.");
+		return listingView(listing, event, types.findById(listing.getTicketTypeId()).orElseThrow());
+	}
+
+	private Ticket reissueTo(Ticket old, UUID newOwnerId, String reason) {
 		String retired = old.getQrSeed();
 		String live = Util.randomHex(16);
 		while (live.equals(retired)) {
@@ -429,7 +466,7 @@ public class GrowthService {
 		RevokedQrSeed revoked = new RevokedQrSeed();
 		revoked.setTicketId(old.getId());
 		revoked.setQrSeed(pass.retiredSeed());
-		revoked.setReason("resale");
+		revoked.setReason(reason);
 		revokedSeeds.save(revoked);
 		old.setStatus("transferred");
 		old.setQrSeed(pass.liveSeed());
@@ -439,7 +476,7 @@ public class GrowthService {
 		fresh.setOrderItemId(old.getOrderItemId());
 		fresh.setTicketTypeId(old.getTicketTypeId());
 		fresh.setEventId(old.getEventId());
-		fresh.setUserId(listing.getBuyerId());
+		fresh.setUserId(newOwnerId);
 		fresh.setBookingReference(Util.bookingRef());
 		fresh.setStatus("valid");
 		fresh.setQrSeed(Util.randomHex(16));
@@ -460,20 +497,183 @@ public class GrowthService {
 				seats.save(seat);
 			});
 		}
-		listing.setStatus("sold");
-		listing.setSoldAt(OffsetDateTime.now());
-		listing.setNewTicketId(fresh.getId());
-		listings.save(listing);
-		User buyer = users.findById(listing.getBuyerId()).orElseThrow();
-		User seller = users.findById(listing.getSellerId()).orElseThrow();
-		Event event = events.findById(listing.getEventId()).orElseThrow();
-		notify.whatsapp(buyer, "resale_bought",
-				"You’re in. " + event.getTitle() + " ticket transferred. New QR: " + fresh.getBookingReference()
-						+ ". The old code is dead.");
-		notify.whatsapp(seller, "resale_sold",
-				"Your " + event.getTitle() + " ticket sold for R" + listing.getAskingPrice()
-						+ ". Payout after the 24h rolling reserve.");
-		return listingView(listing, event, types.findById(listing.getTicketTypeId()).orElseThrow());
+		return fresh;
+	}
+
+	@Transactional
+	public Map<String, Object> openTransfer(User owner, UUID ticketId) {
+		Ticket ticket = tickets.findById(ticketId).orElseThrow(() -> ApiException.notFound("Ticket not found"));
+		if (!ticket.getUserId().equals(owner.getId())) {
+			throw ApiException.forbidden("Not your ticket");
+		}
+		if (!"valid".equals(ticket.getStatus())) {
+			throw ApiException.bad("Only a valid ticket can be sent");
+		}
+		listings.findByTicketIdAndStatus(ticketId, "listed").ifPresent(l -> {
+			throw ApiException.conflict("Cancel the resale listing before sending this ticket");
+		});
+		transfers.findByTicketIdAndStatus(ticketId, "open").ifPresent(open -> {
+			throw ApiException.conflict("A claim link is already open");
+		});
+		TicketType tt = types.findById(ticket.getTicketTypeId()).orElseThrow();
+		TransferRules.assertWithinCap(java.math.BigDecimal.ZERO, GrowthMath.maxAsk(tt.getPrice(), props.growth().resaleCap()));
+		Event event = events.findById(ticket.getEventId()).orElseThrow();
+		TicketTransfer transfer = new TicketTransfer();
+		transfer.setTicketId(ticket.getId());
+		transfer.setFromUserId(owner.getId());
+		transfer.setToken(Util.randomHex(16));
+		transfer.setStatus("open");
+		transfer = transfers.save(transfer);
+		String url = WebOrigin.join(props.publicWeb(), "/claim/" + transfer.getToken());
+		return Map.of("token", transfer.getToken(), "url", url, "status", "open",
+				"event", event.getTitle(), "price", java.math.BigDecimal.ZERO);
+	}
+
+	public Map<String, Object> previewTransfer(String token) {
+		TicketTransfer transfer = transfers.findByToken(token).orElseThrow(() -> ApiException.notFound("Claim link not found"));
+		Ticket ticket = tickets.findById(transfer.getTicketId()).orElseThrow();
+		Event event = events.findById(ticket.getEventId()).orElseThrow();
+		return Map.of(
+				"status", transfer.getStatus(),
+				"claimable", TransferRules.claimable(transfer.getStatus()) && "valid".equals(ticket.getStatus()),
+				"event", Map.of("title", event.getTitle(), "slug", event.getSlug(),
+						"startDateTime", event.getStartDateTime(), "venueName", event.getVenueName() == null ? "" : event.getVenueName()));
+	}
+
+	@Transactional
+	public Map<String, Object> claimTransfer(User claimer, String token) {
+		TicketTransfer transfer = transfers.findByToken(token).orElseThrow(() -> ApiException.notFound("Claim link not found"));
+		if (!TransferRules.claimable(transfer.getStatus())) {
+			throw ApiException.conflict("This link was already used");
+		}
+		if (transfer.getFromUserId().equals(claimer.getId())) {
+			throw ApiException.bad("You cannot claim your own ticket");
+		}
+		Ticket old = tickets.findById(transfer.getTicketId()).orElseThrow();
+		if (!"valid".equals(old.getStatus()) || !old.getUserId().equals(transfer.getFromUserId())) {
+			throw ApiException.bad("This ticket can no longer be claimed");
+		}
+		TicketType tt = types.findById(old.getTicketTypeId()).orElseThrow();
+		TransferRules.assertWithinCap(java.math.BigDecimal.ZERO, GrowthMath.maxAsk(tt.getPrice(), props.growth().resaleCap()));
+		Ticket fresh = reissueTo(old, claimer.getId(), "transfer");
+		transfer.setStatus("claimed");
+		transfer.setClaimedBy(claimer.getId());
+		transfer.setClaimedAt(OffsetDateTime.now());
+		transfers.save(transfer);
+		Event event = events.findById(old.getEventId()).orElseThrow();
+		users.findById(transfer.getFromUserId()).ifPresent(sender -> note(sender, "ticket_sent",
+				"Your " + event.getTitle() + " ticket was claimed. The old QR is dead."));
+		note(claimer, "ticket_received",
+				"You’re in. " + event.getTitle() + " is yours. New ref: " + fresh.getBookingReference() + ". The old code is dead.");
+		return Map.of("status", "claimed", "ticketId", fresh.getId(), "bookingReference", fresh.getBookingReference());
+	}
+
+	@Transactional
+	public Map<String, Object> createTrackingLink(User user, UUID eventId, String label) {
+		Organizer org = organizers.findByUserId(user.getId()).orElse(null);
+		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		if (!"admin".equals(user.getRole()) && (org == null || !org.getId().equals(event.getOrganizerId()))) {
+			throw ApiException.forbidden("Not your event");
+		}
+		if (label == null || label.isBlank()) {
+			throw ApiException.bad("Name this link");
+		}
+		TrackingLink link = new TrackingLink();
+		link.setOrganizerId(event.getOrganizerId());
+		link.setEventId(event.getId());
+		link.setLabel(label.trim());
+		link.setCode("t" + Util.randomHex(3));
+		link = trackingLinks.save(link);
+		String url = WebOrigin.join(props.publicWeb(), "/events/" + event.getSlug() + "?src=" + link.getCode());
+		return Map.of("id", link.getId(), "code", link.getCode(), "label", link.getLabel(), "salesCount", 0, "url", url);
+	}
+
+	public List<Map<String, Object>> listTrackingLinks(User user, UUID eventId) {
+		Organizer org = organizers.findByUserId(user.getId()).orElse(null);
+		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		if (!"admin".equals(user.getRole()) && (org == null || !org.getId().equals(event.getOrganizerId()))) {
+			throw ApiException.forbidden("Not your event");
+		}
+		String origin = WebOrigin.join(props.publicWeb(), "/events/" + event.getSlug());
+		List<Map<String, Object>> out = new ArrayList<>();
+		for (TrackingLink link : trackingLinks.findByEventIdOrderByCreatedAtDesc(eventId)) {
+			out.add(Map.of("id", link.getId(), "code", link.getCode(), "label", link.getLabel(),
+					"salesCount", link.getSalesCount(), "url", origin + "?src=" + link.getCode()));
+		}
+		return out;
+	}
+
+	@Transactional
+	public Map<String, Object> follow(User user, UUID organizerId, boolean want) {
+		Organizer org = organizers.findById(organizerId).orElseThrow(() -> ApiException.notFound("Organiser not found"));
+		if (!org.isApproved() && !"admin".equals(user.getRole())) {
+			throw ApiException.bad("That organiser is not public yet");
+		}
+		var existing = follows.findByUserIdAndOrganizerId(user.getId(), org.getId());
+		if (want && existing.isEmpty()) {
+			OrganizerFollow row = new OrganizerFollow();
+			row.setUserId(user.getId());
+			row.setOrganizerId(org.getId());
+			follows.save(row);
+		} else if (!want && existing.isPresent()) {
+			follows.delete(existing.get());
+		}
+		return Map.of("following", want, "followerCount", follows.countByOrganizerId(org.getId()), "slug", organiserSlug(org));
+	}
+
+	public Map<String, Object> organiserProfile(String slug, UUID viewerId) {
+		Organizer org = organizers.findBySlug(slug).orElseThrow(() -> ApiException.notFound("Organiser not found"));
+		if (!org.isApproved()) {
+			throw ApiException.notFound("Organiser not found");
+		}
+		List<Map<String, Object>> upcoming = new ArrayList<>();
+		for (Event event : events.findByOrganizerIdOrderByStartDateTimeDesc(org.getId())) {
+			if (!"published".equals(event.getStatus())) continue;
+			upcoming.add(Map.of("id", event.getId(), "slug", event.getSlug(), "title", event.getTitle(),
+					"city", event.getCity() == null ? "" : event.getCity(),
+					"startDateTime", event.getStartDateTime()));
+		}
+		Map<String, Object> view = new HashMap<>();
+		view.put("id", org.getId());
+		view.put("slug", organiserSlug(org));
+		view.put("businessName", org.getBusinessName());
+		view.put("followerCount", follows.countByOrganizerId(org.getId()));
+		view.put("events", upcoming);
+		if (viewerId != null) {
+			view.put("following", follows.existsByUserIdAndOrganizerId(viewerId, org.getId()));
+		}
+		return view;
+	}
+
+	@Transactional
+	public void onEventPublished(Event event) {
+		Organizer org = organizers.findById(event.getOrganizerId()).orElse(null);
+		if (org == null) return;
+		String body = org.getBusinessName() + " listed " + event.getTitle() + ". Open EvTix to see it.";
+		for (OrganizerFollow row : follows.findByOrganizerId(org.getId())) {
+			if (row.getUserId().equals(org.getUserId())) continue;
+			users.findById(row.getUserId()).ifPresent(follower -> note(follower, "organiser_event", body));
+		}
+	}
+
+	private void note(User user, String template, String body) {
+		notify.inApp(user, template, body);
+		if (NotifyService.deliverOnWhatsApp(user)) {
+			notify.whatsapp(user, template, body);
+		}
+	}
+
+	private String organiserSlug(Organizer org) {
+		if (org.getSlug() != null && !org.getSlug().isBlank()) {
+			return org.getSlug();
+		}
+		String name = org.getBusinessName() == null ? "organiser" : org.getBusinessName();
+		String base = name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
+		if (base.isBlank()) base = "organiser";
+		String slug = base + "-" + org.getId().toString().substring(0, 8);
+		org.setSlug(slug);
+		organizers.save(org);
+		return slug;
 	}
 
 	public Map<String, Object> walletPass(User user, UUID ticketId) {

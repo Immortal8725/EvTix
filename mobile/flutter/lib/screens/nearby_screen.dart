@@ -164,7 +164,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
     final scope = EvtixScope.of(context);
     if (!scope.session.signedIn) {
       await Navigator.of(context).pushNamed(Routes.signIn);
-      return;
+      if (!mounted || !EvtixScope.of(context).session.signedIn) return;
     }
     try {
       final result = await scope.api.setInterest(event.id, !(event.interested ?? false));
@@ -246,7 +246,12 @@ class _NearbyScreenState extends State<NearbyScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${pin.city} · ${admissionLabel(pin.admission)} · ${pin.interestedCount} interested', style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600)),
+                Text(
+                  pin.interestedCount > 0
+                      ? '${pin.city} · ${admissionLabel(pin.admission)} · ${pin.interestedCount} interested'
+                      : '${pin.city} · ${admissionLabel(pin.admission)}',
+                  style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600),
+                ),
                 Display(pin.title, size: 22),
                 if (pin.venueName.isNotEmpty) Text(pin.venueName),
                 TextButton(
