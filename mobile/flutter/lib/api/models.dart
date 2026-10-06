@@ -14,6 +14,7 @@ class UserProfile {
     this.whatsappOptIn = false,
     this.cityNotices = false,
     this.referralCode = '',
+    this.theme = 'gold',
   });
 
   final String id;
@@ -30,6 +31,7 @@ class UserProfile {
   final bool whatsappOptIn;
   final bool cityNotices;
   final String referralCode;
+  final String theme;
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     return UserProfile(
@@ -47,6 +49,7 @@ class UserProfile {
       whatsappOptIn: _b(json['whatsappOptIn']),
       cityNotices: _b(json['cityNotices']),
       referralCode: _s(json['referralCode']),
+      theme: _s(json['theme']) == 'navy' ? 'navy' : 'gold',
     );
   }
 
@@ -65,6 +68,7 @@ class UserProfile {
         'whatsappOptIn': whatsappOptIn,
         'cityNotices': cityNotices,
         'referralCode': referralCode,
+        'theme': theme,
       };
 }
 

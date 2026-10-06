@@ -166,7 +166,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
       body: order == null
-          ? const Center(child: CircularProgressIndicator(color: EvtixColors.gold))
+          ? Center(child: CircularProgressIndicator(color: EvtixColors.gold))
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
               children: [
@@ -197,20 +197,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const Text('Hold expires. After that these tickets go back on sale.'),
                 if (order.cpaPolicy.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text(order.cpaPolicy, style: const TextStyle(color: EvtixColors.paperMuted)),
+                  Text(order.cpaPolicy, style: TextStyle(color: EvtixColors.paperMuted)),
                 ],
                 const SizedBox(height: 14),
                 if (!order.isFree) ...[
                   TextField(
                     controller: _promo,
-                    style: const TextStyle(color: EvtixColors.paper),
+                    style: TextStyle(color: EvtixColors.paper),
                     decoration: const InputDecoration(labelText: 'Promo code'),
                   ),
                   const SizedBox(height: 8),
                   GhostButton(label: 'Apply promo', onPressed: _busy ? null : _promoApply),
                   TextButton(
                     onPressed: _busy ? null : _credit,
-                    child: const Text('Use my referral wallet', style: TextStyle(color: EvtixColors.gold)),
+                    child: Text('Use my referral wallet', style: TextStyle(color: EvtixColors.gold)),
                   ),
                 ],
                 const SizedBox(height: 8),
@@ -237,7 +237,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(rail.label, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                  Text(rail.note, style: const TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
+                                  Text(rail.note, style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
                                 ],
                               ),
                             ),

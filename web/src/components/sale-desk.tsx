@@ -125,7 +125,7 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
             {event.queueStartsAt ? ` from ${when(event.queueStartsAt)}` : ""}. Checkout stays closed until your batch is called.
           </p>
           {queue?.admitted ? (
-            <p className="text-sm text-[#5CC98D]">Your batch is in. Seats and tickets are open.</p>
+            <p className="text-sm text-success">Your batch is in. Seats and tickets are open.</p>
           ) : queue?.joined ? (
             <p className="text-sm text-paper/80">
               You are #{queue.position}. {queue.ahead || 0} waiting ahead. Status: {queue.status}.

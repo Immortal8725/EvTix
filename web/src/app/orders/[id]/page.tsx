@@ -42,9 +42,9 @@ export default function OrderPage() {
       {order.status === "paid" && (
         <div className="card space-y-3 p-5">
           <h2 className="font-display text-2xl">Who’s coming with you?</h2>
-          <p className="text-sm text-[#E8D3A8]">Send the event, or send one of these tickets to a friend. The old QR dies when they claim it.</p>
+          <p className="text-sm text-muted">Send the event, or send one of these tickets to a friend. The old QR dies when they claim it.</p>
           <a
-            className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-ink"
+            className="inline-flex rounded-full btn-whatsapp px-5 py-2.5 text-sm font-semibold"
             href={whatsAppHref(eventBlurb(order.event.title, "You’re going", `${origin}/events/${order.event.slug}${share ? `?ref=${share}` : ""}`))}
           >
             Send on WhatsApp

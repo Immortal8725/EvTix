@@ -126,11 +126,11 @@ class _EventScreenState extends State<EventScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(event?.city ?? 'Event')),
       body: event == null
-          ? const Center(child: CircularProgressIndicator(color: EvtixColors.gold))
+          ? Center(child: CircularProgressIndicator(color: EvtixColors.gold))
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
               children: [
-                Text(whenLabel(event.startDateTime), style: const TextStyle(color: EvtixColors.gold)),
+                Text(whenLabel(event.startDateTime), style: TextStyle(color: EvtixColors.gold)),
                 const SizedBox(height: 6),
                 Display(event.title, size: 36),
                 const SizedBox(height: 8),
@@ -153,7 +153,7 @@ class _EventScreenState extends State<EventScreen> {
                     event.interestedCount > 0
                         ? '${event.interested == true ? 'Interested' : 'Mark interested'} · ${event.interestedCount}'
                         : (event.interested == true ? 'Interested' : 'Mark interested'),
-                    style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -171,11 +171,11 @@ class _EventScreenState extends State<EventScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(type.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                        if (type.description.isNotEmpty) Text(type.description, style: const TextStyle(color: EvtixColors.paperMuted)),
-                        if (type.studentOnly) const Text('Verified university email', style: TextStyle(color: EvtixColors.gold)),
+                        if (type.description.isNotEmpty) Text(type.description, style: TextStyle(color: EvtixColors.paperMuted)),
+                        if (type.studentOnly) Text('Verified university email', style: TextStyle(color: EvtixColors.gold)),
                         const SizedBox(height: 6),
-                        Text(type.price == 0 ? 'Free' : money(type.price, event.currency), style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
-                        Text('${type.quantityAvailable} left', style: const TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
+                        Text(type.price == 0 ? 'Free' : money(type.price, event.currency), style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+                        Text('${type.quantityAvailable} left', style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
                         const SizedBox(height: 8),
                         if (type.soldOut || type.quantityAvailable <= 0)
                           GhostButton(label: 'Waitlist', onPressed: () => _waitlist(type.id))
@@ -275,7 +275,7 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: onTap == null ? EvtixColors.line : EvtixColors.gold,
+      color: onTap == null ? EvtixColors.line : EvtixColors.fill,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -283,7 +283,7 @@ class _Step extends StatelessWidget {
         child: SizedBox(
           width: 44,
           height: 44,
-          child: Center(child: Text(label, style: const TextStyle(color: EvtixColors.ink, fontSize: 22, fontWeight: FontWeight.w700))),
+          child: Center(child: Text(label, style: TextStyle(color: EvtixColors.onFill, fontSize: 22, fontWeight: FontWeight.w700))),
         ),
       ),
     );

@@ -52,7 +52,7 @@ export function FollowOrganiser({
       ) : (
         <span>{name}</span>
       )}
-      <span className="text-[#E8D3A8]">{followers} following</span>
+      <span className="text-muted">{followers} following</span>
       <Button variant="ghost" onClick={toggle}>
         {on ? "Following" : "Follow organiser"}
       </Button>

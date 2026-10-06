@@ -38,8 +38,18 @@ class FakeApi implements EvtixApi {
     String? affiliations,
     bool? whatsappOptIn,
     bool? cityNotices,
+    String? theme,
   }) async {
-    return UserProfile(id: 'u1', phone: '0712345678', name: 'Buyer', city: city ?? '', whatsappOptIn: whatsappOptIn ?? false, cityNotices: cityNotices ?? false);
+    if (theme != null) calls.add('theme:$theme');
+    return UserProfile(
+      id: 'u1',
+      phone: '0712345678',
+      name: 'Buyer',
+      city: city ?? '',
+      whatsappOptIn: whatsappOptIn ?? false,
+      cityNotices: cityNotices ?? false,
+      theme: theme == 'navy' ? 'navy' : 'gold',
+    );
   }
 
   @override

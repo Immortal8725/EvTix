@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SafeAreaView, ScrollView, Text, TextInput, Pressable, StyleSheet, View, Image, Share, Linking } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const API = process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:18080";
 // Public site. Override with EXPO_PUBLIC_SITE_URL. Must match the host in app.json.
@@ -14,6 +15,43 @@ const SITE_HOST = (() => {
 // support@azantix.co.za is a placeholder until the mailbox exists.
 const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || "support@azantix.co.za";
 const SUPPORT_IS_PLACEHOLDER = SUPPORT_EMAIL === "support@azantix.co.za";
+const THEME_KEY = "azantix.theme";
+
+const PALETTES = {
+  gold: {
+    ink: "#0B0B0B",
+    paper: "#F7F4EF",
+    card: "#1A1A1A",
+    accent: "#D4AF37",
+    muted: "#E8D3A8",
+    line: "#A08050",
+    fill: "#D4AF37",
+    onFill: "#0B0B0B",
+    ember: "#FF8A3D",
+    pin: "#0B0B0B",
+    pinRing: "#D4AF37",
+    placeholder: "#CDB892",
+    map: "#d9d0c1",
+  },
+  navy: {
+    ink: "#0B1026",
+    paper: "#FFFFFF",
+    card: "#1C2230",
+    accent: "#7EB6FF",
+    muted: "#C5D0E6",
+    line: "#6A7896",
+    fill: "#1E6BFF",
+    onFill: "#FFFFFF",
+    ember: "#7B3FF2",
+    pin: "#0B1026",
+    pinRing: "#1558E0",
+    placeholder: "#9AA8C3",
+    map: "#E6E8EE",
+  },
+};
+
+let themeId = "gold";
+let styles = makeStyles("gold");
 
 function eventPage(slug) {
   return `${SITE}/events/${encodeURIComponent(slug)}`;
@@ -67,6 +105,9 @@ export default function App() {
   const [placeNote, setPlaceNote] = useState("Allow location for this visit, or use the city you saved.");
   const [opened, setOpened] = useState("");
   const [pendingInterest, setPendingInterest] = useState("");
+  const [theme, setTheme] = useState("gold");
+  themeId = theme;
+  styles = makeStyles(theme);
 
   useEffect(() => {
     function take(url) {
@@ -76,6 +117,14 @@ export default function App() {
     Linking.getInitialURL().then(take).catch(() => {});
     const sub = Linking.addEventListener("url", (event) => take(event.url));
     return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    AsyncStorage.getItem(THEME_KEY)
+      .then((value) => {
+        if (value === "navy" || value === "gold") setTheme(value);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -92,6 +141,10 @@ export default function App() {
         setAffiliations(me.affiliations || "");
         setCampus(me.campus || "");
         setVerified(!!me.campusVerified);
+        if (me.theme === "navy" || me.theme === "gold") {
+          setTheme(me.theme);
+          AsyncStorage.setItem(THEME_KEY, me.theme).catch(() => {});
+        }
       })
       .catch(() => {});
   }, [token]);
@@ -182,9 +235,30 @@ export default function App() {
     }
   }
 
+  async function chooseTheme(next) {
+    setTheme(next);
+    await AsyncStorage.setItem(THEME_KEY, next).catch(() => {});
+    if (!token) return;
+    api("/api/v1/users/profile", { token, method: "PUT", body: { theme: next } }).catch(() => {});
+  }
+
+  const palette = PALETTES[theme] || PALETTES.gold;
   return (
     <SafeAreaView style={styles.wrap}>
       <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>
+        <Image
+          source={theme === "navy" ? require("./assets/wordmark-navy.png") : require("./assets/wordmark-gold.png")}
+          style={{ width: 168, height: 28 }}
+          accessibilityLabel="Azantix"
+        />
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Pressable style={theme === "gold" ? styles.btn : styles.ghost} onPress={() => chooseTheme("gold")}>
+            <Text style={theme === "gold" ? styles.btnText : styles.ghostText}>Gold</Text>
+          </Pressable>
+          <Pressable style={theme === "navy" ? styles.btn : styles.ghost} onPress={() => chooseTheme("navy")}>
+            <Text style={theme === "navy" ? styles.btnText : styles.ghostText}>Navy</Text>
+          </Pressable>
+        </View>
         <Text style={styles.kicker}>Azantix</Text>
         <Text style={styles.hint}>
           {SUPPORT_EMAIL}
@@ -194,9 +268,9 @@ export default function App() {
         <Text style={styles.kicker}>Tickets · Events · Nightlife</Text>
         {!token && (
           <View style={{ gap: 8 }}>
-            <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="Mobile number" placeholderTextColor="#CDB892" />
+            <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="Mobile number" placeholderTextColor={palette.placeholder} />
             {step === "otp" && (
-              <TextInput style={styles.input} value={otp} onChangeText={setOtp} placeholder="One-time code" placeholderTextColor="#CDB892" />
+              <TextInput style={styles.input} value={otp} onChangeText={setOtp} placeholder="One-time code" placeholderTextColor={palette.placeholder} />
             )}
             <Pressable style={styles.btn} onPress={() => (step === "phone" ? requestCode() : verify()).catch((e) => setMsg(e.message))}>
               <Text style={styles.btnText}>{step === "phone" ? "Send code" : "Verify code"}</Text>
@@ -226,7 +300,7 @@ export default function App() {
             <Text style={styles.gold}>{e.city} · {e.currency || "ZAR"}{e.interestedCount > 0 ? ` · ${e.interestedCount} interested` : ""}</Text>
             <Text style={styles.title}>{e.title}</Text>
             <Pressable style={styles.whatsapp} onPress={() => sendWhatsApp(e).catch((err) => setMsg(err.message))}>
-              <Text style={styles.btnText}>Send on WhatsApp</Text>
+              <Text style={styles.whatsappText}>Send on WhatsApp</Text>
             </Pressable>
             <Pressable style={styles.ghost} onPress={() => nativeShare(e).catch((err) => setMsg(err.message))}>
               <Text style={styles.ghostText}>Share…</Text>
@@ -388,7 +462,7 @@ function Slippy({ lat, lng, pins, heat, onOpen }) {
           <Pressable
             key={pin.slug}
             onPress={() => onOpen(pin.title)}
-            style={{ position: "absolute", left, top, width: 16, height: 16, borderRadius: 8, backgroundColor: "#0B0B0B", borderWidth: 3, borderColor: "#D4AF37" }}
+            style={{ position: "absolute", left, top, width: 16, height: 16, borderRadius: 8, backgroundColor: (PALETTES[themeId] || PALETTES.gold).pin, borderWidth: 3, borderColor: (PALETTES[themeId] || PALETTES.gold).pinRing }}
           />
         );
       })}
@@ -404,7 +478,7 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
     <View style={{ gap: 8 }}>
       <Text style={styles.h2}>Nearby</Text>
       <Text style={styles.hint}>{placeNote}</Text>
-      <TextInput style={styles.input} value={savedCity} onChangeText={onCity} placeholder="Saved city" placeholderTextColor="#CDB892" />
+      <TextInput style={styles.input} value={savedCity} onChangeText={onCity} placeholder="Saved city" placeholderTextColor={(PALETTES[themeId] || PALETTES.gold).placeholder} />
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Pressable style={[styles.btn, { flex: 1 }]} onPress={onAllow}>
           <Text style={styles.btnText}>Allow location</Text>
@@ -412,7 +486,7 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
         <Pressable style={styles.ghost} onPress={onCityMode}>
           <Text style={styles.ghostText}>Use my saved city</Text>
         </Pressable>
-        <Pressable style={heat ? [styles.btn, { flex: 1, backgroundColor: "#FF8A3D" }] : styles.ghost} onPress={() => setHeat((on) => !on)}>
+        <Pressable style={heat ? [styles.btn, { flex: 1, backgroundColor: (PALETTES[themeId] || PALETTES.gold).ember }] : styles.ghost} onPress={() => setHeat((on) => !on)}>
           <Text style={heat ? styles.btnText : styles.ghostText}>{heat ? "Heat on" : "Heat off"}</Text>
         </Pressable>
       </View>
@@ -435,24 +509,35 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
 
 function heatFill(count, hot) {
   const weight = 1 + Math.max(0, Number(count) || 0);
-  const hex = weight >= 16 ? "62,39,8" : weight >= 8 ? "92,58,12" : weight >= 3 ? "107,74,16" : "138,90,18";
+  const navy = themeId === "navy";
+  const hex = weight >= 16
+    ? (navy ? "190,24,93" : "62,39,8")
+    : weight >= 8
+      ? (navy ? "91,33,182" : "92,58,12")
+      : weight >= 3
+        ? (navy ? "123,63,242" : "107,74,16")
+        : (navy ? "21,88,224" : "138,90,18");
   return `rgba(${hex}, ${Math.min(0.92, 0.55 + hot)})`;
 }
 
-const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: "#0B0B0B" },
-  kicker: { color: "#D4AF37", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
-  h1: { color: "#F7F4EF", fontSize: 32, fontWeight: "700" },
-  h2: { color: "#F7F4EF", fontSize: 22, marginTop: 8 },
-  input: { borderColor: "#A08050", borderWidth: 1, color: "#F7F4EF", padding: 12, borderRadius: 12 },
-  btn: { backgroundColor: "#D4AF37", padding: 14, borderRadius: 14, alignItems: "center" },
-  whatsapp: { backgroundColor: "#25D366", padding: 14, borderRadius: 14, alignItems: "center" },
-  btnText: { color: "#0B0B0B", fontWeight: "700" },
-  ghost: { flex: 1, borderColor: "#A08050", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
-  ghostText: { color: "#F7F4EF", fontWeight: "700" },
-  map: { width: TILE * 3, height: TILE * 3, position: "relative", overflow: "hidden", borderRadius: 16, backgroundColor: "#d9d0c1" },
-  hint: { color: "#E8D3A8" },
-  gold: { color: "#D4AF37" },
-  title: { color: "#F7F4EF", fontSize: 18, fontWeight: "600" },
-  card: { backgroundColor: "#1A1A1A", borderColor: "#A08050", borderWidth: 1, padding: 14, borderRadius: 16, gap: 8 },
-});
+function makeStyles(theme) {
+  const palette = PALETTES[theme] || PALETTES.gold;
+  return StyleSheet.create({
+    wrap: { flex: 1, backgroundColor: palette.ink },
+    kicker: { color: palette.accent, letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
+    h1: { color: palette.paper, fontSize: 32, fontWeight: "700" },
+    h2: { color: palette.paper, fontSize: 22, marginTop: 8 },
+    input: { borderColor: palette.line, borderWidth: 1, color: palette.paper, padding: 12, borderRadius: 12 },
+    btn: { backgroundColor: palette.fill, padding: 14, borderRadius: 14, alignItems: "center" },
+    whatsapp: { backgroundColor: "#25D366", padding: 14, borderRadius: 14, alignItems: "center" },
+    btnText: { color: palette.onFill, fontWeight: "700" },
+    whatsappText: { color: palette.ink, fontWeight: "700" },
+    ghost: { flex: 1, borderColor: palette.line, borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
+    ghostText: { color: palette.paper, fontWeight: "700" },
+    map: { width: TILE * 3, height: TILE * 3, position: "relative", overflow: "hidden", borderRadius: 16, backgroundColor: palette.map },
+    hint: { color: palette.muted },
+    gold: { color: palette.accent },
+    title: { color: palette.paper, fontSize: 18, fontWeight: "600" },
+    card: { backgroundColor: palette.card, borderColor: palette.line, borderWidth: 1, padding: 14, borderRadius: 16, gap: 8 },
+  });
+}

@@ -35,7 +35,7 @@ export function EventShare({
 
   return (
     <div className="mt-4 flex flex-wrap gap-2">
-      <a className="inline-flex items-center justify-center rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-ink" href={whatsAppHref(text)}>
+      <a className="inline-flex items-center justify-center rounded-full btn-whatsapp px-5 py-2.5 text-sm font-semibold" href={whatsAppHref(text)}>
         Send on WhatsApp
       </a>
       <Button

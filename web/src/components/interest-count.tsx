@@ -48,10 +48,10 @@ export function InterestCount({
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3">
       {interestedCount > 0 && (
-        <span className="rounded-full bg-gold px-3 py-1 text-sm font-semibold text-ink">{interestedCount} interested</span>
+        <span className="rounded-full btn-fill px-3 py-1 text-sm font-semibold">{interestedCount} interested</span>
       )}
       {!!holders && holders > 0 && (
-        <span className="rounded-full border border-[#A08050] px-3 py-1 text-sm text-[#E8D3A8]">{holders} have tickets</span>
+        <span className="rounded-full border border-[var(--line)] px-3 py-1 text-sm text-muted">{holders} have tickets</span>
       )}
       <button type="button" className="rounded-full border border-gold px-4 py-1.5 text-sm font-semibold text-gold" onClick={mark}>
         {interested ? "Interested" : "Mark interested"}

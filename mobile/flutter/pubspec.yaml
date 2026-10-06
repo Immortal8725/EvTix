@@ -25,6 +25,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/wordmark.png
+    - assets/brand/wordmark-navy.png
     - assets/brand/wordmark-slogan.png
     - assets/brand/app-icon.png
   fonts:

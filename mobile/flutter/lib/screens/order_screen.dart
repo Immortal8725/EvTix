@@ -78,7 +78,7 @@ class _OrderScreenState extends State<OrderScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Order')),
       body: order == null
-          ? const Center(child: CircularProgressIndicator(color: EvtixColors.gold))
+          ? Center(child: CircularProgressIndicator(color: EvtixColors.gold))
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
@@ -99,7 +99,7 @@ class _OrderScreenState extends State<OrderScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(ticket.bookingReference, style: const TextStyle(color: EvtixColors.gold)),
+                        Text(ticket.bookingReference, style: TextStyle(color: EvtixColors.gold)),
                         Display(ticket.ticketType, size: 24),
                         const Text('Open QR at the gate'),
                       ],
@@ -115,7 +115,7 @@ class _OrderScreenState extends State<OrderScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _reason,
-                    style: const TextStyle(color: EvtixColors.paper),
+                    style: TextStyle(color: EvtixColors.paper),
                     decoration: const InputDecoration(labelText: 'Refund reason'),
                   ),
                   const SizedBox(height: 8),

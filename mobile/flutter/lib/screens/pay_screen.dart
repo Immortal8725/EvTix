@@ -84,7 +84,7 @@ class _PayScreenState extends State<PayScreen> {
           const SizedBox(height: 12),
           Text(body),
           const SizedBox(height: 16),
-          if (_order != null) Text('Order status: ${_order!.status}', style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+          if (_order != null) Text('Order status: ${_order!.status}', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
           if (_note.isNotEmpty) ...[const SizedBox(height: 12), NoteText(_note)],
           const SizedBox(height: 16),
           EvtixButton(label: 'Check order', onPressed: _refresh),

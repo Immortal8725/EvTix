@@ -28,8 +28,8 @@ export default function ClaimPage() {
     <div className="mx-auto max-w-md space-y-4">
       <p className="text-xs uppercase tracking-[0.2em] text-gold">A ticket for you</p>
       <h1 className="font-display text-4xl">{preview.event.title}</h1>
-      <p className="text-[#E8D3A8]">{when(preview.event.startDateTime)} · {preview.event.venueName}</p>
-      <p className="text-sm text-[#E8D3A8]">Claiming it once retires the sender’s QR. It is a gift, still inside the resale cap.</p>
+      <p className="text-muted">{when(preview.event.startDateTime)} · {preview.event.venueName}</p>
+      <p className="text-sm text-muted">Claiming it once retires the sender’s QR. It is a gift, still inside the resale cap.</p>
       {preview.claimable ? (
         getToken() ? (
           <Button
@@ -46,7 +46,7 @@ export default function ClaimPage() {
             Claim ticket
           </Button>
         ) : (
-          <Link href={`/login?next=${encodeURIComponent(safeNext(`/claim/${token}`))}`} className="inline-flex rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink">
+          <Link href={`/login?next=${encodeURIComponent(safeNext(`/claim/${token}`))}`} className="inline-flex rounded-full btn-fill px-5 py-2.5 text-sm font-semibold">
             Sign in to claim
           </Link>
         )

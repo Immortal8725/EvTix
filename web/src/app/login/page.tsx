@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, getReferral, safeNext, setSession, type User } from "@/lib/api";
+import { canonicalTheme, THEME_KEY } from "@/lib/theme";
 import { Button, Field, Input } from "@/components/ui";
 
 export default function LoginPage() {
@@ -39,7 +40,10 @@ export default function LoginPage() {
         method: "POST",
         body: JSON.stringify({ phone, otp, firstName, lastName, referralCode: getReferral() }),
       });
-      setSession(res.accessToken, res.user);
+      const theme = canonicalTheme(res.user.theme);
+      setSession(res.accessToken, { ...res.user, theme });
+      document.documentElement.dataset.theme = theme;
+      localStorage.setItem(THEME_KEY, theme);
       toast.success("You’re in");
       const next = safeNext(new URLSearchParams(window.location.search).get("next"));
       router.push(next);
@@ -53,7 +57,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md space-y-6">
       <h1 className="font-display text-4xl">Sign in with your phone</h1>
-      <p className="text-[#E8D3A8]">
+      <p className="text-muted">
         South African mobile numbers. We text a one-time code. It expires in 5 minutes and is never shown here.
       </p>
       <Reason />

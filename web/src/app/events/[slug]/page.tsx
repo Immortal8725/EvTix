@@ -63,7 +63,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </div>
         <p className="mt-5 text-gold">{when(event.startDateTime)}</p>
         <h1 className="mt-1 font-display text-5xl">{event.title}</h1>
-        <p className="mt-2 text-[#E8D3A8]">
+        <p className="mt-2 text-muted">
           {event.venueName} · {event.venueAddress} · {event.city}
           {event.country && event.country !== "ZA" ? ` · ${event.country}` : ""}
         </p>
@@ -90,7 +90,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           />
         )}
         <p className="mt-6 max-w-2xl whitespace-pre-wrap text-paper/80">{event.description}</p>
-        <p className="mt-6 text-sm text-[#E8D3A8]">CPA refunds: full cash 48h+ before doors, 50/50 inside 48h, credit inside 24h. {event.refundPolicy}</p>
+        <p className="mt-6 text-sm text-muted">CPA refunds: full cash 48h+ before doors, 50/50 inside 48h, credit inside 24h. {event.refundPolicy}</p>
         <div className="mt-6 flex flex-wrap gap-3 text-sm">
           {event.venueSlug && (
             <Link href={`/v/${event.venueSlug}`} className="text-gold underline">

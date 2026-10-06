@@ -17,6 +17,7 @@ abstract class EvtixApi {
     String? affiliations,
     bool? whatsappOptIn,
     bool? cityNotices,
+    String? theme,
   });
   Future<List<EvtixEvent>> events();
   Future<EvtixEvent> event(String slug);

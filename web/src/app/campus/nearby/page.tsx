@@ -166,7 +166,7 @@ export default function NearbyPage() {
         Heat is warmer where more people are interested, and where those events sit together. If you skip location, the map uses the city you saved.
       </p>
       <div className="flex flex-wrap gap-3">
-        <button type="button" className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink" onClick={allow}>
+        <button type="button" className="rounded-full btn-fill px-5 py-2.5 text-sm font-semibold" onClick={allow}>
           Allow location
         </button>
         <button type="button" className="rounded-full border border-ink/30 px-5 py-2.5 text-sm font-semibold text-ink" onClick={useCity}>
@@ -175,7 +175,7 @@ export default function NearbyPage() {
         <button
           type="button"
           aria-pressed={heat}
-          className={`rounded-full px-5 py-2.5 text-sm font-semibold ${heat ? "bg-ember text-ink" : "border border-ink/30 text-ink"}`}
+          className={`rounded-full px-5 py-2.5 text-sm font-semibold ${heat ? "btn-ember" : "border border-ink/30"}`}
           onClick={() => setHeat((on) => !on)}
         >
           {heat ? "Heat on" : "Heat off"}
@@ -237,7 +237,7 @@ export default function NearbyPage() {
               </Link>
               <button
                 type="button"
-                className="mt-3 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-ink"
+                className="mt-3 rounded-full btn-fill px-4 py-2 text-sm font-semibold"
                 onClick={() => mark(event.slug, event.id, !event.interested)}
               >
                 {event.interested ? "Interested" : "Mark interested"}

@@ -1,23 +1,91 @@
 @import "tailwindcss";
 
-:root {
+/* Gold is the default. Navy overrides the same tokens. */
+:root,
+[data-theme="gold"] {
   --ink: #0B0B0B;
+  --card: #1A1A1A;
   --ink-2: #1A1A1A;
   --paper: #F7F4EF;
   --gold: #D4AF37;
   --gold-2: #E8D3A8;
   --gold-deep: #6B4A10;
+  --fill: #D4AF37;
+  --fill-hover: #E8D3A8;
+  --on-fill: #0B0B0B;
   --ember: #FF8A3D;
   --ember-deep: #C4453A;
   --ember-hover: #FF9A4A;
+  --on-ember: #0B0B0B;
   --moss: #145C38;
   --success: #5cc98d;
   --success-ink: #24563b;
+  --warning: #FF8A3D;
   --danger: #ff6b5e;
   --danger-ink: #b42318;
   --muted: #E8D3A8;
   --line: #A08050;
   --whatsapp: #25d366;
+  --on-whatsapp: #0B0B0B;
+  --day: #F7F4EF;
+  --day-muted: #1A1A1A;
+  --day-line: #A08050;
+  --pin: #0B0B0B;
+  --pin-ring: #D4AF37;
+  --on-pin: #0B0B0B;
+  --heat-hot: #3E2708;
+  --heat-high: #5C3A0C;
+  --heat-mid: #6B4A10;
+  --heat-low: #8A5A12;
+  --heat-edge: 138, 90, 18;
+  --wash-a: rgba(212, 175, 55, 0.16);
+  --wash-b: rgba(168, 119, 31, 0.12);
+  --frame-ring: #a8771f;
+  --frame-glow: rgba(212, 175, 55, 0.55);
+  --field: rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="navy"] {
+  --ink: #0B1026;
+  --card: #1C2230;
+  --ink-2: #1C2230;
+  --paper: #FFFFFF;
+  --gold: #7EB6FF;
+  --gold-2: #C4B5FD;
+  --gold-deep: #1248C8;
+  --fill: #1E6BFF;
+  --fill-hover: #4C55F8;
+  --on-fill: #FFFFFF;
+  --ember: #7B3FF2;
+  --ember-deep: #5B21B6;
+  --ember-hover: #9A6AF6;
+  --on-ember: #FFFFFF;
+  --moss: #24563B;
+  --success: #5cc98d;
+  --success-ink: #24563b;
+  --warning: #FBBF24;
+  --danger: #ff6b5e;
+  --danger-ink: #b42318;
+  --muted: #C5D0E6;
+  --line: #6A7896;
+  --whatsapp: #25d366;
+  --on-whatsapp: #0B1026;
+  --day: #F6F4EF;
+  --day-muted: #3E4A66;
+  --day-line: #6A7896;
+  --pin: #0B1026;
+  --pin-ring: #1558E0;
+  --on-pin: #FFFFFF;
+  --heat-hot: #BE185D;
+  --heat-high: #5B21B6;
+  --heat-mid: #7B3FF2;
+  --heat-low: #1558E0;
+  --heat-edge: 30, 107, 255;
+  --wash-a: rgba(30, 107, 255, 0.18);
+  --wash-b: rgba(123, 63, 242, 0.16);
+  --frame-ring: #1E6BFF;
+  --frame-glow: rgba(123, 63, 242, 0.45);
+  --field: rgba(11, 16, 38, 0.45);
 }
 
 @theme inline {
@@ -44,8 +112,8 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-weight: 500;
   background-image:
-    radial-gradient(1200px 500px at 10% -10%, rgba(212, 175, 55, 0.16), transparent 50%),
-    radial-gradient(900px 400px at 100% 0%, rgba(168, 119, 31, 0.12), transparent 45%);
+    radial-gradient(1200px 500px at 10% -10%, var(--wash-a), transparent 50%),
+    radial-gradient(900px 400px at 100% 0%, var(--wash-b), transparent 45%);
 }
 
 h1, h2, h3, .font-display {
@@ -69,9 +137,57 @@ a { color: inherit; }
 
 .text-danger { color: var(--danger); }
 .text-success { color: var(--success); }
+.text-muted { color: var(--muted); }
+.text-warning { color: var(--warning); }
+
+.btn-fill {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+.btn-fill:hover { background: var(--fill-hover); }
+[data-theme="navy"] .btn-fill {
+  background-image: linear-gradient(100deg, #1e6bff 0%, #7b3ff2 100%);
+  color: #ffffff;
+}
+[data-theme="navy"] .btn-fill:hover {
+  background: linear-gradient(100deg, #1e6bff 0%, #7b3ff2 100%);
+  filter: brightness(1.06);
+}
+
+.btn-ember {
+  background: var(--ember);
+  color: var(--on-ember);
+}
+.btn-ember:hover { background: var(--ember-hover); }
+
+.btn-whatsapp {
+  background: var(--whatsapp);
+  color: var(--on-whatsapp);
+}
+.btn-whatsapp:hover { background: #3dde78; }
+
+.logo-navy { display: none; }
+[data-theme="navy"] .logo-gold { display: none; }
+[data-theme="navy"] .logo-navy { display: block; }
+
+/* Selected theme follows data-theme, so the pill is right before React hydrates. */
+.theme-opt {
+  border-radius: 9999px;
+  padding: 0.25rem 0.625rem;
+  color: var(--muted);
+}
+html:not([data-theme="navy"]) .theme-gold,
+[data-theme="navy"] .theme-navy {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+[data-theme="navy"] .theme-navy {
+  background-image: linear-gradient(100deg, #1e6bff 0%, #7b3ff2 100%);
+  color: #ffffff;
+}
 
 .day {
-  background: var(--paper);
+  background: var(--day);
   color: var(--ink);
   border-radius: 1.5rem;
 }
@@ -79,7 +195,7 @@ a { color: inherit; }
 .day .card {
   background: #FFFFFF;
   color: var(--ink);
-  border-color: #A08050;
+  border-color: var(--day-line);
 }
 
 .day input,
@@ -108,8 +224,10 @@ a { color: inherit; }
 .day input,
 .day textarea,
 .day select {
-  border-color: #A08050;
+  border-color: var(--day-line);
 }
+
+.day .text-muted { color: var(--day-muted); }
 
 .leaflet-container {
   z-index: 0;
@@ -130,26 +248,26 @@ a { color: inherit; }
 }
 
 .card {
-  background: #1A1A1A;
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: 1.25rem;
 }
 
-/* Gold-glow frame from the brand sheet. The QR itself stays black on white so it scans. */
+/* Glow frame follows the theme. The QR itself stays black on white so it scans. */
 .ticket-frame {
-  background: #0b0b0b;
+  background: var(--ink);
   border-radius: 1.75rem;
   padding: 1.35rem 1.35rem 1.15rem;
   box-shadow:
-    0 0 0 1px #a8771f,
-    0 0 32px rgba(212, 175, 55, 0.55),
-    inset 0 0 18px rgba(232, 211, 168, 0.14);
+    0 0 0 1px var(--frame-ring),
+    0 0 32px var(--frame-glow),
+    inset 0 0 18px color-mix(in srgb, var(--gold-2) 20%, transparent);
 }
 .ticket-frame .qr-well {
   background: #ffffff;
   border-radius: 1rem;
   padding: 0.75rem;
-  box-shadow: 0 0 22px rgba(212, 175, 55, 0.5);
+  box-shadow: 0 0 22px var(--frame-glow);
 }
 
 .grain {

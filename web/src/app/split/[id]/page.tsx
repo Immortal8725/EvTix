@@ -45,11 +45,11 @@ export default function SplitPage() {
   return (
     <div className="mx-auto max-w-lg space-y-5">
       <h1 className="font-display text-4xl">Split pay</h1>
-      <p className="text-[#E8D3A8]">
+      <p className="text-muted">
         {g.event.title} · {g.ticketType.name} · {zar(due)} each, fee included. Deadline {new Date(g.deadline).toLocaleString("en-ZA")}.
       </p>
       {g.shareUrl && (
-        <a className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-ink" href={whatsAppHref(text)}>
+        <a className="inline-flex rounded-full btn-whatsapp px-5 py-2.5 text-sm font-semibold" href={whatsAppHref(text)}>
           Send on WhatsApp
         </a>
       )}

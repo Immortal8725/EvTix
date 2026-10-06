@@ -83,7 +83,8 @@ export default function TicketView() {
       <Badge tone={ticket.status === "valid" ? "moss" : "mute"}>{ticket.ticketType} · {ticket.status}</Badge>
       {ticket.seatLabel && <p className="text-gold">{ticket.seatLabel}</p>}
       <div className="ticket-frame mx-auto w-fit">
-        <img src="/brand/wordmark-flat.svg" alt="" className="mx-auto mb-4 h-6 w-auto" />
+        <img src="/brand/wordmark-flat.svg" alt="" className="logo-gold mx-auto mb-4 h-6 w-auto" />
+        <img src="/brand/navy/wordmark-dark.svg" alt="" className="logo-navy mx-auto mb-4 h-7 w-auto" />
         {ticket.sealed ? (
           <div className="max-w-xs space-y-2 px-4 py-8">
             <p className="font-display text-3xl text-gold-2">🔒 Sealed</p>
@@ -120,9 +121,9 @@ export default function TicketView() {
       {ticket.status === "valid" && (
         <div className="card space-y-3 p-5 text-left">
           <h2 className="font-display text-2xl">Send to a friend</h2>
-          <p className="text-sm text-[#E8D3A8]">One claim link. Their QR is new. Yours stops working. The price stays inside the resale cap, at R0.</p>
+          <p className="text-sm text-muted">One claim link. Their QR is new. Yours stops working. The price stays inside the resale cap, at R0.</p>
           {claimUrl ? (
-            <a className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-ink" href={whatsAppHref(`Your ticket for ${ticket.event.title}: ${claimUrl}`)}>
+            <a className="inline-flex rounded-full btn-whatsapp px-5 py-2.5 text-sm font-semibold" href={whatsAppHref(`Your ticket for ${ticket.event.title}: ${claimUrl}`)}>
               Send the claim link
             </a>
           ) : (

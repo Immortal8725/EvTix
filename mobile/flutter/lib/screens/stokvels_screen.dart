@@ -79,7 +79,7 @@ class _StokvelsScreenState extends State<StokvelsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Stokvels')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: EvtixColors.gold))
+          ? Center(child: CircularProgressIndicator(color: EvtixColors.gold))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -99,7 +99,7 @@ class _StokvelsScreenState extends State<StokvelsScreen> {
                         TextField(
                           controller: _amounts.putIfAbsent(pool.id, TextEditingController.new),
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          style: const TextStyle(color: EvtixColors.paper),
+                          style: TextStyle(color: EvtixColors.paper),
                           decoration: const InputDecoration(labelText: 'Amount'),
                         ),
                         const SizedBox(height: 8),

@@ -1,5 +1,7 @@
 # Azantix gold trial
 
+Gold and black is the default theme. Navy (`brand/navy/`) is the second theme a person can switch to in the product. The app icon, splash screens, OG and Story images, and email stay on this gold set.
+
 Trial brand direction for review. It does not replace the open draft on `cursor/social-ux-colour-402b`.
 
 The wordmark is **Montserrat Medium** (SIL Open Font License, see `OFL-Montserrat.txt`). Outfit stays the UI face. The A is not the Montserrat glyph: it is an open chevron with no crossbar and a small filled triangle in the counter. Foil gradients use champagne `#E8D3A8`, bright gold `#D4AF37`, and bronze `#A8771F`. `wordmark-flat.svg` and `app-icon-flat.svg` are the single-colour gold versions. `wordmark-mono.svg` and `app-icon-mono.svg` are one ink colour for small sizes.
@@ -70,3 +72,21 @@ Ratios are WCAG 2.x. AA is 4.5:1 for normal text and 3:1 for large text and UI p
 | Count `#0B0B0B` on `#D4AF37` | 9.36 | AA |
 
 The light lockup keeps the sheet’s metallic gold wordmark on off-white. That pair is about **1.92:1**, under AA, and it is only the decorative wordmark. The slogan and descriptor on that lockup are charcoal and bronze, and every product text pair above passes AA. Bright gold is not used as small text on the light map.
+
+## Navy theme
+
+Navy is optional. Lockups live in `brand/navy/`. The header swaps to the white wordmark on deep navy. Accent text is `#7EB6FF`. Primary fills run `#1E6BFF` to `#7B3FF2` with white labels. `#1E6BFF` and `#7B3FF2` are not used as text on navy (4.12:1 and 3.44:1). Heat runs `#1558E0`, `#7B3FF2`, `#5B21B6`, `#BE185D`. Pins are a navy disc, a `#1558E0` ring, and a white count.
+
+| Pair | Ratio | Result |
+| --- | --- | --- |
+| `#FFFFFF` on `#1E6BFF` fill | 4.56 | AA |
+| `#FFFFFF` on `#7B3FF2` fill | 5.48 | AA |
+| `#FFFFFF` on gradient midpoint `#4C55F8` | 5.30 | AA |
+| `#7EB6FF` text on `#0B1026` | 8.98 | AA |
+| `#7EB6FF` text on `#1C2230` | 7.59 | AA |
+| `#C5D0E6` secondary text on `#0B1026` | 12.13 | AA |
+| `#0B1026` label on `#25D366` | 9.48 | AA |
+| `#FFFFFF` on `#25D366` | 1.98 | Fail, so the label stays navy |
+| `#1248C8` text on `#F6F4EF` | 6.86 | AA |
+| `#FFFFFF` count on `#1558E0` | 5.99 | AA |
+| Pin `#0B1026` on OSM land `#F2EFE9` | 16.39 | AA |
