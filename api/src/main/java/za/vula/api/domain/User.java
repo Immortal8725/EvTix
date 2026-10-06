@@ -44,6 +44,9 @@ public class User {
 	private String affiliations;
 	private boolean whatsappOptIn;
 	private boolean cityNotices;
+
+	@Column(nullable = false)
+	private String theme = "gold";
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

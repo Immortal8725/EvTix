@@ -155,7 +155,7 @@ class _CampusScreenState extends State<CampusScreen> {
         TextField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
-          style: const TextStyle(color: EvtixColors.paper),
+          style: TextStyle(color: EvtixColors.paper),
           decoration: const InputDecoration(labelText: 'University email', hintText: 'name@university.ac.za'),
         ),
         const SizedBox(height: 8),
@@ -165,7 +165,7 @@ class _CampusScreenState extends State<CampusScreen> {
           TextField(
             controller: _code,
             keyboardType: TextInputType.number,
-            style: const TextStyle(color: EvtixColors.paper),
+            style: TextStyle(color: EvtixColors.paper),
             decoration: const InputDecoration(labelText: 'Code from your inbox'),
           ),
           const SizedBox(height: 8),
@@ -176,7 +176,7 @@ class _CampusScreenState extends State<CampusScreen> {
         const SizedBox(height: 18),
         TextField(
           controller: _city,
-          style: const TextStyle(color: EvtixColors.paper),
+          style: TextStyle(color: EvtixColors.paper),
           decoration: const InputDecoration(labelText: 'City'),
         ),
         const SizedBox(height: 10),
@@ -190,11 +190,11 @@ class _CampusScreenState extends State<CampusScreen> {
               FilterChip(
                 label: Text(activity),
                 selected: _picked.contains(activity),
-                selectedColor: EvtixColors.gold,
-                checkmarkColor: EvtixColors.ink,
-                labelStyle: TextStyle(color: _picked.contains(activity) ? EvtixColors.ink : EvtixColors.paper, fontWeight: FontWeight.w600),
+                selectedColor: EvtixColors.fill,
+                checkmarkColor: EvtixColors.onFill,
+                labelStyle: TextStyle(color: _picked.contains(activity) ? EvtixColors.onFill : EvtixColors.paper, fontWeight: FontWeight.w600),
                 backgroundColor: Colors.transparent,
-                side: const BorderSide(color: EvtixColors.line),
+                side: BorderSide(color: EvtixColors.line),
                 onSelected: (selected) {
                   setState(() {
                     if (selected) {
@@ -211,8 +211,8 @@ class _CampusScreenState extends State<CampusScreen> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: _cityNotices,
-          activeThumbColor: EvtixColors.ink,
-          activeTrackColor: EvtixColors.gold,
+          activeThumbColor: EvtixColors.onFill,
+          activeTrackColor: EvtixColors.fill,
           title: const Text('City notices'),
           subtitle: const Text('Tell me when an event is published or updated in this city. Off until you turn it on. It uses the city you typed, not your location.'),
           onChanged: (value) => setState(() => _cityNotices = value),
@@ -220,8 +220,8 @@ class _CampusScreenState extends State<CampusScreen> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: _whatsapp,
-          activeThumbColor: EvtixColors.ink,
-          activeTrackColor: EvtixColors.gold,
+          activeThumbColor: EvtixColors.onFill,
+          activeTrackColor: EvtixColors.fill,
           title: const Text('WhatsApp'),
           subtitle: const Text('WhatsApp me a digest, a booking confirmation, or one notice about that event. Do not send every nearby event.'),
           onChanged: (value) => setState(() => _whatsapp = value),

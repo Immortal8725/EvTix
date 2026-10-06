@@ -21,35 +21,45 @@ import 'screens/ticket_screen.dart';
 import 'screens/tickets_screen.dart';
 import 'session/session.dart';
 import 'theme/brand.dart';
+import 'theme/choice.dart';
 
 class EvtixApp extends StatelessWidget {
   const EvtixApp({
     super.key,
     required this.api,
     required this.session,
+    required this.theme,
     required this.readLocation,
     required this.openUrl,
   });
 
   final EvtixApi api;
   final Session session;
+  final ThemeChoice theme;
   final LocationReader readLocation;
   final UrlOpener openUrl;
 
   @override
   Widget build(BuildContext context) {
-    return EvtixScope(
-      api: api,
-      session: session,
-      readLocation: readLocation,
-      openUrl: openUrl,
-      child: MaterialApp(
-        title: 'Azantix',
-        debugShowCheckedModeBanner: false,
-        theme: evtixTheme(),
-        home: const HomeShell(),
-        onGenerateRoute: evtixRoute,
-      ),
+    return ListenableBuilder(
+      listenable: theme,
+      builder: (context, _) {
+        BrandPalettes.use(theme.value);
+        return EvtixScope(
+          api: api,
+          session: session,
+          theme: theme,
+          readLocation: readLocation,
+          openUrl: openUrl,
+          child: MaterialApp(
+            title: 'Azantix',
+            debugShowCheckedModeBanner: false,
+            theme: evtixTheme(),
+            home: const HomeShell(),
+            onGenerateRoute: evtixRoute,
+          ),
+        );
+      },
     );
   }
 }
@@ -108,7 +118,7 @@ class _ShellBodyState extends State<_ShellBody> {
     final signedIn = EvtixScope.of(context).session.signedIn;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Azantix'),
+        title: Image.asset(EvtixColors.wordmark, height: 22, semanticLabel: 'Azantix'),
         actions: [
           IconButton(
             tooltip: 'Privacy notice',
@@ -117,7 +127,7 @@ class _ShellBodyState extends State<_ShellBody> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pushNamed(signedIn ? Routes.account : Routes.signIn),
-            child: Text(signedIn ? 'Account' : 'Sign in', style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+            child: Text(signedIn ? 'Account' : 'Sign in', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
           ),
         ],
       ),

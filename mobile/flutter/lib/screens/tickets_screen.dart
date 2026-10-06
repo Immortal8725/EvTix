@@ -68,7 +68,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
     if (!session.signedIn && widget.preview == null) {
       return _SignedOut(message: 'Sign in to see tickets on this phone.');
     }
-    if (_loading) return const Center(child: CircularProgressIndicator(color: EvtixColors.gold));
+    if (_loading) return Center(child: CircularProgressIndicator(color: EvtixColors.gold));
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -86,7 +86,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 const SizedBox(height: 6),
                 Display(ticket.eventTitle, size: 24),
                 Text('${ticket.ticketType} · ${whenLabel(ticket.startDateTime)} · ${ticket.venueName}'),
-                Text(ticket.bookingReference, style: const TextStyle(color: EvtixColors.gold)),
+                Text(ticket.bookingReference, style: TextStyle(color: EvtixColors.gold)),
               ],
             ),
           ),

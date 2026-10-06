@@ -131,6 +131,7 @@ public class AuthService {
 		m.put("affiliations", user.getAffiliations() == null ? "" : user.getAffiliations());
 		m.put("whatsappOptIn", user.isWhatsappOptIn());
 		m.put("cityNotices", user.isCityNotices());
+		m.put("theme", za.vula.api.brand.BrandTheme.orGold(user.getTheme()));
 		return m;
 	}
 
@@ -143,12 +144,12 @@ public class AuthService {
 
 	@Transactional
 	public Map<String, Object> updateProfile(User user, String firstName, String lastName, String email, String province) {
-		return updateProfile(user, firstName, lastName, email, province, null, null, null, null);
+		return updateProfile(user, firstName, lastName, email, province, null, null, null, null, null);
 	}
 
 	@Transactional
 	public Map<String, Object> updateProfile(User user, String firstName, String lastName, String email, String province,
-			String city, String affiliations, Boolean whatsappOptIn, Boolean cityNotices) {
+			String city, String affiliations, Boolean whatsappOptIn, Boolean cityNotices, String theme) {
 		if (firstName != null) user.setFirstName(firstName.trim());
 		if (lastName != null) user.setLastName(lastName.trim());
 		if (email != null) user.setEmail(email.trim());
@@ -157,6 +158,8 @@ public class AuthService {
 		if (affiliations != null) user.setAffiliations(za.vula.api.campus.ActivityMatch.normalize(affiliations));
 		if (whatsappOptIn != null) user.setWhatsappOptIn(whatsappOptIn);
 		if (cityNotices != null) user.setCityNotices(cityNotices);
+		String savedTheme = za.vula.api.brand.BrandTheme.canonical(theme);
+		if (savedTheme != null) user.setTheme(savedTheme);
 		return userView(users.save(user));
 	}
 

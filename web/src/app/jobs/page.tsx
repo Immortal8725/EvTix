@@ -23,20 +23,20 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
             You bid, or show interest, for a role and a shift.
           </p>
         </div>
-        <Link href="/jobs/register" className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink">
+        <Link href="/jobs/register" className="rounded-full btn-fill px-5 py-2.5 text-sm font-semibold">
           Join the roster
         </Link>
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Link href="/jobs" className={`rounded-full px-3 py-1 text-sm ${filter ? "border border-[var(--line)]" : "bg-gold text-ink"}`}>
+        <Link href="/jobs" className={`rounded-full px-3 py-1 text-sm ${filter ? "border border-[var(--line)]" : "btn-fill"}`}>
           All
         </Link>
         {CREW_ROLES.map((item) => (
           <Link
             key={item.id}
             href={`/jobs?role=${item.id}`}
-            className={`rounded-full px-3 py-1 text-sm ${filter === item.id ? "bg-gold text-ink" : "border border-[var(--line)]"}`}
+            className={`rounded-full px-3 py-1 text-sm ${filter === item.id ? "btn-fill" : "border border-[var(--line)]"}`}
           >
             {item.label}
           </Link>

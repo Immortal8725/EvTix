@@ -86,7 +86,8 @@ public class ApiController {
 		return auth.updateProfile(current(), str(body, "firstName"), str(body, "lastName"), str(body, "email"),
 				str(body, "province"), str(body, "city"), str(body, "affiliations"),
 				body.get("whatsappOptIn") == null ? null : Boolean.parseBoolean(body.get("whatsappOptIn").toString()),
-				body.get("cityNotices") == null ? null : Boolean.parseBoolean(body.get("cityNotices").toString()));
+				body.get("cityNotices") == null ? null : Boolean.parseBoolean(body.get("cityNotices").toString()),
+				str(body, "theme"));
 	}
 
 	@GetMapping("/events")

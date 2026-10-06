@@ -1,44 +1,70 @@
 import 'package:flutter/material.dart';
 
-/// Azantix brand. Ember buttons use ink labels so the orange stays readable.
+/// Gold is the default. Navy is the second theme. Fills and text accents differ.
+enum AzantixTheme { gold, navy }
+
+abstract final class BrandPalettes {
+  static AzantixTheme active = AzantixTheme.gold;
+
+  static void use(String theme) {
+    active = theme == 'navy' ? AzantixTheme.navy : AzantixTheme.gold;
+  }
+}
+
+String canonicalTheme(String? raw) => raw == 'navy' ? 'navy' : 'gold';
+
+/// Colours follow [BrandPalettes.active]. Read them when building, not in const styles.
 abstract final class EvtixColors {
-  static const ink = Color(0xFF0C0906);
-  static const paper = Color(0xFFF6EFE3);
-  static const gold = Color(0xFFE4B93B);
-  static const gold2 = Color(0xFFF3D27A);
-  static const goldDeep = Color(0xFF7A5C0E);
-  static const ember = Color(0xFFF07A45);
-  static const emberHover = Color(0xFFFF8C5A);
-  static const emberDeep = Color(0xFFD85A2A);
-  static const heatHot = Color(0xFF9C2A10);
-  static const error = Color(0xFFFF6B5E);
-  static const success = Color(0xFF5CC98D);
-  static const moss = Color(0xFF2F6A4A);
-  static const line = Color(0xFF75664F);
-  static const card = Color(0xFF1A140E);
-  static const whatsapp = Color(0xFF25D366);
-  static const paperMuted = Color(0xFFD9CBB6);
+  static bool get _navy => BrandPalettes.active == AzantixTheme.navy;
+
+  static Color get ink => _navy ? const Color(0xFF0B1026) : const Color(0xFF0B0B0B);
+  static Color get paper => _navy ? const Color(0xFFFFFFFF) : const Color(0xFFF7F4EF);
+  static Color get gold => _navy ? const Color(0xFF7EB6FF) : const Color(0xFFD4AF37);
+  static Color get gold2 => _navy ? const Color(0xFFC4B5FD) : const Color(0xFFE8D3A8);
+  static Color get goldDeep => _navy ? const Color(0xFF1248C8) : const Color(0xFF6B4A10);
+  static Color get fill => _navy ? const Color(0xFF1E6BFF) : const Color(0xFFD4AF37);
+  static Color get fillEnd => _navy ? const Color(0xFF7B3FF2) : const Color(0xFFD4AF37);
+  static Color get onFill => _navy ? const Color(0xFFFFFFFF) : const Color(0xFF0B0B0B);
+  static Color get ember => _navy ? const Color(0xFF7B3FF2) : const Color(0xFFFF8A3D);
+  static Color get emberHover => _navy ? const Color(0xFF9A6AF6) : const Color(0xFFFF9A4A);
+  static Color get emberDeep => _navy ? const Color(0xFF5B21B6) : const Color(0xFFC4453A);
+  static Color get warning => _navy ? const Color(0xFFFBBF24) : const Color(0xFFFF8A3D);
+  static Color get heatLow => _navy ? const Color(0xFF1558E0) : const Color(0xFF8A5A12);
+  static Color get heatMid => _navy ? const Color(0xFF7B3FF2) : const Color(0xFF6B4A10);
+  static Color get heatHigh => _navy ? const Color(0xFF5B21B6) : const Color(0xFF5C3A0C);
+  static Color get heatHot => _navy ? const Color(0xFFBE185D) : const Color(0xFF3E2708);
+  static Color get pinRing => _navy ? const Color(0xFF1558E0) : const Color(0xFFD4AF37);
+  static Color get onPin => _navy ? const Color(0xFFFFFFFF) : const Color(0xFF0B0B0B);
+  static Color get error => const Color(0xFFFF6B5E);
+  static Color get success => const Color(0xFF5CC98D);
+  static Color get moss => _navy ? const Color(0xFF24563B) : const Color(0xFF2F6A4A);
+  static Color get line => _navy ? const Color(0xFF6A7896) : const Color(0xFFA08050);
+  static Color get card => _navy ? const Color(0xFF1C2230) : const Color(0xFF1A1A1A);
+  static Color get field => _navy ? const Color(0xFF141A33) : const Color(0xFF16110C);
+  static Color get whatsapp => const Color(0xFF25D366);
+  static Color get paperMuted => _navy ? const Color(0xFFC5D0E6) : const Color(0xFFE8D3A8);
+  static String get wordmark => _navy ? 'assets/brand/wordmark-navy.png' : 'assets/brand/wordmark.png';
 }
 
 ThemeData evtixTheme() {
-  const outfit = TextStyle(fontFamily: 'Outfit', color: EvtixColors.paper);
+  final outfit = TextStyle(fontFamily: 'Outfit', color: EvtixColors.paper);
   return ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: EvtixColors.ink,
     canvasColor: EvtixColors.ink,
     fontFamily: 'Outfit',
-    colorScheme: const ColorScheme.dark(
+    colorScheme: ColorScheme.dark(
       surface: EvtixColors.ink,
-      primary: EvtixColors.gold,
-      onPrimary: EvtixColors.ink,
+      primary: EvtixColors.fill,
+      onPrimary: EvtixColors.onFill,
       secondary: EvtixColors.ember,
-      onSecondary: EvtixColors.ink,
+      onSecondary: EvtixColors.onFill,
       error: EvtixColors.error,
       onError: EvtixColors.ink,
       onSurface: EvtixColors.paper,
     ),
-    textTheme: const TextTheme(
+    textTheme: TextTheme(
       bodyLarge: outfit,
       bodyMedium: TextStyle(fontFamily: 'Outfit', color: EvtixColors.paper, fontSize: 16, height: 1.35),
       bodySmall: TextStyle(fontFamily: 'Outfit', color: EvtixColors.paperMuted, fontSize: 13, height: 1.35),
@@ -46,22 +72,22 @@ ThemeData evtixTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF16110C),
-      hintStyle: const TextStyle(color: EvtixColors.paperMuted, fontFamily: 'Outfit'),
-      labelStyle: const TextStyle(color: EvtixColors.paperMuted, fontFamily: 'Outfit'),
+      fillColor: EvtixColors.field,
+      hintStyle: TextStyle(color: EvtixColors.paperMuted, fontFamily: 'Outfit'),
+      labelStyle: TextStyle(color: EvtixColors.paperMuted, fontFamily: 'Outfit'),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: EvtixColors.line),
+        borderSide: BorderSide(color: EvtixColors.line),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: EvtixColors.gold, width: 1.4),
+        borderSide: BorderSide(color: EvtixColors.fill, width: 1.4),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: EvtixColors.ink,
-      indicatorColor: EvtixColors.gold,
+      indicatorColor: EvtixColors.fill,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(
@@ -73,10 +99,10 @@ ThemeData evtixTheme() {
       }),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
-        return IconThemeData(color: selected ? EvtixColors.ink : EvtixColors.paper);
+        return IconThemeData(color: selected ? EvtixColors.onFill : EvtixColors.paper);
       }),
     ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: EvtixColors.ink,
       foregroundColor: EvtixColors.paper,
       elevation: 0,
@@ -88,11 +114,11 @@ ThemeData evtixTheme() {
 }
 
 class Display extends StatelessWidget {
-  const Display(this.text, {super.key, this.size = 32, this.color = EvtixColors.paper});
+  const Display(this.text, {super.key, this.size = 32, this.color});
 
   final String text;
   final double size;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +129,7 @@ class Display extends StatelessWidget {
         fontSize: size,
         fontWeight: FontWeight.w600,
         fontVariations: const [FontVariation('wght', 600)],
-        color: color,
+        color: color ?? EvtixColors.paper,
         height: 1.05,
       ),
     );
@@ -119,7 +145,7 @@ class Kicker extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: const TextStyle(
+      style: TextStyle(
         color: EvtixColors.gold,
         fontSize: 12,
         letterSpacing: 1.8,

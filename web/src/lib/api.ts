@@ -9,6 +9,7 @@ export type User = {
   province?: string;
   referralCode?: string;
   referralCredit?: number;
+  theme?: "gold" | "navy";
 };
 
 const REF = "vula.ref";

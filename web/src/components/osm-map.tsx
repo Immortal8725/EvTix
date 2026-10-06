@@ -27,6 +27,12 @@ function hexAlpha(hex: string, alpha: number) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function cssVar(name: string, fallback: string) {
+  if (typeof document === "undefined") return fallback;
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return value || fallback;
+}
+
 function drawHeat(L: LeafletNS, map: import("leaflet").Map, canvas: HTMLCanvasElement, spots: HeatSpot[]) {
   const size = map.getSize();
   const topLeft = map.containerPointToLayerPoint([0, 0]);
@@ -41,17 +47,18 @@ function drawHeat(L: LeafletNS, map: import("leaflet").Map, canvas: HTMLCanvasEl
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, size.x, size.y);
   if (!spots.length) return;
-  ctx.globalCompositeOperation = "lighter";
+  // Source-over with dark bronze. "Lighter" would wash out on pale map tiles.
+  ctx.globalCompositeOperation = "source-over";
   const max = spots.reduce((peak, spot) => Math.max(peak, spot.weight), 1);
   for (const spot of spots) {
     const pt = map.latLngToContainerPoint([spot.lat, spot.lng]);
     const radius = 52 + Math.min(64, spot.weight * 4);
     const hot = Math.min(1, spot.weight / max);
     const glow = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, radius);
-    const hotStop = hot > 0.75 ? "#9C2A10" : hot > 0.45 ? "#D85A2A" : "#F07A45";
-    glow.addColorStop(0, hexAlpha(hotStop, 0.35 + hot * 0.45));
-    glow.addColorStop(0.55, hexAlpha("#F3D27A", 0.12 + hot * 0.2));
-    glow.addColorStop(1, "rgba(243, 210, 122, 0)");
+    const hotStop = hot > 0.75 ? cssVar("--heat-hot", "#3E2708") : hot > 0.45 ? cssVar("--heat-high", "#5C3A0C") : cssVar("--heat-low", "#8A5A12");
+    glow.addColorStop(0, hexAlpha(hotStop, 0.55 + hot * 0.35));
+    glow.addColorStop(0.62, hexAlpha(cssVar("--heat-mid", "#6B4A10"), 0.28));
+    glow.addColorStop(1, `rgba(${cssVar("--heat-edge", "138, 90, 18")}, 0)`);
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
@@ -84,6 +91,15 @@ export function OsmMap({
   const onPickRef = useRef(onPick);
   const onOpenRef = useRef(onOpen);
   const [ready, setReady] = useState(false);
+  const [theme, setTheme] = useState("gold");
+
+  useEffect(() => {
+    const read = () => setTheme(document.documentElement.dataset.theme === "navy" ? "navy" : "gold");
+    read();
+    const obs = new MutationObserver(read);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => obs.disconnect();
+  }, []);
 
   useEffect(() => {
     onPickRef.current = onPick;
@@ -144,7 +160,7 @@ export function OsmMap({
       const count = pin.interested ?? 0;
       const icon = L.divIcon({
         className: "evtix-pin",
-        html: `<span style="position:relative;display:block;width:16px;height:16px"><span style="display:block;width:16px;height:16px;border-radius:999px;background:#0c0906;border:3px solid #e4b93b"></span><span style="position:absolute;left:18px;top:-10px;background:#e4b93b;color:#0c0906;border:1px solid #0c0906;border-radius:999px;font:700 11px/1.2 Outfit,sans-serif;padding:1px 4px;white-space:nowrap">${count}</span></span>`,
+        html: `<span style="position:relative;display:block;width:16px;height:16px"><span style="display:block;width:16px;height:16px;border-radius:999px;background:${cssVar("--pin", "#0B0B0B")};border:3px solid ${cssVar("--pin-ring", "#D4AF37")};box-shadow:0 0 0 2px ${cssVar("--pin", "#0B0B0B")}"></span><span style="position:absolute;left:22px;top:-10px;background:${cssVar("--pin-ring", "#D4AF37")};color:${cssVar("--on-pin", "#0B0B0B")};border:1px solid ${cssVar("--pin", "#0B0B0B")};border-radius:999px;font:700 11px/1.2 Outfit,sans-serif;padding:1px 4px;white-space:nowrap">${count}</span></span>`,
         iconSize: [16, 16],
         iconAnchor: [8, 8],
       });
@@ -160,9 +176,9 @@ export function OsmMap({
       points.push([draft.lat, draft.lng]);
       L.circleMarker([draft.lat, draft.lng], {
         radius: 9,
-        color: "#0c0906",
-        weight: 2,
-        fillColor: "#e4b93b",
+        color: cssVar("--pin", "#0B0B0B"),
+        weight: 3,
+        fillColor: cssVar("--pin-ring", "#D4AF37"),
         fillOpacity: 1,
       }).addTo(group);
     }
@@ -180,7 +196,7 @@ export function OsmMap({
     }
     // placeKey and markerKey cover the pin data used above
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [placeKey, markerKey, ready]);
+  }, [placeKey, markerKey, ready, theme]);
 
   const heatKey = heat.map((spot) => `${spot.lat},${spot.lng},${spot.weight}`).join(";");
 
@@ -197,7 +213,7 @@ export function OsmMap({
     };
     // heatKey tracks the spots
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [heatKey, ready]);
+  }, [heatKey, ready, theme]);
 
   return (
     <div className="relative z-0 h-[420px] overflow-hidden rounded-2xl border border-[var(--line)]">

@@ -52,6 +52,7 @@ class HttpEvtixApi implements EvtixApi {
     String? affiliations,
     bool? whatsappOptIn,
     bool? cityNotices,
+    String? theme,
   }) async {
     final data = await _send('PUT', '/api/v1/users/profile', body: {
       'firstName': ?firstName,
@@ -60,6 +61,7 @@ class HttpEvtixApi implements EvtixApi {
       'affiliations': ?affiliations,
       'whatsappOptIn': ?whatsappOptIn,
       'cityNotices': ?cityNotices,
+      'theme': ?theme,
     });
     return UserProfile.fromJson(data);
   }

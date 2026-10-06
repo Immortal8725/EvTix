@@ -1,10 +1,15 @@
 package za.vula.api.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.activation.DataHandler;
 import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
+import jakarta.mail.util.ByteArrayDataSource;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
@@ -149,8 +154,58 @@ public class NotifyService {
 		message.setFrom(new InternetAddress(from));
 		message.setRecipients(MimeMessage.RecipientType.TO, InternetAddress.parse(to));
 		message.setSubject(subject);
-		message.setText(body);
+		message.setContent(branded(body));
 		Transport.send(message);
+	}
+
+	/** Plain text plus an HTML footer. The logo is not on the app icon; it is on the mail. */
+	private MimeMultipart branded(String body) throws Exception {
+		String footer = "\n\nAccess, Elevated.\nTickets · Events · Nightlife\n";
+		MimeBodyPart text = new MimeBodyPart();
+		text.setText(body + footer, "UTF-8");
+		MimeBodyPart html = new MimeBodyPart();
+		html.setContent(htmlBody(body), "text/html; charset=UTF-8");
+		MimeMultipart alternative = new MimeMultipart("alternative");
+		alternative.addBodyPart(text);
+		alternative.addBodyPart(html);
+		MimeBodyPart wrap = new MimeBodyPart();
+		wrap.setContent(alternative);
+		MimeMultipart related = new MimeMultipart("related");
+		related.addBodyPart(wrap);
+		byte[] logo = wordmarkPng();
+		if (logo.length > 0) {
+			MimeBodyPart image = new MimeBodyPart();
+			image.setDataHandler(new DataHandler(new ByteArrayDataSource(logo, "image/png")));
+			image.setHeader("Content-ID", "<azantix-wordmark>");
+			image.setDisposition(MimeBodyPart.INLINE);
+			image.setFileName("azantix.png");
+			related.addBodyPart(image);
+		}
+		return related;
+	}
+
+	private static String htmlBody(String body) {
+		String safe = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
+		return """
+				<!DOCTYPE html>
+				<html><body style="margin:0;background:#0B0B0B;color:#F7F4EF;font-family:Montserrat,Outfit,Arial,sans-serif;">
+				<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0B0B0B;">
+				<tr><td align="center" style="padding:32px 16px;">
+				<table role="presentation" width="560" style="max-width:560px;">
+				<tr><td style="padding-bottom:24px;"><img src="cid:azantix-wordmark" width="280" alt="Azantix"></td></tr>
+				<tr><td style="font-size:16px;line-height:1.5;color:#F7F4EF;">%s</td></tr>
+				<tr><td style="padding-top:28px;font-size:18px;color:#D4AF37;">Access, Elevated.</td></tr>
+				<tr><td style="padding-top:8px;font-size:12px;letter-spacing:0.16em;color:#E8D3A8;">Tickets · Events · Nightlife</td></tr>
+				</table></td></tr></table></body></html>
+				""".formatted(safe);
+	}
+
+	private byte[] wordmarkPng() {
+		try (InputStream in = NotifyService.class.getResourceAsStream("/mail/wordmark.png")) {
+			return in == null ? new byte[0] : in.readAllBytes();
+		} catch (Exception e) {
+			return new byte[0];
+		}
 	}
 
 	public NotificationLog send(User user, String channel, String template, String body, Map<String, String> vars) {

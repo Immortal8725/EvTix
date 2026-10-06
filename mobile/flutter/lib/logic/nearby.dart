@@ -16,13 +16,13 @@ bool namesPeople() => false;
 
 double heatWeight(num interested) => 1 + math.max(0, interested.toDouble());
 
-/// Gold → ember → deep ember → heat, matching the web ramp.
+/// Bronze ramp that stays visible on pale OpenStreetMap tiles.
 Color heatColor(num interested) {
   final weight = heatWeight(interested);
   if (weight >= 16) return EvtixColors.heatHot;
-  if (weight >= 8) return EvtixColors.emberDeep;
-  if (weight >= 3) return EvtixColors.ember;
-  return EvtixColors.gold2;
+  if (weight >= 8) return EvtixColors.heatHigh;
+  if (weight >= 3) return EvtixColors.heatMid;
+  return EvtixColors.heatLow;
 }
 
 bool sameCity(String? left, String? right) {

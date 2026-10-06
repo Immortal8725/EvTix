@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1505 740">
+  <g transform="translate(0 720) scale(1 -1)"><path d="M 78 18 L 366 612 L 654 18" fill="none" stroke="#FFFFFF" stroke-width="108" stroke-linejoin="miter" stroke-linecap="butt" stroke-miterlimit="3"/><path d="M 366 468 L 312 372 L 420 372 Z" fill="#FFFFFF"/></g>
+  <g transform="translate(812 720) scale(1 -1)">
+    <path d="M9 0 304 406V308L23 700H170L379 410L319 409L526 700H667L388 315V409L685 0H535L315 308H374L157 0Z" fill="#FFFFFF"/>
+  </g>
+</svg>

@@ -68,47 +68,66 @@ class _TicketScreenState extends State<TicketScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Ticket')),
       body: ticket == null
-          ? const Center(child: CircularProgressIndicator(color: EvtixColors.gold))
+          ? Center(child: CircularProgressIndicator(color: EvtixColors.gold))
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Center(child: Text(ticket.bookingReference, style: const TextStyle(color: EvtixColors.gold, letterSpacing: 1.2))),
+                Center(child: Text(ticket.bookingReference, style: TextStyle(color: EvtixColors.gold, letterSpacing: 1.2))),
                 const SizedBox(height: 8),
                 Center(child: Display(ticket.eventTitle, size: 34)),
                 const SizedBox(height: 8),
                 Center(child: Text('${whenLabel(ticket.startDateTime)} · ${ticket.venueName}${ticket.city.isEmpty ? '' : ', ${ticket.city}'}')),
                 const SizedBox(height: 8),
                 Center(child: MossBadge('${ticket.ticketType} · ${ticket.status}')),
-                const SizedBox(height: 16),
-                Center(
-                  child: Container(
-                    key: const Key('ticket-qr'),
-                    color: Colors.white,
-                    padding: const EdgeInsets.all(12),
-                    child: showQr
-                        ? QrImageView(
-                            data: ticket.qrData,
-                            size: 220,
-                            backgroundColor: Colors.white,
-                            eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: EvtixColors.ink),
-                            dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: EvtixColors.ink),
-                          )
-                        : const SizedBox(
-                            width: 220,
-                            height: 220,
-                            child: Center(child: Text('QR unavailable for this status', style: TextStyle(color: EvtixColors.ink))),
-                          ),
-                  ),
-                ),
                 const SizedBox(height: 12),
                 Text(
                   'QR rotates every ${ticket.windowHours} hours. Brightness up. Screenshots of old codes will fail at the gate.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: EvtixColors.paperMuted),
+                  style: TextStyle(color: EvtixColors.paperMuted),
+                ),
+                const SizedBox(height: 16),
+                Center(
+                  child: Container(
+                    key: const Key('ticket-qr'),
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+                    decoration: BoxDecoration(
+                      color: EvtixColors.ink,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: const Color(0xFFA8771F)),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x8CD4AF37), blurRadius: 28, spreadRadius: 1),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Image.asset('assets/brand/wordmark.png', height: 28, semanticLabel: 'Azantix'),
+                        const SizedBox(height: 14),
+                        Container(
+                          color: Colors.white,
+                          padding: const EdgeInsets.all(12),
+                          child: showQr
+                              ? QrImageView(
+                                  data: ticket.qrData,
+                                  size: 220,
+                                  backgroundColor: Colors.white,
+                                  eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: EvtixColors.ink),
+                                  dataModuleStyle: QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: EvtixColors.ink),
+                                )
+                              : SizedBox(
+                                  width: 220,
+                                  height: 220,
+                                  child: Center(child: Text('QR unavailable for this status', style: TextStyle(color: EvtixColors.ink))),
+                                ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(ticket.ticketType.toUpperCase(), style: TextStyle(color: EvtixColors.gold, letterSpacing: 2.4, fontSize: 12, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                  ),
                 ),
                 if (ticket.nfcUid.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Center(child: Text('Wristband · ${ticket.nfcUid}', style: const TextStyle(color: EvtixColors.gold))),
+                  Center(child: Text('Wristband · ${ticket.nfcUid}', style: TextStyle(color: EvtixColors.gold))),
                 ],
                 const SizedBox(height: 12),
                 GhostButton(label: 'Refresh code', onPressed: _load),
