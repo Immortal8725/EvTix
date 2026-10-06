@@ -79,6 +79,12 @@ class _TicketScreenState extends State<TicketScreen> {
                 Center(child: Text('${whenLabel(ticket.startDateTime)} · ${ticket.venueName}${ticket.city.isEmpty ? '' : ', ${ticket.city}'}')),
                 const SizedBox(height: 8),
                 Center(child: MossBadge('${ticket.ticketType} · ${ticket.status}')),
+                const SizedBox(height: 10),
+                Text(
+                  'QR rotates every ${ticket.windowHours} hours. Brightness up. Screenshots of old codes will fail at the gate.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: EvtixColors.paperMuted),
+                ),
                 const SizedBox(height: 16),
                 const Center(child: _AxMark(size: 72)),
                 const SizedBox(height: 8),
@@ -122,12 +128,6 @@ class _TicketScreenState extends State<TicketScreen> {
                     ticket.ticketType.toLowerCase().contains('vip') ? 'VIP ACCESS' : ticket.ticketType.toUpperCase(),
                     style: const TextStyle(color: EvtixColors.gold, letterSpacing: 3, fontWeight: FontWeight.w700, fontFamily: 'Syne'),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'QR rotates every ${ticket.windowHours} hours. Brightness up. Screenshots of old codes will fail at the gate.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: EvtixColors.paperMuted),
                 ),
                 if (ticket.nfcUid.isNotEmpty) ...[
                   const SizedBox(height: 8),

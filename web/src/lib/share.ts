@@ -37,7 +37,7 @@ export async function downloadStory(input: {
   ctx.fillRect(0, 0, 1080, 1920);
   try {
     const mark = new Image();
-    mark.src = "/brand/ax-512.png";
+    mark.src = "/brand/ax.svg";
     await mark.decode();
     ctx.drawImage(mark, 80, 470, 150, 150);
   } catch {

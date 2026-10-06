@@ -112,13 +112,13 @@ export default function CheckoutPage() {
             <span>{zar(order.platformFee)}</span>
           </div>
           {Number(order.discountAmount) > 0 && (
-            <div className="flex justify-between text-[#9ee0b8]">
+            <div className="flex justify-between text-success">
               <span>Promo</span>
               <span>−{zar(order.discountAmount)}</span>
             </div>
           )}
           {Number(order.creditApplied) > 0 && (
-            <div className="flex justify-between text-[#9ee0b8]">
+            <div className="flex justify-between text-success">
               <span>Referral credit</span>
               <span>−{zar(order.creditApplied)}</span>
             </div>
