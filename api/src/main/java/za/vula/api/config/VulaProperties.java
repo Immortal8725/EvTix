@@ -15,7 +15,9 @@ public record VulaProperties(
 		Twilio twilio,
 		Wallet wallet,
 		Kafka kafka,
-		Mail mail
+		Mail mail,
+		String publicWeb,
+		String supportEmail
 ) {
 	public record Jwt(String secret, int accessHours, int refreshDays) {}
 	public record Qr(String hmacSecret, int windowHours) {}

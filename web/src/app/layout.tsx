@@ -3,6 +3,7 @@ import { Fraunces, Outfit } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppToaster } from "@/components/toaster";
 import { Shell } from "@/components/shell";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const display = Fraunces({
@@ -16,7 +17,8 @@ const sans = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "EvTix — SA event tickets that still scan when the signal dies",
+  metadataBase: new URL(siteUrl),
+  title: "Azantix — SA event tickets that still scan when the signal dies",
   description: "Create events, sell GA/VIP/Early Bird, pay the South African way, deliver tickets on WhatsApp, and scan offline at the gate.",
 };
 

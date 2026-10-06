@@ -15,8 +15,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.campus.CampusAccess;
 import za.vula.api.campus.OrderTotals;
-import za.vula.api.campus.WhatsAppPolicy;
 import za.vula.api.common.ApiException;
+import za.vula.api.common.PhoneMask;
+import za.vula.api.common.SplitAccess;
+import za.vula.api.common.WebOrigin;
 import za.vula.api.common.PhaseMath;
 import za.vula.api.common.Util;
 import za.vula.api.config.VulaProperties;
@@ -52,6 +54,7 @@ import za.vula.api.repo.RefundRepo;
 import za.vula.api.repo.SeatRepo;
 import za.vula.api.repo.TicketRepo;
 import za.vula.api.repo.TicketTypeRepo;
+import za.vula.api.repo.UserRepo;
 import za.vula.api.repo.WaitlistRepo;
 
 @Service
@@ -78,13 +81,14 @@ public class CommerceService {
 	private final DomainEvents domainEvents;
 	private final QueueService queue;
 	private final SeatRepo seats;
+	private final UserRepo users;
 
 	public CommerceService(OrderRepo orders, OrderItemRepo items, TicketRepo tickets, TicketTypeRepo types,
 			EventRepo events, PaymentRepo payments, WaitlistRepo waitlist, GroupBookingRepo groups,
 			GroupMemberRepo members, RefundRepo refunds, PayoutRepo payouts, OrganizerRepo organizers,
 			NotifyService notify, AuthService auth, VulaProperties props, StringRedisTemplate redis,
 			GrowthService growth, PaymentGateway paymentsGateway, DomainEvents domainEvents, QueueService queue,
-			SeatRepo seats) {
+			SeatRepo seats, UserRepo users) {
 		this.orders = orders;
 		this.items = items;
 		this.tickets = tickets;
@@ -106,10 +110,17 @@ public class CommerceService {
 		this.domainEvents = domainEvents;
 		this.queue = queue;
 		this.seats = seats;
+		this.users = users;
 	}
 
 	@Transactional
 	public Map<String, Object> createOrder(User user, UUID eventId, List<Map<String, Object>> cart, UUID groupMemberId) {
+		return createOrder(user, eventId, cart, groupMemberId, null);
+	}
+
+	@Transactional
+	public Map<String, Object> createOrder(User user, UUID eventId, List<Map<String, Object>> cart, UUID groupMemberId,
+			String trackingCode) {
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
 		if (!"published".equals(event.getStatus())) {
 			throw ApiException.bad("This event is not on sale");
@@ -178,6 +189,9 @@ public class CommerceService {
 		order.setHoldExpiresAt(OffsetDateTime.now().plusSeconds(props.platform().holdSeconds()));
 		order.setDiscountAmount(BigDecimal.ZERO);
 		order.setCreditApplied(BigDecimal.ZERO);
+		if (trackingCode != null && !trackingCode.isBlank()) {
+			order.setTrackingCode(trackingCode.trim());
+		}
 		order = orders.save(order);
 		for (Held h : held) {
 			OrderItem item = new OrderItem();
@@ -271,7 +285,7 @@ public class CommerceService {
 		releaseInventory(order);
 		User user = auth.require(order.getUserId());
 		notify.whatsapp(user, "payment_failed",
-				"Payment failed for your EvTix order. Tickets were released. You can try again from the event page.");
+				"Payment failed for your Azantix order. Tickets were released. You can try again from the event page.");
 		offerWaitlistSkip(order);
 		return Map.of("status", "failed", "reason", reason == null ? "Payment failed" : reason);
 	}
@@ -337,12 +351,10 @@ public class CommerceService {
 				+ event.getStartDateTime().format(HUMAN) + "\n"
 				+ event.getVenueName() + ", " + event.getCity() + "\n"
 				+ issued.size() + " ticket(s)\nRef: " + refs + "\n\nShow your QR at the gate. See you there.";
-		if (WhatsAppPolicy.bookingConfirmation(user.isWhatsappOptIn())) {
-			notify.whatsapp(user, "ticket_confirmation", msg, Map.of(
-					"1", user.displayName(),
-					"2", event.getTitle(),
-					"3", refs));
-		}
+		notify.whatsapp(user, "ticket_confirmation", msg, Map.of(
+				"1", user.displayName(),
+				"2", event.getTitle(),
+				"3", refs));
 		notify.email(user, "ticket_confirmation", msg);
 		domainEvents.emit(DomainEvents.TICKET_PURCHASED, Map.of(
 				"eventId", event.getId().toString(),
@@ -480,7 +492,7 @@ public class CommerceService {
 				User u = auth.require(w.getUserId());
 				Event e = events.findById(eventId).orElseThrow();
 				notify.whatsapp(u, "waitlist_available",
-						"A ticket is available for " + e.getTitle() + "! You have 30 minutes to buy. Open EvTix now.");
+						"A ticket is available for " + e.getTitle() + "! You have 30 minutes to buy. Open Azantix now.");
 			});
 		}
 	}
@@ -520,9 +532,11 @@ public class CommerceService {
 			invites.add("unassigned");
 		}
 		Event event = events.findById(eventId).orElseThrow();
-		BigDecimal share = tt.getPrice();
-		BigDecimal fee = event.isFeeAbsorbed() ? BigDecimal.ZERO
-				: Util.platformFee(share, 1, props.platform().feePercentage(), props.platform().feeFixed());
+		BigDecimal due = shareDue(event, tt);
+		String url = WebOrigin.join(props.publicWeb(), "/split/" + g.getId());
+		String text = leader.displayName() + " invited you to split tickets for " + event.getTitle()
+				+ ". Your share is R" + Util.money(due) + ". Pay before "
+				+ g.getPaymentDeadline().format(HUMAN) + ": " + url;
 		for (int i = 0; i < total; i++) {
 			GroupMember m = new GroupMember();
 			m.setGroupBookingId(g.getId());
@@ -533,14 +547,24 @@ public class CommerceService {
 				m.setUserId(leader.getId());
 			}
 			members.save(m);
-			if (i > 0 && !invites.get(i).equals("unassigned")) {
-				notify.send(null, "whatsapp", "group_invite",
-						"Hi! " + leader.displayName() + " invited you to split tickets for " + event.getTitle()
-								+ ". Your share is R" + Util.money(share.add(fee)) + ". Pay before "
-								+ g.getPaymentDeadline().format(HUMAN) + ": /split/" + g.getId());
+			if (i > 0 && !PhoneMask.openSeat(invites.get(i))) {
+				users.findByPhone(invites.get(i)).ifPresent(invitee -> notify.whatsapp(invitee, "group_invite", text));
 			}
 		}
-		return groupView(g);
+		Map<String, Object> view = groupView(g, leader);
+		view.put("shareUrl", url);
+		view.put("shareText", text);
+		return view;
+	}
+
+	private BigDecimal shareDue(Event event, TicketType tt) {
+		BigDecimal share = tt.getPrice();
+		if (event.isFeeAbsorbed() || share.signum() == 0) {
+			return Util.money(share);
+		}
+		BigDecimal fee = Util.platformFeeCoveringWhatsapp(share, 1, props.platform().feePercentage(),
+				props.platform().feeFixed(), props.platform().whatsappCost());
+		return Util.money(share.add(fee));
 	}
 
 	@Transactional
@@ -551,8 +575,18 @@ public class CommerceService {
 		if ("paid".equals(member.getStatus())) {
 			throw ApiException.conflict("Already paid");
 		}
+		if (!SplitAccess.canPay(user.getId(), g.getLeaderUserId(), member.getUserId(), member.getInvitedPhone(), user.getPhone())) {
+			throw ApiException.forbidden("Only the invited person can pay this share");
+		}
+		boolean open = PhoneMask.openSeat(member.getInvitedPhone());
+		boolean mine = user.getId().equals(member.getUserId()) || SplitAccess.samePhone(user.getPhone(), member.getInvitedPhone());
+		if (open || mine) {
+			member.setUserId(user.getId());
+			if (open) {
+				member.setInvitedPhone(user.getPhone());
+			}
+		}
 		TicketType tt = types.findById(g.getTicketTypeId()).orElseThrow();
-		Event event = events.findById(g.getEventId()).orElseThrow();
 		Map<String, Object> line = new HashMap<>();
 		line.put("ticketTypeId", tt.getId().toString());
 		line.put("quantity", "1");
@@ -563,9 +597,7 @@ public class CommerceService {
 		types.save(tt);
 		Map<String, Object> order = createOrder(user, g.getEventId(), List.of(line), memberId);
 		UUID orderId = UUID.fromString(order.get("id").toString());
-		member.setUserId(user.getId());
 		member.setOrderId(orderId);
-		member.setInvitedPhone(user.getPhone());
 		members.save(member);
 		return pay(user, orderId, "eft");
 	}
@@ -620,7 +652,7 @@ public class CommerceService {
 		notifyWaitlist(order.getEventId());
 		User buyer = auth.require(order.getUserId());
 		notify.whatsapp(buyer, "refund_done",
-				"CPA refund on " + event.getTitle() + ": cash R" + cash + ", EvTix credit R" + credit + ". QR is void.");
+				"CPA refund on " + event.getTitle() + ": cash R" + cash + ", Azantix credit R" + credit + ". QR is void.");
 		Map<String, Object> out = new HashMap<>();
 		out.put("refund", r.getId());
 		out.put("status", "approved");
@@ -745,21 +777,65 @@ public class CommerceService {
 		return ticketView(t, e, true);
 	}
 
-	public Map<String, Object> groupView(GroupBooking g) {
+	public Map<String, Object> groupView(GroupBooking g, User viewer) {
+		if (viewer == null) {
+			throw ApiException.forbidden("Sign in to see this split");
+		}
 		TicketType tt = types.findById(g.getTicketTypeId()).orElseThrow();
 		Event e = events.findById(g.getEventId()).orElseThrow();
-		List<Map<String, Object>> ms = new ArrayList<>();
-		for (GroupMember m : members.findByGroupBookingId(g.getId())) {
-			ms.add(Map.of(
-					"id", m.getId(),
-					"phone", m.getInvitedPhone(),
-					"status", m.getStatus(),
-					"share", tt.getPrice()));
+		List<GroupMember> rows = members.findByGroupBookingId(g.getId());
+		List<UUID> memberIds = new ArrayList<>();
+		List<String> phones = new ArrayList<>();
+		boolean open = false;
+		for (GroupMember m : rows) {
+			if (m.getUserId() != null) memberIds.add(m.getUserId());
+			phones.add(m.getInvitedPhone());
+			if (PhoneMask.openSeat(m.getInvitedPhone()) && !"paid".equals(m.getStatus())) open = true;
 		}
-		return Map.of("id", g.getId(), "status", g.getStatus(), "totalTickets", g.getTotalTickets(),
-				"deadline", g.getPaymentDeadline(), "event", Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug()),
-				"ticketType", Map.of("id", tt.getId(), "name", tt.getName(), "price", tt.getPrice()),
-				"members", ms);
+		boolean member = SplitAccess.canRead(viewer.getId(), g.getLeaderUserId(), memberIds, phones, viewer.getPhone());
+		if (!member && !open) {
+			throw ApiException.forbidden("Only the group can see this split");
+		}
+		boolean leader = viewer.getId().equals(g.getLeaderUserId());
+		BigDecimal due = shareDue(e, tt);
+		List<Map<String, Object>> ms = new ArrayList<>();
+		String payable = "";
+		if (member) {
+			for (GroupMember m : rows) {
+				boolean canPay = !"paid".equals(m.getStatus())
+						&& SplitAccess.canPay(viewer.getId(), g.getLeaderUserId(), m.getUserId(), m.getInvitedPhone(), viewer.getPhone());
+				if (canPay && payable.isEmpty() && (leader || PhoneMask.openSeat(m.getInvitedPhone())
+						|| viewer.getId().equals(m.getUserId()) || SplitAccess.samePhone(viewer.getPhone(), m.getInvitedPhone()))) {
+					if (!leader || viewer.getId().equals(m.getUserId()) || PhoneMask.openSeat(m.getInvitedPhone())
+							|| SplitAccess.samePhone(viewer.getPhone(), m.getInvitedPhone())) {
+						payable = m.getId().toString();
+					}
+				}
+				Map<String, Object> row = new HashMap<>();
+				row.put("id", m.getId());
+				row.put("phone", PhoneMask.show(m.getInvitedPhone(), leader));
+				row.put("status", m.getStatus());
+				row.put("share", due);
+				row.put("canPay", canPay);
+				ms.add(row);
+			}
+		}
+		String url = WebOrigin.join(props.publicWeb(), "/split/" + g.getId());
+		Map<String, Object> view = new HashMap<>();
+		view.put("id", g.getId());
+		view.put("status", g.getStatus());
+		view.put("totalTickets", g.getTotalTickets());
+		view.put("deadline", g.getPaymentDeadline());
+		view.put("event", Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug()));
+		view.put("ticketType", Map.of("id", tt.getId(), "name", tt.getName(), "price", due, "face", tt.getPrice()));
+		view.put("perPerson", due);
+		view.put("members", ms);
+		view.put("leader", leader);
+		view.put("member", member);
+		view.put("openSeat", open);
+		view.put("shareUrl", url);
+		view.put("payableMemberId", payable);
+		return view;
 	}
 
 	public OrderRepo orders() { return orders; }

@@ -83,7 +83,7 @@ public class CrewService {
 	public Map<String, Object> me(User user) {
 		CrewRules.rejectGate(AuthUser.current().isStaff());
 		CrewMember member = members.findByUserId(user.getId())
-				.orElseThrow(() -> ApiException.notFound("You are not on the EvTix roster"));
+				.orElseThrow(() -> ApiException.notFound("You are not on the Azantix roster"));
 		Map<String, Object> view = new HashMap<>();
 		view.put("crew", memberView(member));
 		view.put("responses", responses.findByCrewIdOrderByCreatedAtDesc(member.getId()).stream().map(this::responseView).toList());
@@ -95,7 +95,7 @@ public class CrewService {
 	public Map<String, Object> register(User user, Map<String, Object> body) {
 		CrewRules.rejectGate(AuthUser.current().isStaff());
 		if (members.findByUserId(user.getId()).isPresent()) {
-			throw ApiException.conflict("You are already on the EvTix roster");
+			throw ApiException.conflict("You are already on the Azantix roster");
 		}
 		List<String> roles = CrewRules.rolesOf(body.get("roles") != null ? body.get("roles") : body.get("role"));
 		Object cityRaw = body.get("city");
@@ -288,7 +288,7 @@ public class CrewService {
 			}
 		}
 		users.findById(crew.getUserId()).ifPresent(person -> notify.whatsapp(person, "crew_booked",
-				"EvTix booked you for " + CrewRules.label(role) + " · " + CrewRules.label(shift) + " at " + event.getTitle()
+				"Azantix booked you for " + CrewRules.label(role) + " · " + CrewRules.label(shift) + " at " + event.getTitle()
 						+ ". Rate R" + rate.toPlainString() + "."));
 		return booking;
 	}
@@ -339,7 +339,7 @@ public class CrewService {
 		User user = users.findById(member.getUserId()).orElse(null);
 		Map<String, Object> view = new HashMap<>();
 		view.put("id", member.getId());
-		view.put("name", user == null ? "EvTix crew" : user.displayName());
+		view.put("name", user == null ? "Azantix crew" : user.displayName());
 		view.put("city", member.getCity() == null ? "" : member.getCity());
 		view.put("roles", CrewRules.splitRoles(member.getRoles()));
 		view.put("bio", member.getBio() == null ? "" : member.getBio());
@@ -347,7 +347,7 @@ public class CrewService {
 			view.put("dayRate", member.getDayRate());
 		}
 		view.put("status", member.getStatus());
-		view.put("roster", "EvTix");
+		view.put("roster", "Azantix");
 		return view;
 	}
 
@@ -376,7 +376,7 @@ public class CrewService {
 		Map<String, Object> view = new HashMap<>();
 		view.put("id", response.getId());
 		view.put("crewId", response.getCrewId());
-		view.put("name", user == null ? "EvTix crew" : user.displayName());
+		view.put("name", user == null ? "Azantix crew" : user.displayName());
 		view.put("city", crew == null || crew.getCity() == null ? "" : crew.getCity());
 		view.put("roles", crew == null ? List.of() : CrewRules.splitRoles(crew.getRoles()));
 		view.put("kind", response.getKind());
@@ -402,7 +402,7 @@ public class CrewService {
 		view.put("eventId", booking.getEventId());
 		view.put("eventTitle", eventTitle(booking.getEventId()));
 		view.put("crewId", booking.getCrewId());
-		view.put("name", user == null ? "EvTix crew" : user.displayName());
+		view.put("name", user == null ? "Azantix crew" : user.displayName());
 		view.put("role", booking.getRole());
 		view.put("shift", booking.getShift());
 		view.put("rate", booking.getRate());

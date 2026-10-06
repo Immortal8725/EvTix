@@ -55,7 +55,7 @@ export default function CrewNeedPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <p className="text-xs uppercase text-gold">
-        {crewLabel(need.role)} · {crewLabel(need.shift)} · EvTix crew
+        {crewLabel(need.role)} · {crewLabel(need.shift)} · Azantix crew
       </p>
       <h1 className="font-display text-4xl">{need.eventTitle}</h1>
       <p className="text-paper/65">{need.city}{need.note ? ` · ${need.note}` : ""}</p>
@@ -75,7 +75,7 @@ export default function CrewNeedPage() {
       {need.status === "open" && !signedIn && (
         <p className="text-sm text-paper/65">
           <Link href="/login" className="text-gold">Sign in</Link> to bid or show interest. New to the roster?{" "}
-          <Link href="/jobs/register" className="text-gold">Register as EvTix crew</Link>.
+          <Link href="/jobs/register" className="text-gold">Register as Azantix crew</Link>.
         </p>
       )}
       {need.status === "open" && signedIn && (

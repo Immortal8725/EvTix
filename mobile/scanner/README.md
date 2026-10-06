@@ -1,4 +1,4 @@
-# EvTix Scanner (Expo)
+# Azantix Scanner (Expo)
 
 Gate app for QR + physical NTAG216 wristbands. Local CRDT (first scan wins) replicates over the live-gate WebSocket hub on venue Wi-Fi so four disconnected doors do not double-admit.
 

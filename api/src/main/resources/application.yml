@@ -87,7 +87,12 @@ vula:
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
-    from: ${MAIL_FROM:noreply@evtix.local}
+    # Placeholder until the mailbox exists. Set MAIL_FROM to a live address before launch.
+    from: ${MAIL_FROM:noreply@azantix.co.za}
+  # Invites, shares, and tracking links. Keep the default in step with WebOrigin.DEFAULT.
+  public-web: ${PUBLIC_WEB_URL:https://azantix.co.za}
+  # Placeholder until the mailbox exists. Set SUPPORT_EMAIL to a live address before launch.
+  support-email: ${SUPPORT_EMAIL:support@azantix.co.za}
 
 logging:
   level:

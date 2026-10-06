@@ -70,10 +70,10 @@ export default function OrganizerCrewPage() {
   return (
     <div className="space-y-8">
       <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-gold">EvTix roster</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-gold">Azantix roster</p>
         <h1 className="font-display text-5xl">Hire crew</h1>
         <p className="mt-2 max-w-2xl text-paper/65">
-          Post a call on an event, or hire someone already on the EvTix roster. Bids and interest show up here. You pick who works the show.
+          Post a call on an event, or hire someone already on the Azantix roster. Bids and interest show up here. You pick who works the show.
         </p>
       </div>
 

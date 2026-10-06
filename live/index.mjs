@@ -174,4 +174,4 @@ if (KAFKA_BOOTSTRAP) {
 }
 
 await app.listen({ port: PORT, host: "0.0.0.0" });
-console.log("EvTix live-gate on :" + PORT);
+console.log("Azantix live-gate on :" + PORT);

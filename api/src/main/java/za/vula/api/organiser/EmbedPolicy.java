@@ -86,7 +86,7 @@ public final class EmbedPolicy {
 
 	public static String iframe(String webOrigin, String slug) {
 		String src = trim(webOrigin) + "/embed/" + slug;
-		return "<iframe src=\"" + src + "\" title=\"EvTix tickets\" style=\"width:100%;min-height:720px;border:0\"></iframe>";
+		return "<iframe src=\"" + src + "\" title=\"Azantix tickets\" style=\"width:100%;min-height:720px;border:0\"></iframe>";
 	}
 
 	public static String script(String webOrigin, String slug) {

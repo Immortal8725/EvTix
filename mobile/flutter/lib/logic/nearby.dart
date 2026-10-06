@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/painting.dart';
+
 import '../location/geo_fix.dart';
+import '../theme/brand.dart';
 
 const radiusKm = 25.0;
 const mapActivities = ['soccer', 'drama', 'singing', 'dance', 'debate', 'choir'];
@@ -12,6 +15,15 @@ bool notifiesFromLivePosition() => false;
 bool namesPeople() => false;
 
 double heatWeight(num interested) => 1 + math.max(0, interested.toDouble());
+
+/// Gold → ember → deep ember → heat, matching the web ramp.
+Color heatColor(num interested) {
+  final weight = heatWeight(interested);
+  if (weight >= 16) return EvtixColors.heatHot;
+  if (weight >= 8) return EvtixColors.emberDeep;
+  if (weight >= 3) return EvtixColors.ember;
+  return EvtixColors.gold2;
+}
 
 bool sameCity(String? left, String? right) {
   if (left == null || right == null) return false;

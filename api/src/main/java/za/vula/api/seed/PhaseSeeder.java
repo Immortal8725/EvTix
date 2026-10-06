@@ -11,7 +11,6 @@ import za.vula.api.common.PhaseMath;
 import za.vula.api.common.Util;
 import za.vula.api.domain.DrinkItem;
 import za.vula.api.domain.Event;
-import za.vula.api.domain.MemoryPost;
 import za.vula.api.domain.ServiceBid;
 import za.vula.api.domain.ServiceJob;
 import za.vula.api.domain.ServiceVendor;
@@ -77,7 +76,7 @@ public class PhaseSeeder implements CommandLineRunner {
 		if (venues.count() > 0) {
 			for (Venue v : venues.findAll()) {
 				if (v.getTagline() != null && v.getTagline().contains("Vula")) {
-					v.setTagline(v.getTagline().replace("Vula", "EvTix"));
+					v.setTagline(v.getTagline().replace("Vula", "Azantix"));
 					venues.save(v);
 				}
 			}
@@ -107,7 +106,7 @@ public class PhaseSeeder implements CommandLineRunner {
 		});
 
 		Venue orbit = venue(org.getId(), "The Orbit", "the-orbit", "Johannesburg",
-				"Braamfontein’s listening room. White-label nights on EvTix.");
+				"Braamfontein’s listening room. White-label nights on Azantix.");
 		venue(org.getId(), "Uncle Tom's Community Centre", "uncle-toms", "Soweto", "Gospel, brass, and a street that sings back.");
 
 		for (Event e : events.findAll()) {
@@ -210,12 +209,7 @@ public class PhaseSeeder implements CommandLineRunner {
 		m.setContributed(new BigDecimal("200"));
 		members.save(m);
 
-		MemoryPost p = new MemoryPost();
-		p.setEventId(amapiano.getId());
-		p.setUserId(thabo.getId());
-		p.setCaption("Last season at The Orbit. Bring back the log drums.");
-		p.setImageUrl("https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=900&q=80");
-		memories.save(p);
+		// Memory photos are uploads from ticket holders. Nothing is pre-filled.
 	}
 
 	private Venue venue(java.util.UUID orgId, String name, String slug, String city, String tagline) {

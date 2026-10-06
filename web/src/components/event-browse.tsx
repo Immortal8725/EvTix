@@ -83,7 +83,7 @@ export function EventBrowse({ events }: { events: Event[] }) {
                   <Badge>{e.category}</Badge>
                   {e.country && e.country !== "ZA" && <Badge tone="moss">{e.country}</Badge>}
                   {e.campus && <Badge tone="mute">{e.campus}</Badge>}
-                  {e.soldOut && <Badge tone="ember">Sold out</Badge>}
+                  {e.soldOut && <Badge tone="danger">Sold out</Badge>}
                 </div>
               </div>
               <div className="space-y-1 p-4">

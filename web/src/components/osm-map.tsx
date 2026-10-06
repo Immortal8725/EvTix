@@ -19,6 +19,14 @@ export type HeatSpot = {
 
 type LeafletNS = typeof import("leaflet");
 
+function hexAlpha(hex: string, alpha: number) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function drawHeat(L: LeafletNS, map: import("leaflet").Map, canvas: HTMLCanvasElement, spots: HeatSpot[]) {
   const size = map.getSize();
   const topLeft = map.containerPointToLayerPoint([0, 0]);
@@ -40,9 +48,10 @@ function drawHeat(L: LeafletNS, map: import("leaflet").Map, canvas: HTMLCanvasEl
     const radius = 52 + Math.min(64, spot.weight * 4);
     const hot = Math.min(1, spot.weight / max);
     const glow = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, radius);
-    glow.addColorStop(0, `rgba(216, 90, 42, ${0.28 + hot * 0.5})`);
-    glow.addColorStop(0.42, `rgba(228, 185, 59, ${0.2 + hot * 0.35})`);
-    glow.addColorStop(1, "rgba(228, 185, 59, 0)");
+    const hotStop = hot > 0.75 ? "#9C2A10" : hot > 0.45 ? "#D85A2A" : "#F07A45";
+    glow.addColorStop(0, hexAlpha(hotStop, 0.35 + hot * 0.45));
+    glow.addColorStop(0.55, hexAlpha("#F3D27A", 0.12 + hot * 0.2));
+    glow.addColorStop(1, "rgba(243, 210, 122, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
@@ -75,8 +84,11 @@ export function OsmMap({
   const onPickRef = useRef(onPick);
   const onOpenRef = useRef(onOpen);
   const [ready, setReady] = useState(false);
-  onPickRef.current = onPick;
-  onOpenRef.current = onOpen;
+
+  useEffect(() => {
+    onPickRef.current = onPick;
+    onOpenRef.current = onOpen;
+  }, [onPick, onOpen]);
 
   useEffect(() => {
     let dead = false;
@@ -132,7 +144,7 @@ export function OsmMap({
       const count = pin.interested ?? 0;
       const icon = L.divIcon({
         className: "evtix-pin",
-        html: `<span style="position:relative;display:block;width:16px;height:16px"><span style="display:block;width:16px;height:16px;border-radius:999px;background:#e4b93b;border:2px solid #0c0906"></span><span style="position:absolute;left:14px;top:-10px;background:#e4b93b;color:#0c0906;border:1px solid #0c0906;border-radius:999px;font:700 11px/1.2 sans-serif;padding:1px 4px;white-space:nowrap">${count}</span></span>`,
+        html: `<span style="position:relative;display:block;width:16px;height:16px"><span style="display:block;width:16px;height:16px;border-radius:999px;background:#0c0906;border:3px solid #e4b93b"></span><span style="position:absolute;left:18px;top:-10px;background:#e4b93b;color:#0c0906;border:1px solid #0c0906;border-radius:999px;font:700 11px/1.2 Outfit,sans-serif;padding:1px 4px;white-space:nowrap">${count}</span></span>`,
         iconSize: [16, 16],
         iconAnchor: [8, 8],
       });

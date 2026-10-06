@@ -1,0 +1,50 @@
+package za.vula.api.common;
+
+import java.util.regex.Pattern;
+
+/** Public GETs. Split and stokvel detail are not on this list. */
+public final class HttpAccess {
+	public static final String[] PUBLIC_GET = {
+			"/api/v1/resale",
+			"/api/v1/resale/**",
+			"/api/v1/promos/validate",
+			"/api/v1/meta",
+			"/api/v1/venues/**",
+			"/api/v1/jobs",
+			"/api/v1/jobs/**",
+			"/api/v1/events/*/drinks",
+			"/api/v1/events/*/memories",
+			"/api/v1/crew",
+			"/api/v1/crew/needs",
+			"/api/v1/crew/needs/**",
+			"/api/v1/embed/**",
+			"/api/v1/memories/*/photo",
+			"/api/v1/o/**",
+			"/api/v1/transfers/*"
+	};
+
+	private HttpAccess() {}
+
+	public static boolean openGet(String path) {
+		if (path == null) {
+			return false;
+		}
+		if ("/api/v1/stokvels".equals(path) || "/api/v1/events".equals(path)) {
+			return true;
+		}
+		if (path.startsWith("/api/v1/events/")) {
+			return true;
+		}
+		for (String pattern : PUBLIC_GET) {
+			if (ant(pattern, path)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	static boolean ant(String pattern, String path) {
+		String regex = pattern.replace(".", "\\.").replace("**", "§").replace("*", "[^/]*").replace("§", ".*");
+		return Pattern.matches(regex, path);
+	}
+}

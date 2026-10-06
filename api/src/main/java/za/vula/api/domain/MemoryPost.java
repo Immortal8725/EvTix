@@ -20,6 +20,10 @@ public class MemoryPost {
 	private UUID userId;
 	private String caption;
 	private String imageUrl;
+	private String status = "approved";
+	private boolean consent;
+	private String displayLabel;
+	private byte[] imageBytes;
 	private OffsetDateTime createdAt;
 
 	@PrePersist

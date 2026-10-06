@@ -1,14 +1,22 @@
 import 'package:flutter/material.dart';
 
-/// EvTix brand. Ember buttons use ink labels so the orange stays readable.
+/// Azantix brand. Ember buttons use ink labels so the orange stays readable.
 abstract final class EvtixColors {
   static const ink = Color(0xFF0C0906);
   static const paper = Color(0xFFF6EFE3);
   static const gold = Color(0xFFE4B93B);
   static const gold2 = Color(0xFFF3D27A);
-  static const ember = Color(0xFFD85A2A);
+  static const goldDeep = Color(0xFF7A5C0E);
+  static const ember = Color(0xFFF07A45);
+  static const emberHover = Color(0xFFFF8C5A);
+  static const emberDeep = Color(0xFFD85A2A);
+  static const heatHot = Color(0xFF9C2A10);
+  static const error = Color(0xFFFF6B5E);
+  static const success = Color(0xFF5CC98D);
   static const moss = Color(0xFF2F6A4A);
-  static const line = Color(0xFF3A2F22);
+  static const line = Color(0xFF75664F);
+  static const card = Color(0xFF1A140E);
+  static const whatsapp = Color(0xFF25D366);
   static const paperMuted = Color(0xFFD9CBB6);
 }
 
@@ -26,7 +34,7 @@ ThemeData evtixTheme() {
       onPrimary: EvtixColors.ink,
       secondary: EvtixColors.ember,
       onSecondary: EvtixColors.ink,
-      error: EvtixColors.ember,
+      error: EvtixColors.error,
       onError: EvtixColors.ink,
       onSurface: EvtixColors.paper,
     ),

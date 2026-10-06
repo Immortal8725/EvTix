@@ -91,6 +91,7 @@ export default function PromosPage() {
         </Field>
         <Button className="md:col-span-2">Create code</Button>
       </form>
+      <TrackingLinks events={events} />
       <div className="space-y-2">
         {promos.map((p) => (
           <div key={p.id} className="card flex justify-between p-4">
@@ -105,6 +106,60 @@ export default function PromosPage() {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function TrackingLinks({ events }: { events: EventRow[] }) {
+  const [eventId, setEventId] = useState("");
+  const [label, setLabel] = useState("WhatsApp status");
+  const [links, setLinks] = useState<{ id: string; label: string; code: string; salesCount: number; url: string }[]>([]);
+
+  useEffect(() => {
+    if (events[0] && !eventId) setEventId(events[0].id);
+  }, [events, eventId]);
+
+  useEffect(() => {
+    if (!eventId) return;
+    api<{ links: { id: string; label: string; code: string; salesCount: number; url: string }[] }>(`/api/v1/organizer/events/${eventId}/links`)
+      .then((d) => setLinks(d.links || []))
+      .catch(() => setLinks([]));
+  }, [eventId]);
+
+  return (
+    <div className="card space-y-3 p-5">
+      <h2 className="font-display text-3xl">Tracking links</h2>
+      <p className="text-sm text-[#d9cbb6]">Each link counts paid orders. It does not name the buyers.</p>
+      <Select value={eventId} onChange={(e) => setEventId(e.target.value)}>
+        {events.map((ev) => (
+          <option key={ev.id} value={ev.id}>{ev.title}</option>
+        ))}
+      </Select>
+      <div className="flex gap-2">
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} />
+        <Button
+          onClick={async () => {
+            try {
+              await api(`/api/v1/organizer/events/${eventId}/links`, { method: "POST", body: JSON.stringify({ label }) });
+              const d = await api<{ links: typeof links }>(`/api/v1/organizer/events/${eventId}/links`);
+              setLinks(d.links || []);
+              toast.success("Link ready");
+            } catch (err) {
+              toast.error((err as Error).message);
+            }
+          }}
+        >
+          Create
+        </Button>
+      </div>
+      <ul className="space-y-2 text-sm">
+        {links.map((link) => (
+          <li key={link.id} className="flex justify-between gap-3">
+            <span>{link.label} · {link.code}</span>
+            <span className="text-gold">{link.salesCount} sales</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

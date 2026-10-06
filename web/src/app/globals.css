@@ -2,20 +2,33 @@
 
 :root {
   --ink: #0c0906;
-  --ink-2: #16110c;
+  --ink-2: #1a140e;
   --paper: #f6efe3;
   --gold: #e4b93b;
   --gold-2: #f3d27a;
-  --ember: #d85a2a;
+  --gold-deep: #7a5c0e;
+  --ember: #f07a45;
+  --ember-deep: #d85a2a;
+  --ember-hover: #ff8c5a;
   --moss: #2f6a4a;
-  --line: rgba(246, 239, 227, 0.12);
+  --success: #5cc98d;
+  --success-ink: #24563b;
+  --danger: #ff6b5e;
+  --danger-ink: #b42318;
+  --muted: #d9cbb6;
+  --line: #75664f;
+  --whatsapp: #25d366;
 }
 
 @theme inline {
   --color-ink: var(--ink);
   --color-paper: var(--paper);
   --color-gold: var(--gold);
+  --color-gold-2: var(--gold-2);
   --color-ember: var(--ember);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-muted: var(--muted);
   --font-display: var(--font-fraunces);
   --font-sans: var(--font-outfit);
 }
@@ -29,9 +42,10 @@ body {
 
 body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
   background-image:
     radial-gradient(1200px 500px at 10% -10%, rgba(228, 185, 59, 0.16), transparent 50%),
-    radial-gradient(900px 400px at 100% 0%, rgba(216, 90, 42, 0.12), transparent 45%);
+    radial-gradient(900px 400px at 100% 0%, rgba(240, 122, 69, 0.12), transparent 45%);
 }
 
 h1, h2, h3, .font-display {
@@ -41,11 +55,20 @@ h1, h2, h3, .font-display {
 
 a { color: inherit; }
 
-/* Small cream type at 40% and 45% on ink fails WCAG. Keep it readable. */
+/* Secondary type is one token, so it still reads outdoors. */
 .text-paper\/40,
-.text-paper\/45 {
-  color: #e4d8c4;
+.text-paper\/45,
+.text-paper\/50,
+.text-paper\/55,
+.text-paper\/60,
+.text-paper\/65,
+.text-paper\/70,
+.text-paper\/75 {
+  color: var(--muted);
 }
+
+.text-danger { color: var(--danger); }
+.text-success { color: var(--success); }
 
 .day {
   background: var(--paper);
@@ -67,12 +90,25 @@ a { color: inherit; }
   border-color: rgba(12, 9, 6, 0.18);
 }
 
+.day .text-paper\/40,
+.day .text-paper\/45,
+.day .text-paper\/50,
 .day .text-paper\/55,
 .day .text-paper\/60,
 .day .text-paper\/65,
 .day .text-paper\/70,
 .day .text-paper\/75 {
   color: var(--ink);
+}
+
+.day .text-gold {
+  color: var(--gold-deep);
+}
+
+.day input,
+.day textarea,
+.day select {
+  border-color: #75664f;
 }
 
 .leaflet-container {
@@ -94,7 +130,7 @@ a { color: inherit; }
 }
 
 .card {
-  background: color-mix(in srgb, var(--ink-2) 88%, black);
+  background: #1a140e;
   border: 1px solid var(--line);
   border-radius: 1.25rem;
 }

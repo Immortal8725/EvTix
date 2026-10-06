@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, getReferral, setSession, type User } from "@/lib/api";
+import { api, getReferral, safeNext, setSession, type User } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 
 export default function LoginPage() {
@@ -41,7 +41,8 @@ export default function LoginPage() {
       });
       setSession(res.accessToken, res.user);
       toast.success("You’re in");
-      router.push("/");
+      const next = safeNext(new URLSearchParams(window.location.search).get("next"));
+      router.push(next);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -52,9 +53,10 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md space-y-6">
       <h1 className="font-display text-4xl">Sign in with your phone</h1>
-      <p className="text-paper/65">
+      <p className="text-[#d9cbb6]">
         South African mobile numbers. We text a one-time code. It expires in 5 minutes and is never shown here.
       </p>
+      <Reason />
       <div className="card space-y-4 p-5">
         <Field label="Mobile number">
           <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08X XXX XXXX" autoComplete="tel" />
@@ -85,4 +87,18 @@ export default function LoginPage() {
       </p>
     </div>
   );
+}
+
+function Reason() {
+  const [reason, setReason] = useState("");
+  useEffect(() => {
+    setReason(new URLSearchParams(window.location.search).get("reason") || "");
+  }, []);
+  if (reason === "interest") {
+    return <p className="text-sm text-gold">Save it and get one reminder. Interest stays a count, never a name.</p>;
+  }
+  if (reason === "follow") {
+    return <p className="text-sm text-gold">Follow stays in the app. WhatsApp only if you opt in separately.</p>;
+  }
+  return null;
 }

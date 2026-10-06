@@ -77,7 +77,7 @@ class _SignInScreenState extends State<SignInScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Kicker('EvTix'),
+            const Kicker('Azantix'),
             const SizedBox(height: 8),
             const Display('Sign in with your phone', size: 36),
             const SizedBox(height: 12),

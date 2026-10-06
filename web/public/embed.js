@@ -12,7 +12,7 @@
     }
   }
   var frame = document.createElement("iframe");
-  frame.title = "EvTix tickets";
+  frame.title = "Azantix tickets";
   frame.src = host + "/embed/" + encodeURIComponent(slug) + "?parent=" + encodeURIComponent(window.location.origin);
   frame.style.width = "100%";
   frame.style.minHeight = "720px";

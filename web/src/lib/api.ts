@@ -12,6 +12,43 @@ export type User = {
 };
 
 const REF = "vula.ref";
+const SRC = "vula.src";
+const PENDING_INTEREST = "evtix.pendingInterest";
+
+export function safeNext(next?: string | null) {
+  if (!next) return "/";
+  const path = next.trim();
+  if (!path || path.length > 512) return "/";
+  if (!path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\")) return "/";
+  const lower = path.toLowerCase();
+  if (lower.includes("\\") || lower.includes("://") || lower.includes("javascript:") || lower.includes("data:")
+    || lower.includes("%2f%2f") || lower.includes("%5c") || lower.includes("@")) {
+    return "/";
+  }
+  return path;
+}
+
+export function captureSource(code?: string | null) {
+  if (typeof window === "undefined") return;
+  if (code && code.trim()) localStorage.setItem(SRC, code.trim());
+}
+
+export function getSource() {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(SRC);
+}
+
+export function rememberInterest(eventId: string) {
+  if (typeof window === "undefined") return;
+  sessionStorage.setItem(PENDING_INTEREST, eventId);
+}
+
+export function takeInterest(eventId: string) {
+  if (typeof window === "undefined") return false;
+  if (sessionStorage.getItem(PENDING_INTEREST) !== eventId) return false;
+  sessionStorage.removeItem(PENDING_INTEREST);
+  return true;
+}
 
 export function captureReferral(code?: string | null) {
   if (typeof window === "undefined") return;

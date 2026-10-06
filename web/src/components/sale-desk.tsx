@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, getToken, money, when } from "@/lib/api";
+import { api, getToken, money, safeNext, when } from "@/lib/api";
 import type { Event } from "@/lib/server";
 import { TicketPicker } from "@/components/ticket-picker";
 import { Button } from "@/components/ui";
@@ -75,7 +75,7 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
 
   async function join() {
     if (!getToken()) {
-      go("/login");
+      go(`/login?next=${encodeURIComponent(safeNext(`/events/${event.slug}`))}`);
       return;
     }
     try {
@@ -87,7 +87,7 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
 
   async function holdSeats() {
     if (!getToken()) {
-      go("/login");
+      go(`/login?next=${encodeURIComponent(safeNext(`/events/${event.slug}`))}`);
       return;
     }
     if (!picked.length) {
@@ -135,7 +135,7 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
           )}
         </div>
       )}
-      {event.sealHoursBefore != null && event.sealHoursBefore !== "" && (
+      {event.sealHoursBefore != null && (
         <p className="text-sm text-paper/70">
           Ticket QR codes stay sealed until {event.sealHoursBefore} hours before doors. The gate rejects them before then.
         </p>

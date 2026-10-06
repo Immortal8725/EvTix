@@ -1,10 +1,25 @@
 {
   "expo": {
-    "name": "EvTix",
+    "name": "Azantix",
     "slug": "vula-buyer",
     "version": "1.0.0",
-    "scheme": "vula",
-    "android": { "permissions": ["POST_NOTIFICATIONS"] },
+    "scheme": "evtix",
+    "ios": {
+      "bundleIdentifier": "za.evtix.expoBuyer",
+      "associatedDomains": ["applinks:azantix.co.za"]
+    },
+    "android": {
+      "package": "za.evtix.expo.buyer",
+      "permissions": ["POST_NOTIFICATIONS"],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "azantix.co.za", "pathPrefix": "/events" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
     "plugins": ["expo-notifications"]
   }
 }

@@ -1,8 +1,10 @@
-# EvTix
+# Azantix
 
 South African (then Lagos, then Nairobi) event ticketing. Spring Boot + Go scan + Next.js, with live PSP adapters, Twilio WhatsApp, signed wallet passes, Expo apps, and a Kafka / ClickHouse live-gate.
 
-GitHub: [Immortal8725/EvTix](https://github.com/Immortal8725/EvTix).
+The product was called EvTix. The public name is now Azantix, on [azantix.co.za](https://azantix.co.za). This repository stays [Immortal8725/EvTix](https://github.com/Immortal8725/EvTix). Android application ids and iOS bundle ids are still `za.evtix.evtix_buyer`, `za.evtix.evtixBuyer`, and the Expo ids `za.evtix.expo.buyer` / `za.evtix.expoBuyer`, so a store listing keeps its identity. Java packages, the Go module, database tables, and Flyway history are unchanged.
+
+The public origin defaults to `https://azantix.co.za` (`PUBLIC_WEB_URL`, `NEXT_PUBLIC_SITE_URL`). `support@azantix.co.za` and `noreply@azantix.co.za` are placeholders until those mailboxes exist (`SUPPORT_EMAIL`, `MAIL_FROM`).
 
 ## What works in the browser today
 

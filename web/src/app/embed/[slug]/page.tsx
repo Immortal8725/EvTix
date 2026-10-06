@@ -38,7 +38,7 @@ function EmbedShop() {
     return (
       <div className="mx-auto max-w-lg p-6">
         <div className="card space-y-3 p-6">
-          <p className="text-xs uppercase tracking-[0.2em] text-gold">EvTix shop</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-gold">Azantix shop</p>
           <h1 className="font-display text-4xl">This site is not on the list</h1>
           <p className="text-paper/75">{blocked}</p>
         </div>
@@ -52,7 +52,7 @@ function EmbedShop() {
       <p className="text-xs uppercase tracking-[0.2em] text-gold">Tickets · {event.city}</p>
       <h1 className="font-display text-4xl">{event.title}</h1>
       <p className="text-sm text-paper/70">
-        Checkout uses the same {event.country === "NG" ? "Paystack" : event.country === "KE" ? "M-Pesa" : "Peach"} rails as EvTix. Nothing on this page marks an order paid.
+        Checkout uses the same {event.country === "NG" ? "Paystack" : event.country === "KE" ? "M-Pesa" : "Peach"} rails as Azantix. Nothing on this page marks an order paid.
       </p>
       <SaleDesk event={event} embedded />
     </div>

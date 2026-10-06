@@ -193,7 +193,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 if (order.addonsTotal > 0) _row('Bar tab', money(order.addonsTotal, order.currency)),
                 _row('Total', money(order.total, order.currency), strong: true),
                 const SizedBox(height: 8),
-                Display(holdClock(_left), size: 36, color: _left < 60 ? EvtixColors.ember : EvtixColors.gold),
+                Display(holdClock(_left), size: 36, color: _left < 60 ? EvtixColors.gold2 : EvtixColors.gold),
                 const Text('Hold expires. After that these tickets go back on sale.'),
                 if (order.cpaPolicy.isNotEmpty) ...[
                   const SizedBox(height: 8),

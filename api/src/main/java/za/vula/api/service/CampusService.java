@@ -154,8 +154,8 @@ public class CampusService {
 			}
 			titles.append(event.get("title")).append(" at ").append(event.get("place"));
 		}
-		String body = "EvTix digest for " + user.getCity().trim() + ": " + titles
-				+ ". Open EvTix to claim a free activity or pay for a ticket.";
+		String body = "Azantix digest for " + user.getCity().trim() + ": " + titles
+				+ ". Open Azantix to claim a free activity or pay for a ticket.";
 		notify.whatsapp(user, "campus_digest", body);
 		return Map.of("sent", true, "count", found.size());
 	}

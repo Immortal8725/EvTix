@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { supportEmail, supportEmailIsPlaceholder } from "@/lib/site";
 
 export default function PrivacyPage() {
   return (
@@ -6,7 +7,7 @@ export default function PrivacyPage() {
       <p className="text-xs uppercase tracking-[0.2em] text-gold">POPIA</p>
       <h1 className="font-display text-5xl">Privacy notice</h1>
       <p className="text-paper/70">
-        EvTix processes personal information under South Africa’s Protection of Personal Information Act (POPIA).
+        Azantix processes personal information under South Africa’s Protection of Personal Information Act (POPIA).
         This page is the notice. You can read it without signing in.
       </p>
 
@@ -48,6 +49,11 @@ export default function PrivacyPage() {
           You can correct your name from your profile after you sign in. On the nearby map you can allow location for that visit, or use the city you saved. City notices stay off until you turn them on from Campus, and you can turn them off there again.
         </p>
       </section>
+
+      <p className="text-sm text-paper/75">
+        Questions: <a className="text-gold hover:underline" href={`mailto:${supportEmail}`}>{supportEmail}</a>
+        {supportEmailIsPlaceholder ? ". That address is a placeholder until the mailbox is live." : "."}
+      </p>
 
       <p className="text-sm">
         <Link href="/login" className="text-gold hover:underline">

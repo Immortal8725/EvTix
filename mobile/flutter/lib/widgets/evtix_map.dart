@@ -80,7 +80,7 @@ class _EvtixMapState extends State<EvtixMap> {
   Future<void> _fetch(String key, int x, int y) async {
     try {
       final response = await http
-          .get(Uri.parse('https://tile.openstreetmap.org/$_zoom/$x/$y.png'), headers: const {'User-Agent': 'EvTixBuyer/1.0 (za.evtix.buyer)'})
+          .get(Uri.parse('https://tile.openstreetmap.org/$_zoom/$x/$y.png'), headers: const {'User-Agent': 'AzantixBuyer/1.0 (za.evtix.buyer)'})
           .timeout(const Duration(seconds: 6));
       if (!mounted || response.statusCode != 200 || response.bodyBytes.isEmpty) return;
       setState(() {
@@ -134,8 +134,9 @@ class _EvtixMapState extends State<EvtixMap> {
             if (dx < -40 || dy < -40 || dx > size.width + 40 || dy > size.height + 40) continue;
             if (widget.showHeat) {
               final weight = heatWeight(pin.interestedCount);
-              final hot = (0.22 + weight * 0.04).clamp(0.22, 0.62).toDouble();
+              final hot = (0.28 + weight * 0.03).clamp(0.28, 0.7).toDouble();
               final diameter = (48 + (weight * 10).clamp(0, 90)).toDouble();
+              final heat = heatColor(pin.interestedCount);
               marks.add(Positioned(
                 left: dx - diameter / 2,
                 top: dy - diameter / 2,
@@ -147,9 +148,9 @@ class _EvtixMapState extends State<EvtixMap> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: RadialGradient(colors: [
-                        Color.fromRGBO(216, 90, 42, hot),
-                        Color.fromRGBO(228, 185, 59, hot * 0.4),
-                        const Color.fromRGBO(228, 185, 59, 0),
+                        heat.withValues(alpha: hot),
+                        EvtixColors.gold2.withValues(alpha: hot * 0.35),
+                        EvtixColors.gold2.withValues(alpha: 0),
                       ]),
                     ),
                   ),
@@ -164,7 +165,7 @@ class _EvtixMapState extends State<EvtixMap> {
                 onTap: () => widget.onOpen?.call(pin.slug),
                 child: Semantics(
                   button: true,
-                  label: '${pin.title}, ${pin.interestedCount} interested',
+                  label: pin.interestedCount > 0 ? '${pin.title}, ${pin.interestedCount} interested' : pin.title,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -172,24 +173,26 @@ class _EvtixMapState extends State<EvtixMap> {
                         width: 16,
                         height: 16,
                         decoration: BoxDecoration(
-                          color: EvtixColors.gold,
+                          color: EvtixColors.ink,
                           shape: BoxShape.circle,
-                          border: Border.all(color: EvtixColors.ink, width: 2),
+                          border: Border.all(color: EvtixColors.gold, width: 3),
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: EvtixColors.gold,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: EvtixColors.ink),
+                      if (pin.interestedCount > 0) ...[
+                        const SizedBox(width: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: EvtixColors.gold,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: EvtixColors.ink),
+                          ),
+                          child: Text(
+                            '${pin.interestedCount}',
+                            style: const TextStyle(color: EvtixColors.ink, fontSize: 11, fontWeight: FontWeight.w700),
+                          ),
                         ),
-                        child: Text(
-                          '${pin.interestedCount}',
-                          style: const TextStyle(color: EvtixColors.ink, fontSize: 11, fontWeight: FontWeight.w700),
-                        ),
-                      ),
+                      ],
                     ],
                   ),
                 ),

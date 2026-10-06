@@ -26,7 +26,7 @@ export default function OrganizerJobs() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="font-display text-5xl">Vendor briefs</h1>
-        <a href="/organizer/crew" className="text-sm text-gold">Hire EvTix crew</a>
+        <a href="/organizer/crew" className="text-sm text-gold">Hire Azantix crew</a>
       </div>
       <form
         className="card grid gap-3 p-5 md:grid-cols-2"

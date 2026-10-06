@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  htmlLimitedBots: /WhatsApp|facebookexternalhit|Facebot|Twitterbot|Slackbot|LinkedInBot|Discordbot|TelegramBot|Googlebot/i,
   allowedDevOrigins: ["127.0.0.1", "localhost", "::1"],
   images: {
     remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" }],
