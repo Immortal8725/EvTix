@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "EvTix",
+    "name": "Azantix",
     "slug": "vula-buyer",
     "version": "1.0.0",
     "scheme": "evtix",
     "ios": {
       "bundleIdentifier": "za.evtix.expoBuyer",
-      "associatedDomains": ["applinks:scan-xi.vercel.app"]
+      "associatedDomains": ["applinks:azantix.co.za"]
     },
     "android": {
       "package": "za.evtix.expo.buyer",
@@ -15,7 +15,7 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-          "data": [{ "scheme": "https", "host": "scan-xi.vercel.app", "pathPrefix": "/events" }],
+          "data": [{ "scheme": "https", "host": "azantix.co.za", "pathPrefix": "/events" }],
           "category": ["BROWSABLE", "DEFAULT"]
         }
       ]

@@ -80,7 +80,7 @@ class _EvtixMapState extends State<EvtixMap> {
   Future<void> _fetch(String key, int x, int y) async {
     try {
       final response = await http
-          .get(Uri.parse('https://tile.openstreetmap.org/$_zoom/$x/$y.png'), headers: const {'User-Agent': 'EvTixBuyer/1.0 (za.evtix.buyer)'})
+          .get(Uri.parse('https://tile.openstreetmap.org/$_zoom/$x/$y.png'), headers: const {'User-Agent': 'AzantixBuyer/1.0 (za.evtix.buyer)'})
           .timeout(const Duration(seconds: 6));
       if (!mounted || response.statusCode != 200 || response.bodyBytes.isEmpty) return;
       setState(() {

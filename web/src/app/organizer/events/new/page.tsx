@@ -69,7 +69,7 @@ export default function NewEvent() {
       if (publish) {
         await api(`/api/v1/events/${created.id}/publish`, { method: "PUT" });
       }
-      toast.success(publish ? "Live on EvTix" : "Saved as draft");
+      toast.success(publish ? "Live on Azantix" : "Saved as draft");
       router.push("/organizer");
     } catch (e) {
       toast.error((e as Error).message);

@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 import za.vula.api.common.Util;
+import za.vula.api.common.WebOrigin;
 import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.NotificationLog;
 import za.vula.api.domain.User;
@@ -79,7 +80,7 @@ public class NotifyService {
 		String status = "withheld";
 		if (props.twilio() != null && props.twilio().live()) {
 			try {
-				twilioText(phone, "EvTix code " + code + ". It expires in 5 minutes. Do not share it.");
+				twilioText(phone, "Azantix code " + code + ". It expires in 5 minutes. Do not share it.");
 				status = "sent";
 			} catch (Exception e) {
 				log.warn("OTP delivery failed");
@@ -88,7 +89,7 @@ public class NotifyService {
 		}
 		String notice = "sent".equals(status)
 				? OtpPolicy.deliveryNotice()
-				: "EvTix sign-in code was not stored.";
+				: "Azantix sign-in code was not stored.";
 		OtpPolicy.assertNotLogged(notice, code);
 		NotificationLog logRow = new NotificationLog();
 		logRow.setChannel("sms");
@@ -109,8 +110,8 @@ public class NotifyService {
 		String status = "withheld";
 		if (props.mail() != null && props.mail().live()) {
 			try {
-				smtp(email, "Your EvTix campus code",
-						"Your EvTix campus code is " + code + ". It expires in 5 minutes. Do not share it.");
+				smtp(email, "Your Azantix campus code",
+						"Your Azantix campus code is " + code + ". It expires in 5 minutes. Do not share it.");
 				status = "sent";
 			} catch (Exception e) {
 				log.warn("Campus mail delivery failed");
@@ -142,7 +143,10 @@ public class NotifyService {
 			}
 		} : null);
 		MimeMessage message = new MimeMessage(session);
-		message.setFrom(new InternetAddress(mail.from() == null || mail.from().isBlank() ? "noreply@evtix.local" : mail.from()));
+		String from = mail.from() == null || mail.from().isBlank()
+				? "noreply@" + WebOrigin.host(props.publicWeb())
+				: mail.from();
+		message.setFrom(new InternetAddress(from));
 		message.setRecipients(MimeMessage.RecipientType.TO, InternetAddress.parse(to));
 		message.setSubject(subject);
 		message.setText(body);

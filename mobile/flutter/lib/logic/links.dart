@@ -1,4 +1,16 @@
-const publicSite = 'https://scan-xi.vercel.app';
+/// Public site. Override at build time with `--dart-define=SITE_URL=https://...`.
+const publicSite = String.fromEnvironment('SITE_URL', defaultValue: 'https://azantix.co.za');
+
+/// support@azantix.co.za is a placeholder until the mailbox exists.
+/// Override with `--dart-define=SUPPORT_EMAIL=you@azantix.co.za`.
+const _placeholderSupport = 'support@azantix.co.za';
+const supportEmail = String.fromEnvironment('SUPPORT_EMAIL', defaultValue: _placeholderSupport);
+const supportEmailIsPlaceholder = supportEmail == _placeholderSupport;
+
+String get publicHost {
+  final host = Uri.tryParse(publicSite)?.host.toLowerCase() ?? '';
+  return host.isEmpty ? 'azantix.co.za' : host;
+}
 
 class AppTarget {
   const AppTarget(this.kind, this.id);
@@ -25,7 +37,7 @@ AppTarget? parseAppLink(String raw) {
   }
   final scheme = uri.scheme.toLowerCase();
   if (scheme == 'https' || scheme == 'http') {
-    if (uri.host.toLowerCase() != 'scan-xi.vercel.app') return null;
+    if (uri.host.toLowerCase() != publicHost) return null;
     return _fromSegments(uri.pathSegments);
   }
   if (scheme == 'evtix' || scheme == 'vula') {

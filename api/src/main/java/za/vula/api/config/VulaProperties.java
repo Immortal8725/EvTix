@@ -16,7 +16,8 @@ public record VulaProperties(
 		Wallet wallet,
 		Kafka kafka,
 		Mail mail,
-		String publicWeb
+		String publicWeb,
+		String supportEmail
 ) {
 	public record Jwt(String secret, int accessHours, int refreshDays) {}
 	public record Qr(String hmacSecret, int windowHours) {}

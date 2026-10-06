@@ -2,7 +2,18 @@ import { useEffect, useState } from "react";
 import { SafeAreaView, ScrollView, Text, TextInput, Pressable, StyleSheet, View, Image, Share, Linking } from "react-native";
 
 const API = process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:18080";
-const SITE = "https://scan-xi.vercel.app";
+// Public site. Override with EXPO_PUBLIC_SITE_URL. Must match the host in app.json.
+const SITE = process.env.EXPO_PUBLIC_SITE_URL || "https://azantix.co.za";
+const SITE_HOST = (() => {
+  try {
+    return new URL(SITE).hostname;
+  } catch {
+    return "azantix.co.za";
+  }
+})();
+// support@azantix.co.za is a placeholder until the mailbox exists.
+const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || "support@azantix.co.za";
+const SUPPORT_IS_PLACEHOLDER = SUPPORT_EMAIL === "support@azantix.co.za";
 
 function eventPage(slug) {
   return `${SITE}/events/${encodeURIComponent(slug)}`;
@@ -16,7 +27,7 @@ function eventSlugFrom(url) {
   if (!url) return "";
   try {
     const parsed = new URL(url);
-    const hostOk = parsed.protocol === "evtix:" || parsed.protocol === "vula:" || parsed.hostname === "scan-xi.vercel.app";
+    const hostOk = parsed.protocol === "evtix:" || parsed.protocol === "vula:" || parsed.hostname === SITE_HOST;
     if (!hostOk) return "";
     const parts = parsed.pathname.split("/").filter(Boolean);
     if (parsed.protocol === "evtix:" && parsed.hostname === "events" && parts[0]) return decodeURIComponent(parts[0]);
@@ -174,7 +185,11 @@ export default function App() {
   return (
     <SafeAreaView style={styles.wrap}>
       <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>
-        <Text style={styles.kicker}>EvTix buyer</Text>
+        <Text style={styles.kicker}>Azantix buyer</Text>
+        <Text style={styles.hint}>
+          {SUPPORT_EMAIL}
+          {SUPPORT_IS_PLACEHOLDER ? " · placeholder until the mailbox is live" : ""}
+        </Text>
         <Text style={styles.h1}>Tickets in your pocket</Text>
         {!token && (
           <View style={{ gap: 8 }}>

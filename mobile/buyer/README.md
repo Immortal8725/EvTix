@@ -1,4 +1,4 @@
-# EvTix buyer (Expo)
+# Azantix buyer (Expo)
 
 Native port of the Next.js buyer flow: one-time sign-in, catalog, tickets, and stokvel contributions. The app does not record where you have been.
 

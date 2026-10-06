@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../logic/links.dart';
 import '../theme/brand.dart';
 
 class PrivacyScreen extends StatelessWidget {
@@ -16,7 +17,7 @@ class PrivacyScreen extends StatelessWidget {
           SizedBox(height: 8),
           Display('Privacy notice', size: 36),
           SizedBox(height: 12),
-          Text('EvTix processes personal information under South Africa’s Protection of Personal Information Act. You can read this without signing in.'),
+          Text('Azantix processes personal information under South Africa’s Protection of Personal Information Act. You can read this without signing in.'),
           SizedBox(height: 16),
           Display('What we keep', size: 24),
           SizedBox(height: 8),
@@ -45,6 +46,10 @@ class PrivacyScreen extends StatelessWidget {
           Display('Payments', size: 24),
           SizedBox(height: 8),
           Text('If Peach, Paystack, or M-Pesa is not configured, the order stays unpaid. This app cannot mark an order paid. A free ticket is a claim, not a payment.'),
+          SizedBox(height: 16),
+          Text(supportEmailIsPlaceholder
+              ? 'Questions: $supportEmail. That address is a placeholder until the mailbox is live.'
+              : 'Questions: $supportEmail.'),
         ],
       ),
     );

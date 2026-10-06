@@ -126,7 +126,7 @@ export default function HousePage() {
       <section className="card space-y-4 p-5">
         <h2 className="font-display text-3xl">Embed the shop</h2>
         <p className="text-sm text-paper/70">
-          Only the sites you list can frame this shop. Checkout is the same Peach, Paystack, or M-Pesa path as EvTix.
+          Only the sites you list can frame this shop. Checkout is the same Peach, Paystack, or M-Pesa path as Azantix.
         </p>
         <Field label="Allowed websites, one origin per line">
           <Textarea value={origins} onChange={(e) => setOrigins(e.target.value)} placeholder="https://theatre.example" />

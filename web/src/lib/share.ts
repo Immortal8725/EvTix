@@ -52,12 +52,12 @@ export async function downloadStory(input: {
   ctx.fillText(shortUrl(input.url), 80, 1500);
   ctx.fillStyle = "#f6efe3";
   ctx.font = `600 32px ${family}, Georgia, serif`;
-  ctx.fillText("EvTix.", 80, 1620);
+  ctx.fillText("Azantix.", 80, 1620);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) return;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "evtix-story.png";
+  a.download = "azantix-story.png";
   a.click();
   URL.revokeObjectURL(a.href);
 }

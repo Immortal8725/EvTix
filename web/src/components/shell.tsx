@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { captureReferral, captureSource, clearSession, getUser, type User } from "@/lib/api";
+import { supportEmail, supportEmailIsPlaceholder } from "@/lib/site";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -30,7 +31,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_82%,transparent)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/" className="font-display text-2xl tracking-tight">
-            EvTix<span className="text-gold">.</span>
+            Azantix<span className="text-gold">.</span>
           </Link>
           <nav className="hidden items-center gap-5 text-sm text-[#d9cbb6] md:flex">
             <Link href="/" className="hover:text-gold">Events</Link>
@@ -94,8 +95,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
       <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-[#d9cbb6]">
-        EvTix · South Africa first · 3% + R3.50 per ticket · Fast 24h payouts · WhatsApp delivery
+        Azantix · South Africa first · 3% + R3.50 per ticket · Fast 24h payouts · WhatsApp delivery
         <div className="mt-2">
+          <a href={`mailto:${supportEmail}`} className="hover:text-gold">{supportEmail}</a>
+          {supportEmailIsPlaceholder ? " · placeholder until the mailbox is live" : ""}
+          {" · "}
           <Link href="/privacy" className="hover:text-gold">Privacy notice</Link>
         </div>
       </footer>

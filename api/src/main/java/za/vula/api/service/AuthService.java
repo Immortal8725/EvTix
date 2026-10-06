@@ -95,7 +95,7 @@ public class AuthService {
 			growth.attachReferrer(user, referralCode);
 		}
 		if (user.getFirstName() == null || user.getFirstName().isBlank()) {
-			notify.whatsapp(user, "welcome", "Welcome to EvTix. Add your name so organisers know who’s at the gate.");
+			notify.whatsapp(user, "welcome", "Welcome to Azantix. Add your name so organisers know who’s at the gate.");
 		}
 		return tokens(user);
 	}

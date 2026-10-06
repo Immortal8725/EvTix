@@ -81,8 +81,9 @@ class SocialFlowTest {
 
 	@Test
 	void invitesUseAnAbsoluteUrlAndTheOptInGate() {
-		String url = WebOrigin.join("https://scan-xi.vercel.app/", "/split/" + UUID.randomUUID());
-		assertTrue(url.startsWith("https://scan-xi.vercel.app/split/"));
+		assertEquals("https://azantix.co.za/events/night", WebOrigin.join(null, "/events/night"));
+		String url = WebOrigin.join(WebOrigin.DEFAULT, "/split/" + UUID.randomUUID());
+		assertTrue(url.startsWith("https://azantix.co.za/split/"));
 		assertFalse(url.contains("/split//"));
 
 		User optedOut = new User();

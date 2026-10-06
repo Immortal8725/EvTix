@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// EvTix brand. Ember buttons use ink labels so the orange stays readable.
+/// Azantix brand. Ember buttons use ink labels so the orange stays readable.
 abstract final class EvtixColors {
   static const ink = Color(0xFF0C0906);
   static const paper = Color(0xFFF6EFE3);

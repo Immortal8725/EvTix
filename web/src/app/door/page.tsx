@@ -222,7 +222,7 @@ export default function DoorPage() {
             <Button onClick={() => printBadge().catch((e) => toast.error(e.message))} disabled={!eventId}>Print badge</Button>
             {badge && (
               <div className="day mx-auto max-w-sm space-y-2 p-6 text-center">
-                <p className="text-xs uppercase tracking-[0.2em]">EvTix · {badge.kind}</p>
+                <p className="text-xs uppercase tracking-[0.2em]">Azantix · {badge.kind}</p>
                 <h3 className="font-display text-4xl">{badge.name}</h3>
                 <p>{badge.detail}</p>
                 <p className="font-semibold">{badge.event}</p>

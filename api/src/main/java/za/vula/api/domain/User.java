@@ -63,7 +63,7 @@ public class User {
 
 	public String displayName() {
 		if (firstName == null || firstName.isBlank()) {
-			return "EvTix user";
+			return "Azantix user";
 		}
 		return lastName == null || lastName.isBlank() ? firstName : firstName + " " + lastName;
 	}

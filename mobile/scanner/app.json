@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "EvTix Scanner",
+    "name": "Azantix Scanner",
     "slug": "vula-scanner",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "vulascanner",
-    "ios": { "supportsTablet": false, "infoPlist": { "NFCReaderUsageDescription": "Read EvTix NTAG216 wristbands at the gate." } },
+    "ios": { "supportsTablet": false, "infoPlist": { "NFCReaderUsageDescription": "Read Azantix NTAG216 wristbands at the gate." } },
     "android": {
       "permissions": ["android.permission.NFC", "android.permission.CAMERA", "android.permission.ACCESS_WIFI_STATE"]
     },

@@ -12,7 +12,7 @@ export default async function VendorsPage() {
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Company briefs</p>
         <h1 className="font-display text-5xl">Sound desks and other vendors</h1>
         <p className="mt-2 max-w-2xl text-paper/65">
-          A company bids on an organiser brief. Funds lock until load-in and doors are signed off. People who work the show join the EvTix crew roster.
+          A company bids on an organiser brief. Funds lock until load-in and doors are signed off. People who work the show join the Azantix crew roster.
         </p>
       </div>
       <div className="space-y-3">

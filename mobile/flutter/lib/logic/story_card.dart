@@ -26,7 +26,7 @@ Future<Uint8List> storyPng({
   );
   _text(canvas, 'Get tickets', 128, 1304, 340, 32, const Color(0xFF0C0906), FontWeight.w700, 'Outfit', 1);
   _text(canvas, url, 80, 1460, 920, 26, const Color(0xFFD9CBB6), FontWeight.w500, 'Outfit', 2);
-  _text(canvas, 'EvTix.', 80, 1600, 920, 32, const Color(0xFFF6EFE3), FontWeight.w600, 'Fraunces', 1);
+  _text(canvas, 'Azantix.', 80, 1600, 920, 32, const Color(0xFFF6EFE3), FontWeight.w600, 'Fraunces', 1);
   final picture = recorder.endRecording();
   final image = await picture.toImage(width, height);
   final bytes = await image.toByteData(format: ui.ImageByteFormat.png);

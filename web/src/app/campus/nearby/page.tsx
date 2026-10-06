@@ -54,7 +54,7 @@ export default function NearbyPage() {
   useEffect(() => {
     api<{ events: ApiEvent[] }>("/api/v1/events")
       .then((r) => setEvents(r.events || []))
-      .catch(() => setNote("Events could not be loaded. The rest of EvTix still works."))
+      .catch(() => setNote("Events could not be loaded. The rest of Azantix still works."))
       .finally(() => setLoaded(true));
     if (!getToken()) return;
     api<Profile>("/api/v1/users/me")

@@ -17,13 +17,13 @@ import 'support/samples.dart';
 
 void main() {
   test('app links accept this site and the evtix scheme only', () {
-    expect(parseAppLink('https://scan-xi.vercel.app/events/kasi-soul')?.id, 'kasi-soul');
-    expect(parseAppLink('https://scan-xi.vercel.app/events/kasi-soul')?.kind, 'event');
+    expect(parseAppLink('https://azantix.co.za/events/kasi-soul')?.id, 'kasi-soul');
+    expect(parseAppLink('https://azantix.co.za/events/kasi-soul')?.kind, 'event');
     expect(parseAppLink('/events/kasi-soul')?.id, 'kasi-soul');
     expect(parseAppLink('evtix://events/kasi-soul')?.id, 'kasi-soul');
     expect(parseAppLink('https://evil.example/events/kasi-soul'), isNull);
-    expect(parseAppLink('https://scan-xi.vercel.app/split/abc')?.kind, 'split');
-    expect(parseAppLink('https://scan-xi.vercel.app/claim/tok')?.kind, 'claim');
+    expect(parseAppLink('https://azantix.co.za/split/abc')?.kind, 'split');
+    expect(parseAppLink('https://azantix.co.za/claim/tok')?.kind, 'claim');
     expect(whatsAppShare('Hello night').toString(), startsWith('https://wa.me/?text='));
   });
 

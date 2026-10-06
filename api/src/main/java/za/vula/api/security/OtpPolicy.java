@@ -29,7 +29,7 @@ public final class OtpPolicy {
 
 	/** Text safe to store or log. It never contains the code. */
 	public static String deliveryNotice() {
-		return "Your EvTix sign-in code was sent by SMS. It expires in 5 minutes.";
+		return "Your Azantix sign-in code was sent by SMS. It expires in 5 minutes.";
 	}
 
 	public static Map<String, Object> publicResponse(String phone) {

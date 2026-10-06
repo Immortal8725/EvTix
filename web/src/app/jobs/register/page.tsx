@@ -56,8 +56,8 @@ export default function JoinCrewPage() {
   if (mode === "signin") {
     return (
       <div className="mx-auto max-w-lg space-y-4">
-        <h1 className="font-display text-4xl">Join the EvTix roster</h1>
-        <p className="text-paper/65">Sign in with your phone, then come back. Crew are people on the EvTix roster.</p>
+        <h1 className="font-display text-4xl">Join the Azantix roster</h1>
+        <p className="text-paper/65">Sign in with your phone, then come back. Crew are people on the Azantix roster.</p>
         <Link href="/login" className="inline-block rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink">
           Sign in
         </Link>
@@ -103,9 +103,9 @@ export default function JoinCrewPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-5">
-      <h1 className="font-display text-4xl">Join the EvTix roster</h1>
+      <h1 className="font-display text-4xl">Join the Azantix roster</h1>
       <p className="text-paper/65">
-        You register as yourself and belong to EvTix. Organisers hire you onto a show, or you answer a call for sound, security, bar, lighting, or doors.
+        You register as yourself and belong to Azantix. Organisers hire you onto a show, or you answer a call for sound, security, bar, lighting, or doors.
       </p>
       <form
         className="card space-y-4 p-5"
@@ -125,7 +125,7 @@ export default function JoinCrewPage() {
               }),
             });
             setSession(res.accessToken, res.user);
-            toast.success("You’re on the EvTix roster");
+            toast.success("You’re on the Azantix roster");
             const profile = await api<Mine>("/api/v1/crew/me");
             setMine(profile);
             setMode("roster");
@@ -165,7 +165,7 @@ export default function JoinCrewPage() {
           <Textarea value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Door lead, festival gates." />
         </Field>
         <Button disabled={busy} className="w-full">
-          Register as EvTix crew
+          Register as Azantix crew
         </Button>
       </form>
     </div>

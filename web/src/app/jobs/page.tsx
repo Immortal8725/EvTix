@@ -16,10 +16,10 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
     <div className="space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-gold">EvTix roster</p>
-          <h1 className="font-display text-5xl">Crew belong to EvTix</h1>
+          <p className="text-xs uppercase tracking-[0.2em] text-gold">Azantix roster</p>
+          <h1 className="font-display text-5xl">Crew belong to Azantix</h1>
           <p className="mt-2 max-w-2xl text-paper/65">
-            Register as a person on the platform roster. When an organiser has a show, they hire you through EvTix or post a call.
+            Register as a person on the platform roster. When an organiser has a show, they hire you through Azantix or post a call.
             You bid, or show interest, for a role and a shift.
           </p>
         </div>

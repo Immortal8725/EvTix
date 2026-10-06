@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 import za.vula.api.common.ApiException;
 import za.vula.api.common.Util;
+import za.vula.api.common.WebOrigin;
 import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.Event;
 import za.vula.api.domain.Order;
@@ -221,7 +222,7 @@ public class PaymentGateway {
 				+ "&currency=" + url(order.getCurrency() == null ? "ZAR" : order.getCurrency())
 				+ "&paymentType=DB"
 				+ "&merchantTransactionId=" + url(order.getId().toString())
-				+ "&shopperResultUrl=" + url("http://127.0.0.1:43123/orders/" + order.getId())
+				+ "&shopperResultUrl=" + url(WebOrigin.join(props.publicWeb(), "/orders/" + order.getId()))
 				+ "&customParameters[paymentMethod]=" + url(method)
 				+ "&customParameters[paymentBrand]=" + url(PaymentRails.peachBrand(method));
 		String json = http.post()
@@ -251,7 +252,7 @@ public class PaymentGateway {
 		payload.put("amount", kobo);
 		payload.put("currency", "NGN");
 		payload.put("reference", "VULA-" + order.getId());
-		payload.put("callback_url", "http://127.0.0.1:43123/orders/" + order.getId());
+		payload.put("callback_url", WebOrigin.join(props.publicWeb(), "/orders/" + order.getId()));
 		payload.put("metadata", Map.of("orderId", order.getId().toString()));
 		String json = http.post()
 				.uri("https://api.paystack.co/transaction/initialize")
@@ -284,7 +285,7 @@ public class PaymentGateway {
 		payload.put("PhoneNumber", msisdn);
 		payload.put("CallBackURL", pay.mpesaCallbackUrl());
 		payload.put("AccountReference", "VULA" + order.getId().toString().substring(0, 8));
-		payload.put("TransactionDesc", "EvTix tickets");
+		payload.put("TransactionDesc", "Azantix tickets");
 		String json = http.post()
 				.uri(trimSlash(pay.mpesaBaseUrl()) + "/mpesa/stkpush/v1/processrequest")
 				.header("Authorization", "Bearer " + token)

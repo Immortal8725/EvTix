@@ -1,6 +1,8 @@
 # App links and universal links
 
-Event pages on `https://scan-xi.vercel.app/events/{slug}` can open the buyer app. Split, claim, stokvel, and organiser links stay in the browser. Those screens are not in the apps, and claiming the whole site would trap a payment link inside an app that cannot finish it.
+Event pages on `https://azantix.co.za/events/{slug}` can open the buyer app. Split, claim, stokvel, and organiser links stay in the browser. Those screens are not in the apps, and claiming the whole site would trap a payment link inside an app that cannot finish it.
+
+The public origin is `PUBLIC_WEB_URL` / `NEXT_PUBLIC_SITE_URL` / `EXPO_PUBLIC_SITE_URL` / the Flutter `SITE_URL` dart-define. The default for all of them is `https://azantix.co.za`. The Android and iOS association files cannot read that env var, so the host below is written into the manifests and must stay the same host as the public site.
 
 The site serves two placeholder files:
 
@@ -16,7 +18,8 @@ They are not live credentials. Android will not auto-verify, and iOS will not op
 2. Expo Android package: `za.evtix.expo.buyer`. Put that app’s release SHA-256 in place of `REPLACE_WITH_EXPO_RELEASE_SHA256`. The Expo package is separate so it can be installed next to the Flutter app.
 3. Replace every `TEAMID` in the Apple file with the Apple Developer Team ID.
    Flutter bundle id: `za.evtix.evtixBuyer`. Expo bundle id: `za.evtix.expoBuyer`.
-4. Flutter associated domains are in `mobile/flutter/ios/Runner/Runner.entitlements` (`applinks:scan-xi.vercel.app`). The custom scheme is `evtix://events/{slug}`.
+   These ids stay on `za.evtix.*` so an existing store listing keeps its identity. The name on the home screen is Azantix.
+4. Flutter associated domains are in `mobile/flutter/ios/Runner/Runner.entitlements` (`applinks:azantix.co.za`). The Android host is `azantix.co.za` in `AndroidManifest.xml`. The custom scheme is still `evtix://events/{slug}`.
 5. Expo declares the same host in `mobile/buyer/app.json` (`intentFilters` and `associatedDomains`) and the `evtix` scheme.
 
 `autoVerify` is set so a future real fingerprint can take over `/events/*` only. Until the fingerprint is real, https links keep opening in the browser.

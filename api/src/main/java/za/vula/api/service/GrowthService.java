@@ -649,7 +649,7 @@ public class GrowthService {
 	public void onEventPublished(Event event) {
 		Organizer org = organizers.findById(event.getOrganizerId()).orElse(null);
 		if (org == null) return;
-		String body = org.getBusinessName() + " listed " + event.getTitle() + ". Open EvTix to see it.";
+		String body = org.getBusinessName() + " listed " + event.getTitle() + ". Open Azantix to see it.";
 		for (OrganizerFollow row : follows.findByOrganizerId(org.getId())) {
 			if (row.getUserId().equals(org.getUserId())) continue;
 			users.findById(row.getUserId()).ifPresent(follower -> note(follower, "organiser_event", body));
@@ -690,15 +690,15 @@ public class GrowthService {
 				? Util.qrPayload(t.getId().toString(), t.getEventId().toString(), t.getQrSeed(), window, props.qr().hmacSecret())
 				: "";
 		String uid = t.getBookingReference();
-		String ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//EvTix//Ticket//EN\nBEGIN:VEVENT\nUID:" + uid
-				+ "@evtix.test\nSUMMARY:" + e.getTitle() + "\nDTSTART:" + e.getStartDateTime().format(ICS)
+		String ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Azantix//Ticket//EN\nBEGIN:VEVENT\nUID:" + uid
+				+ "@" + WebOrigin.host(props.publicWeb()) + "\nSUMMARY:" + e.getTitle() + "\nDTSTART:" + e.getStartDateTime().format(ICS)
 				+ "\nDTEND:" + e.getEndDateTime().format(ICS) + "\nLOCATION:" + e.getVenueName() + ", " + e.getCity()
-				+ "\nDESCRIPTION:Show this EvTix QR at the gate. Ref " + t.getBookingReference()
+				+ "\nDESCRIPTION:Show this Azantix QR at the gate. Ref " + t.getBookingReference()
 				+ "\nEND:VEVENT\nEND:VCALENDAR\n";
 		Map<String, Object> m = new HashMap<>();
 		m.put("format", "evtix-wallet-1");
 		m.put("serialNumber", t.getBookingReference());
-		m.put("organizationName", "EvTix");
+		m.put("organizationName", "Azantix");
 		m.put("description", e.getTitle() + " · " + tt.getName());
 		m.put("foregroundColor", "rgb(246,239,227)");
 		m.put("backgroundColor", "rgb(12,9,6)");

@@ -15,7 +15,7 @@ Future<void> shareStory({
 }) async {
   final bytes = await storyPng(title: title, whenLabel: whenLabel, venue: venue, url: url);
   await Share.shareXFiles(
-    [XFile.fromData(bytes, mimeType: 'image/png', name: 'evtix-story.png')],
+    [XFile.fromData(bytes, mimeType: 'image/png', name: 'azantix-story.png')],
     text: text,
   );
 }

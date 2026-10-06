@@ -10,7 +10,7 @@ export const contentType = "image/png";
 export default async function OpenGraphImage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const event = await fetchEvent(slug);
-  const title = event?.title || "EvTix";
+  const title = event?.title || "Azantix";
   const when = event?.startDateTime
     ? new Intl.DateTimeFormat("en-ZA", { weekday: "short", day: "numeric", month: "short" }).format(new Date(event.startDateTime))
     : "";
@@ -76,7 +76,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ slu
           ) : null}
         </div>
         <div style={{ position: "absolute", right: 72, bottom: 56, display: "flex", fontFamily: "Fraunces", fontSize: 36 }}>
-          EvTix.
+          Azantix.
         </div>
       </div>
     ),

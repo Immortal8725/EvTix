@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const description = [date, `${event.venueName}, ${event.city}`, price].filter(Boolean).join(" · ");
   const canonical = `/events/${slug}`;
   return {
-    title: `${event.title} · EvTix`,
+    title: `${event.title} · Azantix`,
     description,
     alternates: { canonical },
     openGraph: {
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       description,
       url: canonical,
       type: "website",
-      siteName: "EvTix",
+      siteName: "Azantix",
     },
     twitter: {
       card: "summary_large_image",

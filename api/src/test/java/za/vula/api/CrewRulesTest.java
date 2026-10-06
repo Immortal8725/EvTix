@@ -60,11 +60,11 @@ class CrewRulesTest {
 		CrewRules.holdsRole(List.of("security", "doors"), "doors");
 		ApiException buyer = assertThrows(ApiException.class, () -> CrewRules.requireRoster(false));
 		assertEquals(403, buyer.getStatus().value());
-		assertEquals("Register as EvTix crew first", buyer.getMessage());
+		assertEquals("Register as Azantix crew first", buyer.getMessage());
 		ApiException stranger = assertThrows(ApiException.class, () -> CrewRules.requireOrganiser(false));
 		assertEquals("Organiser only", stranger.getMessage());
 		ApiException wrongRole = assertThrows(ApiException.class, () -> CrewRules.holdsRole(List.of("bar"), "sound"));
-		assertEquals("Your EvTix roles do not include Sound", wrongRole.getMessage());
+		assertEquals("Your Azantix roles do not include Sound", wrongRole.getMessage());
 	}
 
 	@Test

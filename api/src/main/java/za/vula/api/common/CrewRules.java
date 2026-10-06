@@ -178,7 +178,7 @@ public final class CrewRules {
 
 	public static void requireRoster(boolean onRoster) {
 		if (!onRoster) {
-			throw ApiException.forbidden("Register as EvTix crew first");
+			throw ApiException.forbidden("Register as Azantix crew first");
 		}
 	}
 
@@ -196,7 +196,7 @@ public final class CrewRules {
 
 	public static void holdsRole(List<String> crewRoles, String needRole) {
 		if (crewRoles == null || !crewRoles.contains(needRole)) {
-			throw ApiException.forbidden("Your EvTix roles do not include " + label(needRole));
+			throw ApiException.forbidden("Your Azantix roles do not include " + label(needRole));
 		}
 	}
 

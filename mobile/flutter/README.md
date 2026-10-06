@@ -1,6 +1,6 @@
-# EvTix buyer (Flutter)
+# Azantix buyer (Flutter)
 
-Buyer app for South Africa, Lagos, and Nairobi. It talks to the existing EvTix API. The Expo app in `mobile/buyer` stays until this one reaches parity.
+Buyer app for South Africa, Lagos, and Nairobi. It talks to the existing Azantix API. The Expo app in `mobile/buyer` stays until this one reaches parity.
 
 ```bash
 cd mobile/flutter

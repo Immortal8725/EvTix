@@ -44,7 +44,7 @@ class EvtixApp extends StatelessWidget {
       readLocation: readLocation,
       openUrl: openUrl,
       child: MaterialApp(
-        title: 'EvTix',
+        title: 'Azantix',
         debugShowCheckedModeBanner: false,
         theme: evtixTheme(),
         home: const HomeShell(),
@@ -108,7 +108,7 @@ class _ShellBodyState extends State<_ShellBody> {
     final signedIn = EvtixScope.of(context).session.signedIn;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('EvTix'),
+        title: const Text('Azantix'),
         actions: [
           IconButton(
             tooltip: 'Privacy notice',
