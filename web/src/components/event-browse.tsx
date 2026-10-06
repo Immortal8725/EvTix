@@ -47,7 +47,7 @@ export function EventBrowse({ events }: { events: Event[] }) {
             <button
               key={p.id}
               onClick={() => setPlace(p.id)}
-              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${place === p.id ? "bg-gold text-ink" : "border border-[var(--line)]"}`}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${place === p.id ? "bg-blue text-white" : "border border-[var(--line)]"}`}
             >
               {p.label}
             </button>

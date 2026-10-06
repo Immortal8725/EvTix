@@ -102,8 +102,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final shown = _shown;
     return Scaffold(
       body: RefreshIndicator(
-      color: EvtixColors.ink,
-      backgroundColor: EvtixColors.gold,
+      color: EvtixColors.paper,
+      backgroundColor: EvtixColors.blue,
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -179,8 +179,8 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = selected ? (paper ? EvtixColors.paper : EvtixColors.gold) : Colors.transparent;
-    final foreground = selected ? EvtixColors.ink : EvtixColors.paper;
+    final background = selected ? (paper ? EvtixColors.paper : EvtixColors.blue) : Colors.transparent;
+    final foreground = selected ? (paper ? EvtixColors.ink : EvtixColors.paper) : EvtixColors.paper;
     return Material(
       color: background,
       shape: StadiumBorder(side: BorderSide(color: selected ? background : EvtixColors.line)),

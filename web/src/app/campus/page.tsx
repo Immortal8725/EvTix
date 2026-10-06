@@ -177,7 +177,7 @@ export default function CampusPage() {
             <button
               key={activity}
               type="button"
-              className={`rounded-full px-3 py-1.5 text-sm ${picked.includes(activity) ? "bg-gold text-ink" : "border border-ink/20"}`}
+              className={`rounded-full px-3 py-1.5 text-sm ${picked.includes(activity) ? "bg-blue text-white" : "border border-ink/20"}`}
               onClick={() => toggle(activity)}
             >
               {activity}

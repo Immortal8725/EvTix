@@ -53,7 +53,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md space-y-6">
       <h1 className="font-display text-4xl">Sign in with your phone</h1>
-      <p className="text-[#d9cbb6]">
+      <p className="text-muted">
         South African mobile numbers. We text a one-time code. It expires in 5 minutes and is never shown here.
       </p>
       <Reason />

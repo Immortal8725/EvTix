@@ -117,11 +117,11 @@ void main() {
     expect(find.textContaining('12 interested'), findsWidgets);
   });
 
-  testWidgets('ember and gold buttons use ink labels', (tester) async {
+  testWidgets('primary buttons use white labels and WhatsApp keeps a dark label', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: EvtixButton(label: 'Heat on', ember: true, onPressed: _noop))));
-    expect(tester.widget<Text>(find.text('Heat on')).style?.color, EvtixColors.ink);
+    expect(tester.widget<Text>(find.text('Heat on')).style?.color, EvtixColors.paper);
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: EvtixButton(label: 'Send code', onPressed: _noop))));
-    expect(tester.widget<Text>(find.text('Send code')).style?.color, EvtixColors.ink);
+    expect(tester.widget<Text>(find.text('Send code')).style?.color, EvtixColors.paper);
   });
 }
 

@@ -78,7 +78,7 @@ export default function StokvelDetail() {
     <div className="mx-auto max-w-lg space-y-5">
       <p className="text-xs uppercase text-gold">{pool.status}</p>
       <h1 className="font-display text-4xl">{pool.name}</h1>
-      <p className="text-[#d9cbb6]">
+      <p className="text-muted">
         Saving toward <Link href={`/events/${pool.event.slug}`} className="text-gold">{pool.event.title}</Link>
       </p>
       {share && (
@@ -91,7 +91,7 @@ export default function StokvelDetail() {
           {zar(pool.pooled)} / {zar(pool.targetAmount)}
         </p>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full bg-gold" style={{ width: `${pct}%` }} />
+          <div className="h-full bg-blue" style={{ width: `${pct}%` }} />
         </div>
         <ul className="mt-4 space-y-1 text-sm">
           {(pool.members || []).map((m) => (

@@ -23,6 +23,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/wordmark-dark.png
+    - assets/brand/wordmark-dark-tagline.png
+    - assets/brand/app-icon.png
   fonts:
     - family: Fraunces
       fonts:

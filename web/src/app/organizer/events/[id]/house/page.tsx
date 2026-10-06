@@ -107,7 +107,7 @@ export default function HousePage() {
     await api(`/api/v1/events/${id}/seat-map`, {
       method: "PUT",
       body: JSON.stringify({
-        sections: [{ name: section, price: Number(price), colour: "#e4b93b", rows: parsed }],
+        sections: [{ name: section, price: Number(price), colour: "#1E6BFF", rows: parsed }],
       }),
     });
     toast.success("Seat map saved");

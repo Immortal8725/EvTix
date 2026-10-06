@@ -16,9 +16,9 @@ export default async function HomePage() {
     <div className="space-y-10">
       <section className="grid gap-8 md:grid-cols-[1.2fr_.8fr] md:items-end">
         <div>
-          <p className="text-xs uppercase tracking-[0.28em] text-gold">South African event tickets</p>
+          <p className="text-xs uppercase tracking-[0.28em] text-gold">Tickets · Events · Nightlife</p>
           <h1 className="mt-3 max-w-3xl font-display text-5xl leading-[0.95] md:text-7xl">
-            Get in. Even when the tower goes down.
+            Access, Elevated.
           </h1>
           <p className="mt-5 max-w-xl text-paper/70">
             Sell across South Africa, Lagos and Nairobi. Card, EFT, SnapScan, 1Voucher, Paystack, M-Pesa, PayJustNow.

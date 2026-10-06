@@ -190,9 +190,9 @@ class _CampusScreenState extends State<CampusScreen> {
               FilterChip(
                 label: Text(activity),
                 selected: _picked.contains(activity),
-                selectedColor: EvtixColors.gold,
-                checkmarkColor: EvtixColors.ink,
-                labelStyle: TextStyle(color: _picked.contains(activity) ? EvtixColors.ink : EvtixColors.paper, fontWeight: FontWeight.w600),
+                selectedColor: EvtixColors.blue,
+                checkmarkColor: EvtixColors.paper,
+                labelStyle: const TextStyle(color: EvtixColors.paper, fontWeight: FontWeight.w600),
                 backgroundColor: Colors.transparent,
                 side: const BorderSide(color: EvtixColors.line),
                 onSelected: (selected) {
@@ -211,8 +211,8 @@ class _CampusScreenState extends State<CampusScreen> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: _cityNotices,
-          activeThumbColor: EvtixColors.ink,
-          activeTrackColor: EvtixColors.gold,
+          activeThumbColor: EvtixColors.paper,
+          activeTrackColor: EvtixColors.blue,
           title: const Text('City notices'),
           subtitle: const Text('Tell me when an event is published or updated in this city. Off until you turn it on. It uses the city you typed, not your location.'),
           onChanged: (value) => setState(() => _cityNotices = value),
@@ -220,8 +220,8 @@ class _CampusScreenState extends State<CampusScreen> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: _whatsapp,
-          activeThumbColor: EvtixColors.ink,
-          activeTrackColor: EvtixColors.gold,
+          activeThumbColor: EvtixColors.paper,
+          activeTrackColor: EvtixColors.blue,
           title: const Text('WhatsApp'),
           subtitle: const Text('WhatsApp me a digest, a booking confirmation, or one notice about that event. Do not send every nearby event.'),
           onChanged: (value) => setState(() => _whatsapp = value),

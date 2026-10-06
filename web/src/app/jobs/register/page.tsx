@@ -58,7 +58,7 @@ export default function JoinCrewPage() {
       <div className="mx-auto max-w-lg space-y-4">
         <h1 className="font-display text-4xl">Join the Azantix roster</h1>
         <p className="text-paper/65">Sign in with your phone, then come back. Crew are people on the Azantix roster.</p>
-        <Link href="/login" className="inline-block rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink">
+        <Link href="/login" className="inline-block rounded-full bg-blue px-5 py-2.5 text-sm font-semibold text-white">
           Sign in
         </Link>
       </div>

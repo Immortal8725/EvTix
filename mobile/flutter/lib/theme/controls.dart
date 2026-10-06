@@ -20,21 +20,40 @@ class EvtixButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = color ?? (ember ? EvtixColors.ember : EvtixColors.gold);
-    return SizedBox(
-      height: 48,
-      child: FilledButton(
-        onPressed: busy ? null : onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: background,
-          disabledBackgroundColor: background.withValues(alpha: 0.45),
-          foregroundColor: EvtixColors.ink,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-        child: busy
-            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: EvtixColors.ink))
-            : Text(label, style: const TextStyle(color: EvtixColors.ink, fontWeight: FontWeight.w700, fontFamily: 'Outfit')),
-      ),
+    final whatsapp = color == EvtixColors.whatsapp;
+    final background = color ?? (ember ? EvtixColors.violet : EvtixColors.blue);
+    final labelColor = whatsapp ? EvtixColors.ink : EvtixColors.paper;
+    final solid = whatsapp || ember || color != null;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final expand = constraints.maxWidth.isFinite;
+        return SizedBox(
+          height: 48,
+          width: expand ? constraints.maxWidth : null,
+          child: Material(
+            color: Colors.transparent,
+            child: Ink(
+              decoration: BoxDecoration(
+                color: solid ? background : null,
+                gradient: solid ? null : const LinearGradient(colors: [EvtixColors.blue, EvtixColors.violet]),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: InkWell(
+                onTap: busy ? null : onPressed,
+                borderRadius: BorderRadius.circular(14),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: expand ? 12 : 18),
+                  child: Center(
+                    child: busy
+                        ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: labelColor))
+                        : Text(label, style: TextStyle(color: labelColor, fontWeight: FontWeight.w700, fontFamily: 'Outfit')),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -98,11 +117,11 @@ class NoteText extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: const BoxDecoration(border: Border(left: BorderSide(color: EvtixColors.gold2, width: 3))),
+      decoration: const BoxDecoration(border: Border(left: BorderSide(color: EvtixColors.warning, width: 3))),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.warning_amber_rounded, color: EvtixColors.gold2, size: 18),
+          const Icon(Icons.warning_amber_rounded, color: EvtixColors.warning, size: 18),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: const TextStyle(color: EvtixColors.paper, height: 1.35))),
         ],

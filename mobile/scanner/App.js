@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SafeAreaView, Text, TextInput, View, Pressable, StyleSheet, Alert } from "react-native";
+import { SafeAreaView, Text, TextInput, View, Pressable, StyleSheet, Alert, Image } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { api, liveWs, liveHttp } from "./src/api";
 import { applyRemote, alreadyIn, docId } from "./src/crdt";
@@ -131,6 +131,7 @@ export default function App() {
   if (!token) {
     return (
       <SafeAreaView style={styles.wrap}>
+        <Image source={require("./assets/wordmark.png")} style={{ width: 168, height: 26 }} accessibilityLabel="Azantix" />
         <Text style={styles.kicker}>Azantix gate</Text>
         <Text style={styles.h1}>Scanner + mesh</Text>
         <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="Staff phone" />
@@ -170,13 +171,13 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: "#0c0906", padding: 20, gap: 10 },
-  kicker: { color: "#e4b93b", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
-  h1: { color: "#f6efe3", fontSize: 22, fontWeight: "700" },
-  input: { borderColor: "#3a2f22", borderWidth: 1, color: "#f6efe3", padding: 12, borderRadius: 12 },
-  btn: { backgroundColor: "#e4b93b", padding: 14, borderRadius: 14, alignItems: "center" },
-  ghost: { borderColor: "#e4b93b", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
-  btnText: { color: "#0c0906", fontWeight: "700" },
-  hint: { color: "#cbbba0" },
+  wrap: { flex: 1, backgroundColor: "#0B1026", padding: 20, gap: 10 },
+  kicker: { color: "#7EB6FF", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
+  h1: { color: "#FFFFFF", fontSize: 22, fontWeight: "700" },
+  input: { borderColor: "#6A7896", borderWidth: 1, color: "#FFFFFF", padding: 12, borderRadius: 12 },
+  btn: { backgroundColor: "#1E6BFF", padding: 14, borderRadius: 14, alignItems: "center" },
+  ghost: { borderColor: "#7EB6FF", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
+  btnText: { color: "#FFFFFF", fontWeight: "700" },
+  hint: { color: "#C5D0E6" },
   cam: { height: 240, borderRadius: 16, overflow: "hidden" },
 });

@@ -1,10 +1,14 @@
 package za.vula.api.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.activation.DataHandler;
 import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
+import jakarta.mail.util.ByteArrayDataSource;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
@@ -111,7 +115,8 @@ public class NotifyService {
 		if (props.mail() != null && props.mail().live()) {
 			try {
 				smtp(email, "Your Azantix campus code",
-						"Your Azantix campus code is " + code + ". It expires in 5 minutes. Do not share it.");
+						"Your Azantix campus code is " + code + ". It expires in 5 minutes. Do not share it.",
+						"campus_code");
 				status = "sent";
 			} catch (Exception e) {
 				log.warn("Campus mail delivery failed");
@@ -128,7 +133,7 @@ public class NotifyService {
 		return "sent".equals(status);
 	}
 
-	private void smtp(String to, String subject, String body) throws Exception {
+	private void smtp(String to, String subject, String body, String template) throws Exception {
 		var mail = props.mail();
 		Properties properties = new Properties();
 		properties.put("mail.smtp.host", mail.host());
@@ -148,8 +153,25 @@ public class NotifyService {
 				: mail.from();
 		message.setFrom(new InternetAddress(from));
 		message.setRecipients(MimeMessage.RecipientType.TO, InternetAddress.parse(to));
-		message.setSubject(subject);
-		message.setText(body);
+		message.setSubject(subject, "UTF-8");
+		MimeBodyPart text = new MimeBodyPart();
+		text.setText(body, "UTF-8");
+		MimeBodyPart html = new MimeBodyPart();
+		html.setContent(MailHtml.html(template, body), "text/html; charset=UTF-8");
+		MimeMultipart alternative = new MimeMultipart("alternative");
+		alternative.addBodyPart(text);
+		alternative.addBodyPart(html);
+		MimeBodyPart alternativePart = new MimeBodyPart();
+		alternativePart.setContent(alternative);
+		MimeBodyPart logo = new MimeBodyPart();
+		logo.setDataHandler(new DataHandler(new ByteArrayDataSource(MailHtml.wordmark(), "image/png")));
+		logo.setHeader("Content-ID", "<azantix-wordmark>");
+		logo.setDisposition(MimeBodyPart.INLINE);
+		logo.setFileName("azantix.png");
+		MimeMultipart related = new MimeMultipart("related");
+		related.addBodyPart(alternativePart);
+		related.addBodyPart(logo);
+		message.setContent(related);
 		Transport.send(message);
 	}
 
@@ -175,10 +197,29 @@ public class NotifyService {
 				logRow.setStatus("failed");
 				logRow.setBody(body + "\n\n[twilio: " + e.getMessage() + "]");
 			}
+		} else if ("email".equals(channel) && props.mail() != null && props.mail().live() && user != null
+				&& user.getEmail() != null && !user.getEmail().isBlank()) {
+			try {
+				smtp(user.getEmail(), emailSubject(template), body, template);
+				logRow.setStatus("sent");
+			} catch (Exception e) {
+				log.warn("Mail delivery failed");
+				logRow.setStatus("failed");
+			}
 		} else {
 			logRow.setStatus("logged");
 		}
 		return repo.save(logRow);
+	}
+
+	private static String emailSubject(String template) {
+		if ("ticket_confirmation".equals(template)) {
+			return "Your Azantix tickets";
+		}
+		if ("campus_code".equals(template)) {
+			return "Your Azantix campus code";
+		}
+		return "Azantix";
 	}
 
 	private void twilioText(String phone, String body) {

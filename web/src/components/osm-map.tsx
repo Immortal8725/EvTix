@@ -48,10 +48,10 @@ function drawHeat(L: LeafletNS, map: import("leaflet").Map, canvas: HTMLCanvasEl
     const radius = 52 + Math.min(64, spot.weight * 4);
     const hot = Math.min(1, spot.weight / max);
     const glow = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, radius);
-    const hotStop = hot > 0.75 ? "#9C2A10" : hot > 0.45 ? "#D85A2A" : "#F07A45";
-    glow.addColorStop(0, hexAlpha(hotStop, 0.35 + hot * 0.45));
-    glow.addColorStop(0.55, hexAlpha("#F3D27A", 0.12 + hot * 0.2));
-    glow.addColorStop(1, "rgba(243, 210, 122, 0)");
+    const hotStop = hot > 0.75 ? "#BE185D" : hot > 0.45 ? "#5B21B6" : hot > 0.2 ? "#7B3FF2" : "#1558E0";
+    glow.addColorStop(0, hexAlpha(hotStop, 0.55 + hot * 0.3));
+    glow.addColorStop(0.55, hexAlpha(hot > 0.45 ? "#7B3FF2" : "#1E6BFF", 0.18 + hot * 0.22));
+    glow.addColorStop(1, "rgba(30, 107, 255, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
@@ -144,7 +144,7 @@ export function OsmMap({
       const count = pin.interested ?? 0;
       const icon = L.divIcon({
         className: "evtix-pin",
-        html: `<span style="position:relative;display:block;width:16px;height:16px"><span style="display:block;width:16px;height:16px;border-radius:999px;background:#0c0906;border:3px solid #e4b93b"></span><span style="position:absolute;left:18px;top:-10px;background:#e4b93b;color:#0c0906;border:1px solid #0c0906;border-radius:999px;font:700 11px/1.2 Outfit,sans-serif;padding:1px 4px;white-space:nowrap">${count}</span></span>`,
+        html: `<span style="position:relative;display:block;width:16px;height:16px"><span style="display:block;width:16px;height:16px;border-radius:999px;background:#0B1026;border:3px solid #1558E0"></span><span style="position:absolute;left:18px;top:-10px;background:#1558E0;color:#FFFFFF;border:1px solid #0B1026;border-radius:999px;font:700 11px/1.2 Outfit,sans-serif;padding:1px 4px;white-space:nowrap">${count}</span></span>`,
         iconSize: [16, 16],
         iconAnchor: [8, 8],
       });
@@ -160,9 +160,9 @@ export function OsmMap({
       points.push([draft.lat, draft.lng]);
       L.circleMarker([draft.lat, draft.lng], {
         radius: 9,
-        color: "#0c0906",
+        color: "#0B1026",
         weight: 2,
-        fillColor: "#e4b93b",
+        fillColor: "#1558E0",
         fillOpacity: 1,
       }).addTo(group);
     }
