@@ -149,8 +149,8 @@ class _EvtixMapState extends State<EvtixMap> {
                       shape: BoxShape.circle,
                       gradient: RadialGradient(colors: [
                         heat.withValues(alpha: hot),
-                        EvtixColors.gold2.withValues(alpha: hot * 0.35),
-                        EvtixColors.gold2.withValues(alpha: 0),
+                        EvtixColors.heatMid.withValues(alpha: hot * 0.35),
+                        EvtixColors.heatHot.withValues(alpha: 0),
                       ]),
                     ),
                   ),
@@ -175,7 +175,7 @@ class _EvtixMapState extends State<EvtixMap> {
                         decoration: BoxDecoration(
                           color: EvtixColors.ink,
                           shape: BoxShape.circle,
-                          border: Border.all(color: EvtixColors.gold, width: 3),
+                          border: Border.all(color: EvtixColors.pin, width: 3),
                         ),
                       ),
                       if (pin.interestedCount > 0) ...[
@@ -183,13 +183,13 @@ class _EvtixMapState extends State<EvtixMap> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                           decoration: BoxDecoration(
-                            color: EvtixColors.gold,
+                            color: EvtixColors.pin,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(color: EvtixColors.ink),
                           ),
                           child: Text(
                             '${pin.interestedCount}',
-                            style: const TextStyle(color: EvtixColors.ink, fontSize: 11, fontWeight: FontWeight.w700),
+                            style: const TextStyle(color: EvtixColors.paper, fontSize: 11, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -241,14 +241,14 @@ class _Zoom extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: EvtixColors.gold,
+      color: EvtixColors.blue,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: onTap,
         child: SizedBox(
           width: 36,
           height: 36,
-          child: Center(child: Text(label, style: const TextStyle(color: EvtixColors.ink, fontSize: 20, fontWeight: FontWeight.w700))),
+          child: Center(child: Text(label, style: const TextStyle(color: EvtixColors.paper, fontSize: 20, fontWeight: FontWeight.w700))),
         ),
       ),
     );
@@ -260,9 +260,9 @@ class _PaperMapPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFD9D0C1));
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFE6E8EE));
     final line = Paint()
-      ..color = const Color(0xFFC4B49A)
+      ..color = const Color(0xFFC5CDD8)
       ..strokeWidth = 1;
     for (var x = 0.0; x < size.width; x += 28) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), line);

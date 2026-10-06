@@ -1,35 +1,47 @@
 @import "tailwindcss";
 
+/* Trial palette from the Azantix brand sheet.
+   --gold is the light accent used for text on navy (white on #1E6BFF is for fills). */
 :root {
-  --ink: #0c0906;
-  --ink-2: #1a140e;
-  --paper: #f6efe3;
-  --gold: #e4b93b;
-  --gold-2: #f3d27a;
-  --gold-deep: #7a5c0e;
-  --ember: #f07a45;
-  --ember-deep: #d85a2a;
-  --ember-hover: #ff8c5a;
-  --moss: #2f6a4a;
+  --ink: #0b1026;
+  --card: #1c2230;
+  --ink-2: #1c2230;
+  --paper: #ffffff;
+  --paper-soft: #f6f4ef;
+  --blue: #1e6bff;
+  --violet: #7b3ff2;
+  --gold: #7eb6ff;
+  --gold-2: #c4b5fd;
+  --gold-deep: #1248c8;
+  --ember: #7b3ff2;
+  --ember-deep: #5b21b6;
+  --ember-hover: #9a6af6;
+  --moss: #24563b;
   --success: #5cc98d;
   --success-ink: #24563b;
+  --warning: #fbbf24;
   --danger: #ff6b5e;
   --danger-ink: #b42318;
-  --muted: #d9cbb6;
-  --line: #75664f;
+  --muted: #c5d0e6;
+  --line: #6a7896;
   --whatsapp: #25d366;
+  --on-primary: #ffffff;
 }
 
 @theme inline {
   --color-ink: var(--ink);
+  --color-card: var(--card);
   --color-paper: var(--paper);
   --color-gold: var(--gold);
   --color-gold-2: var(--gold-2);
+  --color-blue: var(--blue);
+  --color-violet: var(--violet);
   --color-ember: var(--ember);
   --color-danger: var(--danger);
+  --color-warning: var(--warning);
   --color-success: var(--success);
   --color-muted: var(--muted);
-  --font-display: var(--font-fraunces);
+  --font-display: var(--font-outfit);
   --font-sans: var(--font-outfit);
 }
 
@@ -44,18 +56,28 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-weight: 500;
   background-image:
-    radial-gradient(1200px 500px at 10% -10%, rgba(228, 185, 59, 0.16), transparent 50%),
-    radial-gradient(900px 400px at 100% 0%, rgba(240, 122, 69, 0.12), transparent 45%);
+    radial-gradient(1200px 500px at 8% -10%, rgba(30, 107, 255, 0.18), transparent 52%),
+    radial-gradient(900px 420px at 100% 0%, rgba(123, 63, 242, 0.16), transparent 46%);
 }
 
 h1, h2, h3, .font-display {
-  font-family: var(--font-display), ui-serif, Georgia, serif;
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
   letter-spacing: -0.03em;
 }
 
 a { color: inherit; }
 
-/* Secondary type is one token, so it still reads outdoors. */
+.btn-primary {
+  background-image: linear-gradient(100deg, #1e6bff 0%, #7b3ff2 100%);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+/* Secondary type is one token, so it still reads on navy. */
 .text-paper\/40,
 .text-paper\/45,
 .text-paper\/50,
@@ -69,25 +91,27 @@ a { color: inherit; }
 
 .text-danger { color: var(--danger); }
 .text-success { color: var(--success); }
+.text-warning { color: var(--warning); }
+.text-muted { color: var(--muted); }
 
 .day {
-  background: var(--paper);
+  background: var(--paper-soft);
   color: var(--ink);
   border-radius: 1.5rem;
 }
 
 .day .card {
-  background: #fffdf8;
+  background: #ffffff;
   color: var(--ink);
-  border-color: rgba(12, 9, 6, 0.14);
+  border-color: rgba(11, 16, 38, 0.16);
 }
 
 .day input,
 .day textarea,
 .day select {
-  background: #fffdf8;
+  background: #ffffff;
   color: var(--ink);
-  border-color: rgba(12, 9, 6, 0.18);
+  border-color: #6a7896;
 }
 
 .day .text-paper\/40,
@@ -97,25 +121,21 @@ a { color: inherit; }
 .day .text-paper\/60,
 .day .text-paper\/65,
 .day .text-paper\/70,
-.day .text-paper\/75 {
-  color: var(--ink);
+.day .text-paper\/75,
+.day .text-muted {
+  color: #3e4a66;
 }
 
-.day .text-gold {
+.day .text-gold,
+.day .text-gold-2 {
   color: var(--gold-deep);
-}
-
-.day input,
-.day textarea,
-.day select {
-  border-color: #75664f;
 }
 
 .leaflet-container {
   z-index: 0;
   height: 100%;
   width: 100%;
-  background: #d9d0c1;
+  background: #e6e8ee;
 }
 
 .evtix-pin,
@@ -130,7 +150,7 @@ a { color: inherit; }
 }
 
 .card {
-  background: #1a140e;
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: 1.25rem;
 }

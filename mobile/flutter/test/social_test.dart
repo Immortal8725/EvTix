@@ -36,10 +36,10 @@ void main() {
     expect(size.$2, 1920);
   });
 
-  test('heat uses the gold to ember ramp', () {
-    expect(heatColor(0), EvtixColors.gold2);
-    expect(heatColor(4), EvtixColors.ember);
-    expect(heatColor(12), EvtixColors.emberDeep);
+  test('heat uses the blue to violet to hot pink ramp', () {
+    expect(heatColor(0), EvtixColors.heatCool);
+    expect(heatColor(4), EvtixColors.heatMid);
+    expect(heatColor(12), EvtixColors.heatWarm);
     expect(heatColor(20), EvtixColors.heatHot);
   });
 

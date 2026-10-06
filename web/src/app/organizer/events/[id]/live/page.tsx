@@ -98,7 +98,7 @@ export default function LivePage() {
         <div className="card p-5">
           <h2 className="font-display text-2xl">Venue heat</h2>
           <p className="text-xs text-paper/50">Last 4 hours · brighter = more scans</p>
-          <div className="relative mt-4 aspect-[4/3] overflow-hidden rounded-2xl border border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_70%,#2a1c10)]">
+          <div className="relative mt-4 aspect-[4/3] overflow-hidden rounded-2xl border border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_78%,#1e6bff)]">
             <div className="absolute inset-6 rounded-xl border border-dashed border-gold/25" />
             <p className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[10px] uppercase tracking-[0.2em] text-paper/40">Stage</p>
             {(live.heatmap || []).map((g) => {
@@ -111,12 +111,12 @@ export default function LivePage() {
                   style={{ left: `${g.x}%`, top: `${g.y}%` }}
                 >
                   <span
-                    className="rounded-full bg-gold"
+                    className="rounded-full bg-blue"
                     style={{
                       width: size,
                       height: size,
                       opacity: glow,
-                      boxShadow: `0 0 ${12 + g.scans * 2}px rgba(228,185,59,0.7)`,
+                      boxShadow: `0 0 ${12 + g.scans * 2}px rgba(123,63,242,0.72)`,
                     }}
                   />
                   <span className="mt-1 text-[10px] uppercase tracking-wide text-paper/70">
@@ -136,7 +136,7 @@ export default function LivePage() {
               return (
                 <div key={b.offsetMinutes} className="flex flex-1 flex-col items-center justify-end">
                   <div
-                    className="w-full rounded-t bg-gold/80"
+                    className="w-full rounded-t bg-blue/80"
                     style={{ height: `${Math.max(4, (b.scans / max) * 100)}%` }}
                     title={`${b.scans} scans`}
                   />

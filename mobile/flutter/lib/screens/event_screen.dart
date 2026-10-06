@@ -275,7 +275,7 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: onTap == null ? EvtixColors.line : EvtixColors.gold,
+      color: onTap == null ? EvtixColors.line : EvtixColors.blue,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -283,7 +283,7 @@ class _Step extends StatelessWidget {
         child: SizedBox(
           width: 44,
           height: 44,
-          child: Center(child: Text(label, style: const TextStyle(color: EvtixColors.ink, fontSize: 22, fontWeight: FontWeight.w700))),
+          child: Center(child: Text(label, style: const TextStyle(color: EvtixColors.paper, fontSize: 22, fontWeight: FontWeight.w700))),
         ),
       ),
     );
