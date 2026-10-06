@@ -22,7 +22,7 @@ public class Venue {
 	private String city;
 	private String country = "ZA";
 	private String tagline;
-	private String brandColor = "#e4b93b";
+	private String brandColor = "#D4AF37";
 	private OffsetDateTime createdAt;
 
 	@PrePersist

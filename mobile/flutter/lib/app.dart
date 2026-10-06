@@ -108,7 +108,18 @@ class _ShellBodyState extends State<_ShellBody> {
     final signedIn = EvtixScope.of(context).session.signedIn;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Azantix'),
+        title: Row(
+          children: [
+            Image.asset(
+              'assets/brand/icon.png',
+              width: 32,
+              height: 32,
+              errorBuilder: (context, error, stack) => const SizedBox(width: 32, height: 32),
+            ),
+            const SizedBox(width: 10),
+            const Text('AZANTIX'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Privacy notice',

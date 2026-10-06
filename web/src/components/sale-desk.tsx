@@ -163,9 +163,9 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
                         onClick={() => toggle(seat.id, seat.status)}
                         className="h-8 w-8 rounded-md text-xs font-semibold"
                         style={{
-                          background: selected ? "#e4b93b" : taken ? "#1c1612" : "transparent",
-                          color: selected ? "#0c0906" : taken ? "#e4d8c4" : "#f6efe3",
-                          border: `1px solid ${selected ? "#e4b93b" : taken ? "#d85a2a" : section.colour || "#e4b93b"}`,
+                          background: selected ? "#D4AF37" : taken ? "#1a1a1a" : "transparent",
+                          color: selected ? "#0A0A0A" : taken ? "#E8D3A8" : "#FFFFFF",
+                          border: `1px solid ${selected ? "#D4AF37" : taken ? "#FF5A6A" : section.colour || "#D4AF37"}`,
                           textDecoration: taken ? "line-through" : "none",
                         }}
                         aria-label={`${section.name} ${row.label}${seat.number} ${seat.status}`}

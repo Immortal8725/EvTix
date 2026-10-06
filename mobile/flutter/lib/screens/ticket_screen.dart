@@ -80,24 +80,47 @@ class _TicketScreenState extends State<TicketScreen> {
                 const SizedBox(height: 8),
                 Center(child: MossBadge('${ticket.ticketType} · ${ticket.status}')),
                 const SizedBox(height: 16),
+                const Center(child: _AxMark(size: 72)),
+                const SizedBox(height: 8),
+                const Center(
+                  child: Text(
+                    'AZANTIX',
+                    style: TextStyle(fontFamily: 'Syne', fontSize: 22, letterSpacing: 4, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: 14),
                 Center(
                   child: Container(
                     key: const Key('ticket-qr'),
-                    color: Colors.white,
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: EvtixColors.ink,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: EvtixColors.gold, width: 1.4),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x73D4AF37), blurRadius: 28, spreadRadius: 1),
+                      ],
+                    ),
                     child: showQr
                         ? QrImageView(
                             data: ticket.qrData,
                             size: 220,
-                            backgroundColor: Colors.white,
-                            eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: EvtixColors.ink),
-                            dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: EvtixColors.ink),
+                            backgroundColor: EvtixColors.ink,
+                            eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: EvtixColors.champagne),
+                            dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: EvtixColors.champagne),
                           )
                         : const SizedBox(
                             width: 220,
                             height: 220,
-                            child: Center(child: Text('QR unavailable for this status', style: TextStyle(color: EvtixColors.ink))),
+                            child: Center(child: Text('QR unavailable for this status', textAlign: TextAlign.center, style: TextStyle(color: EvtixColors.champagne))),
                           ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Center(
+                  child: Text(
+                    ticket.ticketType.toLowerCase().contains('vip') ? 'VIP ACCESS' : ticket.ticketType.toUpperCase(),
+                    style: const TextStyle(color: EvtixColors.gold, letterSpacing: 3, fontWeight: FontWeight.w700, fontFamily: 'Syne'),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -115,6 +138,21 @@ class _TicketScreenState extends State<TicketScreen> {
                 if (_note.isNotEmpty) ...[const SizedBox(height: 12), NoteText(_note)],
               ],
             ),
+    );
+  }
+}
+
+class _AxMark extends StatelessWidget {
+  const _AxMark({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      'assets/brand/icon.png',
+      width: size,
+      height: size,
+      errorBuilder: (context, error, stack) => SizedBox(width: size, height: size),
     );
   }
 }

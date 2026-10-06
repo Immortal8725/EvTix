@@ -52,17 +52,17 @@ export default function InvitePage() {
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Bring a friend</p>
         <h1 className="font-display text-5xl">R20 when they buy</h1>
-        <p className="mt-2 text-[#d9cbb6]">
+        <p className="mt-2 text-champagne">
           The link opens that event, with your code attached. You see how many friends paid, not their names.
         </p>
       </div>
       <div className="card space-y-4 p-6 text-center">
-        <p className="text-xs uppercase text-[#d9cbb6]">Your code</p>
+        <p className="text-xs uppercase text-champagne">Your code</p>
         <p className="font-display text-5xl text-gold">{invite.code}</p>
-        <p className="text-sm text-[#d9cbb6]">Wallet balance {zar(invite.credit)}</p>
+        <p className="text-sm text-champagne">Wallet balance {zar(invite.credit)}</p>
         <label className="block text-left text-sm">
           Event
-          <select className="mt-1 w-full rounded-xl border border-[#75664F] bg-black/30 px-3 py-2" value={slug} onChange={(e) => setSlug(e.target.value)}>
+          <select className="mt-1 w-full rounded-xl border border-[rgba(212,175,55,0.4)] bg-black/30 px-3 py-2" value={slug} onChange={(e) => setSlug(e.target.value)}>
             {events.map((event) => (
               <option key={event.slug} value={event.slug}>{event.title}</option>
             ))}
@@ -90,7 +90,7 @@ export default function InvitePage() {
               <span className="text-gold">{zar(r.amount)} · {r.status}</span>
             </li>
           ))}
-          {!invite.referrals.length && <p className="text-[#d9cbb6]">Nobody has used your code yet.</p>}
+          {!invite.referrals.length && <p className="text-champagne">Nobody has used your code yet.</p>}
         </ul>
       </div>
     </div>

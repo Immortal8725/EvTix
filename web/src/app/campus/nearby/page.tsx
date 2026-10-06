@@ -158,36 +158,36 @@ export default function NearbyPage() {
     mode === "here" && here ? [here.lat, here.lng] : cityCenter(city);
 
   return (
-    <div className="day mx-auto max-w-3xl space-y-5 p-6">
-      <p className="text-xs uppercase tracking-[0.2em] text-ink/70">Nearby</p>
+    <div className="mx-auto max-w-3xl space-y-5">
+      <p className="text-xs uppercase tracking-[0.28em] text-gold">Nearby</p>
       <h1 className="font-display text-5xl">Events close to you</h1>
       <p>
         Public events, plus campus activities that match what you already follow. Free and paid both appear. A pin opens the event.
         Heat is warmer where more people are interested, and where those events sit together. If you skip location, the map uses the city you saved.
       </p>
       <div className="flex flex-wrap gap-3">
-        <button type="button" className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink" onClick={allow}>
+        <button type="button" className="btn-metal rounded-full px-5 py-2.5 text-sm font-semibold text-ink" onClick={allow}>
           Allow location
         </button>
-        <button type="button" className="rounded-full border border-ink/30 px-5 py-2.5 text-sm font-semibold text-ink" onClick={useCity}>
+        <button type="button" className="rounded-full border border-[rgba(212,175,55,0.45)] px-5 py-2.5 text-sm font-semibold" onClick={useCity}>
           Use my saved city
         </button>
         <button
           type="button"
           aria-pressed={heat}
-          className={`rounded-full px-5 py-2.5 text-sm font-semibold ${heat ? "bg-ember text-ink" : "border border-ink/30 text-ink"}`}
+          className={`rounded-full px-5 py-2.5 text-sm font-semibold ${heat ? "bg-champagne text-ink" : "border border-[rgba(212,175,55,0.45)]"}`}
           onClick={() => setHeat((on) => !on)}
         >
           {heat ? "Heat on" : "Heat off"}
         </button>
       </div>
       <label className="block space-y-1.5">
-        <span className="text-xs uppercase tracking-[0.18em] text-ink/70">Saved city</span>
+        <span className="text-xs uppercase tracking-[0.18em] text-champagne">Saved city</span>
         <input
           value={city}
           onChange={(e) => setCity(e.target.value)}
           placeholder="Cape Town"
-          className="w-full rounded-2xl border border-ink/20 bg-white px-4 py-3 text-ink outline-none"
+          className="w-full rounded-2xl border border-[rgba(212,175,55,0.35)] bg-black/40 px-4 py-3 text-paper outline-none"
         />
       </label>
       {note && <p className="text-sm">{note}</p>}
@@ -212,7 +212,7 @@ export default function NearbyPage() {
         }
         onOpen={(slug) => router.push(`/events/${slug}`)}
       />
-      <p className="text-xs text-ink/70">
+      <p className="text-xs text-champagne">
         Map tiles © OpenStreetMap. Heat uses these pins and the interest count. Your position is not kept, and it does not send a notice.
       </p>
       {!loaded && <p>Loading events…</p>}
@@ -223,7 +223,7 @@ export default function NearbyPage() {
           return (
             <div key={event.slug} className="card block p-4">
               <Link href={`/events/${event.slug}`} className="block">
-                <p className="text-xs uppercase tracking-[0.16em] text-ink/60">{event.activity || event.city}</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-champagne">{event.activity || event.city}</p>
                 <h2 className="font-display text-3xl">{event.title}</h2>
                 <p className="text-sm">
                   {event.venueName} · {event.city}
@@ -237,7 +237,7 @@ export default function NearbyPage() {
               </Link>
               <button
                 type="button"
-                className="mt-3 rounded-full bg-gold px-4 py-2 text-sm font-semibold text-ink"
+                className="btn-metal mt-3 rounded-full px-4 py-2 text-sm font-semibold text-ink"
                 onClick={() => mark(event.slug, event.id, !event.interested)}
               >
                 {event.interested ? "Interested" : "Mark interested"}

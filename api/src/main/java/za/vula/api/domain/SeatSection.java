@@ -20,7 +20,7 @@ public class SeatSection {
 	private UUID eventId;
 	private String name;
 	private BigDecimal price;
-	private String colour = "#e4b93b";
+	private String colour = "#D4AF37";
 	private int sortOrder;
 	private UUID ticketTypeId;
 	private OffsetDateTime createdAt;

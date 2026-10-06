@@ -16,7 +16,7 @@ bool namesPeople() => false;
 
 double heatWeight(num interested) => 1 + math.max(0, interested.toDouble());
 
-/// Gold → ember → deep ember → heat, matching the web ramp.
+/// Champagne → metallic gold → brass → deep bronze. A heat ramp, not a second brand.
 Color heatColor(num interested) {
   final weight = heatWeight(interested);
   if (weight >= 16) return EvtixColors.heatHot;

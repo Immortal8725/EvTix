@@ -47,10 +47,10 @@ export default function CampusPage() {
 
   if (!authed) {
     return (
-      <div className="day mx-auto max-w-lg space-y-4 p-6">
+      <div className="mx-auto max-w-lg space-y-4">
         <h1 className="font-display text-5xl">Campus</h1>
         <p>
-          <Link href="/login" className="font-semibold text-ink underline">
+          <Link href="/login" className="font-semibold text-gold underline">
             Sign in
           </Link>{" "}
           then confirm a university email. A typed address is not enough.
@@ -64,8 +64,8 @@ export default function CampusPage() {
   }
 
   return (
-    <div className="day mx-auto max-w-lg space-y-6 p-6">
-      <p className="text-xs uppercase tracking-[0.2em] text-ink/70">University</p>
+    <div className="mx-auto max-w-lg space-y-6">
+      <p className="text-xs uppercase tracking-[0.2em] text-gold">University</p>
       <h1 className="font-display text-5xl">Campus</h1>
       <p>
         You stay a buyer. Campus events open after a code is sent to a real university email. The code expires, and it
@@ -91,7 +91,7 @@ export default function CampusPage() {
         <label className="block text-sm font-medium">
           University email
           <input
-            className="mt-1 w-full rounded-xl border px-3 py-2"
+            className="mt-1 w-full rounded-xl border border-[rgba(212,175,55,0.35)] bg-black/40 px-3 py-2 text-paper outline-none"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@university.ac.za"
@@ -120,7 +120,7 @@ export default function CampusPage() {
           <label className="block text-sm font-medium">
             Code from your inbox
             <input
-              className="mt-1 w-full rounded-xl border px-3 py-2"
+              className="mt-1 w-full rounded-xl border border-[rgba(212,175,55,0.35)] bg-black/40 px-3 py-2 text-paper outline-none"
               value={code}
               onChange={(e) => setCode(e.target.value)}
               inputMode="numeric"
@@ -169,7 +169,7 @@ export default function CampusPage() {
       >
         <label className="block text-sm font-medium">
           City
-          <input className="mt-1 w-full rounded-xl border px-3 py-2" value={city} onChange={(e) => setCity(e.target.value)} />
+          <input className="mt-1 w-full rounded-xl border border-[rgba(212,175,55,0.35)] bg-black/40 px-3 py-2 text-paper outline-none" value={city} onChange={(e) => setCity(e.target.value)} />
         </label>
         <p className="text-sm font-medium">Activities you are part of</p>
         <div className="flex flex-wrap gap-2">
@@ -177,7 +177,7 @@ export default function CampusPage() {
             <button
               key={activity}
               type="button"
-              className={`rounded-full px-3 py-1.5 text-sm ${picked.includes(activity) ? "bg-gold text-ink" : "border border-ink/20"}`}
+              className={`rounded-full px-3 py-1.5 text-sm ${picked.includes(activity) ? "btn-metal text-ink" : "border border-[rgba(212,175,55,0.4)]"}`}
               onClick={() => toggle(activity)}
             >
               {activity}

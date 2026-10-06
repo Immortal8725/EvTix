@@ -55,15 +55,17 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   return (
     <div className="grid gap-8 pb-24 lg:grid-cols-[1.3fr_.7fr] md:pb-0">
       <div>
-        <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)]">
+        <div className="overflow-hidden rounded-[1.4rem] border border-[rgba(212,175,55,0.38)] shadow-[0_0_40px_rgba(212,175,55,0.08)]">
           {event.bannerImageUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={event.bannerImageUrl} alt="" className="h-72 w-full object-cover" />
           )}
         </div>
-        <p className="mt-5 text-gold">{when(event.startDateTime)}</p>
+        <p className="mt-5 text-[11px] tracking-[0.32em] text-gold">ACCESS, ELEVATED.</p>
+        <p className="mt-2 text-gold">{when(event.startDateTime)}</p>
         <h1 className="mt-1 font-display text-5xl">{event.title}</h1>
-        <p className="mt-2 text-[#d9cbb6]">
+        <div className="mt-3 h-px w-28 bg-gradient-to-r from-gold to-transparent" />
+        <p className="mt-2 text-champagne">
           {event.venueName} · {event.venueAddress} · {event.city}
           {event.country && event.country !== "ZA" ? ` · ${event.country}` : ""}
         </p>
@@ -90,7 +92,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           />
         )}
         <p className="mt-6 max-w-2xl whitespace-pre-wrap text-paper/80">{event.description}</p>
-        <p className="mt-6 text-sm text-[#d9cbb6]">CPA refunds: full cash 48h+ before doors, 50/50 inside 48h, credit inside 24h. {event.refundPolicy}</p>
+        <p className="mt-6 text-sm text-champagne">CPA refunds: full cash 48h+ before doors, 50/50 inside 48h, credit inside 24h. {event.refundPolicy}</p>
         <div className="mt-6 flex flex-wrap gap-3 text-sm">
           {event.venueSlug && (
             <Link href={`/v/${event.venueSlug}`} className="text-gold underline">

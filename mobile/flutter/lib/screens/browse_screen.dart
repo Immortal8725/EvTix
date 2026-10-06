@@ -108,7 +108,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          const Kicker('South Africa · Lagos · Nairobi'),
+          const Kicker('Access, elevated.'),
           const SizedBox(height: 8),
           const Display('Get in.', size: 40),
           const SizedBox(height: 8),
