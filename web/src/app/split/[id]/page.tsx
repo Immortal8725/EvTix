@@ -45,7 +45,7 @@ export default function SplitPage() {
   return (
     <div className="mx-auto max-w-lg space-y-5">
       <h1 className="font-display text-4xl">Split pay</h1>
-      <p className="text-[#d9cbb6]">
+      <p className="text-[#E8D3A8]">
         {g.event.title} · {g.ticketType.name} · {zar(due)} each, fee included. Deadline {new Date(g.deadline).toLocaleString("en-ZA")}.
       </p>
       {g.shareUrl && (

@@ -98,11 +98,11 @@ class NoteText extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: const BoxDecoration(border: Border(left: BorderSide(color: EvtixColors.gold2, width: 3))),
+      decoration: const BoxDecoration(border: Border(left: BorderSide(color: EvtixColors.ember, width: 3))),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.warning_amber_rounded, color: EvtixColors.gold2, size: 18),
+          const Icon(Icons.warning_amber_rounded, color: EvtixColors.ember, size: 18),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: const TextStyle(color: EvtixColors.paper, height: 1.35))),
         ],

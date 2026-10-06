@@ -185,17 +185,18 @@ export default function App() {
   return (
     <SafeAreaView style={styles.wrap}>
       <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>
-        <Text style={styles.kicker}>Azantix buyer</Text>
+        <Text style={styles.kicker}>Azantix</Text>
         <Text style={styles.hint}>
           {SUPPORT_EMAIL}
           {SUPPORT_IS_PLACEHOLDER ? " · placeholder until the mailbox is live" : ""}
         </Text>
-        <Text style={styles.h1}>Tickets in your pocket</Text>
+        <Text style={styles.h1}>Access, Elevated.</Text>
+        <Text style={styles.kicker}>Tickets · Events · Nightlife</Text>
         {!token && (
           <View style={{ gap: 8 }}>
-            <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="Mobile number" placeholderTextColor="#8a7b68" />
+            <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="Mobile number" placeholderTextColor="#CDB892" />
             {step === "otp" && (
-              <TextInput style={styles.input} value={otp} onChangeText={setOtp} placeholder="One-time code" placeholderTextColor="#8a7b68" />
+              <TextInput style={styles.input} value={otp} onChangeText={setOtp} placeholder="One-time code" placeholderTextColor="#CDB892" />
             )}
             <Pressable style={styles.btn} onPress={() => (step === "phone" ? requestCode() : verify()).catch((e) => setMsg(e.message))}>
               <Text style={styles.btnText}>{step === "phone" ? "Send code" : "Verify code"}</Text>
@@ -387,7 +388,7 @@ function Slippy({ lat, lng, pins, heat, onOpen }) {
           <Pressable
             key={pin.slug}
             onPress={() => onOpen(pin.title)}
-            style={{ position: "absolute", left, top, width: 16, height: 16, borderRadius: 8, backgroundColor: "#0c0906", borderWidth: 3, borderColor: "#e4b93b" }}
+            style={{ position: "absolute", left, top, width: 16, height: 16, borderRadius: 8, backgroundColor: "#0B0B0B", borderWidth: 3, borderColor: "#D4AF37" }}
           />
         );
       })}
@@ -403,7 +404,7 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
     <View style={{ gap: 8 }}>
       <Text style={styles.h2}>Nearby</Text>
       <Text style={styles.hint}>{placeNote}</Text>
-      <TextInput style={styles.input} value={savedCity} onChangeText={onCity} placeholder="Saved city" placeholderTextColor="#8a7b68" />
+      <TextInput style={styles.input} value={savedCity} onChangeText={onCity} placeholder="Saved city" placeholderTextColor="#CDB892" />
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Pressable style={[styles.btn, { flex: 1 }]} onPress={onAllow}>
           <Text style={styles.btnText}>Allow location</Text>
@@ -411,7 +412,7 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
         <Pressable style={styles.ghost} onPress={onCityMode}>
           <Text style={styles.ghostText}>Use my saved city</Text>
         </Pressable>
-        <Pressable style={heat ? [styles.btn, { flex: 1, backgroundColor: "#f07a45" }] : styles.ghost} onPress={() => setHeat((on) => !on)}>
+        <Pressable style={heat ? [styles.btn, { flex: 1, backgroundColor: "#FF8A3D" }] : styles.ghost} onPress={() => setHeat((on) => !on)}>
           <Text style={heat ? styles.btnText : styles.ghostText}>{heat ? "Heat on" : "Heat off"}</Text>
         </Pressable>
       </View>
@@ -434,24 +435,24 @@ function NearbyMap({ events, savedCity, onCity, affiliations, campus, verified, 
 
 function heatFill(count, hot) {
   const weight = 1 + Math.max(0, Number(count) || 0);
-  const hex = weight >= 16 ? "156,42,16" : weight >= 8 ? "216,90,42" : weight >= 3 ? "240,122,69" : "243,210,122";
-  return `rgba(${hex}, ${hot})`;
+  const hex = weight >= 16 ? "62,39,8" : weight >= 8 ? "92,58,12" : weight >= 3 ? "107,74,16" : "138,90,18";
+  return `rgba(${hex}, ${Math.min(0.92, 0.55 + hot)})`;
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: "#0c0906" },
-  kicker: { color: "#e4b93b", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
-  h1: { color: "#f6efe3", fontSize: 32, fontWeight: "700" },
-  h2: { color: "#f6efe3", fontSize: 22, marginTop: 8 },
-  input: { borderColor: "#75664f", borderWidth: 1, color: "#f6efe3", padding: 12, borderRadius: 12 },
-  btn: { backgroundColor: "#e4b93b", padding: 14, borderRadius: 14, alignItems: "center" },
+  wrap: { flex: 1, backgroundColor: "#0B0B0B" },
+  kicker: { color: "#D4AF37", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
+  h1: { color: "#F7F4EF", fontSize: 32, fontWeight: "700" },
+  h2: { color: "#F7F4EF", fontSize: 22, marginTop: 8 },
+  input: { borderColor: "#A08050", borderWidth: 1, color: "#F7F4EF", padding: 12, borderRadius: 12 },
+  btn: { backgroundColor: "#D4AF37", padding: 14, borderRadius: 14, alignItems: "center" },
   whatsapp: { backgroundColor: "#25D366", padding: 14, borderRadius: 14, alignItems: "center" },
-  btnText: { color: "#0c0906", fontWeight: "700" },
-  ghost: { flex: 1, borderColor: "#75664f", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
-  ghostText: { color: "#f6efe3", fontWeight: "700" },
+  btnText: { color: "#0B0B0B", fontWeight: "700" },
+  ghost: { flex: 1, borderColor: "#A08050", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
+  ghostText: { color: "#F7F4EF", fontWeight: "700" },
   map: { width: TILE * 3, height: TILE * 3, position: "relative", overflow: "hidden", borderRadius: 16, backgroundColor: "#d9d0c1" },
-  hint: { color: "#d9cbb6" },
-  gold: { color: "#e4b93b" },
-  title: { color: "#f6efe3", fontSize: 18, fontWeight: "600" },
-  card: { backgroundColor: "#1a140e", borderColor: "#75664f", borderWidth: 1, padding: 14, borderRadius: 16, gap: 8 },
+  hint: { color: "#E8D3A8" },
+  gold: { color: "#D4AF37" },
+  title: { color: "#F7F4EF", fontSize: 18, fontWeight: "600" },
+  card: { backgroundColor: "#1A1A1A", borderColor: "#A08050", borderWidth: 1, padding: 14, borderRadius: 16, gap: 8 },
 });

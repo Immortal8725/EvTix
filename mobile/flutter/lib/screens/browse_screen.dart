@@ -110,7 +110,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
         children: [
           const Kicker('South Africa · Lagos · Nairobi'),
           const SizedBox(height: 8),
-          const Display('Get in.', size: 40),
+          const Display('Access, Elevated.', size: 40),
+          const SizedBox(height: 8),
+          const Text('Tickets · Events · Nightlife'),
           const SizedBox(height: 8),
           const Text('Tickets for tonight, and the ones still on hold.'),
           const SizedBox(height: 14),

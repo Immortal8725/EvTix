@@ -83,21 +83,40 @@ class _TicketScreenState extends State<TicketScreen> {
                 Center(
                   child: Container(
                     key: const Key('ticket-qr'),
-                    color: Colors.white,
-                    padding: const EdgeInsets.all(12),
-                    child: showQr
-                        ? QrImageView(
-                            data: ticket.qrData,
-                            size: 220,
-                            backgroundColor: Colors.white,
-                            eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: EvtixColors.ink),
-                            dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: EvtixColors.ink),
-                          )
-                        : const SizedBox(
-                            width: 220,
-                            height: 220,
-                            child: Center(child: Text('QR unavailable for this status', style: TextStyle(color: EvtixColors.ink))),
-                          ),
+                    padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+                    decoration: BoxDecoration(
+                      color: EvtixColors.ink,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: const Color(0xFFA8771F)),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x8CD4AF37), blurRadius: 28, spreadRadius: 1),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        Image.asset('assets/brand/wordmark.png', height: 28, semanticLabel: 'Azantix'),
+                        const SizedBox(height: 14),
+                        Container(
+                          color: Colors.white,
+                          padding: const EdgeInsets.all(12),
+                          child: showQr
+                              ? QrImageView(
+                                  data: ticket.qrData,
+                                  size: 220,
+                                  backgroundColor: Colors.white,
+                                  eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: EvtixColors.ink),
+                                  dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: EvtixColors.ink),
+                                )
+                              : const SizedBox(
+                                  width: 220,
+                                  height: 220,
+                                  child: Center(child: Text('QR unavailable for this status', style: TextStyle(color: EvtixColors.ink))),
+                                ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(ticket.ticketType.toUpperCase(), style: const TextStyle(color: EvtixColors.gold, letterSpacing: 2.4, fontSize: 12, fontWeight: FontWeight.w600)),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

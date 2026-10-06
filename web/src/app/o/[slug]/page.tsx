@@ -39,7 +39,7 @@ export default function OrganiserPage() {
         following={profile.following}
         returnPath={`/o/${profile.slug}`}
       />
-      <p className="text-sm text-[#d9cbb6]">
+      <p className="text-sm text-[#E8D3A8]">
         New events show up in the app. WhatsApp only if you opted in. {getToken() ? "" : "Sign in to follow."}
       </p>
       <div className="grid gap-3">

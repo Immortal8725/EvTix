@@ -36,10 +36,10 @@ void main() {
     expect(size.$2, 1920);
   });
 
-  test('heat uses the gold to ember ramp', () {
-    expect(heatColor(0), EvtixColors.gold2);
-    expect(heatColor(4), EvtixColors.ember);
-    expect(heatColor(12), EvtixColors.emberDeep);
+  test('heat uses the bronze ramp that reads on map tiles', () {
+    expect(heatColor(0), EvtixColors.heatLow);
+    expect(heatColor(4), EvtixColors.heatMid);
+    expect(heatColor(12), EvtixColors.heatHigh);
     expect(heatColor(20), EvtixColors.heatHot);
   });
 

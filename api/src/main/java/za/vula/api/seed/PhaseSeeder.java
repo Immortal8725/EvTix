@@ -220,7 +220,7 @@ public class PhaseSeeder implements CommandLineRunner {
 		v.setCity(city);
 		v.setCountry("ZA");
 		v.setTagline(tagline);
-		v.setBrandColor("#e4b93b");
+		v.setBrandColor("#D4AF37");
 		return venues.save(v);
 	}
 

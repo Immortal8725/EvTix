@@ -120,7 +120,7 @@ export default function ScannerPage() {
     toast.success("Offline scans synced");
   }
 
-  const bg = result?.severity === "green" ? "bg-[#2f6a4a]" : result?.severity === "yellow" ? "bg-[#8a6a12]" : result?.severity === "red" ? "bg-[#7a2410]" : "bg-ink";
+  const bg = result?.severity === "green" ? "bg-[#145C38]" : result?.severity === "yellow" ? "bg-[#8A3410]" : result?.severity === "red" ? "bg-[#7A1F1A]" : "bg-ink";
 
   return (
     <div className={`min-h-screen ${bg} px-4 py-6 text-paper`}>

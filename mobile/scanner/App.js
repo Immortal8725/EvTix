@@ -170,13 +170,13 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: "#0c0906", padding: 20, gap: 10 },
-  kicker: { color: "#e4b93b", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
-  h1: { color: "#f6efe3", fontSize: 22, fontWeight: "700" },
-  input: { borderColor: "#3a2f22", borderWidth: 1, color: "#f6efe3", padding: 12, borderRadius: 12 },
-  btn: { backgroundColor: "#e4b93b", padding: 14, borderRadius: 14, alignItems: "center" },
-  ghost: { borderColor: "#e4b93b", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
-  btnText: { color: "#0c0906", fontWeight: "700" },
-  hint: { color: "#cbbba0" },
+  wrap: { flex: 1, backgroundColor: "#0B0B0B", padding: 20, gap: 10 },
+  kicker: { color: "#D4AF37", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
+  h1: { color: "#F7F4EF", fontSize: 22, fontWeight: "700" },
+  input: { borderColor: "#A08050", borderWidth: 1, color: "#F7F4EF", padding: 12, borderRadius: 12 },
+  btn: { backgroundColor: "#D4AF37", padding: 14, borderRadius: 14, alignItems: "center" },
+  ghost: { borderColor: "#D4AF37", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
+  btnText: { color: "#0B0B0B", fontWeight: "700" },
+  hint: { color: "#E8D3A8" },
   cam: { height: 240, borderRadius: 16, overflow: "hidden" },
 });

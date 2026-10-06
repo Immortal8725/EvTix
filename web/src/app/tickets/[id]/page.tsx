@@ -82,7 +82,8 @@ export default function TicketView() {
       </p>
       <Badge tone={ticket.status === "valid" ? "moss" : "mute"}>{ticket.ticketType} · {ticket.status}</Badge>
       {ticket.seatLabel && <p className="text-gold">{ticket.seatLabel}</p>}
-      <div className="card mx-auto w-fit p-5">
+      <div className="ticket-frame mx-auto w-fit">
+        <img src="/brand/wordmark-flat.svg" alt="" className="mx-auto mb-4 h-6 w-auto" />
         {ticket.sealed ? (
           <div className="max-w-xs space-y-2 px-4 py-8">
             <p className="font-display text-3xl text-gold-2">🔒 Sealed</p>
@@ -91,12 +92,13 @@ export default function TicketView() {
             </p>
           </div>
         ) : ticket.qrData && ticket.status === "valid" ? (
-          <div className="bg-paper p-3">
-            <QRCodeSVG value={ticket.qrData} size={240} level="M" />
+          <div className="qr-well">
+            <QRCodeSVG value={ticket.qrData} size={240} level="M" bgColor="#FFFFFF" fgColor="#0B0B0B" />
           </div>
         ) : (
           <p>QR unavailable for this status</p>
         )}
+        <p className="mt-4 text-xs uppercase tracking-[0.28em] text-gold">{ticket.ticketType}</p>
       </div>
       <p className="text-sm text-paper/55">QR rotates every 4 hours. Brightness up. Screenshots of old codes will fail.</p>
       {ticket.nfcUid && (
@@ -118,7 +120,7 @@ export default function TicketView() {
       {ticket.status === "valid" && (
         <div className="card space-y-3 p-5 text-left">
           <h2 className="font-display text-2xl">Send to a friend</h2>
-          <p className="text-sm text-[#d9cbb6]">One claim link. Their QR is new. Yours stops working. The price stays inside the resale cap, at R0.</p>
+          <p className="text-sm text-[#E8D3A8]">One claim link. Their QR is new. Yours stops working. The price stays inside the resale cap, at R0.</p>
           {claimUrl ? (
             <a className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-ink" href={whatsAppHref(`Your ticket for ${ticket.event.title}: ${claimUrl}`)}>
               Send the claim link

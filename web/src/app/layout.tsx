@@ -18,8 +18,8 @@ const sans = Outfit({
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Azantix — SA event tickets that still scan when the signal dies",
-  description: "Create events, sell GA/VIP/Early Bird, pay the South African way, deliver tickets on WhatsApp, and scan offline at the gate.",
+  title: "Azantix — Access, Elevated.",
+  description: "Access, Elevated. Tickets, events, and nightlife. Create events, sell GA/VIP/Early Bird, pay the South African way, deliver tickets on WhatsApp, and scan offline at the gate.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

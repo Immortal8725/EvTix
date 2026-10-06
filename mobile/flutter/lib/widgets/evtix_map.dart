@@ -148,9 +148,9 @@ class _EvtixMapState extends State<EvtixMap> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: RadialGradient(colors: [
-                        heat.withValues(alpha: hot),
-                        EvtixColors.gold2.withValues(alpha: hot * 0.35),
-                        EvtixColors.gold2.withValues(alpha: 0),
+                        heat.withValues(alpha: (0.55 + hot).clamp(0.55, 0.92).toDouble()),
+                        EvtixColors.heatLow.withValues(alpha: 0.28),
+                        EvtixColors.heatLow.withValues(alpha: 0),
                       ]),
                     ),
                   ),
@@ -176,6 +176,7 @@ class _EvtixMapState extends State<EvtixMap> {
                           color: EvtixColors.ink,
                           shape: BoxShape.circle,
                           border: Border.all(color: EvtixColors.gold, width: 3),
+                          boxShadow: const [BoxShadow(color: EvtixColors.ink, spreadRadius: 2)],
                         ),
                       ),
                       if (pin.interestedCount > 0) ...[

@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --ink: #0c0906;
-  --ink-2: #1a140e;
-  --paper: #f6efe3;
-  --gold: #e4b93b;
-  --gold-2: #f3d27a;
-  --gold-deep: #7a5c0e;
-  --ember: #f07a45;
-  --ember-deep: #d85a2a;
-  --ember-hover: #ff8c5a;
-  --moss: #2f6a4a;
+  --ink: #0B0B0B;
+  --ink-2: #1A1A1A;
+  --paper: #F7F4EF;
+  --gold: #D4AF37;
+  --gold-2: #E8D3A8;
+  --gold-deep: #6B4A10;
+  --ember: #FF8A3D;
+  --ember-deep: #C4453A;
+  --ember-hover: #FF9A4A;
+  --moss: #145C38;
   --success: #5cc98d;
   --success-ink: #24563b;
   --danger: #ff6b5e;
   --danger-ink: #b42318;
-  --muted: #d9cbb6;
-  --line: #75664f;
+  --muted: #E8D3A8;
+  --line: #A08050;
   --whatsapp: #25d366;
 }
 
@@ -44,8 +44,8 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-weight: 500;
   background-image:
-    radial-gradient(1200px 500px at 10% -10%, rgba(228, 185, 59, 0.16), transparent 50%),
-    radial-gradient(900px 400px at 100% 0%, rgba(240, 122, 69, 0.12), transparent 45%);
+    radial-gradient(1200px 500px at 10% -10%, rgba(212, 175, 55, 0.16), transparent 50%),
+    radial-gradient(900px 400px at 100% 0%, rgba(168, 119, 31, 0.12), transparent 45%);
 }
 
 h1, h2, h3, .font-display {
@@ -77,15 +77,15 @@ a { color: inherit; }
 }
 
 .day .card {
-  background: #fffdf8;
+  background: #FFFFFF;
   color: var(--ink);
-  border-color: rgba(12, 9, 6, 0.14);
+  border-color: #A08050;
 }
 
 .day input,
 .day textarea,
 .day select {
-  background: #fffdf8;
+  background: #FFFFFF;
   color: var(--ink);
   border-color: rgba(12, 9, 6, 0.18);
 }
@@ -108,7 +108,7 @@ a { color: inherit; }
 .day input,
 .day textarea,
 .day select {
-  border-color: #75664f;
+  border-color: #A08050;
 }
 
 .leaflet-container {
@@ -130,9 +130,26 @@ a { color: inherit; }
 }
 
 .card {
-  background: #1a140e;
+  background: #1A1A1A;
   border: 1px solid var(--line);
   border-radius: 1.25rem;
+}
+
+/* Gold-glow frame from the brand sheet. The QR itself stays black on white so it scans. */
+.ticket-frame {
+  background: #0b0b0b;
+  border-radius: 1.75rem;
+  padding: 1.35rem 1.35rem 1.15rem;
+  box-shadow:
+    0 0 0 1px #a8771f,
+    0 0 32px rgba(212, 175, 55, 0.55),
+    inset 0 0 18px rgba(232, 211, 168, 0.14);
+}
+.ticket-frame .qr-well {
+  background: #ffffff;
+  border-radius: 1rem;
+  padding: 0.75rem;
+  box-shadow: 0 0 22px rgba(212, 175, 55, 0.5);
 }
 
 .grain {

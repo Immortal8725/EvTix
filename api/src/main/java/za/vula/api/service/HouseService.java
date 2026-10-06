@@ -296,7 +296,7 @@ public class HouseService {
 			view.put("id", section.getId());
 			view.put("name", section.getName());
 			view.put("price", section.getPrice());
-			view.put("colour", section.getColour() == null ? "#e4b93b" : section.getColour());
+			view.put("colour", section.getColour() == null ? "#D4AF37" : section.getColour());
 			view.put("ticketTypeId", section.getTicketTypeId());
 			view.put("rows", rowViews);
 			out.add(view);
@@ -718,13 +718,13 @@ public class HouseService {
 
 	private static String colour(Object raw) {
 		if (raw == null) {
-			return "#e4b93b";
+			return "#D4AF37";
 		}
 		String value = raw.toString().trim();
 		if (value.matches("#[0-9a-fA-F]{3}") || value.matches("#[0-9a-fA-F]{6}")) {
 			return value;
 		}
-		return "#e4b93b";
+		return "#D4AF37";
 	}
 
 	private static boolean bool(Object raw) {

@@ -125,7 +125,7 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
             {event.queueStartsAt ? ` from ${when(event.queueStartsAt)}` : ""}. Checkout stays closed until your batch is called.
           </p>
           {queue?.admitted ? (
-            <p className="text-sm text-[#9ee0b8]">Your batch is in. Seats and tickets are open.</p>
+            <p className="text-sm text-[#5CC98D]">Your batch is in. Seats and tickets are open.</p>
           ) : queue?.joined ? (
             <p className="text-sm text-paper/80">
               You are #{queue.position}. {queue.ahead || 0} waiting ahead. Status: {queue.status}.
@@ -163,9 +163,9 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
                         onClick={() => toggle(seat.id, seat.status)}
                         className="h-8 w-8 rounded-md text-xs font-semibold"
                         style={{
-                          background: selected ? "#e4b93b" : taken ? "#1c1612" : "transparent",
-                          color: selected ? "#0c0906" : taken ? "#e4d8c4" : "#f6efe3",
-                          border: `1px solid ${selected ? "#e4b93b" : taken ? "#d85a2a" : section.colour || "#e4b93b"}`,
+                          background: selected ? "#D4AF37" : taken ? "#1A1A1A" : "transparent",
+                          color: selected ? "#0B0B0B" : taken ? "#E8D3A8" : "#F7F4EF",
+                          border: `1px solid ${selected ? "#D4AF37" : taken ? "#C4453A" : section.colour || "#D4AF37"}`,
                           textDecoration: taken ? "line-through" : "none",
                         }}
                         aria-label={`${section.name} ${row.label}${seat.number} ${seat.status}`}

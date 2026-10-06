@@ -28,31 +28,41 @@ export async function downloadStory(input: {
   if (!ctx) return;
   const family = getComputedStyle(document.documentElement).getPropertyValue("--font-fraunces").trim() || "Georgia";
   const sans = getComputedStyle(document.documentElement).getPropertyValue("--font-outfit").trim() || "sans-serif";
-  ctx.fillStyle = "#0c0906";
+  ctx.fillStyle = "#0B0B0B";
   ctx.fillRect(0, 0, 1080, 1920);
-  ctx.fillStyle = "#e4b93b";
-  ctx.fillRect(80, 250, 120, 8);
-  ctx.fillStyle = "#f6efe3";
+  const logo = await loadImage("/brand/wordmark.png");
+  const logoW = 520;
+  const logoH = (logo.height / logo.width) * logoW;
+  ctx.drawImage(logo, 80, 440, logoW, logoH);
+  ctx.fillStyle = "#D4AF37";
+  ctx.font = `600 36px ${sans}, sans-serif`;
+  ctx.fillText("Access, Elevated.", 80, 560);
+  ctx.fillStyle = "#E8D3A8";
+  ctx.font = `500 22px ${sans}, sans-serif`;
+  ctx.fillText("Tickets · Events · Nightlife", 80, 600);
+  ctx.fillStyle = "#D4AF37";
+  ctx.fillRect(80, 650, 120, 8);
+  ctx.fillStyle = "#F7F4EF";
   ctx.font = `600 86px ${family}, Georgia, serif`;
-  wrap(ctx, input.title, 80, 420, 920, 96);
-  ctx.fillStyle = "#e4b93b";
+  wrap(ctx, input.title, 80, 740, 920, 96);
+  ctx.fillStyle = "#D4AF37";
   ctx.font = `500 40px ${sans}, sans-serif`;
-  ctx.fillText(input.whenLabel, 80, 980);
-  ctx.fillStyle = "#d9cbb6";
+  ctx.fillText(input.whenLabel, 80, 1040);
+  ctx.fillStyle = "#E8D3A8";
   ctx.font = `500 36px ${sans}, sans-serif`;
-  wrap(ctx, input.venue, 80, 1060, 920, 48);
+  wrap(ctx, input.venue, 80, 1100, 920, 48);
   roundRect(ctx, 80, 1280, 420, 88, 44);
-  ctx.fillStyle = "#e4b93b";
+  ctx.fillStyle = "#D4AF37";
   ctx.fill();
-  ctx.fillStyle = "#0c0906";
+  ctx.fillStyle = "#0B0B0B";
   ctx.font = `700 36px ${sans}, sans-serif`;
   ctx.fillText("Get tickets", 128, 1336);
-  ctx.fillStyle = "#d9cbb6";
+  ctx.fillStyle = "#E8D3A8";
   ctx.font = `500 28px ${sans}, sans-serif`;
   ctx.fillText(shortUrl(input.url), 80, 1500);
-  ctx.fillStyle = "#f6efe3";
-  ctx.font = `600 32px ${family}, Georgia, serif`;
-  ctx.fillText("Azantix.", 80, 1620);
+  ctx.fillStyle = "#D4AF37";
+  ctx.font = `600 32px ${sans}, sans-serif`;
+  ctx.fillText("Access, Elevated.", 80, 1620);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) return;
   const a = document.createElement("a");
@@ -60,6 +70,15 @@ export async function downloadStory(input: {
   a.download = "azantix-story.png";
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+function loadImage(src: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("logo"));
+    img.src = src;
+  });
 }
 
 function shortUrl(url: string) {
