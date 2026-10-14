@@ -36,14 +36,21 @@ management:
         include: health,info
 
 vula:
-  demo: ${VULA_DEMO:true}
+  # Fail closed: unset means production. scripts/dev.sh and the dev profile set development.
+  env: ${VULA_ENV:production}
+  # Demo seed data is off unless explicitly turned on. Production refuses to start with it on.
+  demo: ${VULA_DEMO:false}
   jwt:
-    secret: ${JWT_SECRET:vula-dev-jwt-secret-change-me-32b-min!!}
+    # Required. No default: production refuses to start without a real secret (see StartupGuard).
+    secret: ${JWT_SECRET:}
     access-hours: 24
     refresh-days: 30
   qr:
-    hmac-secret: ${QR_HMAC_SECRET:vula-dev-qr-hmac-secret-change-me}
+    # Required master key. It never leaves the server; tickets use per-event derived keys (QrKeys).
+    hmac-secret: ${QR_HMAC_SECRET:}
     window-hours: 4
+    # Optional ISO-8601 instant. Until then, old VULA1 (master-key) codes still scan. Blank = never.
+    legacy-accept-until: ${QR_LEGACY_ACCEPT_UNTIL:}
   platform:
     fee-percentage: 0.03
     fee-fixed: 3.50

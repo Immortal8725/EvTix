@@ -23,3 +23,6 @@ wallet/node_modules
 mobile/**/node_modules
 *.pem
 google-wallet.json
+
+# Built Go scan binary
+scan/za.vula.scan

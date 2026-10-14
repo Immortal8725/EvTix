@@ -1,0 +1,8 @@
+# Local development only (scripts/dev.sh, ./gradlew bootRun). Never use this profile in production.
+vula:
+  env: ${VULA_ENV:development}
+  demo: ${VULA_DEMO:true}
+  jwt:
+    secret: ${JWT_SECRET:vula-dev-jwt-secret-change-me-32b-min!!}
+  qr:
+    hmac-secret: ${QR_HMAC_SECRET:vula-dev-qr-hmac-secret-change-me}

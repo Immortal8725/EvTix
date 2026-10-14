@@ -6,6 +6,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +30,9 @@ import za.vula.api.repo.TicketRepo;
 import za.vula.api.repo.TicketTypeRepo;
 import za.vula.api.repo.UserRepo;
 
+/** Seeds demo accounts and events. Only runs when VULA_DEMO=true, which production refuses (StartupGuard). */
 @Component
+@ConditionalOnProperty(prefix = "vula", name = "demo", havingValue = "true")
 public class DemoSeeder implements CommandLineRunner {
 	private final UserRepo users;
 	private final OrganizerRepo organizers;
