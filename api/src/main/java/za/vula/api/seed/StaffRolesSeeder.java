@@ -22,7 +22,7 @@ import za.vula.api.security.AccessPolicy;
 /**
  * Demo mode only (never in production: StartupGuard refuses demo there). Idempotent, so it also upgrades a demo
  * database that was seeded before the super admin split:
- * 0820000000 becomes SUPER_ADMIN, 0825555555 is a plain ADMIN, crew member 0837001001 gets a shift,
+ * 0820000000 becomes SUPER_ADMIN, 0826666666 is a plain ADMIN, crew member 0837001001 gets a shift,
  * and two open reports exist for the admin queue.
  */
 @Component
@@ -55,9 +55,9 @@ public class StaffRolesSeeder implements ApplicationListener<ApplicationReadyEve
 				users.save(u);
 			}
 		});
-		if (users.findByPhone("0825555555").isEmpty()) {
+		if (users.findByPhone("0826666666").isEmpty()) {
 			User a = new User();
-			a.setPhone("0825555555");
+			a.setPhone("0826666666");
 			a.setFirstName("Zanele");
 			a.setLastName("Mthembu");
 			a.setEmail("zanele@vula.test");

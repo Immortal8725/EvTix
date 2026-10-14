@@ -40,7 +40,7 @@ class SuperAdminSplitTest {
 
 	@Test
 	void requireThrowsForAdminOnSuperEndpoint() {
-		AuthUser admin = new AuthUser(java.util.UUID.randomUUID(), "admin", "0825555555", null, null, null);
+		AuthUser admin = new AuthUser(java.util.UUID.randomUUID(), "admin", "0826666666", null, null, null);
 		assertThrows(RuntimeException.class, () -> AccessPolicy.require(admin, StaffPermission.AUDIT_LOG));
 		assertThrows(RuntimeException.class, () -> AccessPolicy.requireSuperAdmin(admin));
 		assertDoesNotThrow(() -> AccessPolicy.require(admin, StaffPermission.REFUND_SMALL));

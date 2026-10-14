@@ -47,7 +47,7 @@ Map<String, Map<String, dynamic>> staffSamples() => {
       '/api/v1/super/admins': {
         'admins': [
           {'id': 'u1', 'firstName': 'Lerato', 'lastName': 'Dlamini', 'phone': '0820000000', 'role': 'super_admin'},
-          {'id': 'u2', 'firstName': 'Zanele', 'lastName': 'Mthembu', 'phone': '0825555555', 'role': 'admin'},
+          {'id': 'u2', 'firstName': 'Zanele', 'lastName': 'Mthembu', 'phone': '0826666666', 'role': 'admin'},
         ]
       },
       '/api/v1/super/payouts': {'payouts': []},
