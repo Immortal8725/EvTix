@@ -36,6 +36,8 @@ import za.vula.api.security.JwtService;
 
 @Service
 public class CatalogService {
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.service.RoleService roleService;
 	private final OrganizerRepo organizers;
 	private final EventRepo events;
 	private final TicketTypeRepo types;
@@ -89,9 +91,8 @@ public class CatalogService {
 			o.setContactEmail(user.getPhone() + "@vula.local");
 		}
 		o.setStatus("pending_review");
-		if (user.getRole().equals("buyer")) {
-			user.setRole("organizer");
-			users.save(user);
+		if (!user.grantedRoles().contains("organizer")) {
+			roleService.request(user, "organizer", "Organiser application: " + o.getBusinessName());
 		}
 		return organizers.save(o);
 	}

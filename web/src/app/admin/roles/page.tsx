@@ -1,0 +1,125 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { api, roleLabel } from "@/lib/api";
+import { Button, Field, Input } from "@/components/ui";
+
+type Req = { id: string; role: string; note?: string; phone: string; firstName?: string; lastName?: string };
+type Person = { id: string; name: string; phone: string; activeRole: string; roles: string[]; grantable: string[] };
+
+/** Super admin only. The API re-checks super admin on every call and audits every change. */
+export default function RolesAdminPage() {
+  const [requests, setRequests] = useState<Req[]>([]);
+  const [phone, setPhone] = useState("");
+  const [person, setPerson] = useState<Person | null>(null);
+
+  async function load() {
+    try {
+      setRequests((await api<{ requests: Req[] }>("/api/v1/super/roles/requests")).requests);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function decide(id: string, decision: "approve" | "decline") {
+    try {
+      await api(`/api/v1/super/roles/requests/${id}/${decision}`, { method: "PUT", body: "{}" });
+      toast.success(decision === "approve" ? "Role granted" : "Request declined");
+      load();
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function find() {
+    try {
+      setPerson(await api<Person>(`/api/v1/super/roles/user?phone=${encodeURIComponent(phone)}`));
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function change(role: string, grant: boolean) {
+    if (!person) return;
+    if (!window.confirm(`${grant ? "Grant" : "Revoke"} ${roleLabel(role)} for ${person.name}? This is recorded in the audit log.`)) return;
+    try {
+      setPerson(
+        await api<Person>(`/api/v1/super/roles/user/${person.id}/${grant ? "grant" : "revoke"}`, {
+          method: "POST",
+          body: JSON.stringify({ role }),
+        }),
+      );
+      toast.success(grant ? "Role granted" : "Role revoked");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <h1 className="font-display text-4xl">Roles</h1>
+      <p className="text-paper/60">Everyone has buyer. Every other role is granted or revoked here, by a super admin only.</p>
+
+      <section className="space-y-3">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-gold">Requests</h2>
+        {!requests.length && <p className="text-paper/60">No role requests waiting.</p>}
+        {requests.map((r) => (
+          <div key={r.id} className="card flex items-center justify-between gap-4 p-4">
+            <div>
+              <p className="font-semibold">{`${r.firstName ?? ""} ${r.lastName ?? ""}`.trim() || r.phone}</p>
+              <p className="text-sm text-paper/60">
+                {r.phone} · asks for {roleLabel(r.role)}
+                {r.note ? ` · “${r.note}”` : ""}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button onClick={() => decide(r.id, "decline")} variant="ghost">
+                Decline
+              </Button>
+              <Button onClick={() => decide(r.id, "approve")}>Approve</Button>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-gold">Roles on a number</h2>
+        <div className="flex items-end gap-3">
+          <Field label="Phone number">
+            <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08X XXX XXXX" />
+          </Field>
+          <Button onClick={find}>Find</Button>
+        </div>
+        {person && (
+          <div className="card space-y-3 p-4">
+            <p className="font-semibold">
+              {person.name} · {person.phone}
+            </p>
+            <p className="text-sm text-paper/60">Currently using {roleLabel(person.activeRole)}</p>
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full border border-line px-3 py-1 text-sm">Buyer · always</span>
+              {person.grantable.map((r) => {
+                const held = person.roles.includes(r);
+                return (
+                  <button
+                    key={r}
+                    onClick={() => change(r, !held)}
+                    className={`rounded-full border px-3 py-1 text-sm ${held ? "border-gold bg-gold text-ink" : "border-line"}`}
+                  >
+                    {held ? "✓ " : "+ "}
+                    {roleLabel(r)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

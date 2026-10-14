@@ -234,8 +234,8 @@ public class AdminService {
 
 	public List<Map<String, Object>> admins() {
 		actor(StaffPermission.MANAGE_ADMINS);
-		return db.queryForList("SELECT id, phone, first_name AS \"firstName\", last_name AS \"lastName\", role, is_active AS \"active\" "
-				+ "FROM users WHERE role IN ('admin', 'super_admin') ORDER BY role DESC, first_name", Map.of());
+		return db.queryForList("SELECT id, phone, first_name AS \"firstName\", last_name AS \"lastName\", CASE WHEN (',' || roles || ',') LIKE '%,super_admin,%' THEN 'super_admin' ELSE 'admin' END AS role, roles, is_active AS \"active\" "
+				+ "FROM users WHERE (',' || roles || ',') LIKE '%,admin,%' OR (',' || roles || ',') LIKE '%,super_admin,%' ORDER BY role DESC, first_name", Map.of());
 	}
 
 	@Transactional
@@ -245,10 +245,10 @@ public class AdminService {
 		String phone = Util.normalizePhone(rawPhone);
 		User u = users.findByPhone(phone).orElseThrow(() -> ApiException.notFound(
 				"No Azantix account for that number. Ask them to sign in once first."));
-		String before = u.getRole();
-		u.setRole(r);
+		String before = u.getRoles();
+		u.grantRole(r);
 		users.save(u);
-		audit(me, "admin.add", "user", u.getId(), Map.of("from", before, "to", r));
+		audit(me, "role.grant", "user", u.getId(), Map.of("role", r, "before", before, "after", u.getRoles()));
 		return Map.of("id", u.getId(), "phone", u.getPhone(), "role", r);
 	}
 
@@ -256,11 +256,11 @@ public class AdminService {
 	public Map<String, Object> promote(UUID userId) {
 		User me = actor(StaffPermission.MANAGE_ADMINS);
 		User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User not found"));
-		if (!AccessPolicy.ADMIN.equals(u.getRole())) throw ApiException.bad("Only an admin can be promoted to super admin");
-		u.setRole(AccessPolicy.SUPER_ADMIN);
+		if (!u.grantedRoles().contains(AccessPolicy.ADMIN)) throw ApiException.bad("Only an admin can be promoted to super admin");
+		u.grantRole(AccessPolicy.SUPER_ADMIN);
 		users.save(u);
-		audit(me, "admin.promote", "user", u.getId(), Map.of("to", AccessPolicy.SUPER_ADMIN));
-		return Map.of("id", u.getId(), "role", u.getRole());
+		audit(me, "role.grant", "user", u.getId(), Map.of("role", AccessPolicy.SUPER_ADMIN, "after", u.getRoles()));
+		return Map.of("id", u.getId(), "role", AccessPolicy.SUPER_ADMIN, "roles", u.grantedRoles());
 	}
 
 	@Transactional
@@ -268,15 +268,18 @@ public class AdminService {
 		User me = actor(StaffPermission.MANAGE_ADMINS);
 		if (me.getId().equals(userId)) throw ApiException.bad("You cannot remove yourself");
 		User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User not found"));
-		if (!AccessPolicy.isAdmin(u.getRole())) throw ApiException.bad("That user is not an admin");
-		if (AccessPolicy.isSuperAdmin(u.getRole())
-				&& count("SELECT COUNT(*) FROM users WHERE role = 'super_admin' AND is_active = true") <= 1) {
+		if (!u.grantedRoles().contains(AccessPolicy.ADMIN) && !u.grantedRoles().contains(AccessPolicy.SUPER_ADMIN)) {
+			throw ApiException.bad("That user is not an admin");
+		}
+		if (u.grantedRoles().contains(AccessPolicy.SUPER_ADMIN)
+				&& count("SELECT COUNT(*) FROM users WHERE (',' || roles || ',') LIKE '%,super_admin,%' AND is_active = true") <= 1) {
 			throw ApiException.bad("Keep at least one super admin");
 		}
-		String before = u.getRole();
-		u.setRole("buyer");
+		String before = u.getRoles();
+		u.revokeRole(AccessPolicy.ADMIN);
+		u.revokeRole(AccessPolicy.SUPER_ADMIN);
 		users.save(u);
-		audit(me, "admin.remove", "user", u.getId(), Map.of("from", before, "to", "buyer"));
+		audit(me, "role.revoke", "user", u.getId(), Map.of("role", "admin,super_admin", "before", before, "after", u.getRoles()));
 		return Map.of("id", u.getId(), "role", "buyer");
 	}
 

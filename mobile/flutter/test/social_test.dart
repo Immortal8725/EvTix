@@ -64,12 +64,12 @@ void main() {
     ));
     await tester.tap(find.textContaining('Mark interested'));
     await tester.pumpAndSettle();
-    expect(find.text('Sign in with your phone'), findsOneWidget);
+    expect(find.text('Sign in or register with your phone'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '0712345678');
     await tester.tap(find.text('Send code'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'One-time code'), '123456');
-    await tester.tap(find.text('Verify and enter'));
+    await tester.tap(find.text('Verify and continue'));
     await tester.pumpAndSettle();
     expect(session.signedIn, isTrue);
     expect(find.textContaining('Interested · 2'), findsOneWidget);

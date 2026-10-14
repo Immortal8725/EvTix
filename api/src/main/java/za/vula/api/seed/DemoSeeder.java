@@ -67,7 +67,6 @@ public class DemoSeeder implements CommandLineRunner {
 			return;
 		}
 		User admin = user("0820000000", "Lerato", "Dlamini", "admin", "Gauteng");
-		admin.setRole("admin");
 		users.save(admin);
 
 		User nomsa = user("0821111111", "Nomsa", "Khumalo", "organizer", "Gauteng");
@@ -213,7 +212,11 @@ public class DemoSeeder implements CommandLineRunner {
 		u.setFirstName(first);
 		u.setLastName(last);
 		u.setEmail(first.toLowerCase() + "@vula.test");
+		u.grantRole(role);
 		u.setRole(role);
+		if ("organizer".equals(role)) {
+			u.grantRole("buyer"); // demo organiser can switch to buyer
+		}
 		u.setProvince(province);
 		u.setActive(true);
 		return users.save(u);

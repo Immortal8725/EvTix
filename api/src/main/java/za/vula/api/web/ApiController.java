@@ -76,6 +76,44 @@ public class ApiController {
 				str(body, "referralCode"));
 	}
 
+	@PostMapping("/auth/passcode/login")
+	public Map<String, Object> passcodeLogin(@RequestBody Map<String, Object> body) {
+		return auth.passcodeLogin(String.valueOf(body.get("phone")), str(body, "passcode"));
+	}
+
+	@PostMapping("/auth/refresh")
+	public Map<String, Object> refresh(@RequestBody Map<String, Object> body) {
+		return auth.refresh(String.valueOf(body.get("refreshToken")));
+	}
+
+	@PostMapping("/users/register")
+	public Map<String, Object> register(@RequestBody Map<String, Object> body) {
+		return auth.register(current(), str(body, "fullName"), str(body, "email"), str(body, "idNumber"));
+	}
+
+	@PutMapping("/users/passcode")
+	public Map<String, Object> passcode(@RequestBody Map<String, Object> body) {
+		return auth.setPasscode(current(), str(body, "passcode"));
+	}
+
+	@PostMapping("/users/role")
+	public Map<String, Object> switchRole(@RequestBody Map<String, Object> body) {
+		return auth.switchRole(current(), str(body, "role"));
+	}
+
+	@PostMapping("/users/role-requests")
+	public Map<String, Object> requestRole(@RequestBody Map<String, Object> body) {
+		return roleService.request(current(), str(body, "role"), str(body, "note"));
+	}
+
+	@GetMapping("/users/role-requests")
+	public Map<String, Object> myRoleRequests() {
+		return Map.of("requests", roleService.myRequests(current()));
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.service.RoleService roleService;
+
 	@GetMapping("/users/me")
 	public Map<String, Object> me() {
 		return auth.userView(current());

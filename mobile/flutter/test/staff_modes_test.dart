@@ -95,16 +95,11 @@ void main() {
     expect(find.byKey(const Key('role-badge')), findsNothing);
   });
 
-  testWidgets('the buyer view is only reached through the switch button, and back', (tester) async {
+  testWidgets('the switch button opens the role picker (server decides the role)', (tester) async {
     await pumpAs(tester, 'super_admin');
     expect(find.byKey(const Key('kpi-sales')), findsOneWidget);
     await tester.tap(find.byKey(const Key('buyer-view')));
-    await tester.pump();
-    expect(find.byKey(const Key('role-badge')), findsNothing);
-    expect(find.text('Nearby'), findsOneWidget);
-    await tester.tap(find.byTooltip('Super admin mode'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byKey(const Key('kpi-sales')), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Switch role'), findsOneWidget);
   });
 }

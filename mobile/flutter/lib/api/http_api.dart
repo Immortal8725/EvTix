@@ -26,7 +26,7 @@ class HttpEvtixApi implements EvtixApi {
   }
 
   @override
-  Future<({String accessToken, UserProfile user})> verifyOtp({
+  Future<AuthResult> verifyOtp({
     required String phone,
     required String otp,
     String? firstName,
@@ -38,7 +38,43 @@ class HttpEvtixApi implements EvtixApi {
       if (firstName != null && firstName.trim().isNotEmpty) 'firstName': firstName.trim(),
       if (lastName != null && lastName.trim().isNotEmpty) 'lastName': lastName.trim(),
     });
-    return (accessToken: data['accessToken']?.toString() ?? '', user: UserProfile.fromJson(asJsonMap(data['user'])));
+    return _auth(data);
+  }
+
+  AuthResult _auth(Map<String, dynamic> data) => AuthResult(
+        accessToken: data['accessToken']?.toString() ?? '',
+        refreshToken: data['refreshToken']?.toString() ?? '',
+        needsRegistration: data['needsRegistration'] == true,
+        user: UserProfile.fromJson(asJsonMap(data['user'])),
+      );
+
+  @override
+  Future<AuthResult> register({required String fullName, String? email, String? idNumber}) async =>
+      _auth(await _send('POST', '/api/v1/users/register', body: {
+        'fullName': fullName.trim(),
+        if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+        if (idNumber != null && idNumber.trim().isNotEmpty) 'idNumber': idNumber.trim(),
+      }));
+
+  @override
+  Future<UserProfile> setPasscode(String passcode) async =>
+      UserProfile.fromJson(await _send('PUT', '/api/v1/users/passcode', body: {'passcode': passcode}));
+
+  @override
+  Future<AuthResult> passcodeLogin(String phone, String passcode) async =>
+      _auth(await _send('POST', '/api/v1/auth/passcode/login', body: {'phone': phone, 'passcode': passcode}));
+
+  @override
+  Future<AuthResult> refresh(String refreshToken) async =>
+      _auth(await _send('POST', '/api/v1/auth/refresh', body: {'refreshToken': refreshToken}));
+
+  @override
+  Future<AuthResult> switchRole(String role) async => _auth(await _send('POST', '/api/v1/users/role', body: {'role': role}));
+
+  @override
+  Future<String> requestRole(String role, {String? note}) async {
+    final d = await _send('POST', '/api/v1/users/role-requests', body: {'role': role, 'note': ?note});
+    return d['status']?.toString() ?? 'pending';
   }
 
   @override

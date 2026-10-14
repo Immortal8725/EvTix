@@ -27,8 +27,20 @@ public class User {
 	private String email;
 	private String province;
 
+	/** The ACTIVE role. Every server check reads this; it must always be one of {@link #roles}. */
 	@Column(nullable = false)
 	private String role = "buyer";
+
+	/** Granted roles, comma-separated. See {@link za.vula.api.security.RoleGrants}. */
+	@Column(nullable = false)
+	private String roles = "buyer";
+
+	private OffsetDateTime registeredAt;
+	private String idNumberEnc;
+	private String idNumberHint;
+	private String passcodeHash;
+	private int passcodeFailures;
+	private OffsetDateTime passcodeLockedUntil;
 
 	@Column(name = "is_active")
 	private boolean active = true;
@@ -59,6 +71,35 @@ public class User {
 	@PreUpdate
 	void touch() {
 		updatedAt = OffsetDateTime.now();
+	}
+
+	/**
+	 * Switches the ACTIVE role. Only a granted role can be made active; granting is a super admin
+	 * action (see RoleService). Buyer is always granted.
+	 */
+	public void setRole(String role) {
+		this.role = za.vula.api.security.RoleGrants.requireGranted(this.roles, role);
+	}
+
+	/** Super admin (RoleService) and demo seeders only. */
+	public void grantRole(String role) {
+		this.roles = za.vula.api.security.RoleGrants.grant(this.roles, role);
+	}
+
+	/** Super admin (RoleService) only. If the active role is revoked the user drops back to buyer. */
+	public void revokeRole(String role) {
+		this.roles = za.vula.api.security.RoleGrants.revoke(this.roles, role);
+		if (!grantedRoles().contains(this.role)) {
+			this.role = "buyer";
+		}
+	}
+
+	public java.util.List<String> grantedRoles() {
+		return za.vula.api.security.RoleGrants.split(roles);
+	}
+
+	public boolean isRegistered() {
+		return registeredAt != null;
 	}
 
 	public String displayName() {

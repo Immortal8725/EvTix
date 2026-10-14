@@ -78,6 +78,7 @@ public class CrewSeeder implements ApplicationListener<ApplicationReadyEvent> {
 			user.setPhone(phone);
 			user.setFirstName(first);
 			user.setLastName(last);
+			user.grantRole("crew");
 			user.setRole("crew");
 			user.setProvince(province);
 			user.setCountry("ZA");

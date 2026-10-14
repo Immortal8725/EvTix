@@ -16,6 +16,7 @@ import 'screens/order_screen.dart';
 import 'screens/pay_screen.dart';
 import 'screens/privacy_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'screens/auth/role_picker_screen.dart';
 import 'screens/stokvels_screen.dart';
 import 'screens/ticket_screen.dart';
 import 'screens/tickets_screen.dart';
@@ -95,6 +96,7 @@ Route<dynamic> evtixRoute(RouteSettings settings) {
     Routes.order => OrderScreen(orderId: settings.arguments! as String),
     Routes.ticket => TicketScreen(ticketId: settings.arguments! as String),
     Routes.stokvels => const StokvelsScreen(),
+    Routes.roles => const RolePickerScreen(),
     _ => const HomeShell(),
   };
   return MaterialPageRoute<void>(settings: settings, builder: (_) => page);
@@ -185,16 +187,17 @@ class _ShellBodyState extends State<_ShellBody> {
     }
     final mode = signedIn ? modeForRole(session.user?.role) : StaffMode.buyer;
     if (mode != StaffMode.buyer && !_buyerView) {
-      return StaffShell(mode: mode, onBuyerView: () => setState(() => _buyerView = true));
+      return StaffShell(mode: mode, onBuyerView: () => Navigator.of(context).pushNamed(Routes.roles));
     }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Azantix'),
         actions: [
-          if (mode != StaffMode.buyer)
+          if (signedIn && (session.user?.hasManyRoles ?? false))
             IconButton(
-              tooltip: '${modeLabel(mode)} mode',
-              onPressed: () => setState(() => _buyerView = false),
+              key: const Key('switch-role'),
+              tooltip: 'Switch role',
+              onPressed: () => Navigator.of(context).pushNamed(Routes.roles),
               icon: Icon(Icons.badge_outlined, color: EvtixColors.gold),
             ),
           IconButton(

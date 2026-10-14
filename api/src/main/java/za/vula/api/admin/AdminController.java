@@ -169,4 +169,38 @@ public class AdminController {
 		if (body == null || body.get(key) == null) return null;
 		return body.get(key).toString();
 	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.service.RoleService roles;
+
+	@GetMapping("/super/roles/requests")
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
+	public Map<String, Object> roleRequests() {
+		return Map.of("requests", roles.pending());
+	}
+
+	@PutMapping("/super/roles/requests/{id}/{decision}")
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
+	public Map<String, Object> decideRole(@PathVariable UUID id, @PathVariable String decision,
+			@RequestBody(required = false) Map<String, Object> body) {
+		return roles.decide(id, "approve".equals(decision), body == null || body.get("note") == null ? null : body.get("note").toString());
+	}
+
+	@GetMapping("/super/roles/user")
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
+	public Map<String, Object> roleLookup(@RequestParam String phone) {
+		return roles.lookup(phone);
+	}
+
+	@PostMapping("/super/roles/user/{id}/grant")
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
+	public Map<String, Object> grantRole(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return roles.grant(id, String.valueOf(body.get("role")));
+	}
+
+	@PostMapping("/super/roles/user/{id}/revoke")
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
+	public Map<String, Object> revokeRole(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return roles.revoke(id, String.valueOf(body.get("role")));
+	}
 }

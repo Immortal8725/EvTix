@@ -5,6 +5,7 @@ import 'api/http_api.dart';
 import 'app.dart';
 import 'launch.dart';
 import 'location/device_location.dart';
+import 'session/device_unlock.dart';
 import 'session/session.dart';
 import 'theme/theme_mode.dart';
 
@@ -13,7 +14,7 @@ Future<void> main() async {
   PaintingBinding.instance.imageCache.maximumSize = 40;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 24 << 20;
   final prefs = await SharedPreferences.getInstance();
-  final session = Session(PrefsSessionStore(prefs));
+  final session = Session(PrefsSessionStore(prefs), unlock: BiometricUnlock());
   await session.restore();
   final api = HttpEvtixApi(
     baseUrl: const String.fromEnvironment('API_URL', defaultValue: 'http://127.0.0.1:18080'),

@@ -153,15 +153,11 @@ void main() {
       expect(find.byKey(const Key('kpi-applications')), findsOneWidget);
     });
 
-    testWidgets('a new account never inherits the buyer view', (tester) async {
-      final (session, _) = await pump(tester, 'admin', 'admin');
+    testWidgets('the switch button opens the role picker instead of a local buyer view', (tester) async {
+      await pump(tester, 'admin', 'admin');
       await tester.tap(find.byKey(const Key('buyer-view')));
-      await tester.pump();
-      expect(find.byKey(const Key('kpi-applications')), findsNothing);
-      await session.adopt('t2', const UserProfile(id: 'other', phone: '1', name: 'Zanele', role: 'admin'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(find.byKey(const Key('kpi-applications')), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Switch role'), findsOneWidget);
     });
   });
 

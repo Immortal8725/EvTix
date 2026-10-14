@@ -50,7 +50,8 @@ public class StaffRolesSeeder implements ApplicationListener<ApplicationReadyEve
 	@Transactional
 	public void onApplicationEvent(ApplicationReadyEvent event) {
 		users.findByPhone("0820000000").ifPresent(u -> {
-			if (!AccessPolicy.SUPER_ADMIN.equals(u.getRole())) {
+			if (!u.grantedRoles().contains(AccessPolicy.SUPER_ADMIN)) {
+				u.grantRole(AccessPolicy.SUPER_ADMIN);
 				u.setRole(AccessPolicy.SUPER_ADMIN);
 				users.save(u);
 			}
@@ -61,6 +62,7 @@ public class StaffRolesSeeder implements ApplicationListener<ApplicationReadyEve
 			a.setFirstName("Zanele");
 			a.setLastName("Mthembu");
 			a.setEmail("zanele@vula.test");
+			a.grantRole(AccessPolicy.ADMIN);
 			a.setRole(AccessPolicy.ADMIN);
 			a.setProvince("KwaZulu-Natal");
 			a.setActive(true);

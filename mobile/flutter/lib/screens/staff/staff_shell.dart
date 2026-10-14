@@ -36,7 +36,7 @@ class StaffShell extends StatelessWidget {
             style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
             onPressed: onBuyerView,
             icon: Icon(Icons.swap_horiz, size: 18, color: EvtixColors.gold),
-            label: Text('Buyer', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+            label: Text('Switch', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
           ),
           IconButton(
             tooltip: name.isEmpty ? 'Account' : name,

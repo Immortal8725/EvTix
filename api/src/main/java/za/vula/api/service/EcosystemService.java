@@ -61,6 +61,8 @@ import za.vula.api.repo.VenueRepo;
 
 @Service
 public class EcosystemService {
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.service.RoleService roleService;
 	private final VenueRepo venues;
 	private final ServiceVendorRepo vendors;
 	private final ServiceJobRepo jobs;
@@ -164,9 +166,8 @@ public class EcosystemService {
 		v.setBusinessName(String.valueOf(body.get("businessName")));
 		v.setCity(body.get("city") == null ? user.getProvince() : body.get("city").toString());
 		v.setVerified(true);
-		if ("buyer".equals(user.getRole())) {
-			user.setRole("vendor");
-			users.save(user);
+		if (!user.grantedRoles().contains("vendor")) {
+			roleService.request(user, "vendor", "Vendor sign-up: " + v.getBusinessName());
 		}
 		return vendors.save(v);
 	}
