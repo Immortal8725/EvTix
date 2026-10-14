@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
+import za.vula.api.common.QrKeys;
 import za.vula.api.common.Util;
 import za.vula.api.organiser.ResaleCode;
 import za.vula.api.organiser.SealRules;
@@ -91,12 +92,7 @@ public class ScanService {
 		if (parsed.window != current && parsed.window != prev) {
 			return reject(ticket, staff, gate, method, "Expired QR — ask the guest to refresh");
 		}
-		String expected = Util.hmacSha256(props.qr().hmacSecret(),
-				ticket.getId() + "|" + ticket.getEventId() + "|" + ticket.getQrSeed() + "|" + parsed.window);
-		if (!expected.equalsIgnoreCase(parsed.sig)
-				&& !Util.hmacSha256(props.qr().hmacSecret(),
-						ticket.getId() + "|" + ticket.getEventId() + "|" + ticket.getQrSeed() + "|" + current)
-						.equalsIgnoreCase(parsed.sig)) {
+		if (!signatureOk(parsed, ticket)) {
 			return reject(ticket, staff, gate, method, "Tampered QR");
 		}
 		if (!"valid".equals(ticket.getStatus()) && !"used".equals(ticket.getStatus())) {
@@ -189,8 +185,9 @@ public class ScanService {
 		for (Ticket t : tickets.findByEventIdAndStatus(eventId, "used")) {
 			list.add(cacheRow(t, event));
 		}
-		return Map.of("tickets", list, "hmacSecret", props.qr().hmacSecret(), "windowHours", props.qr().windowHours(),
-				"downloadedAt", OffsetDateTime.now());
+		// Only this event's derived key leaves the server, never the master QR_HMAC_SECRET.
+		return Map.of("tickets", list, "eventKey", QrKeys.eventKey(props.qr().hmacSecret(), eventId),
+				"keyVersion", "VULA2", "windowHours", props.qr().windowHours(), "downloadedAt", OffsetDateTime.now());
 	}
 
 	@Transactional
@@ -391,8 +388,26 @@ public class ScanService {
 		logs.save(l);
 	}
 
-	private ParsedQr parse(String qrData) {
-		if (qrData == null || !qrData.startsWith("VULA1.")) {
+	/**
+	 * The signature must match the ticket's stored seed, its real event and the window in the QR.
+	 * VULA2 uses the per-event key. VULA1 (master-key) codes only pass while QR_LEGACY_ACCEPT_UNTIL is in the future.
+	 */
+	private boolean signatureOk(ParsedQr parsed, Ticket ticket) {
+		String data = QrKeys.data(ticket.getId().toString(), ticket.getEventId().toString(), ticket.getQrSeed(), parsed.window);
+		if (parsed.legacy) {
+			return QrKeys.legacyAccepted(props.qr().legacyAcceptUntil(), java.time.Instant.now())
+					&& QrKeys.verifyLegacy(props.qr().hmacSecret(), data, parsed.sig);
+		}
+		return QrKeys.verifyEvent(props.qr().hmacSecret(), ticket.getEventId(), data, parsed.sig);
+	}
+
+	static ParsedQr parse(String qrData) {
+		boolean legacy;
+		if (qrData != null && qrData.startsWith(QrKeys.PREFIX)) {
+			legacy = false;
+		} else if (qrData != null && qrData.startsWith(QrKeys.LEGACY_PREFIX)) {
+			legacy = true;
+		} else {
 			throw ApiException.bad("Not an Azantix ticket");
 		}
 		int last = qrData.lastIndexOf('.');
@@ -401,8 +416,12 @@ public class ScanService {
 		String data = qrData.substring(6, last);
 		String[] parts = data.split("\\|");
 		if (parts.length != 4) throw ApiException.bad("Malformed QR");
-		return new ParsedQr(UUID.fromString(parts[0]), UUID.fromString(parts[1]), parts[2], Integer.parseInt(parts[3]), sig);
+		try {
+			return new ParsedQr(UUID.fromString(parts[0]), UUID.fromString(parts[1]), parts[2], Integer.parseInt(parts[3]), sig, legacy);
+		} catch (IllegalArgumentException e) {
+			throw ApiException.bad("Malformed QR");
+		}
 	}
 
-	private record ParsedQr(UUID ticketId, UUID eventId, String seed, int window, String sig) {}
+	record ParsedQr(UUID ticketId, UUID eventId, String seed, int window, String sig, boolean legacy) {}
 }

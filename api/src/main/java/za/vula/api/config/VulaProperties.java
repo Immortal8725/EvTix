@@ -17,10 +17,16 @@ public record VulaProperties(
 		Kafka kafka,
 		Mail mail,
 		String publicWeb,
-		String supportEmail
+		String supportEmail,
+		/** development, dev, local or test; anything else (including unset) is production. */
+		String env
 ) {
 	public record Jwt(String secret, int accessHours, int refreshDays) {}
-	public record Qr(String hmacSecret, int windowHours) {}
+	/**
+	 * hmacSecret is the server-only master key. Tickets are signed with per-event keys derived from it
+	 * (see QrKeys). legacyAcceptUntil (ISO-8601 instant) optionally keeps old VULA1 codes valid during a rollout.
+	 */
+	public record Qr(String hmacSecret, int windowHours, String legacyAcceptUntil) {}
 	public record Platform(BigDecimal feePercentage, BigDecimal feeFixed, int holdSeconds, int maxTicketsPerOrder,
 			BigDecimal whatsappCost) {}
 	public record Payout(int rollingHours) {}

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const match = req.nextUrl.pathname.match(/^\/embed\/([^/]+)/);
   if (!match) return NextResponse.next();
   const slug = decodeURIComponent(match[1]);

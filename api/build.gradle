@@ -50,3 +50,9 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+// ./gradlew bootRun is a local dev tool: default it to the dev profile. Production runs the jar
+// with real secrets and no profile, and StartupGuard refuses to start otherwise.
+tasks.named('bootRun') {
+	systemProperty 'spring.profiles.active', System.getenv('SPRING_PROFILES_ACTIVE') ?: 'dev'
+}

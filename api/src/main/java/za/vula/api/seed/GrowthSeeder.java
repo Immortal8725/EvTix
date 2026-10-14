@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.GrowthMath;
@@ -27,6 +28,7 @@ import za.vula.api.repo.UserRepo;
 
 @Component
 @Order(2)
+@ConditionalOnProperty(prefix = "vula", name = "demo", havingValue = "true")
 public class GrowthSeeder implements CommandLineRunner {
 	private final PromoCodeRepo promos;
 	private final UserRepo users;

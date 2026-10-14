@@ -3,6 +3,7 @@ package za.vula.api.seed;
 import java.math.BigDecimal;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ApplicationListener;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.domain.CrewMember;
@@ -18,6 +19,7 @@ import za.vula.api.repo.OrganizerRepo;
 import za.vula.api.repo.UserRepo;
 
 @Component
+@ConditionalOnProperty(prefix = "vula", name = "demo", havingValue = "true")
 public class CrewSeeder implements ApplicationListener<ApplicationReadyEvent> {
 	private final UserRepo users;
 	private final OrganizerRepo organizers;

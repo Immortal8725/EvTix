@@ -13,6 +13,10 @@ if ! redis-cli ping >/dev/null 2>&1; then
   redis-server --daemonize yes --bind 127.0.0.1 --port 6379 --protected-mode no
 fi
 
+# Local dev only. Production must set real values; the API and scan service refuse to start otherwise.
+export VULA_ENV="${VULA_ENV:-development}"
+export VULA_DEMO="${VULA_DEMO:-true}"
+export SPRING_PROFILES_ACTIVE="${SPRING_PROFILES_ACTIVE:-dev}"
 export JWT_SECRET="${JWT_SECRET:-vula-dev-jwt-secret-change-me-32b-min!!}"
 export QR_HMAC_SECRET="${QR_HMAC_SECRET:-vula-dev-qr-hmac-secret-change-me}"
 export DB_URL="${DB_URL:-jdbc:postgresql://127.0.0.1:5432/vula}"
