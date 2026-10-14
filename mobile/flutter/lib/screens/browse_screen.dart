@@ -148,6 +148,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  EventBanner(event.bannerImageUrl),
                   Text('${event.city} · ${event.country}', style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   Display(event.title, size: 24),

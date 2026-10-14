@@ -124,3 +124,36 @@ class MossBadge extends StatelessWidget {
     );
   }
 }
+
+/// Event banner from `bannerImageUrl`. Shows nothing when the URL is empty, not http(s), or fails to load.
+class EventBanner extends StatelessWidget {
+  const EventBanner(this.url, {super.key, this.height = 160});
+
+  final String url;
+  final double height;
+
+  static bool usable(String url) {
+    final uri = Uri.tryParse(url.trim());
+    return uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!usable(url)) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Image.network(
+          url.trim(),
+          height: height,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          loadingBuilder: (context, child, progress) =>
+              progress == null ? child : Container(height: height, color: EvtixColors.line),
+          errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+        ),
+      ),
+    );
+  }
+}
