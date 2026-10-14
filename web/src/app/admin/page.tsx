@@ -26,6 +26,11 @@ export default function AdminPage() {
   return (
     <div className="space-y-5">
       <h1 className="font-display text-4xl">Approve organisers</h1>
+      <p className="text-sm">
+        <a href="/admin/roles" className="text-gold hover:underline">
+          Roles: grant, revoke and approve requests (super admin) →
+        </a>
+      </p>
       {!rows.length && <p className="text-paper/60">Nothing pending.</p>}
       {rows.map((o) => (
         <div key={o.id} className="card flex items-center justify-between p-4">

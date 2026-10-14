@@ -14,6 +14,9 @@ class UserProfile {
     this.whatsappOptIn = false,
     this.cityNotices = false,
     this.referralCode = '',
+    this.roles = const ['buyer'],
+    this.registered = true,
+    this.hasPasscode = false,
   });
 
   final String id;
@@ -31,6 +34,13 @@ class UserProfile {
   final bool cityNotices;
   final String referralCode;
 
+  /// Roles granted to this number by a super admin (buyer is always there).
+  final List<String> roles;
+  final bool registered;
+  final bool hasPasscode;
+
+  bool get hasManyRoles => roles.length > 1;
+
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     return UserProfile(
       id: _s(json['id']),
@@ -47,6 +57,11 @@ class UserProfile {
       whatsappOptIn: _b(json['whatsappOptIn']),
       cityNotices: _b(json['cityNotices']),
       referralCode: _s(json['referralCode']),
+      roles: json['roles'] is List && (json['roles'] as List).isNotEmpty
+          ? (json['roles'] as List).map((r) => '$r').toList()
+          : [_s(json['role'], 'buyer')],
+      registered: json['registered'] == null ? true : _b(json['registered']),
+      hasPasscode: _b(json['hasPasscode']),
     );
   }
 
@@ -65,8 +80,34 @@ class UserProfile {
         'whatsappOptIn': whatsappOptIn,
         'cityNotices': cityNotices,
         'referralCode': referralCode,
+        'roles': roles,
+        'registered': registered,
+        'hasPasscode': hasPasscode,
       };
 }
+
+/// What every sign-in route returns.
+class AuthResult {
+  const AuthResult({required this.accessToken, required this.user, this.refreshToken = '', this.needsRegistration = false});
+  final String accessToken;
+  final String refreshToken;
+  final UserProfile user;
+  final bool needsRegistration;
+}
+
+const roleLabels = {
+  'buyer': 'Buyer',
+  'organizer': 'Organiser',
+  'crew': 'Crew',
+  'vendor': 'Vendor',
+  'staff': 'Gate staff',
+  'scanner': 'Scanner',
+  'supervisor': 'Door supervisor',
+  'admin': 'Admin',
+  'super_admin': 'Super admin',
+};
+
+String roleLabel(String role) => roleLabels[role] ?? role;
 
 class TicketType {
   const TicketType({

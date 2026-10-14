@@ -1,3 +1,6 @@
+import 'auth/biometric_screen.dart';
+import 'auth/passcode_setup_screen.dart';
+import '../api/models.dart' show roleLabel;
 import 'package:flutter/material.dart';
 
 import '../routes.dart';
@@ -25,6 +28,27 @@ class AccountScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Text('Your referral code · ${user.referralCode}', style: TextStyle(color: EvtixColors.gold)),
           ],
+          const SizedBox(height: 20),
+          const Kicker('Sign-in and roles'),
+          const SizedBox(height: 8),
+          if (user != null)
+            Text('Roles on this number: ${user.roles.map(roleLabel).join(', ')}', style: TextStyle(color: EvtixColors.paperMuted)),
+          const SizedBox(height: 8),
+          GhostButton(
+            key: const Key('account-roles'),
+            label: (user?.hasManyRoles ?? false) ? 'Switch role' : 'Ask for a role',
+            onPressed: () => Navigator.of(context).pushNamed(Routes.roles),
+          ),
+          const SizedBox(height: 8),
+          GhostButton(
+            label: (user?.hasPasscode ?? false) ? 'Change passcode' : 'Set a passcode',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PasscodeSetupScreen())),
+          ),
+          const SizedBox(height: 8),
+          GhostButton(
+            label: 'Fingerprint or face unlock',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BiometricScreen(onboarding: false))),
+          ),
           const SizedBox(height: 20),
           const Kicker('Appearance'),
           const SizedBox(height: 8),

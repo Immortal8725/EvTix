@@ -24,16 +24,63 @@ class FakeApi implements EvtixApi {
   }
 
   @override
-  Future<({String accessToken, UserProfile user})> verifyOtp({
+  Future<AuthResult> verifyOtp({
     required String phone,
     required String otp,
     String? firstName,
     String? lastName,
   }) async {
-    return (
-      accessToken: 'token',
-      user: UserProfile(id: 'u1', phone: phone, name: firstName ?? 'Buyer', city: 'Cape Town'),
+    calls.add('verify:$phone');
+    final user = nextUser ?? UserProfile(id: 'u1', phone: phone, name: firstName ?? 'Buyer', city: 'Cape Town', registered: !newNumber);
+    return AuthResult(accessToken: 'token', refreshToken: 'refresh', user: user, needsRegistration: newNumber);
+  }
+
+  UserProfile? nextUser;
+  bool newNumber = false;
+
+  @override
+  Future<AuthResult> register({required String fullName, String? email, String? idNumber}) async {
+    calls.add('register:$fullName');
+    final user = UserProfile(id: 'u1', phone: '0820000001', name: fullName, roles: nextUser?.roles ?? const ['buyer']);
+    return AuthResult(accessToken: 'token2', refreshToken: 'refresh2', user: user);
+  }
+
+  @override
+  Future<UserProfile> setPasscode(String passcode) async {
+    calls.add('passcode-set');
+    return UserProfile(id: 'u1', phone: '0820000001', name: 'Buyer', hasPasscode: true);
+  }
+
+  @override
+  Future<AuthResult> passcodeLogin(String phone, String passcode) async {
+    calls.add('passcode-login:$phone');
+    if (passcode != '482913') throw Exception('Wrong number or passcode. Use the SMS code instead.');
+    final user = nextUser ?? UserProfile(id: 'u1', phone: phone, name: 'Buyer');
+    return AuthResult(accessToken: 'token', refreshToken: 'refresh', user: user);
+  }
+
+  @override
+  Future<AuthResult> refresh(String refreshToken) async {
+    calls.add('refresh');
+    final user = nextUser ?? const UserProfile(id: 'u1', phone: '0820000001', name: 'Buyer');
+    return AuthResult(accessToken: 'token3', refreshToken: 'refresh3', user: user);
+  }
+
+  @override
+  Future<AuthResult> switchRole(String role) async {
+    calls.add('role:$role');
+    final base = nextUser ?? const UserProfile(id: 'u1', phone: '0820000001', name: 'Buyer');
+    if (!base.roles.contains(role)) throw Exception('That role has not been granted to your number');
+    return AuthResult(
+      accessToken: 'token-$role',
+      user: UserProfile(id: base.id, phone: base.phone, name: base.name, role: role, roles: base.roles),
     );
+  }
+
+  @override
+  Future<String> requestRole(String role, {String? note}) async {
+    calls.add('request:$role');
+    return 'pending';
   }
 
   @override

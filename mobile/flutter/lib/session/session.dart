@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/models.dart';
+import 'device_unlock.dart';
 
 const tokenKey = 'evtix.accessToken';
 const userKey = 'evtix.user';
@@ -65,9 +66,14 @@ class PrefsSessionStore implements SessionStore {
 }
 
 class Session extends ChangeNotifier {
-  Session(this.store);
+  Session(this.store, {this.unlock = const NoDeviceUnlock()});
 
   final SessionStore store;
+  final DeviceUnlock unlock;
+
+  /// Latest refresh token, kept in memory only. It is stored on the phone solely
+  /// inside secure storage, behind biometrics, when the user turns that on.
+  String refreshToken = '';
   String? token;
   UserProfile? user;
 
@@ -93,6 +99,12 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> adoptResult(AuthResult r) async {
+    refreshToken = r.refreshToken;
+    if (r.refreshToken.isNotEmpty) await unlock.rotate(r.refreshToken);
+    await adopt(r.accessToken, r.user);
+  }
+
   Future<void> refreshUser(UserProfile profile) async {
     user = profile;
     if (token != null) await store.write(token!, jsonEncode(profile.toJson()));
@@ -102,6 +114,7 @@ class Session extends ChangeNotifier {
   Future<void> signOut() async {
     token = null;
     user = null;
+    refreshToken = '';
     await store.clear();
     notifyListeners();
   }

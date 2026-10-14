@@ -8,4 +8,5 @@ abstract final class Routes {
   static const order = '/order';
   static const ticket = '/ticket';
   static const stokvels = '/stokvels';
+  static const roles = '/roles';
 }

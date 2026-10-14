@@ -101,6 +101,7 @@ public class PhaseSeeder implements CommandLineRunner {
 			u.setFirstName("Bongani");
 			u.setLastName("Radebe");
 			u.setEmail("bongani@vula.test");
+			u.grantRole("vendor");
 			u.setRole("vendor");
 			u.setProvince("Gauteng");
 			u.setActive(true);

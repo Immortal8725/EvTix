@@ -1,3 +1,4 @@
+import 'roles_admin.dart';
 import 'package:flutter/material.dart';
 
 import '../../logic/money.dart';
@@ -98,15 +99,16 @@ class _SuperMoreState extends State<_SuperMore> {
   Widget build(BuildContext context) {
     final p = widget.previews;
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Column(children: [
         const TabBar(
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          tabs: [Tab(text: 'Payouts'), Tab(text: 'Admins'), Tab(text: 'Settings'), Tab(text: 'Organisers'), Tab(text: 'Audit log')],
+          tabs: [Tab(text: 'Roles'), Tab(text: 'Payouts'), Tab(text: 'Admins'), Tab(text: 'Settings'), Tab(text: 'Organisers'), Tab(text: 'Audit log')],
         ),
         Expanded(
           child: TabBarView(children: [
+            RolesAdmin(preview: p['roleRequests'], lookupPreview: p['roleLookup']),
             _Payouts(preview: p['payouts']),
             _Admins(preview: p['admins']),
             _Settings(preview: p['settings']),

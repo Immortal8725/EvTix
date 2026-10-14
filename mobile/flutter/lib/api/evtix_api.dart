@@ -3,12 +3,18 @@ import '../logic/pay.dart';
 
 abstract class EvtixApi {
   Future<void> requestOtp(String phone);
-  Future<({String accessToken, UserProfile user})> verifyOtp({
+  Future<AuthResult> verifyOtp({
     required String phone,
     required String otp,
     String? firstName,
     String? lastName,
   });
+  Future<AuthResult> register({required String fullName, String? email, String? idNumber});
+  Future<UserProfile> setPasscode(String passcode);
+  Future<AuthResult> passcodeLogin(String phone, String passcode);
+  Future<AuthResult> refresh(String refreshToken);
+  Future<AuthResult> switchRole(String role);
+  Future<String> requestRole(String role, {String? note});
   Future<UserProfile> me();
   Future<UserProfile> updateProfile({
     String? firstName,

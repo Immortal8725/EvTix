@@ -30,6 +30,8 @@ import za.vula.api.security.AuthUser;
 
 @Service
 public class CrewService {
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.service.RoleService roleService;
 	private final CrewMemberRepo members;
 	private final CrewNeedRepo needs;
 	private final CrewResponseRepo responses;
@@ -115,8 +117,11 @@ public class CrewService {
 		if (lastName != null) {
 			user.setLastName(lastName);
 		}
-		user.setRole(nextRole);
 		users.save(user);
+		if (!user.grantedRoles().contains(nextRole)) {
+			// Crew role is granted by a super admin; the profile is saved meanwhile.
+			roleService.request(user, nextRole, "Joined the crew directory");
+		}
 
 		CrewMember member = new CrewMember();
 		member.setUserId(user.getId());

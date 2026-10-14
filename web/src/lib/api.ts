@@ -5,11 +5,39 @@ export type User = {
   lastName?: string;
   email?: string;
   role: string;
+  /** Roles granted to this number by a super admin. Buyer is always included. */
+  roles?: string[];
+  registered?: boolean;
+  hasPasscode?: boolean;
   name: string;
   province?: string;
   referralCode?: string;
   referralCredit?: number;
 };
+
+export type AuthResult = { accessToken: string; refreshToken?: string; needsRegistration?: boolean; user: User };
+
+export const ROLE_LABELS: Record<string, string> = {
+  buyer: "Buyer",
+  organizer: "Organiser",
+  crew: "Crew",
+  vendor: "Vendor",
+  staff: "Gate staff",
+  scanner: "Scanner",
+  supervisor: "Door supervisor",
+  admin: "Admin",
+  super_admin: "Super admin",
+};
+
+export const roleLabel = (r: string) => ROLE_LABELS[r] ?? r;
+
+/** Where each role lands on the website after picking it. */
+export function homeForRole(role: string) {
+  if (role === "admin" || role === "super_admin") return "/admin";
+  if (role === "organizer") return "/organizer";
+  if (role === "crew") return "/jobs";
+  return "/";
+}
 
 const REF = "vula.ref";
 const SRC = "vula.src";
