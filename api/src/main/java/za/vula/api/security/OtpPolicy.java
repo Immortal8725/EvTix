@@ -23,6 +23,16 @@ public final class OtpPolicy {
 
 	private OtpPolicy() {}
 
+	/** Fixed code for demo/test servers only. Never used when the environment counts as production. */
+	public static final String DEMO_CODE = "123456";
+
+	public static String newCode(String env, boolean demo) {
+		if (demo && !za.vula.api.config.StartupGuard.isProduction(env)) {
+			return DEMO_CODE;
+		}
+		return newCode();
+	}
+
 	public static String newCode() {
 		return String.format("%06d", RANDOM.nextInt(1_000_000));
 	}

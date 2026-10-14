@@ -24,9 +24,11 @@ public class AuthService {
 	private final JwtService jwt;
 	private final NotifyService notify;
 	private final GrowthService growth;
+	private final za.vula.api.config.VulaProperties props;
 
 	public AuthService(UserRepo users, OtpRepo otps, PasswordEncoder encoder, JwtService jwt,
-			NotifyService notify, GrowthService growth) {
+			NotifyService notify, GrowthService growth, za.vula.api.config.VulaProperties props) {
+		this.props = props;
 		this.users = users;
 		this.otps = otps;
 		this.encoder = encoder;
@@ -44,7 +46,7 @@ public class AuthService {
 				otps.countByPhoneAndCreatedAtAfter(phone, now.minus(OtpPolicy.REQUEST_WINDOW)));
 		otps.findTopByPhoneOrderByCreatedAtDesc(phone).ifPresent(latest ->
 				OtpPolicy.assertNotLocked(latest.getAttempts(), latest.getCreatedAt(), now));
-		String otp = OtpPolicy.newCode();
+		String otp = OtpPolicy.newCode(props.env(), props.demo());
 		OtpRecord rec = new OtpRecord();
 		rec.setPhone(phone);
 		rec.setOtpHash(encoder.encode(otp));
