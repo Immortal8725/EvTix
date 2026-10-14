@@ -39,14 +39,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="font-display text-2xl tracking-tight">
             Azantix<span className="text-gold">.</span>
           </Link>
-          <nav className="hidden items-center gap-5 text-sm text-[#d9cbb6] md:flex">
+          <nav className="hidden items-center gap-5 text-sm text-muted md:flex">
             <Link href="/" className="hover:text-gold">Events</Link>
             <Link href="/campus/nearby" className="hover:text-gold">Map</Link>
             <Link href="/tickets" className="hover:text-gold">My tickets</Link>
             <Link href="/invite" className="hover:text-gold">Invite</Link>
             <details className="relative">
               <summary className="cursor-pointer list-none hover:text-gold">More</summary>
-              <div className="absolute right-0 z-40 mt-2 w-48 rounded-2xl border border-[#75664F] bg-[#1a140e] p-3">
+              <div className="absolute right-0 z-40 mt-2 w-48 rounded-2xl border border-line bg-card p-3">
                 <Link className="block py-1 hover:text-gold" href="/campus">Campus</Link>
                 <Link className="block py-1 hover:text-gold" href="/resale">Resale</Link>
                 <Link className="block py-1 hover:text-gold" href="/stokvels">Stokvels</Link>
@@ -55,7 +55,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </details>
             <details className="relative">
               <summary className="cursor-pointer list-none hover:text-gold">For organisers</summary>
-              <div className="absolute right-0 z-40 mt-2 w-48 rounded-2xl border border-[#75664F] bg-[#1a140e] p-3">
+              <div className="absolute right-0 z-40 mt-2 w-48 rounded-2xl border border-line bg-card p-3">
                 <Link className="block py-1 hover:text-gold" href="/organizer">Organiser</Link>
                 <Link className="block py-1 hover:text-gold" href="/scanner">Scanner</Link>
                 <Link className="block py-1 hover:text-gold" href="/door">Door</Link>
@@ -64,14 +64,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <button className="text-sm text-[#d9cbb6] md:hidden" onClick={() => setMore((v) => !v)} type="button">
+            <button className="text-sm text-muted md:hidden" onClick={() => setMore((v) => !v)} type="button">
               Menu
             </button>
             {user ? (
               <>
-                <span className="hidden text-sm text-[#d9cbb6] sm:inline">{user.name}</span>
+                <span className="hidden text-sm text-muted sm:inline">{user.name}</span>
                 <button
-                  className="rounded-full border border-[#75664F] px-3 py-1.5 text-sm hover:border-gold"
+                  className="rounded-full border border-line px-3 py-1.5 text-sm hover:border-gold"
                   onClick={() => {
                     clearSession();
                     setUser(null);
@@ -101,7 +101,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         )}
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
-      <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-[#d9cbb6]">
+      <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-muted">
         Azantix · South Africa first · 3% + R3.50 per ticket · Fast 24h payouts · WhatsApp delivery
         <div className="mt-2">
           <a href={`mailto:${supportEmail}`} className="hover:text-gold">{supportEmail}</a>

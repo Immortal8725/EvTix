@@ -118,9 +118,9 @@ export default function TicketView() {
       {ticket.status === "valid" && (
         <div className="card space-y-3 p-5 text-left">
           <h2 className="font-display text-2xl">Send to a friend</h2>
-          <p className="text-sm text-[#d9cbb6]">One claim link. Their QR is new. Yours stops working. The price stays inside the resale cap, at R0.</p>
+          <p className="text-sm text-muted">One claim link. Their QR is new. Yours stops working. The price stays inside the resale cap, at R0.</p>
           {claimUrl ? (
-            <a className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-ink" href={whatsAppHref(`Your ticket for ${ticket.event.title}: ${claimUrl}`)}>
+            <a className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-[#0B1A10]" href={whatsAppHref(`Your ticket for ${ticket.event.title}: ${claimUrl}`)}>
               Send the claim link
             </a>
           ) : (

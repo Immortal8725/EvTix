@@ -115,7 +115,7 @@ export default function LoginPage() {
       <div className="mx-auto max-w-md space-y-6">
         <p className="text-xs font-bold uppercase tracking-widest text-gold">Register</p>
         <h1 className="font-display text-4xl">Welcome to Azantix</h1>
-        <p className="text-[#d9cbb6]">Your number {user?.phone} is verified. Your full name stays linked to this number.</p>
+        <p className="text-muted">Your number {user?.phone} is verified. Your full name stays linked to this number.</p>
         <div className="card space-y-4 p-5">
           <Field label="Full name (required)">
             <Input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" placeholder="First name and surname" />
@@ -142,7 +142,7 @@ export default function LoginPage() {
     return (
       <div className="mx-auto max-w-md space-y-6">
         <h1 className="font-display text-4xl">How are you using Azantix today?</h1>
-        <p className="text-[#d9cbb6]">One number, {roles.length} roles. Only roles a super admin has granted to you are shown.</p>
+        <p className="text-muted">One number, {roles.length} roles. Only roles a super admin has granted to you are shown.</p>
         <div className="space-y-3">
           {roles.map((r) => (
             <button
@@ -164,7 +164,7 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md space-y-6">
       <h1 className="font-display text-4xl">Sign in or register with your phone</h1>
-      <p className="text-[#d9cbb6]">
+      <p className="text-muted">
         New here? Your number and an SMS code create your account. Registered? Use the SMS code or your 6-digit passcode.
       </p>
       <Reason />
@@ -176,7 +176,7 @@ export default function LoginPage() {
               role="tab"
               aria-selected={method === m}
               onClick={() => setMethod(m)}
-              className={`rounded-full border px-3 py-2 text-sm font-semibold ${method === m ? "border-gold bg-gold text-ink" : "border-paper/20"}`}
+              className={`rounded-full border px-3 py-2 text-sm font-semibold ${method === m ? "border-gold bg-gold text-ink" : "border-line"}`}
             >
               {m === "sms" ? "SMS code" : "Passcode"}
             </button>

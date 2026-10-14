@@ -64,8 +64,8 @@ function NewPool() {
       }}
     >
       <h1 className="font-display text-4xl">Start a stokvel</h1>
-      {event && <p className="text-[#d9cbb6]">For {event.title}. The target includes the fee.</p>}
-      {!slug && <p className="text-[#d9cbb6]">Open this from an event to pre-fill the show.</p>}
+      {event && <p className="text-muted">For {event.title}. The target includes the fee.</p>}
+      {!slug && <p className="text-muted">Open this from an event to pre-fill the show.</p>}
       <Field label="Pool name">
         <Input value={name} onChange={(e) => setName(e.target.value)} required />
       </Field>

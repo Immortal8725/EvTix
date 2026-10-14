@@ -40,7 +40,7 @@ export function EventBrowse({ events }: { events: Event[] }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search Amapiano, Lagos, Wits…"
-          className="w-full rounded-full border border-[var(--line)] bg-black/30 px-5 py-3 outline-none focus:border-gold/70"
+          className="w-full rounded-full border border-[var(--line)] bg-input px-5 py-3 outline-none focus:border-gold/70"
         />
         <div className="flex gap-2 overflow-auto">
           {PLACES.map((p) => (

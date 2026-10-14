@@ -78,11 +78,11 @@ export default function StokvelDetail() {
     <div className="mx-auto max-w-lg space-y-5">
       <p className="text-xs uppercase text-gold">{pool.status}</p>
       <h1 className="font-display text-4xl">{pool.name}</h1>
-      <p className="text-[#d9cbb6]">
+      <p className="text-muted">
         Saving toward <Link href={`/events/${pool.event.slug}`} className="text-gold">{pool.event.title}</Link>
       </p>
       {share && (
-        <a className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-ink" href={whatsAppHref(text)}>
+        <a className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-[#0B1A10]" href={whatsAppHref(text)}>
           Send on WhatsApp
         </a>
       )}

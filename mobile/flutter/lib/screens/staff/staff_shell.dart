@@ -73,7 +73,7 @@ class RoleBadge extends StatelessWidget {
       ),
       child: Text(
         modeLabel(mode).toUpperCase(),
-        style: const TextStyle(color: EvtixColors.ink, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, fontFamily: 'Outfit'),
+        style: TextStyle(color: EvtixColors.ink, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, fontFamily: 'Outfit'),
       ),
     );
   }

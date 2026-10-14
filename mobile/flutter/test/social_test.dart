@@ -86,7 +86,7 @@ void main() {
     expect(find.text('Send on WhatsApp'), findsOneWidget);
     expect(find.text('Share…'), findsOneWidget);
     expect(find.text('Story image'), findsOneWidget);
-    expect(tester.widget<Text>(find.text('Send on WhatsApp')).style?.color, EvtixColors.ink);
+    expect(tester.widget<Text>(find.text('Send on WhatsApp')).style?.color, EvtixColors.onWhatsapp);
   });
 }
 

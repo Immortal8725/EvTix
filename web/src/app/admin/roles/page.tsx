@@ -102,14 +102,14 @@ export default function RolesAdminPage() {
             </p>
             <p className="text-sm text-paper/60">Currently using {roleLabel(person.activeRole)}</p>
             <div className="flex flex-wrap gap-2">
-              <span className="rounded-full border border-paper/20 px-3 py-1 text-sm">Buyer · always</span>
+              <span className="rounded-full border border-line px-3 py-1 text-sm">Buyer · always</span>
               {person.grantable.map((r) => {
                 const held = person.roles.includes(r);
                 return (
                   <button
                     key={r}
                     onClick={() => change(r, !held)}
-                    className={`rounded-full border px-3 py-1 text-sm ${held ? "border-gold bg-gold text-ink" : "border-paper/20"}`}
+                    className={`rounded-full border px-3 py-1 text-sm ${held ? "border-gold bg-gold text-ink" : "border-line"}`}
                   >
                     {held ? "✓ " : "+ "}
                     {roleLabel(r)}

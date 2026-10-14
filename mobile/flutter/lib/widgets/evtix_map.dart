@@ -189,7 +189,7 @@ class _EvtixMapState extends State<EvtixMap> {
                           ),
                           child: Text(
                             '${pin.interestedCount}',
-                            style: const TextStyle(color: EvtixColors.ink, fontSize: 11, fontWeight: FontWeight.w700),
+                            style: TextStyle(color: EvtixColors.ink, fontSize: 11, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -248,7 +248,7 @@ class _Zoom extends StatelessWidget {
         child: SizedBox(
           width: 36,
           height: 36,
-          child: Center(child: Text(label, style: const TextStyle(color: EvtixColors.ink, fontSize: 20, fontWeight: FontWeight.w700))),
+          child: Center(child: Text(label, style: TextStyle(color: EvtixColors.ink, fontSize: 20, fontWeight: FontWeight.w700))),
         ),
       ),
     );

@@ -137,8 +137,13 @@ class _RolesAdminState extends State<RolesAdmin> {
                   for (final r in grantable)
                     FilterChip(
                       key: Key('chip-$r'),
-                      label: Text(roleLabel(r)),
+                      label: Text(roleLabel(r),
+                          style: TextStyle(color: held.contains(r) ? EvtixColors.ink : EvtixColors.paper, fontWeight: FontWeight.w600)),
                       selected: held.contains(r),
+                      selectedColor: EvtixColors.goldFill,
+                      checkmarkColor: EvtixColors.ink,
+                      backgroundColor: EvtixColors.card,
+                      side: BorderSide(color: held.contains(r) ? EvtixColors.goldFill : EvtixColors.line),
                       onSelected: (on) => _change(r, on),
                     ),
                 ]),
