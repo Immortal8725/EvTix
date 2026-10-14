@@ -19,6 +19,7 @@ import za.vula.api.repo.OrganizerRepo;
 import za.vula.api.repo.UserRepo;
 
 @Component
+@org.springframework.core.annotation.Order(50)
 @ConditionalOnProperty(prefix = "vula", name = "demo", havingValue = "true")
 public class CrewSeeder implements ApplicationListener<ApplicationReadyEvent> {
 	private final UserRepo users;

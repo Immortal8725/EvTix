@@ -191,6 +191,12 @@ class HttpEvtixApi implements EvtixApi {
     return StokvelPool.fromJson(data);
   }
 
+  @override
+  Future<Map<String, dynamic>> staffCall(String method, String path, {Object? body}) {
+    if (!path.startsWith('/api/v1/')) throw ArgumentError('Staff calls must use /api/v1/ paths');
+    return _send(method, path, body: body);
+  }
+
   Future<Map<String, dynamic>> _send(String method, String path, {Object? body}) async {
     assertSafePath(path);
     final root = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;

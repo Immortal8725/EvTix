@@ -20,6 +20,8 @@ import 'screens/stokvels_screen.dart';
 import 'screens/ticket_screen.dart';
 import 'screens/tickets_screen.dart';
 import 'session/session.dart';
+import 'logic/staff_mode.dart';
+import 'screens/staff/staff_shell.dart';
 import 'theme/brand.dart';
 
 class EvtixApp extends StatelessWidget {
@@ -102,14 +104,26 @@ class _ShellBody extends StatefulWidget {
 
 class _ShellBodyState extends State<_ShellBody> {
   var _index = 0;
+  var _buyerView = false;
 
   @override
   Widget build(BuildContext context) {
-    final signedIn = EvtixScope.of(context).session.signedIn;
+    final session = EvtixScope.of(context).session;
+    final signedIn = session.signedIn;
+    final mode = signedIn ? modeForRole(session.user?.role) : StaffMode.buyer;
+    if (mode != StaffMode.buyer && !_buyerView) {
+      return StaffShell(mode: mode, onBuyerView: () => setState(() => _buyerView = true));
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Azantix'),
         actions: [
+          if (mode != StaffMode.buyer)
+            IconButton(
+              tooltip: '${modeLabel(mode)} mode',
+              onPressed: () => setState(() => _buyerView = false),
+              icon: const Icon(Icons.badge_outlined, color: EvtixColors.gold),
+            ),
           IconButton(
             tooltip: 'Privacy notice',
             onPressed: () => Navigator.of(context).pushNamed(Routes.privacy),

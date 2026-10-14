@@ -23,6 +23,15 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 		this.jwtService = jwtService;
 	}
 
+	/** Super admins also carry ROLE_ADMIN so every admin endpoint stays open to them. */
+	static List<SimpleGrantedAuthority> authorities(String role) {
+		String r = role.toUpperCase();
+		if (AccessPolicy.isSuperAdmin(role)) {
+			return List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"), new SimpleGrantedAuthority("ROLE_ADMIN"));
+		}
+		return List.of(new SimpleGrantedAuthority("ROLE_" + r));
+	}
+
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 			throws ServletException, IOException {
@@ -40,7 +49,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 						claims.get("eventId") != null ? UUID.fromString(claims.get("eventId").toString()) : null,
 						claims.get("gate") != null ? claims.get("gate").toString() : null);
 				var auth = new UsernamePasswordAuthenticationToken(
-						principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + role.toUpperCase())));
+						principal, null, authorities(role));
 				SecurityContextHolder.getContext().setAuthentication(auth);
 			} catch (Exception ignored) {
 				SecurityContextHolder.clearContext();

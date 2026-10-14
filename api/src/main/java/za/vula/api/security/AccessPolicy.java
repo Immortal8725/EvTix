@@ -11,8 +11,35 @@ import za.vula.api.common.ApiException;
 public final class AccessPolicy {
 	private AccessPolicy() {}
 
+	public static final String ADMIN = "admin";
+	public static final String SUPER_ADMIN = "super_admin";
+
+	/** Admin or super admin. Super admin sits above admin and can do everything an admin can. */
 	public static boolean isAdmin(String role) {
-		return "admin".equalsIgnoreCase(role);
+		return ADMIN.equalsIgnoreCase(role) || isSuperAdmin(role);
+	}
+
+	public static boolean isSuperAdmin(String role) {
+		return SUPER_ADMIN.equalsIgnoreCase(role);
+	}
+
+	public static boolean allows(String role, StaffPermission permission) {
+		if (permission == null) {
+			return false;
+		}
+		return permission.superAdminOnly() ? isSuperAdmin(role) : isAdmin(role);
+	}
+
+	public static void require(AuthUser user, StaffPermission permission) {
+		if (user == null || !allows(user.role(), permission)) {
+			throw ApiException.forbidden(permission.superAdminOnly() ? "Super admin only" : "Admin only");
+		}
+	}
+
+	public static void requireSuperAdmin(AuthUser user) {
+		if (user == null || !isSuperAdmin(user.role())) {
+			throw ApiException.forbidden("Super admin only");
+		}
 	}
 
 	public static boolean isOrganiser(String role) {

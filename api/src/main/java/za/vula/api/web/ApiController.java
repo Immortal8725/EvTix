@@ -164,7 +164,7 @@ public class ApiController {
 	public Map<String, Object> getOrder(@PathVariable UUID id) {
 		Order o = commerce.orders().findById(id).orElseThrow(() -> ApiException.notFound("Order not found"));
 		User u = current();
-		if (!o.getUserId().equals(u.getId()) && !"admin".equals(u.getRole())) {
+		if (!o.getUserId().equals(u.getId()) && !AccessPolicy.isAdmin(u.getRole())) {
 			throw ApiException.forbidden("Not your order");
 		}
 		return commerce.orderView(o, u);
@@ -333,14 +333,19 @@ public class ApiController {
 	@PreAuthorize("hasRole('ADMIN')")
 	public Organizer approve(@PathVariable UUID id) {
 		admin();
-		return catalog.approve(id, true, null);
+		Organizer o = catalog.approve(id, true, null);
+		adminConsole.audit(current(), "organiser.approve", "organizer", id, Map.of());
+		return o;
 	}
 
 	@PutMapping("/admin/organizers/{id}/reject")
 	@PreAuthorize("hasRole('ADMIN')")
 	public Organizer reject(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
 		admin();
-		return catalog.approve(id, false, str(body, "reason"));
+		Organizer o = catalog.approve(id, false, str(body, "reason"));
+		adminConsole.audit(current(), "organiser.reject", "organizer", id,
+				str(body, "reason") == null ? Map.of() : Map.of("reason", str(body, "reason")));
+		return o;
 	}
 
 	@GetMapping("/support/lookup")
@@ -488,9 +493,12 @@ public class ApiController {
 		return AuthUser.optional().map(a -> auth.require(a.id())).orElse(null);
 	}
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.admin.AdminService adminConsole;
+
 	private void admin() {
 		AccessPolicy.requireAdmin(AuthUser.current());
-		if (!"admin".equals(current().getRole())) {
+		if (!AccessPolicy.isAdmin(current().getRole())) {
 			throw ApiException.forbidden("Admin only");
 		}
 	}

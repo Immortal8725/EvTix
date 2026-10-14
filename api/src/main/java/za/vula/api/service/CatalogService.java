@@ -1,5 +1,7 @@
 package za.vula.api.service;
 
+import za.vula.api.security.AccessPolicy;
+
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -97,7 +99,7 @@ public class CatalogService {
 	public Organizer requireOrganizer(User user) {
 		Organizer o = organizers.findByUserId(user.getId())
 				.orElseThrow(() -> ApiException.forbidden("Become an organiser first"));
-		if (!o.isApproved() && !"admin".equals(user.getRole())) {
+		if (!o.isApproved() && !AccessPolicy.isAdmin(user.getRole())) {
 			throw ApiException.forbidden("Your organiser account is " + o.getStatus().replace('_', ' '));
 		}
 		return o;
@@ -182,7 +184,7 @@ public class CatalogService {
 	public Event owned(User user, UUID id) {
 		Event e = events.findById(id).orElseThrow(() -> ApiException.notFound("Event not found"));
 		Organizer o = organizers.findByUserId(user.getId()).orElse(null);
-		if (!user.getRole().equals("admin") && (o == null || !o.getId().equals(e.getOrganizerId()))) {
+		if (!AccessPolicy.isAdmin(user.getRole()) && (o == null || !o.getId().equals(e.getOrganizerId()))) {
 			throw ApiException.forbidden("You do not own this event");
 		}
 		return e;
@@ -429,7 +431,11 @@ public class CatalogService {
 			Map<String, Object> t = (Map<String, Object>) item;
 			TicketType tt = new TicketType();
 			if (t.get("id") != null) {
-				tt = types.findById(UUID.fromString(t.get("id").toString())).orElse(tt);
+				TicketType found = types.findById(UUID.fromString(t.get("id").toString())).orElse(null);
+				if (found != null && !e.getId().equals(found.getEventId())) {
+					throw ApiException.forbidden("That ticket type belongs to another event");
+				}
+				if (found != null) tt = found;
 			} else {
 				tt.setEventId(e.getId());
 				tt.setQuantityHeld(0);

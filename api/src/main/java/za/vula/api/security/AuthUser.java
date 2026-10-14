@@ -23,7 +23,7 @@ public record AuthUser(UUID id, String role, String phone, UUID staffId, UUID ev
 	}
 
 	public boolean isAdmin() {
-		return "admin".equalsIgnoreCase(role);
+		return AccessPolicy.isAdmin(role);
 	}
 
 	public boolean isStaff() {

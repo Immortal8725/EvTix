@@ -1,0 +1,37 @@
+/// Which home the app shows after sign-in. The server enforces every permission; this only picks screens.
+enum StaffMode { buyer, organiser, admin, superAdmin, crew }
+
+StaffMode modeForRole(String? role) {
+  switch ((role ?? '').toLowerCase()) {
+    case 'super_admin':
+      return StaffMode.superAdmin;
+    case 'admin':
+      return StaffMode.admin;
+    case 'organizer':
+    case 'organiser':
+      return StaffMode.organiser;
+    case 'crew':
+      return StaffMode.crew;
+    default:
+      return StaffMode.buyer;
+  }
+}
+
+String modeLabel(StaffMode mode) => switch (mode) {
+      StaffMode.buyer => 'Buyer',
+      StaffMode.organiser => 'Organiser',
+      StaffMode.admin => 'Admin',
+      StaffMode.superAdmin => 'Super admin',
+      StaffMode.crew => 'Crew',
+    };
+
+/// Web address for flows that stay on the website (event creation).
+const webBase = String.fromEnvironment('WEB_URL', defaultValue: 'https://azantix.co.za');
+
+num asNum(Object? v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
+
+List<Map<String, dynamic>> rowsOf(Map<String, dynamic> data, String key) {
+  final rows = data[key];
+  if (rows is! List) return const [];
+  return rows.whereType<Map>().map((r) => r.map((k, v) => MapEntry('$k', v))).toList();
+}

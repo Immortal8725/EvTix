@@ -1,5 +1,7 @@
 package za.vula.api.service;
 
+import za.vula.api.security.AccessPolicy;
+
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
@@ -474,7 +476,7 @@ public class EcosystemService {
 	private Event ownedEvent(User user, UUID eventId) {
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
 		var org = organizers.findByUserId(user.getId()).orElse(null);
-		if (!"admin".equals(user.getRole()) && (org == null || !org.getId().equals(event.getOrganizerId()))) {
+		if (!AccessPolicy.isAdmin(user.getRole()) && (org == null || !org.getId().equals(event.getOrganizerId()))) {
 			throw ApiException.forbidden("Not your event");
 		}
 		return event;
