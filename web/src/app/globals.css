@@ -1,6 +1,15 @@
 @import "tailwindcss";
 
-:root {
+/*
+ * Azantix palette. Dark is the default; light follows the system setting
+ * (prefers-color-scheme) unless the visitor picks one with the header
+ * toggle, which sets data-theme on <html>. Fills (gold, ember) never change
+ * and always take ink labels. Text-role tokens (--fg, --muted, --gold-text,
+ * ...) switch so small text keeps WCAG AA on both backgrounds; moss and
+ * gold-deep are not used as small text on dark.
+ */
+:root,
+[data-theme="dark"] {
   --ink: #0c0906;
   --ink-2: #1a140e;
   --paper: #f6efe3;
@@ -11,13 +20,58 @@
   --ember-deep: #d85a2a;
   --ember-hover: #ff8c5a;
   --moss: #2f6a4a;
-  --success: #5cc98d;
   --success-ink: #24563b;
-  --danger: #ff6b5e;
   --danger-ink: #b42318;
+  --whatsapp: #25d366;
+
+  /* themed roles */
+  --bg: #0c0906;
+  --card-bg: #1a140e;
+  --fg: #f6efe3;
   --muted: #d9cbb6;
   --line: #75664f;
-  --whatsapp: #25d366;
+  --gold-text: #e4b93b;
+  --gold-2-text: #f3d27a;
+  --ember-text: #ffb089;
+  --success: #5cc98d;
+  --danger: #ff6b5e;
+  --glow-gold: rgba(228, 185, 59, 0.16);
+  --glow-ember: rgba(240, 122, 69, 0.12);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f7f1e6;
+    --card-bg: #fffcf6;
+    --fg: #1c150e;
+    --muted: #5a4c3a;
+    --line: #8c7b62;
+    --gold-text: #7a5c0e;
+    --gold-2-text: #6b4f0a;
+    --ember-text: #a8431a;
+    --success: #24563b;
+    --danger: #b42318;
+    --glow-gold: rgba(228, 185, 59, 0.22);
+    --glow-ember: rgba(240, 122, 69, 0.14);
+    color-scheme: light;
+  }
+}
+
+[data-theme="light"] {
+  --bg: #f7f1e6;
+  --card-bg: #fffcf6;
+  --fg: #1c150e;
+  --muted: #5a4c3a;
+  --line: #8c7b62;
+  --gold-text: #7a5c0e;
+  --gold-2-text: #6b4f0a;
+  --ember-text: #a8431a;
+  --success: #24563b;
+  --danger: #b42318;
+  --glow-gold: rgba(228, 185, 59, 0.22);
+  --glow-ember: rgba(240, 122, 69, 0.14);
+  color-scheme: light;
 }
 
 @theme inline {
@@ -35,8 +89,8 @@
 
 html,
 body {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--bg);
+  color: var(--fg);
   min-height: 100%;
 }
 
@@ -44,8 +98,8 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-weight: 500;
   background-image:
-    radial-gradient(1200px 500px at 10% -10%, rgba(228, 185, 59, 0.16), transparent 50%),
-    radial-gradient(900px 400px at 100% 0%, rgba(240, 122, 69, 0.12), transparent 45%);
+    radial-gradient(1200px 500px at 10% -10%, var(--glow-gold), transparent 50%),
+    radial-gradient(900px 400px at 100% 0%, var(--glow-ember), transparent 45%);
 }
 
 h1, h2, h3, .font-display {
@@ -69,6 +123,20 @@ a { color: inherit; }
 
 .text-danger { color: var(--danger); }
 .text-success { color: var(--success); }
+
+/* Text roles follow the theme. Fills (bg-gold, bg-ember) keep their colour
+   and their ink labels (text-ink) in both themes. */
+.text-paper { color: var(--fg); }
+.text-gold { color: var(--gold-text); }
+.text-gold-2 { color: var(--gold-2-text); }
+.bg-ink, .bg-\[\#0c0906\] { background-color: var(--bg); }
+.bg-\[\#1a140e\] { background-color: var(--card-bg); }
+.text-\[\#d9cbb6\] { color: var(--muted); }
+.border-\[\#75664F\] { border-color: var(--line); }
+.text-\[\#FF6B5E\] { color: var(--danger); }
+.text-\[\#9ee0b8\], .text-\[\#5CC98D\] { color: var(--success); }
+.text-\[\#ffb089\] { color: var(--ember-text); }
+.hover\:text-gold:hover { color: var(--gold-text); }
 
 .day {
   background: var(--paper);
@@ -130,7 +198,7 @@ a { color: inherit; }
 }
 
 .card {
-  background: #1a140e;
+  background: var(--card-bg);
   border: 1px solid var(--line);
   border-radius: 1.25rem;
 }

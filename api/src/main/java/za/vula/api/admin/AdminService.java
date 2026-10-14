@@ -84,6 +84,12 @@ public class AdminService {
 		out.put("pendingOrganisers", count("SELECT COUNT(*) FROM organizers WHERE status = 'pending_review'"));
 		out.put("openReports", count("SELECT COUNT(*) FROM admin_reports WHERE status = 'open'"));
 		out.put("liveEvents", count("SELECT COUNT(*) FROM events WHERE status = 'published'"));
+		out.put("activeEvents", count("SELECT COUNT(*) FROM events WHERE status = 'published' AND end_date_time > CURRENT_TIMESTAMP"));
+		MapSqlParameterSource today = new MapSqlParameterSource("since", startOfDaySast(java.time.Instant.now()));
+		Map<String, Object> sales = db.queryForMap("SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS gross FROM orders "
+				+ "WHERE status IN ('paid', 'completed') AND created_at >= :since", today);
+		out.put("todayOrders", ((Number) sales.get("n")).longValue());
+		out.put("todaySales", sales.get("gross"));
 		out.put("adminRefundLimit", refundLimit());
 		if (AccessPolicy.isSuperAdmin(me.getRole())) {
 			out.put("pendingPayouts", count("SELECT COUNT(*) FROM payouts WHERE status = 'pending'"));
@@ -400,6 +406,12 @@ public class AdminService {
 		List<String> s = db.queryForList("SELECT status FROM organizers WHERE id = :id", new MapSqlParameterSource("id", id), String.class);
 		if (s.isEmpty()) throw ApiException.notFound("Organiser not found");
 		return s.get(0);
+	}
+
+	/** Midnight in South Africa for the day containing {@code now}; "today's sales" counts from here. */
+	static java.time.OffsetDateTime startOfDaySast(java.time.Instant now) {
+		java.time.ZoneId sast = java.time.ZoneId.of("Africa/Johannesburg");
+		return now.atZone(sast).toLocalDate().atStartOfDay(sast).toOffsetDateTime();
 	}
 
 	private long count(String sql) {

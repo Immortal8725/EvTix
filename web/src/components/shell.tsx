@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { captureReferral, captureSource, clearSession, getUser, type User } from "@/lib/api";
 import { supportEmail, supportEmailIsPlaceholder } from "@/lib/site";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -23,12 +24,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }, [path]);
 
   if (scan) {
-    return <main className="min-h-screen">{children}</main>;
+    // The scanner and embeds stay dark (high-contrast / sunlight mode is a follow-up).
+    return (
+      <main data-theme="dark" className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
+        {children}
+      </main>
+    );
   }
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_82%,transparent)] backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/" className="font-display text-2xl tracking-tight">
             Azantix<span className="text-gold">.</span>
@@ -57,6 +63,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </details>
           </nav>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <button className="text-sm text-[#d9cbb6] md:hidden" onClick={() => setMore((v) => !v)} type="button">
               Menu
             </button>

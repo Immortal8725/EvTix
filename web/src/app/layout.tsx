@@ -3,6 +3,7 @@ import { Fraunces, Outfit } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppToaster } from "@/components/toaster";
 import { Shell } from "@/components/shell";
+import { themeBootScript } from "@/components/theme-toggle";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -24,7 +25,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable} h-full antialiased`}>
+    <html lang="en" className={`${display.variable} ${sans.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <div className="pointer-events-none fixed inset-0 grain opacity-40" />
         <Shell>{children}</Shell>

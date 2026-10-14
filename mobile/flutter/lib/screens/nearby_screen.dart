@@ -211,7 +211,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
           key: const Key('saved-city'),
           controller: _city,
           onChanged: (_) => setState(() {}),
-          style: const TextStyle(color: EvtixColors.paper),
+          style: TextStyle(color: EvtixColors.paper),
           decoration: const InputDecoration(labelText: 'Saved city'),
         ),
         const SizedBox(height: 10),
@@ -235,8 +235,8 @@ class _NearbyScreenState extends State<NearbyScreen> {
           child: EvtixMap(lat: center.lat, lng: center.lng, pins: shown, showHeat: _heat, loadTiles: widget.loadTiles, onOpen: (slug) => Navigator.of(context).pushNamed(Routes.event, arguments: slug)),
         ),
         const SizedBox(height: 8),
-        const Text('Map tiles © OpenStreetMap. This position is not kept, and it does not send a notice.', style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
-        if (_loading) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: EvtixColors.gold, backgroundColor: EvtixColors.line)),
+        Text('Map tiles © OpenStreetMap. This position is not kept, and it does not send a notice.', style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
+        if (_loading) Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: EvtixColors.gold, backgroundColor: EvtixColors.line)),
         const SizedBox(height: 8),
         if (!_loading && shown.isEmpty) const Text('No events in this view. Allow location, or type the city you saved.'),
         for (final pin in shown) ...[
@@ -250,7 +250,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
                   pin.interestedCount > 0
                       ? '${pin.city} · ${admissionLabel(pin.admission)} · ${pin.interestedCount} interested'
                       : '${pin.city} · ${admissionLabel(pin.admission)}',
-                  style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600),
                 ),
                 Display(pin.title, size: 22),
                 if (pin.venueName.isNotEmpty) Text(pin.venueName),
@@ -259,7 +259,7 @@ class _NearbyScreenState extends State<NearbyScreen> {
                     final event = _events.where((item) => item.id == pin.id).firstOrNull;
                     if (event != null) _interest(event);
                   },
-                  child: Text(pin.interested ? 'Interested' : 'Mark interested', style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+                  child: Text(pin.interested ? 'Interested' : 'Mark interested', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
                 ),
               ],
             ),
