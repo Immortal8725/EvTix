@@ -53,13 +53,13 @@ void main() {
     await show('organizer', 'Nomsa', const OrganiserEventScreen(eventId: 'e1', title: 'Amapiano After Dark'));
     await shoot(tester, 'staff-organiser-event');
     await show('admin', 'Zanele', StaffShell(mode: StaffMode.admin, onBuyerView: () {}));
-    await shoot(tester, 'staff-admin-home');
-    await tester.tap(find.text('Reports'));
+    await shoot(tester, 'ux-admin-dashboard');
+    await tester.tap(find.byKey(const Key('kpi-reports')));
     await tester.pumpAndSettle();
     await shoot(tester, 'staff-admin-reports');
     await show('super_admin', 'Lerato', StaffShell(mode: StaffMode.superAdmin, onBuyerView: () {}));
-    await shoot(tester, 'staff-super-admin-home');
-    await tester.ensureVisible(find.text('Admins'));
+    await shoot(tester, 'ux-super-admin-dashboard');
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Admins'));
     await tester.pumpAndSettle();

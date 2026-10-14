@@ -6,6 +6,7 @@ import 'app.dart';
 import 'launch.dart';
 import 'location/device_location.dart';
 import 'session/session.dart';
+import 'theme/theme_mode.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +22,12 @@ Future<void> main() async {
       session.signOut();
     },
   );
+  final theme = ThemeController(
+    ThemeController.parse(prefs.getString('themeMode')),
+    (name) => prefs.setString('themeMode', name),
+  );
   runApp(EvtixApp(
+    theme: theme,
     api: api,
     session: session,
     readLocation: readDeviceLocationOnce,

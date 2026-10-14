@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../logic/money.dart';
 import '../../logic/staff_mode.dart';
-import '../../scope.dart';
 import '../../theme/brand.dart';
 import '../../theme/controls.dart';
+import 'create_event.dart';
 import 'staff_kit.dart';
 
-/// Organiser home: my events, crew desk, and a link to create events on the website.
+/// Organiser home: my events (with in-app event creation) and the crew desk.
 class OrganiserHome extends StatelessWidget {
   const OrganiserHome({super.key, this.preview});
 
@@ -29,9 +29,15 @@ class OrganiserHome extends StatelessWidget {
                   final events = rowsOf(data, 'events');
                   return staffList([
                     EvtixButton(
-                      label: 'Create an event on the website',
+                      key: const Key('create-event'),
+                      label: 'Create event',
                       ember: true,
-                      onPressed: () => EvtixScope.of(context).openUrl(Uri.parse('$webBase/organiser/events/new')),
+                      onPressed: () async {
+                        final made = await Navigator.of(context).push<bool>(
+                          MaterialPageRoute(builder: (_) => const CreateEventScreen()),
+                        );
+                        if (made == true) await reload();
+                      },
                     ),
                     const SizedBox(height: 14),
                     if (events.isEmpty) emptyNote('No events yet.'),
@@ -39,7 +45,7 @@ class OrganiserHome extends StatelessWidget {
                       StaffRow(
                         title: '${e['title'] ?? 'Event'}',
                         subtitle: '${e['status'] ?? ''} · ${whenLabel(e['startDateTime']?.toString())} · ${e['venueName'] ?? ''}',
-                        trailing: const Icon(Icons.chevron_right, color: EvtixColors.gold),
+                        trailing: Icon(Icons.chevron_right, color: EvtixColors.gold),
                         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                           builder: (_) => OrganiserEventScreen(eventId: '${e['id']}', title: '${e['title'] ?? 'Event'}'),
                         )),
@@ -112,7 +118,7 @@ class OrganiserEventScreen extends StatelessWidget {
                 subtitle: '${asNum(t['sold'])} sold · ${asNum(t['available'])} left of ${asNum(t['quantity'])}',
                 trailing: IconButton(
                   tooltip: 'Edit price and capacity',
-                  icon: const Icon(Icons.edit_outlined, color: EvtixColors.gold),
+                  icon: Icon(Icons.edit_outlined, color: EvtixColors.gold),
                   onPressed: () async {
                     final price = await askText(context, 'Price for ${t['name']}', label: 'Price (R)', initial: '${t['price']}');
                     if (price == null || !context.mounted) return;

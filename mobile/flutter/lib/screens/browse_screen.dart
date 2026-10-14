@@ -103,7 +103,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     return Scaffold(
       body: RefreshIndicator(
       color: EvtixColors.ink,
-      backgroundColor: EvtixColors.gold,
+      backgroundColor: EvtixColors.goldFill,
       onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -117,7 +117,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
           TextField(
             controller: _query,
             onChanged: (_) => setState(() {}),
-            style: const TextStyle(color: EvtixColors.paper),
+            style: TextStyle(color: EvtixColors.paper),
             decoration: const InputDecoration(hintText: 'Search Amapiano, Lagos, Nairobi…'),
           ),
           const SizedBox(height: 10),
@@ -139,7 +139,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          if (_loading) const LinearProgressIndicator(color: EvtixColors.gold, backgroundColor: EvtixColors.line),
+          if (_loading) LinearProgressIndicator(color: EvtixColors.gold, backgroundColor: EvtixColors.line),
           if (_error.isNotEmpty) NoteText(_error),
           if (!_loading && shown.isEmpty) const Text('No events in this filter. Try another country.'),
           for (final event in shown) ...[
@@ -149,7 +149,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   EventBanner(event.bannerImageUrl),
-                  Text('${event.city} · ${event.country}', style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600)),
+                  Text('${event.city} · ${event.country}', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   Display(event.title, size: 24),
                   const SizedBox(height: 4),
@@ -157,7 +157,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                   const SizedBox(height: 6),
                   Text(_price(event), style: const TextStyle(fontWeight: FontWeight.w700)),
                   if (event.interestedCount > 0)
-                    Text('${event.interestedCount} interested', style: const TextStyle(color: EvtixColors.paperMuted)),
+                    Text('${event.interestedCount} interested', style: TextStyle(color: EvtixColors.paperMuted)),
                 ],
               ),
             ),
@@ -180,8 +180,8 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final background = selected ? (paper ? EvtixColors.paper : EvtixColors.gold) : Colors.transparent;
-    final foreground = selected ? EvtixColors.ink : EvtixColors.paper;
+    final background = selected ? (paper ? EvtixColors.paper : EvtixColors.goldFill) : Colors.transparent;
+    final foreground = selected ? (paper ? EvtixColors.bg : EvtixColors.ink) : EvtixColors.paper;
     return Material(
       color: background,
       shape: StadiumBorder(side: BorderSide(color: selected ? background : EvtixColors.line)),

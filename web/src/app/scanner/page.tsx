@@ -124,7 +124,7 @@ export default function ScannerPage() {
     toast.success("Offline scans synced");
   }
 
-  const bg = result?.severity === "green" ? "bg-[#2f6a4a]" : result?.severity === "yellow" ? "bg-[#8a6a12]" : result?.severity === "red" ? "bg-[#7a2410]" : "bg-ink";
+  const bg = result?.severity === "green" ? "bg-[#2f6a4a]" : result?.severity === "yellow" ? "bg-[#8a6a12]" : result?.severity === "red" ? "bg-[#7a2410]" : "bg-page";
 
   return (
     <div className={`min-h-screen ${bg} px-4 py-6 text-paper`}>
@@ -135,10 +135,10 @@ export default function ScannerPage() {
           <span className="text-xs">{online ? "Online" : "Offline cache"}</span>
         </div>
         {!token ? (
-          <div className="space-y-3 rounded-2xl bg-black/30 p-4">
+          <div className="space-y-3 rounded-2xl bg-input p-4">
             <Field label="Event">
               <select
-                className="w-full rounded-xl border border-[var(--line)] bg-black/30 px-3 py-2.5"
+                className="w-full rounded-xl border border-[var(--line)] bg-input px-3 py-2.5"
                 value={eventId}
                 onChange={(e) => setEventId(e.target.value)}
               >
@@ -167,7 +167,7 @@ export default function ScannerPage() {
               Start camera
             </Button>
             {result && (
-              <div className="rounded-2xl bg-black/30 p-4 text-center">
+              <div className="rounded-2xl bg-input p-4 text-center">
                 <p className="font-display text-4xl">{result.valid ? "IN" : result.duplicate ? "DUPLICATE" : "STOP"}</p>
                 <p className="mt-1">{result.firstName} · {result.ticketType}</p>
                 <p className="text-sm text-paper/70">{result.message}</p>

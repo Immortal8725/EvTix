@@ -30,7 +30,7 @@ class CrewHome extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${s['role']}'.toUpperCase(), style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+                    Text('${s['role']}'.toUpperCase(), style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
                     Display('${s['eventTitle']}', size: 22),
                     const SizedBox(height: 6),
@@ -38,7 +38,7 @@ class CrewHome extends StatelessWidget {
                     Text('${s['venueName']} · ${s['venueAddress']} · ${s['city']}'),
                     const SizedBox(height: 6),
                     Text('Duty: ${s['shift']}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                    Text('Organiser: ${s['organiser']} · Rate ${rand(s['rate'])}', style: const TextStyle(color: EvtixColors.paperMuted)),
+                    Text('Organiser: ${s['organiser']} · Rate ${rand(s['rate'])}', style: TextStyle(color: EvtixColors.paperMuted)),
                     const SizedBox(height: 10),
                     if ('${s['status']}' == 'booked')
                       EvtixButton(

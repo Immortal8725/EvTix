@@ -50,7 +50,7 @@ class _StaffLoaderState extends State<StaffLoader> {
     if (data == null) {
       return Center(
         child: _error.isEmpty
-            ? const CircularProgressIndicator(color: EvtixColors.gold)
+            ? CircularProgressIndicator(color: EvtixColors.gold)
             : Padding(padding: const EdgeInsets.all(20), child: NoteText(_error)),
       );
     }
@@ -63,11 +63,11 @@ class _StaffLoaderState extends State<StaffLoader> {
 }
 
 class StatTile extends StatelessWidget {
-  const StatTile(this.label, this.value, {super.key, this.color = EvtixColors.gold});
+  const StatTile(this.label, this.value, {super.key, this.color});
 
   final String label;
   final String value;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -83,9 +83,9 @@ class StatTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(value, style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w700)),
+            Text(value, style: TextStyle(color: color ?? EvtixColors.gold, fontSize: 22, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text(label, style: const TextStyle(color: EvtixColors.paperMuted, fontSize: 12)),
+            Text(label, style: TextStyle(color: EvtixColors.paperMuted, fontSize: 12)),
           ],
         ),
       ),
@@ -103,7 +103,7 @@ ListView staffList(List<Widget> children) => ListView(
 
 Widget emptyNote(String text) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 24),
-      child: Text(text, style: const TextStyle(color: EvtixColors.paperMuted)),
+      child: Text(text, style: TextStyle(color: EvtixColors.paperMuted)),
     );
 
 /// Asks for a reason (or a value) and returns it, or null when cancelled.
@@ -159,7 +159,7 @@ class StaffRow extends StatelessWidget {
                   Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                   if (subtitle.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(subtitle, style: const TextStyle(color: EvtixColors.paperMuted)),
+                    Text(subtitle, style: TextStyle(color: EvtixColors.paperMuted)),
                   ],
                 ],
               ),

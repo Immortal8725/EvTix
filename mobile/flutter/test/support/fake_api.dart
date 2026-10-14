@@ -5,7 +5,7 @@ import 'package:evtix_buyer/logic/pay.dart';
 class FakeApi implements EvtixApi {
   FakeApi({this.held, this.catalog = const [], this.staffData = const {}, this.meRole = 'buyer'});
 
-  final String meRole;
+  String meRole;
 
   /// Canned staff responses keyed by path (query string ignored).
   Map<String, Map<String, dynamic>> staffData;
@@ -13,6 +13,10 @@ class FakeApi implements EvtixApi {
   Order? held;
   List<EvtixEvent> catalog;
   final List<String> calls = [];
+  final List<Object?> bodies = [];
+
+  /// When set, staff calls fail with this (to show server validation).
+  Object? staffError;
 
   @override
   Future<void> requestOtp(String phone) async {
@@ -115,6 +119,11 @@ class FakeApi implements EvtixApi {
   @override
   Future<Map<String, dynamic>> staffCall(String method, String path, {Object? body}) async {
     calls.add('staff:$method:$path');
-    return staffData[path.split('?').first] ?? <String, dynamic>{};
+    bodies.add(body);
+    if (staffError != null) throw staffError!;
+    final canned = staffData[path.split('?').first];
+    if (canned != null) return canned;
+    if (method == 'POST' && path == '/api/v1/events') return {'id': 'new-event', 'status': 'draft'};
+    return <String, dynamic>{};
   }
 }

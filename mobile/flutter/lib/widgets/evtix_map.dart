@@ -175,7 +175,7 @@ class _EvtixMapState extends State<EvtixMap> {
                         decoration: BoxDecoration(
                           color: EvtixColors.ink,
                           shape: BoxShape.circle,
-                          border: Border.all(color: EvtixColors.gold, width: 3),
+                          border: Border.all(color: EvtixColors.goldFill, width: 3),
                         ),
                       ),
                       if (pin.interestedCount > 0) ...[
@@ -183,13 +183,13 @@ class _EvtixMapState extends State<EvtixMap> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                           decoration: BoxDecoration(
-                            color: EvtixColors.gold,
+                            color: EvtixColors.goldFill,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(color: EvtixColors.ink),
                           ),
                           child: Text(
                             '${pin.interestedCount}',
-                            style: const TextStyle(color: EvtixColors.ink, fontSize: 11, fontWeight: FontWeight.w700),
+                            style: TextStyle(color: EvtixColors.ink, fontSize: 11, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -241,14 +241,14 @@ class _Zoom extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: EvtixColors.gold,
+      color: EvtixColors.goldFill,
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: onTap,
         child: SizedBox(
           width: 36,
           height: 36,
-          child: Center(child: Text(label, style: const TextStyle(color: EvtixColors.ink, fontSize: 20, fontWeight: FontWeight.w700))),
+          child: Center(child: Text(label, style: TextStyle(color: EvtixColors.ink, fontSize: 20, fontWeight: FontWeight.w700))),
         ),
       ),
     );

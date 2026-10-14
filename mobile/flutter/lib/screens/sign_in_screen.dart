@@ -87,7 +87,7 @@ class _SignInScreenState extends State<SignInScreen> {
               controller: _phone,
               keyboardType: TextInputType.phone,
               autofillHints: const [AutofillHints.telephoneNumber],
-              style: const TextStyle(color: EvtixColors.paper),
+              style: TextStyle(color: EvtixColors.paper),
               decoration: const InputDecoration(labelText: 'Mobile number', hintText: '08X XXX XXXX'),
             ),
             if (_step == 'otp') ...[
@@ -96,7 +96,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 controller: _otp,
                 keyboardType: TextInputType.number,
                 autofillHints: const [AutofillHints.oneTimeCode],
-                style: const TextStyle(color: EvtixColors.paper),
+                style: TextStyle(color: EvtixColors.paper),
                 decoration: const InputDecoration(labelText: 'One-time code'),
               ),
               const SizedBox(height: 12),
@@ -106,7 +106,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     child: TextField(
                       controller: _first,
                       textCapitalization: TextCapitalization.words,
-                      style: const TextStyle(color: EvtixColors.paper),
+                      style: TextStyle(color: EvtixColors.paper),
                       decoration: const InputDecoration(labelText: 'First name'),
                     ),
                   ),
@@ -115,7 +115,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     child: TextField(
                       controller: _last,
                       textCapitalization: TextCapitalization.words,
-                      style: const TextStyle(color: EvtixColors.paper),
+                      style: TextStyle(color: EvtixColors.paper),
                       decoration: const InputDecoration(labelText: 'Last name'),
                     ),
                   ),
@@ -129,7 +129,7 @@ class _SignInScreenState extends State<SignInScreen> {
             const SizedBox(height: 12),
             TextButton(
               onPressed: () => Navigator.of(context).pushNamed(Routes.privacy),
-              child: const Text('Privacy notice', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600)),
+              child: Text('Privacy notice', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600)),
             ),
           ],
         ),

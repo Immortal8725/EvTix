@@ -3,6 +3,7 @@ import 'package:evtix_buyer/api/models.dart';
 import 'package:evtix_buyer/app.dart';
 import 'package:evtix_buyer/logic/staff_mode.dart';
 import 'package:evtix_buyer/session/session.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_api.dart';
@@ -38,31 +39,52 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('super admin sees super admin tabs', (tester) async {
+  testWidgets('super admin lands on the dashboard with KPI cards and a More tab', (tester) async {
     await pumpAs(tester, 'super_admin');
-    expect(find.text('Azantix · Super admin'), findsOneWidget);
-    expect(find.text('Admins'), findsOneWidget);
+    expect(find.text('SUPER ADMIN'), findsOneWidget);
+    for (final k in ['kpi-applications', 'kpi-reports', 'kpi-payouts', 'kpi-sales', 'kpi-events']) {
+      expect(find.byKey(Key(k)), findsOneWidget, reason: k);
+    }
+    expect(find.text('Pending applications'), findsOneWidget);
+    expect(find.text("Today's sales"), findsOneWidget);
+    expect(find.text('37 paid orders'), findsOneWidget);
+    expect(find.text('More'), findsOneWidget);
+    // No buyer feed or hero behind it.
+    expect(find.text('Nearby'), findsNothing);
+    expect(find.text('Campus'), findsNothing);
+  });
+
+  testWidgets('admin dashboard has no super admin tools', (tester) async {
+    await pumpAs(tester, 'admin');
+    expect(find.text('ADMIN'), findsOneWidget);
+    expect(find.text('Pending applications'), findsOneWidget);
+    expect(find.text('Super admin only'), findsOneWidget);
+    expect(find.text('More'), findsNothing);
+    expect(find.text('Admins'), findsNothing);
+    expect(find.text('Audit log'), findsNothing);
+  });
+
+  testWidgets('KPI cards jump to their queue', (tester) async {
+    await pumpAs(tester, 'super_admin');
+    await tester.tap(find.byKey(const Key('kpi-reports')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Paid twice'), findsOneWidget);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
     expect(find.text('Audit log'), findsOneWidget);
   });
 
-  testWidgets('admin does not see super admin tabs', (tester) async {
-    await pumpAs(tester, 'admin');
-    expect(find.text('Azantix · Admin'), findsOneWidget);
-    expect(find.text('Applications'), findsOneWidget);
-    expect(find.text('Admins'), findsNothing);
-    expect(find.text('Audit log'), findsNothing);
-    expect(find.text('Payouts'), findsNothing);
-  });
-
-  testWidgets('organiser gets organiser mode with events', (tester) async {
+  testWidgets('organiser gets organiser mode with events and in-app create', (tester) async {
     await pumpAs(tester, 'organizer');
-    expect(find.text('Azantix · Organiser'), findsOneWidget);
+    expect(find.text('ORGANISER'), findsOneWidget);
     expect(find.text('Jazz on the Lawn'), findsOneWidget);
+    expect(find.text('Create event'), findsOneWidget);
+    expect(find.textContaining('website'), findsNothing);
   });
 
   testWidgets('crew sees shifts with check-in', (tester) async {
     await pumpAs(tester, 'crew');
-    expect(find.text('Azantix · Crew'), findsOneWidget);
+    expect(find.text('CREW'), findsOneWidget);
     expect(find.text('Check in for this shift'), findsOneWidget);
   });
 
@@ -70,17 +92,19 @@ void main() {
     await pumpAs(tester, 'buyer');
     expect(find.text('Azantix'), findsOneWidget);
     expect(find.text('Events'), findsWidgets);
-    expect(find.textContaining('Azantix ·'), findsNothing);
+    expect(find.byKey(const Key('role-badge')), findsNothing);
   });
 
-  testWidgets('staff can switch to the buyer app and back', (tester) async {
-    await pumpAs(tester, 'organizer');
-    await tester.tap(find.byTooltip('Buyer app'));
+  testWidgets('the buyer view is only reached through the switch button, and back', (tester) async {
+    await pumpAs(tester, 'super_admin');
+    expect(find.byKey(const Key('kpi-sales')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('buyer-view')));
     await tester.pump();
-    expect(find.textContaining('Azantix ·'), findsNothing);
-    await tester.tap(find.byTooltip('Organiser mode'));
+    expect(find.byKey(const Key('role-badge')), findsNothing);
+    expect(find.text('Nearby'), findsOneWidget);
+    await tester.tap(find.byTooltip('Super admin mode'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Azantix · Organiser'), findsOneWidget);
+    expect(find.byKey(const Key('kpi-sales')), findsOneWidget);
   });
 }

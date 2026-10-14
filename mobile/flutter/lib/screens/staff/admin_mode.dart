@@ -7,71 +7,250 @@ import '../../theme/brand.dart';
 import '../../theme/controls.dart';
 import 'staff_kit.dart';
 
-/// Admin and super admin console. Super admins get extra tabs; the server re-checks every call.
-class AdminHome extends StatelessWidget {
-  const AdminHome({super.key, required this.superAdmin, this.previews = const {}});
+/// Admin and super admin console: a dashboard of KPI cards plus a bottom
+/// navigation bar. Super admins get a "More" tab with their extra tools.
+/// The server re-checks every call.
+class AdminHome extends StatefulWidget {
+  const AdminHome({super.key, required this.superAdmin, this.previews = const {}, this.initialTab = 0});
 
   final bool superAdmin;
   final Map<String, Map<String, dynamic>> previews;
+  final int initialTab;
+
+  @override
+  State<AdminHome> createState() => _AdminHomeState();
+}
+
+class _AdminHomeState extends State<AdminHome> {
+  late var _tab = widget.initialTab;
+  var _queueTab = 0;
+
+  void _go(int tab, {int queue = 0}) => setState(() {
+        _tab = tab;
+        _queueTab = queue;
+      });
 
   @override
   Widget build(BuildContext context) {
-    final tabs = <(String, Widget)>[
-      ('Overview', _Overview(preview: previews['overview'], superAdmin: superAdmin)),
-      ('Applications', _Applications(preview: previews['applications'])),
-      ('Reports', _Reports(preview: previews['reports'])),
-      ('Lookup', const _Lookup()),
-      ('Events', _Events(preview: previews['events'])),
-      if (superAdmin) ...[
-        ('Admins', _Admins(preview: previews['admins'])),
-        ('Payouts', _Payouts(preview: previews['payouts'])),
-        ('Settings', _Settings(preview: previews['settings'])),
-        ('Organisers', _Organisers(preview: previews['organisers'])),
-        ('Audit log', _Audit(preview: previews['audit'])),
-      ],
-    ];
-    return DefaultTabController(
-      length: tabs.length,
-      child: Column(
-        children: [
-          TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [for (final t in tabs) Tab(text: t.$1)]),
-          Expanded(child: TabBarView(children: [for (final t in tabs) t.$2])),
-        ],
+    final p = widget.previews;
+    final pages = <Widget>[
+      AdminDashboard(
+        preview: p['overview'],
+        superAdmin: widget.superAdmin,
+        onApplications: () => _go(1),
+        onReports: () => _go(1, queue: 1),
+        onEvents: () => _go(2),
+        onPayouts: widget.superAdmin ? () => _go(4) : null,
       ),
+      DefaultTabController(
+        key: ValueKey('queue-$_queueTab'),
+        length: 2,
+        initialIndex: _queueTab,
+        child: Column(children: [
+          const TabBar(tabs: [Tab(text: 'Applications'), Tab(text: 'Reports')]),
+          Expanded(
+            child: TabBarView(children: [
+              _Applications(preview: p['applications']),
+              _Reports(preview: p['reports']),
+            ]),
+          ),
+        ]),
+      ),
+      _Events(preview: p['events']),
+      const _Lookup(),
+      if (widget.superAdmin) _SuperMore(previews: p),
+    ];
+    final destinations = [
+      const NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard), label: 'Dashboard'),
+      const NavigationDestination(icon: Icon(Icons.inbox_outlined), selectedIcon: Icon(Icons.inbox), label: 'Queue'),
+      const NavigationDestination(icon: Icon(Icons.event_outlined), selectedIcon: Icon(Icons.event), label: 'Events'),
+      const NavigationDestination(icon: Icon(Icons.manage_search_outlined), selectedIcon: Icon(Icons.manage_search), label: 'Lookup'),
+      if (widget.superAdmin)
+        const NavigationDestination(icon: Icon(Icons.admin_panel_settings_outlined), selectedIcon: Icon(Icons.admin_panel_settings), label: 'More'),
+    ];
+    final tab = _tab.clamp(0, pages.length - 1);
+    return Column(
+      children: [
+        Expanded(child: IndexedStack(index: tab, children: pages)),
+        NavigationBar(
+          key: const Key('admin-nav'),
+          height: 64,
+          selectedIndex: tab,
+          onDestinationSelected: (i) => _go(i),
+          destinations: destinations,
+        ),
+      ],
     );
   }
 }
 
-class _Overview extends StatelessWidget {
-  const _Overview({this.preview, required this.superAdmin});
+/// Super admin tools that do not fit in the bottom bar.
+class _SuperMore extends StatefulWidget {
+  const _SuperMore({required this.previews});
+  final Map<String, Map<String, dynamic>> previews;
+
+  @override
+  State<_SuperMore> createState() => _SuperMoreState();
+}
+
+class _SuperMoreState extends State<_SuperMore> {
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.previews;
+    return DefaultTabController(
+      length: 5,
+      child: Column(children: [
+        const TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: [Tab(text: 'Payouts'), Tab(text: 'Admins'), Tab(text: 'Settings'), Tab(text: 'Organisers'), Tab(text: 'Audit log')],
+        ),
+        Expanded(
+          child: TabBarView(children: [
+            _Payouts(preview: p['payouts']),
+            _Admins(preview: p['admins']),
+            _Settings(preview: p['settings']),
+            _Organisers(preview: p['organisers']),
+            _Audit(preview: p['audit']),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The landing page for admins and super admins: five KPI cards, each one
+/// tap away from the queue it counts. No hero, no buyer feed.
+class AdminDashboard extends StatelessWidget {
+  const AdminDashboard({
+    super.key,
+    this.preview,
+    required this.superAdmin,
+    required this.onApplications,
+    required this.onReports,
+    required this.onEvents,
+    this.onPayouts,
+  });
+
   final Map<String, dynamic>? preview;
   final bool superAdmin;
+  final VoidCallback onApplications;
+  final VoidCallback onReports;
+  final VoidCallback onEvents;
+  final VoidCallback? onPayouts;
 
   @override
   Widget build(BuildContext context) {
     return StaffLoader(
       path: '/api/v1/admin/overview',
       initial: preview,
-      builder: (context, d, reload) => staffList([
-        Kicker(superAdmin ? 'Super admin' : 'Admin'),
-        const SizedBox(height: 10),
-        Row(children: [
-          StatTile('Pending organisers', '${asNum(d['pendingOrganisers'])}', color: EvtixColors.ember),
-          StatTile('Open reports', '${asNum(d['openReports'])}', color: EvtixColors.ember),
-        ]),
-        const SizedBox(height: 8),
-        Row(children: [
-          StatTile('Live events', '${asNum(d['liveEvents'])}'),
-          if (superAdmin) StatTile('Payouts waiting', '${asNum(d['pendingPayouts'])}') else StatTile('Your refund limit', rand(d['adminRefundLimit'])),
-        ]),
-        const SizedBox(height: 16),
-        Text(
-          superAdmin
-              ? 'You can manage admins, settings, payouts, large refunds, organiser standing and the audit log.'
-              : 'Refunds above ${rand(d['adminRefundLimit'])} go to a super admin.',
-          style: const TextStyle(color: EvtixColors.paperMuted),
+      builder: (context, d, reload) {
+        final pending = asNum(d['pendingOrganisers']);
+        final reports = asNum(d['openReports']);
+        final orders = asNum(d['todayOrders']);
+        final cards = <Widget>[
+          KpiCard(
+            key: const Key('kpi-applications'),
+            label: 'Pending applications',
+            value: '$pending',
+            icon: Icons.how_to_reg_outlined,
+            alert: pending > 0,
+            onTap: onApplications,
+          ),
+          KpiCard(
+            key: const Key('kpi-reports'),
+            label: 'Open reports',
+            value: '$reports',
+            icon: Icons.flag_outlined,
+            alert: reports > 0,
+            onTap: onReports,
+          ),
+          KpiCard(
+            key: const Key('kpi-payouts'),
+            label: 'Payouts awaiting',
+            value: superAdmin ? '${asNum(d['pendingPayouts'])}' : '—',
+            note: superAdmin ? null : 'Super admin only',
+            icon: Icons.account_balance_wallet_outlined,
+            alert: superAdmin && asNum(d['pendingPayouts']) > 0,
+            onTap: onPayouts,
+          ),
+          KpiCard(
+            key: const Key('kpi-sales'),
+            label: "Today's sales",
+            value: rand(d['todaySales']),
+            note: '${orders.toInt()} paid order${orders == 1 ? '' : 's'}',
+            icon: Icons.payments_outlined,
+          ),
+          KpiCard(
+            key: const Key('kpi-events'),
+            label: 'Active events',
+            value: '${asNum(d['activeEvents'] ?? d['liveEvents'])}',
+            icon: Icons.event_available_outlined,
+            onTap: onEvents,
+          ),
+        ];
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            LayoutBuilder(builder: (context, c) {
+              final w = (c.maxWidth - 10) / 2;
+              return Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final card in cards) SizedBox(width: w, child: card),
+              ]);
+            }),
+            const SizedBox(height: 14),
+            Text(
+              superAdmin
+                  ? 'More holds payouts, admins, settings, organiser standing and the audit log.'
+                  : 'Refunds above ${rand(d['adminRefundLimit'])} go to a super admin.',
+              style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One dashboard number. Alert cards get an ember edge; the number itself
+/// stays in body text colour so it reads in both themes.
+class KpiCard extends StatelessWidget {
+  const KpiCard({super.key, required this.label, required this.value, required this.icon, this.note, this.alert = false, this.onTap});
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final String? note;
+  final bool alert;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: EvtixColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: alert ? EvtixColors.emberFill : EvtixColors.line.withValues(alpha: 0.6), width: alert ? 1.6 : 1),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(icon, size: 20, color: alert ? EvtixColors.ember : EvtixColors.gold),
+              const Spacer(),
+              if (onTap != null) Icon(Icons.chevron_right, size: 18, color: EvtixColors.paperMuted),
+            ]),
+            const SizedBox(height: 10),
+            Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: EvtixColors.paper)),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13, fontWeight: FontWeight.w600)),
+            if (note != null) Text(note!, style: TextStyle(color: EvtixColors.paperMuted, fontSize: 12)),
+          ]),
         ),
-      ]),
+      ),
     );
   }
 }
@@ -96,7 +275,7 @@ class _Applications extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${o['businessName']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
                   Text('${o['firstName'] ?? ''} ${o['lastName'] ?? ''} · ${o['phone']} · ${o['businessType']}',
-                      style: const TextStyle(color: EvtixColors.paperMuted)),
+                      style: TextStyle(color: EvtixColors.paperMuted)),
                   const SizedBox(height: 10),
                   Row(children: [
                     Expanded(
@@ -152,7 +331,7 @@ class _Reports extends StatelessWidget {
               subtitle: '${r['reason']}\nFrom ${r['reporter']} · ${whenLabel(r['createdAt']?.toString())}',
               trailing: IconButton(
                 tooltip: 'Resolve',
-                icon: const Icon(Icons.check_circle_outline, color: EvtixColors.success),
+                icon: Icon(Icons.check_circle_outline, color: EvtixColors.success),
                 onPressed: () async {
                   final note = await askText(context, 'Resolution note', label: 'What did you do?');
                   if (note == null || note.isEmpty || !context.mounted) return;
@@ -260,7 +439,7 @@ class _Events extends StatelessWidget {
                           await reload();
                         }
                       },
-                      child: const Text('Take down', style: TextStyle(color: EvtixColors.error))),
+                      child: Text('Take down', style: TextStyle(color: EvtixColors.error))),
             ),
         ]);
       },
@@ -334,14 +513,14 @@ class _Payouts extends StatelessWidget {
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 IconButton(
                   tooltip: 'Approve',
-                  icon: const Icon(Icons.check, color: EvtixColors.success),
+                  icon: Icon(Icons.check, color: EvtixColors.success),
                   onPressed: () async {
                     if (await staffAction(context, 'PUT', '/api/v1/super/payouts/${p['id']}/approve', done: 'Payout approved')) await reload();
                   },
                 ),
                 IconButton(
                   tooltip: 'Hold',
-                  icon: const Icon(Icons.pause, color: EvtixColors.ember),
+                  icon: Icon(Icons.pause, color: EvtixColors.ember),
                   onPressed: () async {
                     final reason = await askText(context, 'Why hold this payout?');
                     if (reason == null || !context.mounted) return;
@@ -388,7 +567,7 @@ class _Settings extends StatelessWidget {
               title: _labels[entry.key] ?? entry.key,
               subtitle: '${entry.value}',
               trailing: IconButton(
-                icon: const Icon(Icons.edit_outlined, color: EvtixColors.gold),
+                icon: Icon(Icons.edit_outlined, color: EvtixColors.gold),
                 onPressed: () async {
                   final v = await askText(context, _labels[entry.key] ?? entry.key, label: 'Value', initial: '${entry.value}');
                   if (v == null || !context.mounted) return;

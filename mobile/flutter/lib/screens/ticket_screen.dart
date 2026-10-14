@@ -68,11 +68,11 @@ class _TicketScreenState extends State<TicketScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Ticket')),
       body: ticket == null
-          ? const Center(child: CircularProgressIndicator(color: EvtixColors.gold))
+          ? Center(child: CircularProgressIndicator(color: EvtixColors.gold))
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Center(child: Text(ticket.bookingReference, style: const TextStyle(color: EvtixColors.gold, letterSpacing: 1.2))),
+                Center(child: Text(ticket.bookingReference, style: TextStyle(color: EvtixColors.gold, letterSpacing: 1.2))),
                 const SizedBox(height: 8),
                 Center(child: Display(ticket.eventTitle, size: 34)),
                 const SizedBox(height: 8),
@@ -90,10 +90,10 @@ class _TicketScreenState extends State<TicketScreen> {
                             data: ticket.qrData,
                             size: 220,
                             backgroundColor: Colors.white,
-                            eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: EvtixColors.ink),
-                            dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: EvtixColors.ink),
+                            eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: EvtixColors.ink),
+                            dataModuleStyle: QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: EvtixColors.ink),
                           )
-                        : const SizedBox(
+                        : SizedBox(
                             width: 220,
                             height: 220,
                             child: Center(child: Text('QR unavailable for this status', style: TextStyle(color: EvtixColors.ink))),
@@ -104,11 +104,11 @@ class _TicketScreenState extends State<TicketScreen> {
                 Text(
                   'QR rotates every ${ticket.windowHours} hours. Brightness up. Screenshots of old codes will fail at the gate.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: EvtixColors.paperMuted),
+                  style: TextStyle(color: EvtixColors.paperMuted),
                 ),
                 if (ticket.nfcUid.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Center(child: Text('Wristband · ${ticket.nfcUid}', style: const TextStyle(color: EvtixColors.gold))),
+                  Center(child: Text('Wristband · ${ticket.nfcUid}', style: TextStyle(color: EvtixColors.gold))),
                 ],
                 const SizedBox(height: 12),
                 GhostButton(label: 'Refresh code', onPressed: _load),

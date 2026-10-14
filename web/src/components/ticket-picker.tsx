@@ -142,7 +142,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
               </Button>
             ) : (
               <select
-                className="rounded-xl border border-[var(--line)] bg-black/30 px-2 py-1"
+                className="rounded-xl border border-[var(--line)] bg-input px-2 py-1"
                 value={qty[t.id] || 0}
                 onChange={(e) => setQty({ ...qty, [t.id]: Number(e.target.value) })}
               >
@@ -170,7 +170,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
                 {d.name} · {money(d.price, cur)}
               </span>
               <select
-                className="rounded-xl border border-[var(--line)] bg-black/30 px-2 py-1"
+                className="rounded-xl border border-[var(--line)] bg-input px-2 py-1"
                 value={drinkQty[d.id] || 0}
                 onChange={(e) => setDrinkQty({ ...drinkQty, [d.id]: Number(e.target.value) })}
               >
@@ -208,15 +208,15 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
         Hold tickets · 10 min
       </Button>
       {splitFor && (
-        <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border border-[#75664F] bg-[#1a140e] p-5 shadow-2xl">
+        <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border border-line bg-card p-5 shadow-2xl">
           <p className="text-xs uppercase tracking-[0.18em] text-gold">Split {splitFor.name}</p>
           <h3 className="mt-1 font-display text-3xl">How many shares?</h3>
           <div className="mt-4 flex items-center gap-4">
-            <button className="h-10 w-10 rounded-full border border-[#75664F]" onClick={() => setSplitCount((n) => Math.max(2, n - 1))} type="button">−</button>
+            <button className="h-10 w-10 rounded-full border border-line" onClick={() => setSplitCount((n) => Math.max(2, n - 1))} type="button">−</button>
             <span className="font-display text-4xl">{splitCount}</span>
-            <button className="h-10 w-10 rounded-full border border-[#75664F]" onClick={() => setSplitCount((n) => Math.min(10, n + 1))} type="button">+</button>
+            <button className="h-10 w-10 rounded-full border border-line" onClick={() => setSplitCount((n) => Math.min(10, n + 1))} type="button">+</button>
           </div>
-          <p className="mt-3 text-sm text-[#d9cbb6]">
+          <p className="mt-3 text-sm text-muted">
             Each person pays {money(shareEach(splitFor.price, event.feeAbsorbed), cur)}, fee included. You’ll send the link on WhatsApp. No one else can pay your seat.
           </p>
           <div className="mt-4 flex gap-2">

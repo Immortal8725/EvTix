@@ -23,23 +23,58 @@ class StaffShell extends StatelessWidget {
     final name = EvtixScope.of(context).session.user?.name ?? '';
     return Scaffold(
       appBar: AppBar(
-        title: Text('Azantix · ${modeLabel(mode)}'),
+        toolbarHeight: 52,
+        titleSpacing: 16,
+        title: Row(children: [
+          const Flexible(child: Text('Azantix', style: TextStyle(fontSize: 20), overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: 10),
+          RoleBadge(mode),
+        ]),
         actions: [
-          IconButton(tooltip: 'Buyer app', onPressed: onBuyerView, icon: const Icon(Icons.local_activity_outlined)),
-          TextButton(
+          TextButton.icon(
+            key: const Key('buyer-view'),
+            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+            onPressed: onBuyerView,
+            icon: Icon(Icons.swap_horiz, size: 18, color: EvtixColors.gold),
+            label: Text('Buyer', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+          ),
+          IconButton(
+            tooltip: name.isEmpty ? 'Account' : name,
             onPressed: () => Navigator.of(context).pushNamed(Routes.account),
-            child: Text(name.isEmpty ? 'Account' : name, style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+            icon: const Icon(Icons.account_circle_outlined),
           ),
         ],
       ),
       body: body ??
           switch (mode) {
             StaffMode.organiser => const OrganiserHome(),
-            StaffMode.admin => const AdminHome(superAdmin: false),
-            StaffMode.superAdmin => const AdminHome(superAdmin: true),
+            StaffMode.admin => const AdminHome(key: ValueKey('admin'), superAdmin: false),
+            StaffMode.superAdmin => const AdminHome(key: ValueKey('super'), superAdmin: true),
             StaffMode.crew => const CrewHome(),
             StaffMode.buyer => const SizedBox.shrink(),
           },
+    );
+  }
+}
+
+/// Small pill naming the staff role. Gold fill with an ink label in both themes.
+class RoleBadge extends StatelessWidget {
+  const RoleBadge(this.mode, {super.key});
+  final StaffMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('role-badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: mode == StaffMode.superAdmin ? EvtixColors.emberFill : EvtixColors.goldFill,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        modeLabel(mode).toUpperCase(),
+        style: TextStyle(color: EvtixColors.ink, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, fontFamily: 'Outfit'),
+      ),
     );
   }
 }

@@ -4,6 +4,7 @@ import '../routes.dart';
 import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
+import '../theme/theme_mode.dart';
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
@@ -22,9 +23,13 @@ class AccountScreen extends StatelessWidget {
           if (user != null) Text(user.phone),
           if (user != null && user.referralCode.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('Your referral code · ${user.referralCode}', style: const TextStyle(color: EvtixColors.gold)),
+            Text('Your referral code · ${user.referralCode}', style: TextStyle(color: EvtixColors.gold)),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
+          const Kicker('Appearance'),
+          const SizedBox(height: 8),
+          const AppearanceSwitch(),
+          const SizedBox(height: 20),
           EvtixButton(label: 'Stokvels', onPressed: () => Navigator.of(context).pushNamed(Routes.stokvels)),
           const SizedBox(height: 8),
           GhostButton(label: 'Privacy notice', onPressed: () => Navigator.of(context).pushNamed(Routes.privacy)),

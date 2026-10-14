@@ -23,6 +23,7 @@ import 'session/session.dart';
 import 'logic/staff_mode.dart';
 import 'screens/staff/staff_shell.dart';
 import 'theme/brand.dart';
+import 'theme/theme_mode.dart';
 
 class EvtixApp extends StatelessWidget {
   const EvtixApp({
@@ -31,6 +32,7 @@ class EvtixApp extends StatelessWidget {
     required this.session,
     required this.readLocation,
     required this.openUrl,
+    this.theme,
   });
 
   final EvtixApi api;
@@ -38,19 +40,41 @@ class EvtixApp extends StatelessWidget {
   final LocationReader readLocation;
   final UrlOpener openUrl;
 
+  /// System / Light / Dark choice. Defaults to dark when not given (tests).
+  final ThemeController? theme;
+
   @override
   Widget build(BuildContext context) {
+    final controller = theme ?? ThemeController(ThemeMode.dark);
     return EvtixScope(
       api: api,
       session: session,
       readLocation: readLocation,
       openUrl: openUrl,
-      child: MaterialApp(
-        title: 'Azantix',
-        debugShowCheckedModeBanner: false,
-        theme: evtixTheme(),
-        home: const HomeShell(),
-        onGenerateRoute: evtixRoute,
+      child: ThemeScope(
+        controller: controller,
+        child: ValueListenableBuilder<ThemeMode>(
+          valueListenable: controller,
+          builder: (context, mode, _) {
+            final platform = MediaQuery.platformBrightnessOf(context);
+            final brightness = switch (mode) {
+              ThemeMode.light => Brightness.light,
+              ThemeMode.dark => Brightness.dark,
+              ThemeMode.system => platform,
+            };
+            // Brand colours are read at build time, so a brightness change
+            // rebuilds the app from the top (keyed) with the new palette.
+            final data = evtixTheme(brightness);
+            return MaterialApp(
+              key: ValueKey(brightness),
+              title: 'Azantix',
+              debugShowCheckedModeBanner: false,
+              theme: data,
+              home: const HomeShell(),
+              onGenerateRoute: evtixRoute,
+            );
+          },
+        ),
       ),
     );
   }
@@ -89,14 +113,20 @@ class HomeShell extends StatelessWidget {
     return ListenableBuilder(
       listenable: session,
       builder: (context, _) {
-        return const _ShellBody();
+        // Not const: a const child would be skipped on rebuild, leaving a
+        // freshly signed-in staff member on the buyer home until something
+        // else rebuilt it. Passing the token and role forces the switch.
+        return _ShellBody(token: session.token, role: session.user?.role);
       },
     );
   }
 }
 
 class _ShellBody extends StatefulWidget {
-  const _ShellBody();
+  const _ShellBody({this.token, this.role});
+
+  final String? token;
+  final String? role;
 
   @override
   State<_ShellBody> createState() => _ShellBodyState();
@@ -105,11 +135,54 @@ class _ShellBody extends StatefulWidget {
 class _ShellBodyState extends State<_ShellBody> {
   var _index = 0;
   var _buyerView = false;
+  String? _userId; // the signed-in token: changes only on sign-in or sign-out
+  var _checked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_checked) {
+      _checked = true;
+      _syncRole();
+    }
+  }
+
+  /// The stored profile can be older than the account's role (for example a
+  /// buyer promoted to admin). Ask the server once at start-up; if the role
+  /// changed, the saved token still carries the old role, so sign in again.
+  Future<void> _syncRole() async {
+    final scope = EvtixScope.of(context);
+    final session = scope.session;
+    final before = session.user;
+    if (!session.signedIn || before == null) return;
+    try {
+      final me = await scope.api.me();
+      if (!mounted) return;
+      if (me.role != before.role) {
+        await session.signOut();
+        if (mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            const SnackBar(content: Text('Your account role changed. Sign in again to open your dashboard.')),
+          );
+        }
+      } else {
+        await session.refreshUser(me);
+      }
+    } catch (_) {
+      // Offline or signed out by the server: keep what we have.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final session = EvtixScope.of(context).session;
     final signedIn = session.signedIn;
+    // A different account always starts on its own home, never on a leftover buyer view.
+    if (session.token != _userId) {
+      _userId = session.token;
+      _buyerView = false;
+      _index = 0;
+    }
     final mode = signedIn ? modeForRole(session.user?.role) : StaffMode.buyer;
     if (mode != StaffMode.buyer && !_buyerView) {
       return StaffShell(mode: mode, onBuyerView: () => setState(() => _buyerView = true));
@@ -122,7 +195,7 @@ class _ShellBodyState extends State<_ShellBody> {
             IconButton(
               tooltip: '${modeLabel(mode)} mode',
               onPressed: () => setState(() => _buyerView = false),
-              icon: const Icon(Icons.badge_outlined, color: EvtixColors.gold),
+              icon: Icon(Icons.badge_outlined, color: EvtixColors.gold),
             ),
           IconButton(
             tooltip: 'Privacy notice',
@@ -131,7 +204,7 @@ class _ShellBodyState extends State<_ShellBody> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pushNamed(signedIn ? Routes.account : Routes.signIn),
-            child: Text(signedIn ? 'Account' : 'Sign in', style: const TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+            child: Text(signedIn ? 'Account' : 'Sign in', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
           ),
         ],
       ),

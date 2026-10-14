@@ -31,7 +31,7 @@ Map<String, Map<String, dynamic>> staffSamples() => {
           {'name': 'Thandiwe', 'role': 'sound', 'shift': 'Sound check 17:30, doors 19:00 to 02:00', 'status': 'booked'},
         ],
       },
-      '/api/v1/admin/overview': {'pendingOrganisers': 1, 'openReports': 2, 'liveEvents': 5, 'adminRefundLimit': 1000, 'pendingPayouts': 1},
+      '/api/v1/admin/overview': {'pendingOrganisers': 1, 'openReports': 2, 'liveEvents': 5, 'activeEvents': 4, 'todaySales': 18450, 'todayOrders': 37, 'adminRefundLimit': 1000, 'pendingPayouts': 1},
       '/api/v1/admin/applications': {
         'organisers': [
           {'id': 'o9', 'businessName': 'Aisha Patel Events', 'firstName': 'Aisha', 'lastName': 'Patel', 'phone': '0824444444', 'businessType': 'sole_prop'},

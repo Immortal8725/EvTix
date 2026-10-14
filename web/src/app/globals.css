@@ -1,23 +1,92 @@
 @import "tailwindcss";
 
-:root {
-  --ink: #0c0906;
-  --ink-2: #1a140e;
-  --paper: #f6efe3;
-  --gold: #e4b93b;
-  --gold-2: #f3d27a;
-  --gold-deep: #7a5c0e;
-  --ember: #f07a45;
-  --ember-deep: #d85a2a;
-  --ember-hover: #ff8c5a;
-  --moss: #2f6a4a;
-  --success: #5cc98d;
-  --success-ink: #24563b;
-  --danger: #ff6b5e;
-  --danger-ink: #b42318;
-  --muted: #d9cbb6;
-  --line: #75664f;
+/*
+ * Azantix palette (approved 14 Oct 2026). Dark is lavender (hue 272); light is
+ * near-black on light grey (hue 104). Dark is the default; light follows the
+ * system (prefers-color-scheme) unless the visitor picks one with the header
+ * toggle, which sets data-theme on <html>. Primary fills (bg-gold / bg-ember)
+ * always take text-ink labels. Every text role passes WCAG AA on page and card;
+ * cards keep a border because page and card colours are close.
+ */
+:root,
+:root[data-theme="dark"],
+[data-theme="dark"] {
   --whatsapp: #25d366;
+  --bg: #0e0a12;
+  --card-bg: #151018;
+  --surface: #271d30;
+  --input-bg: #271d30;
+  --fg: #f2eafb;
+  --muted: #c9b9d8;
+  --line: #6e5c80;
+  --gold: #e7ccff;
+  --gold-2: #dac2f0;
+  --gold-hover: #f0ddff;
+  --ember: #e7ccff;
+  --ember-hover: #f0ddff;
+  --ink: #1a1020;
+  --paper: #f2eafb;
+  --gold-text: #dac2f0;
+  --gold-2-text: #e7ccff;
+  --ember-text: #e7ccff;
+  --success: #7fd49b;
+  --danger: #ff8a80;
+  --glow-gold: rgba(231, 204, 255, 0.10);
+  --glow-ember: rgba(218, 194, 240, 0.07);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+  --bg: #eceeeb;
+  --card-bg: #f5f5f5;
+  --surface: #e5e7e4;
+  --input-bg: #f5f5f5;
+  --fg: #1f261d;
+  --muted: #4a5247;
+  --line: #7f867c;
+  --gold: #1f261d;
+  --gold-2: #242c21;
+  --gold-hover: #2c3529;
+  --ember: #1f261d;
+  --ember-hover: #2c3529;
+  --ink: #ffffff;
+  --paper: #1f261d;
+  --gold-text: #242c21;
+  --gold-2-text: #1f261d;
+  --ember-text: #1f261d;
+  --success: #1e6b3a;
+  --danger: #b42318;
+  --glow-gold: transparent;
+  --glow-ember: transparent;
+  color-scheme: light;
+  }
+}
+
+/* Same specificity as the media rule above and later, so an explicit choice wins. */
+:root[data-theme="light"] {
+  --bg: #eceeeb;
+  --card-bg: #f5f5f5;
+  --surface: #e5e7e4;
+  --input-bg: #f5f5f5;
+  --fg: #1f261d;
+  --muted: #4a5247;
+  --line: #7f867c;
+  --gold: #1f261d;
+  --gold-2: #242c21;
+  --gold-hover: #2c3529;
+  --ember: #1f261d;
+  --ember-hover: #2c3529;
+  --ink: #ffffff;
+  --paper: #1f261d;
+  --gold-text: #242c21;
+  --gold-2-text: #1f261d;
+  --ember-text: #1f261d;
+  --success: #1e6b3a;
+  --danger: #b42318;
+  --glow-gold: transparent;
+  --glow-ember: transparent;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -25,18 +94,25 @@
   --color-paper: var(--paper);
   --color-gold: var(--gold);
   --color-gold-2: var(--gold-2);
+  --color-gold-hover: var(--gold-hover);
   --color-ember: var(--ember);
+  --color-ember-hover: var(--ember-hover);
+  --color-ember-text: var(--ember-text);
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-card: var(--card-bg);
+  --color-page: var(--bg);
+  --color-input: var(--input-bg);
   --font-display: var(--font-fraunces);
   --font-sans: var(--font-outfit);
 }
 
 html,
 body {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--bg);
+  color: var(--fg);
   min-height: 100%;
 }
 
@@ -44,8 +120,8 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-weight: 500;
   background-image:
-    radial-gradient(1200px 500px at 10% -10%, rgba(228, 185, 59, 0.16), transparent 50%),
-    radial-gradient(900px 400px at 100% 0%, rgba(240, 122, 69, 0.12), transparent 45%);
+    radial-gradient(1200px 500px at 10% -10%, var(--glow-gold), transparent 50%),
+    radial-gradient(900px 400px at 100% 0%, var(--glow-ember), transparent 45%);
 }
 
 h1, h2, h3, .font-display {
@@ -53,7 +129,9 @@ h1, h2, h3, .font-display {
   letter-spacing: -0.03em;
 }
 
-a { color: inherit; }
+@layer base {
+  a { color: inherit; }
+}
 
 /* Secondary type is one token, so it still reads outdoors. */
 .text-paper\/40,
@@ -70,24 +148,34 @@ a { color: inherit; }
 .text-danger { color: var(--danger); }
 .text-success { color: var(--success); }
 
+/* Text roles: text-gold and text-paper are text colours, so they use the
+   text tokens (bg-gold stays the primary fill). Utilities live in a layer,
+   so these unlayered rules win. */
+.text-paper { color: var(--fg); }
+.text-gold { color: var(--gold-text); }
+.text-gold-2 { color: var(--gold-2-text); }
+.hover\:text-gold:hover { color: var(--gold-text); }
+.bg-ink { background-color: var(--bg); }
+
+/* A fixed light panel inside either theme (grey palette). */
 .day {
-  background: var(--paper);
-  color: var(--ink);
+  background: #f5f5f5;
+  color: #1f261d;
   border-radius: 1.5rem;
 }
 
 .day .card {
-  background: #fffdf8;
-  color: var(--ink);
-  border-color: rgba(12, 9, 6, 0.14);
+  background: #ffffff;
+  color: #1f261d;
+  border-color: #7f867c;
 }
 
 .day input,
 .day textarea,
 .day select {
-  background: #fffdf8;
-  color: var(--ink);
-  border-color: rgba(12, 9, 6, 0.18);
+  background: #ffffff;
+  color: #1f261d;
+  border-color: #7f867c;
 }
 
 .day .text-paper\/40,
@@ -98,17 +186,17 @@ a { color: inherit; }
 .day .text-paper\/65,
 .day .text-paper\/70,
 .day .text-paper\/75 {
-  color: var(--ink);
+  color: #1f261d;
 }
 
 .day .text-gold {
-  color: var(--gold-deep);
+  color: #242c21;
 }
 
 .day input,
 .day textarea,
 .day select {
-  border-color: #75664f;
+  border-color: #7f867c;
 }
 
 .leaflet-container {
@@ -130,7 +218,7 @@ a { color: inherit; }
 }
 
 .card {
-  background: #1a140e;
+  background: var(--card-bg);
   border: 1px solid var(--line);
   border-radius: 1.25rem;
 }
