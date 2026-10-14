@@ -35,8 +35,11 @@ type claims struct {
 func main() {
 	port := getenv("SCAN_PORT", "18081")
 	dbURL := getenv("DB_URL", "postgres://vula:vula_dev@127.0.0.1:5432/vula?sslmode=disable")
-	jwtSecret := getenv("JWT_SECRET", "vula-dev-jwt-secret-change-me-32b-min!!")
-	hmacSecret := getenv("QR_HMAC_SECRET", "vula-dev-qr-hmac-secret-change-me")
+	jwtSecret, hmacSecret, err := loadSecrets(os.Getenv("VULA_ENV"), os.Getenv("JWT_SECRET"), os.Getenv("QR_HMAC_SECRET"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	legacyUntil := parseLegacyUntil(os.Getenv("QR_LEGACY_ACCEPT_UNTIL"))
 	windowHours, _ := strconv.Atoi(getenv("QR_WINDOW_HOURS", "4"))
 
 	ctx := context.Background()
@@ -76,7 +79,7 @@ func main() {
 			c.JSON(400, gin.H{"error": "Invalid body"})
 			return
 		}
-		res, code := validate(ctx, pool, rdb, hmacSecret, windowHours, cl, body.QRData, body.Gate, body.ScanMethod)
+		res, code := validate(ctx, pool, rdb, hmacSecret, legacyUntil, windowHours, cl, body.QRData, body.Gate, body.ScanMethod)
 		c.JSON(code, res)
 	})
 	api.GET("/scan/cache/:eventId", func(c *gin.Context) {
@@ -117,7 +120,8 @@ func main() {
 				"scanCount": scans, "bookingReference": ref, "firstName": first, "ticketType": ttype, "nfcUid": nfc,
 				"unsealsAt": unseal})
 		}
-		c.JSON(200, gin.H{"tickets": list, "hmacSecret": hmacSecret, "windowHours": windowHours, "downloadedAt": time.Now()})
+		// Only this event's derived key leaves the server, never the master QR_HMAC_SECRET.
+		c.JSON(200, gin.H{"tickets": list, "eventKey": eventKey(hmacSecret, eventID), "keyVersion": "VULA2", "windowHours": windowHours, "downloadedAt": time.Now()})
 	})
 	log.Println("Azantix scan service on :" + port)
 	if err := r.Run("0.0.0.0:" + port); err != nil {
@@ -125,8 +129,8 @@ func main() {
 	}
 }
 
-func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret string, windowHours int, cl *claims, qr, gate, method string) (gin.H, int) {
-	ticketID, eventID, seed, window, sig, err := parseQR(qr)
+func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret string, legacyUntil time.Time, windowHours int, cl *claims, qr, gate, method string) (gin.H, int) {
+	ticketID, eventID, seed, window, sig, legacy, err := parseQR(qr)
 	if err != nil {
 		return gin.H{"valid": false, "severity": "red", "message": err.Error()}, 200
 	}
@@ -145,7 +149,8 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 	var unsealsAt, doors sqlNullTime
 	var sealHours sqlNullInt32
 	var revoked bool
-	err = pool.QueryRow(ctx, `SELECT t.status, t.scan_count, t.qr_seed, t.booking_reference, t.user_id,
+	var realEventID string
+	err = pool.QueryRow(ctx, `SELECT t.event_id::text, t.status, t.scan_count, t.qr_seed, t.booking_reference, t.user_id,
 		t.unseals_at, e.start_date_time, e.seal_hours_before,
 		COALESCE(u.first_name,'Guest'), COALESCE(tt.name,'Ticket'),
 		EXISTS(SELECT 1 FROM revoked_qr_seeds r WHERE r.ticket_id = t.id AND r.qr_seed = $2)
@@ -153,10 +158,14 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 		JOIN users u ON u.id=t.user_id
 		JOIN ticket_types tt ON tt.id=t.ticket_type_id
 		JOIN events e ON e.id=t.event_id
-		WHERE t.id=$1`, ticketID, seed).Scan(&status, &scanCount, &dbSeed, &ref, &userID, &unsealsAt, &doors, &sealHours, &first, &ttype, &revoked)
+		WHERE t.id=$1`, ticketID, seed).Scan(&realEventID, &status, &scanCount, &dbSeed, &ref, &userID, &unsealsAt, &doors, &sealHours, &first, &ttype, &revoked)
 	if err != nil {
 		return gin.H{"valid": false, "severity": "red", "message": "Unknown ticket"}, 200
 	}
+	if !strings.EqualFold(realEventID, eventID) || (cl.EventID != "" && !strings.EqualFold(cl.EventID, realEventID)) {
+		return gin.H{"valid": false, "severity": "red", "message": "Wrong event"}, 200
+	}
+	eventID = realEventID
 	if msg, no := resaleRejected(status, seed, dbSeed, revoked); no {
 		logInvalid(ctx, pool, ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"), msg)
 		return gin.H{"valid": false, "severity": "red", "message": msg, "bookingReference": ref}, 200
@@ -183,12 +192,10 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 		logInvalid(ctx, pool, ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"), "Ticket not valid")
 		return gin.H{"valid": false, "severity": "red", "message": "Ticket not valid (" + status + ")"}, 200
 	}
-	data := ticketID + "|" + eventID + "|" + dbSeed + "|" + strconv.Itoa(window)
-	if !hmac.Equal([]byte(strings.ToLower(sig)), []byte(sign(secret, data))) && seed != dbSeed {
-		alt := ticketID + "|" + eventID + "|" + dbSeed + "|" + strconv.Itoa(cur)
-		if !hmac.Equal([]byte(strings.ToLower(sig)), []byte(sign(secret, alt))) {
-			return gin.H{"valid": false, "severity": "red", "message": "Tampered QR"}, 200
-		}
+	// Always verify the signature (previously it was skipped whenever the seed matched).
+	if !verifyQR(secret, legacy, legacyUntil, time.Now(), ticketID, realEventID, dbSeed, window, sig) {
+		logInvalid(ctx, pool, ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"), "Tampered QR")
+		return gin.H{"valid": false, "severity": "red", "message": "Tampered QR"}, 200
 	}
 	dupKey := "scan:" + ticketID
 	if n, _ := rdb.Incr(ctx, dupKey).Result(); n > 1 || scanCount > 0 {
@@ -208,21 +215,34 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 		"scanCount": scanCount + 1, "bookingReference": ref, "message": "Welcome in"}, 200
 }
 
-func parseQR(qr string) (ticketID, eventID, seed string, window int, sig string, err error) {
-	if !strings.HasPrefix(qr, "VULA1.") {
-		return "", "", "", 0, "", fmt.Errorf("Not an Azantix ticket")
+func parseQR(qr string) (ticketID, eventID, seed string, window int, sig string, legacy bool, err error) {
+	switch {
+	case strings.HasPrefix(qr, qrPrefix):
+	case strings.HasPrefix(qr, legacyPrefix):
+		legacy = true
+	default:
+		return "", "", "", 0, "", false, fmt.Errorf("Not an Azantix ticket")
 	}
 	last := strings.LastIndex(qr, ".")
 	if last < 7 {
-		return "", "", "", 0, "", fmt.Errorf("Malformed QR")
+		return "", "", "", 0, "", false, fmt.Errorf("Malformed QR")
 	}
 	sig = qr[last+1:]
 	parts := strings.Split(qr[6:last], "|")
 	if len(parts) != 4 {
-		return "", "", "", 0, "", fmt.Errorf("Malformed QR")
+		return "", "", "", 0, "", false, fmt.Errorf("Malformed QR")
 	}
-	window, _ = strconv.Atoi(parts[3])
-	return parts[0], parts[1], parts[2], window, sig, nil
+	if _, perr := uuid.Parse(parts[0]); perr != nil {
+		return "", "", "", 0, "", false, fmt.Errorf("Malformed QR")
+	}
+	if _, perr := uuid.Parse(parts[1]); perr != nil {
+		return "", "", "", 0, "", false, fmt.Errorf("Malformed QR")
+	}
+	window, err = strconv.Atoi(parts[3])
+	if err != nil {
+		return "", "", "", 0, "", false, fmt.Errorf("Malformed QR")
+	}
+	return parts[0], parts[1], parts[2], window, sig, legacy, nil
 }
 
 func sign(secret, data string) string {

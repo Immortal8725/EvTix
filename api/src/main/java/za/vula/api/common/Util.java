@@ -90,9 +90,12 @@ public final class Util {
 		}
 	}
 
-	public static String qrPayload(String ticketId, String eventId, String seed, int window, String secret) {
-		String data = ticketId + "|" + eventId + "|" + seed + "|" + window;
-		return "VULA1." + data + "." + hmacSha256(secret, data);
+	/**
+	 * Ticket QR for one window. {@code masterSecret} is QR_HMAC_SECRET; the code is signed with the
+	 * per-event key derived from it (VULA2), never with the master secret itself.
+	 */
+	public static String qrPayload(String ticketId, String eventId, String seed, int window, String masterSecret) {
+		return QrKeys.payload(masterSecret, ticketId, eventId, seed, window);
 	}
 
 	public static BigDecimal money(BigDecimal value) {
