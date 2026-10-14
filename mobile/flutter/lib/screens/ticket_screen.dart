@@ -90,10 +90,10 @@ class _TicketScreenState extends State<TicketScreen> {
                             data: ticket.qrData,
                             size: 220,
                             backgroundColor: Colors.white,
-                            eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: EvtixColors.ink),
-                            dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: EvtixColors.ink),
+                            eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: EvtixColors.ink),
+                            dataModuleStyle: QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: EvtixColors.ink),
                           )
-                        : const SizedBox(
+                        : SizedBox(
                             width: 220,
                             height: 220,
                             child: Center(child: Text('QR unavailable for this status', style: TextStyle(color: EvtixColors.ink))),

@@ -51,7 +51,7 @@ export function InterestCount({
         <span className="rounded-full bg-gold px-3 py-1 text-sm font-semibold text-ink">{interestedCount} interested</span>
       )}
       {!!holders && holders > 0 && (
-        <span className="rounded-full border border-[#75664F] px-3 py-1 text-sm text-[#d9cbb6]">{holders} have tickets</span>
+        <span className="rounded-full border border-line px-3 py-1 text-sm text-muted">{holders} have tickets</span>
       )}
       <button type="button" className="rounded-full border border-gold px-4 py-1.5 text-sm font-semibold text-gold" onClick={mark}>
         {interested ? "Interested" : "Mark interested"}

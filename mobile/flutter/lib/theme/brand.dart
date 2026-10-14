@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// One set of brand colours for a brightness. Dark is the original Azantix
-/// night palette; light keeps the same warmth on a paper background, with
-/// accent text darkened so it passes WCAG AA on paper.
+/// One set of brand colours for a brightness. Dark is lavender (hue 272);
+/// light is near-black on light grey (hue 104). All text roles pass WCAG AA
+/// on both the page and card colours; cards also get a border because the
+/// card and page colours are close.
 class EvtixPalette {
   const EvtixPalette({
     required this.brightness,
@@ -34,48 +35,52 @@ class EvtixPalette {
 
   static const dark = EvtixPalette(
     brightness: Brightness.dark,
-    bg: Color(0xFF0C0906),
-    card: Color(0xFF1A140E),
-    paper: Color(0xFFF6EFE3),
-    paperMuted: Color(0xFFD9CBB6),
-    gold: Color(0xFFE4B93B),
-    gold2: Color(0xFFF3D27A),
-    ember: Color(0xFFF07A45),
-    error: Color(0xFFFF6B5E),
-    success: Color(0xFF5CC98D),
-    line: Color(0xFF75664F),
-    inputFill: Color(0xFF16110C),
+    bg: Color(0xFF0E0A12),
+    card: Color(0xFF151018),
+    paper: Color(0xFFF2EAFB),
+    paperMuted: Color(0xFFC9B9D8),
+    gold: Color(0xFFDAC2F0),
+    gold2: Color(0xFFE7CCFF),
+    ember: Color(0xFFE7CCFF),
+    error: Color(0xFFFF8A80),
+    success: Color(0xFF7FD49B),
+    line: Color(0xFF6E5C80),
+    inputFill: Color(0xFF271D30),
   );
 
   static const light = EvtixPalette(
     brightness: Brightness.light,
-    bg: Color(0xFFF7F1E6),
-    card: Color(0xFFFFFCF6),
-    paper: Color(0xFF1C150E),
-    paperMuted: Color(0xFF5A4C3A),
-    gold: Color(0xFF7A5C0E),
-    gold2: Color(0xFF6B4F0A),
-    ember: Color(0xFFA8431A),
+    bg: Color(0xFFECEEEB),
+    card: Color(0xFFF5F5F5),
+    paper: Color(0xFF1F261D),
+    paperMuted: Color(0xFF4A5247),
+    gold: Color(0xFF242C21),
+    gold2: Color(0xFF1F261D),
+    ember: Color(0xFF1F261D),
     error: Color(0xFFB42318),
-    success: Color(0xFF24563B),
-    line: Color(0xFF8C7B62),
-    inputFill: Color(0xFFFFFFFF),
+    success: Color(0xFF1E6B3A),
+    line: Color(0xFF7F867C),
+    inputFill: Color(0xFFF5F5F5),
   );
 }
 
-/// Azantix brand. Text-role colours follow the active palette; fills
-/// ([goldFill], [emberFill]) never change and always take [ink] labels, so
-/// ember stays readable in both modes.
+/// Azantix brand. Text-role colours and fills follow the active palette;
+/// primary fills always take [ink] labels.
 abstract final class EvtixColors {
   static EvtixPalette _p = EvtixPalette.dark;
 
   static EvtixPalette get palette => _p;
   static void use(Brightness b) => _p = b == Brightness.light ? EvtixPalette.light : EvtixPalette.dark;
 
-  /// Near-black label colour for gold and ember fills, in both modes.
-  static const ink = Color(0xFF0C0906);
-  static const goldFill = Color(0xFFE4B93B);
-  static const emberFill = Color(0xFFF07A45);
+  /// Label on primary fills: #1A1020 on lavender (dark), white on near-black (light).
+  static Color get ink => _p.brightness == Brightness.dark ? const Color(0xFF1A1020) : const Color(0xFFFFFFFF);
+
+  /// Primary action fill: lavender #E7CCFF (dark) or near-black #1F261D (light).
+  static Color get goldFill => _p.brightness == Brightness.dark ? const Color(0xFFE7CCFF) : const Color(0xFF1F261D);
+  static Color get emberFill => goldFill;
+
+  /// Dark label for the WhatsApp green, in both modes (about 9:1).
+  static const onWhatsapp = Color(0xFF0B1A10);
   static const emberHover = Color(0xFFFF8C5A);
   static const emberDeep = Color(0xFFD85A2A);
   static const heatHot = Color(0xFF9C2A10);

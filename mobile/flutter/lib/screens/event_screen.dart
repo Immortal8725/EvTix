@@ -226,6 +226,7 @@ class _ShareRow extends StatelessWidget {
         EvtixButton(
           label: 'Send on WhatsApp',
           color: EvtixColors.whatsapp,
+          labelColor: EvtixColors.onWhatsapp,
           onPressed: () => EvtixScope.of(context).openUrl(whatsAppShare(_text)),
         ),
         const SizedBox(height: 8),
@@ -284,7 +285,7 @@ class _Step extends StatelessWidget {
         child: SizedBox(
           width: 44,
           height: 44,
-          child: Center(child: Text(label, style: const TextStyle(color: EvtixColors.ink, fontSize: 22, fontWeight: FontWeight.w700))),
+          child: Center(child: Text(label, style: TextStyle(color: EvtixColors.ink, fontSize: 22, fontWeight: FontWeight.w700))),
         ),
       ),
     );

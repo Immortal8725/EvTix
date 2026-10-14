@@ -39,7 +39,7 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
   return (
     <section className="mt-10 space-y-4">
       <h2 className="font-display text-3xl">Memory box</h2>
-      <p className="text-sm text-[#d9cbb6]">
+      <p className="text-sm text-muted">
         Ticket holders can add a photo after the night. Photos are stripped of location data. Names stay off the wall.
         {minors ? " This event may include minors, so uploads stay hidden until the organiser approves them." : ""}
       </p>
@@ -52,10 +52,10 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
             )}
             <figcaption className="p-3 text-sm">
               <p>{p.caption}</p>
-              <p className="mt-1 text-xs text-[#d9cbb6]">{[p.name, when(p.at)].filter(Boolean).join(" · ")}</p>
+              <p className="mt-1 text-xs text-muted">{[p.name, when(p.at)].filter(Boolean).join(" · ")}</p>
               {me && p.userId === me.id && (
                 <button
-                  className="mt-2 text-xs text-[#FF6B5E]"
+                  className="mt-2 text-xs text-danger"
                   onClick={async () => {
                     await api(`/api/v1/events/${eventId}/memories/${p.id}`, { method: "DELETE" });
                     load();
@@ -112,7 +112,7 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
               onChange={(e) => setFile(e.target.files?.[0] || null)}
             />
           </Field>
-          <label className="flex items-start gap-2 text-sm text-[#d9cbb6]">
+          <label className="flex items-start gap-2 text-sm text-muted">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             I took this photo, the people in it are fine with it being shown, and it has no one else’s private details.
           </label>
@@ -127,7 +127,7 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
               <span>{p.caption || "Photo"} · {p.status}</span>
               <span className="flex gap-2">
                 <button className="text-gold" onClick={() => moderate(p.id, "approved")}>Approve</button>
-                <button className="text-[#FF6B5E]" onClick={() => moderate(p.id, "rejected")}>Hide</button>
+                <button className="text-danger" onClick={() => moderate(p.id, "rejected")}>Hide</button>
               </span>
             </div>
           ))}

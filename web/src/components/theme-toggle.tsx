@@ -37,7 +37,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={next}
-      className="rounded-full border border-[#75664F] px-3 py-1.5 text-sm text-[#d9cbb6] hover:border-gold"
+      className="rounded-full border border-line px-3 py-1.5 text-sm text-muted hover:border-gold"
       aria-label={`Theme: ${label[choice]}. Change theme`}
       title="System, light or dark"
     >

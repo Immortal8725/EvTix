@@ -5,6 +5,9 @@ import 'package:evtix_buyer/app.dart';
 import 'package:evtix_buyer/logic/event_draft.dart';
 import 'package:evtix_buyer/scope.dart';
 import 'package:evtix_buyer/screens/browse_screen.dart';
+import 'package:evtix_buyer/screens/event_screen.dart';
+import 'package:evtix_buyer/logic/staff_mode.dart';
+import 'package:evtix_buyer/screens/staff/staff_shell.dart';
 import 'package:evtix_buyer/screens/staff/create_event.dart';
 import 'package:evtix_buyer/session/session.dart';
 import 'package:evtix_buyer/theme/brand.dart';
@@ -17,6 +20,24 @@ import 'capture_test.dart' show loadBrandFonts, shoot;
 import 'staff_ux_test.dart' show filledDraft;
 import 'support/fake_api.dart';
 import 'support/samples.dart';
+import 'support/staff_samples.dart';
+
+/// Full-screen scan result as the scanner shows it: green or red with labels, same in both themes.
+Widget scanResult(bool valid) => Scaffold(
+      backgroundColor: valid ? const Color(0xFF0B6B2F) : const Color(0xFFB0141E),
+      body: SafeArea(
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(valid ? Icons.check_circle : Icons.cancel, size: 140, color: Colors.white),
+            const SizedBox(height: 16),
+            Text(valid ? 'VALID' : 'INVALID', style: const TextStyle(color: Colors.white, fontSize: 56, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text(valid ? 'General Admission · Thabo M.\nAdmit 1' : 'Already scanned at 19:42\nGate B',
+                textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+    );
 
 /// Screenshots for the staff UX review: each create-event step and the
 /// buyer home in light and dark. Written to /tmp/evtix-shots/ux-*.png.
@@ -37,7 +58,7 @@ void main() {
 
     Future<void> show(Widget child, {Brightness b = Brightness.dark, List<EvtixEvent> catalog = const []}) async {
       await tester.pumpWidget(EvtixScope(
-        api: FakeApi(catalog: catalog),
+        api: FakeApi(catalog: catalog, staffData: staffSamples()),
         session: session,
         readLocation: () async => null,
         openUrl: (_) async => true,
@@ -85,6 +106,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.byType(BrowseScreen), findsOneWidget);
       await shoot(tester, 'ux-buyer-home-${b.name}');
+    }
+    for (final b in Brightness.values) {
+      await show(EventScreen(slug: 'kasi-soul', initial: sampleEvent()), b: b, catalog: [sampleEvent()]);
+      await shoot(tester, 'ux-event-${b.name}');
+      await show(StaffShell(mode: StaffMode.superAdmin, onBuyerView: () {}), b: b);
+      await shoot(tester, 'ux-admin-dashboard-${b.name}');
+      await show(scanResult(true), b: b);
+      await shoot(tester, 'ux-scan-valid-${b.name}');
+      await show(scanResult(false), b: b);
+      await shoot(tester, 'ux-scan-invalid-${b.name}');
     }
     EvtixColors.use(Brightness.dark);
   });

@@ -10,6 +10,7 @@ class EvtixButton extends StatelessWidget {
     this.ember = false,
     this.busy = false,
     this.color,
+    this.labelColor,
   });
 
   final String label;
@@ -17,10 +18,12 @@ class EvtixButton extends StatelessWidget {
   final bool ember;
   final bool busy;
   final Color? color;
+  final Color? labelColor;
 
   @override
   Widget build(BuildContext context) {
     final background = color ?? (ember ? EvtixColors.emberFill : EvtixColors.goldFill);
+    final label = labelColor ?? EvtixColors.ink;
     return SizedBox(
       height: 48,
       child: FilledButton(
@@ -28,12 +31,12 @@ class EvtixButton extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: background,
           disabledBackgroundColor: background.withValues(alpha: 0.45),
-          foregroundColor: EvtixColors.ink,
+          foregroundColor: label,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
         child: busy
-            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: EvtixColors.ink))
-            : Text(label, style: const TextStyle(color: EvtixColors.ink, fontWeight: FontWeight.w700, fontFamily: 'Outfit')),
+            ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: label))
+            : Text(this.label, style: TextStyle(color: label, fontWeight: FontWeight.w700, fontFamily: 'Outfit')),
       ),
     );
   }

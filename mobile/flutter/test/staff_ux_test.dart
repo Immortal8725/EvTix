@@ -179,10 +179,15 @@ void main() {
           expect(ratio(c, p.card), greaterThanOrEqualTo(4.5), reason: '$c on ${p.card}');
         }
         expect(ratio(p.line, p.bg), greaterThanOrEqualTo(3), reason: 'line');
+        expect(ratio(p.line, p.card), greaterThanOrEqualTo(3), reason: 'card border');
       }
-      // Ember and gold fills always take ink labels.
-      expect(ratio(EvtixColors.ink, EvtixColors.emberFill), greaterThanOrEqualTo(4.5));
-      expect(ratio(EvtixColors.ink, EvtixColors.goldFill), greaterThanOrEqualTo(4.5));
+      // Primary fills take their ink label in both modes; WhatsApp green takes a dark label.
+      for (final b in Brightness.values) {
+        EvtixColors.use(b);
+        expect(ratio(EvtixColors.ink, EvtixColors.goldFill), greaterThanOrEqualTo(4.5), reason: '$b');
+      }
+      EvtixColors.use(Brightness.dark);
+      expect(ratio(EvtixColors.onWhatsapp, EvtixColors.whatsapp), greaterThanOrEqualTo(4.5));
     });
 
     test('the choice is parsed and saved', () async {
