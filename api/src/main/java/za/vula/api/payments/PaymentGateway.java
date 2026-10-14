@@ -66,7 +66,12 @@ public class PaymentGateway {
 		String checkoutUrl;
 		String providerRef;
 		try {
-			if (rail == PaymentRail.PEACH) {
+			if (rail == PaymentRail.PEACH && SimulatedPay.active(props)) {
+				providerRef = SimulatedPay.newRef();
+				checkoutUrl = org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentContextPath()
+						.path("/api/v1/test-pay/" + providerRef).toUriString();
+				extra.put("simulated", true);
+			} else if (rail == PaymentRail.PEACH) {
 				Map<String, String> peach = peachCheckout(order, method);
 				providerRef = peach.get("id");
 				checkoutUrl = peach.get("checkoutUrl");
@@ -145,10 +150,10 @@ public class PaymentGateway {
 	public boolean isLive(PaymentRail rail) {
 		var pay = props.payments();
 		if (pay == null) {
-			return false;
+			return rail == PaymentRail.PEACH && SimulatedPay.active(props);
 		}
 		return switch (rail) {
-			case PEACH -> pay.peachLive();
+			case PEACH -> pay.peachLive() || SimulatedPay.active(props);
 			case PAYSTACK -> pay.paystackLive();
 			case MPESA -> pay.mpesaLive();
 		};
@@ -159,7 +164,7 @@ public class PaymentGateway {
 	}
 
 	public Map<String, Object> peachWebhook(String raw, String signature) {
-		WebhookVerifier.peach(props.payments().peachWebhookSecret(), raw, signature);
+		WebhookVerifier.peach(peachSecret(), raw, signature);
 		JsonNode n = read(raw);
 		String ref = text(n, "id");
 		if (ref == null) {
@@ -171,6 +176,41 @@ public class PaymentGateway {
 		}
 		boolean ok = peachSuccess(n);
 		return settle(ref, merchant, null, ok, raw, "peach");
+	}
+
+	private String peachSecret() {
+		String configured = props.payments() == null ? null : props.payments().peachWebhookSecret();
+		if ((configured == null || configured.isBlank()) && SimulatedPay.active(props)) {
+			return SimulatedPay.bootSecret();
+		}
+		return configured;
+	}
+
+	/** Simulated payment: find the pending payment for a test-pay page. Empty unless simulation is active. */
+	public java.util.Optional<Payment> simulatedPayment(String ref) {
+		if (!SimulatedPay.active(props) || ref == null || !ref.startsWith(SimulatedPay.REF_PREFIX)) {
+			return java.util.Optional.empty();
+		}
+		return payments.findByProviderRef(ref);
+	}
+
+	/**
+	 * The test page's Pay or Decline button. Builds a Peach-style result, signs it with the webhook secret and sends
+	 * it through the normal webhook verification and settlement path.
+	 */
+	public Map<String, Object> simulatedResult(String ref, boolean success) {
+		Payment p = simulatedPayment(ref).orElseThrow(() -> ApiException.notFound("Test payment not found"));
+		var node = mapper.createObjectNode();
+		node.put("id", ref);
+		node.put("merchantTransactionId", p.getOrderId().toString());
+		node.put("amount", p.getAmount().toPlainString());
+		node.put("currency", p.getCurrency());
+		node.put("simulated", true);
+		node.putObject("result")
+				.put("code", success ? "000.100.110" : "800.100.151")
+				.put("description", success ? "Test payment approved" : "Test card declined");
+		String raw = node.toString();
+		return peachWebhook(raw, Util.hmacSha256(peachSecret(), raw));
 	}
 
 	public Map<String, Object> paystackWebhook(String raw, String signature) {

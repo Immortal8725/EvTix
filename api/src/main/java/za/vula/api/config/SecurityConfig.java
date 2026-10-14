@@ -38,7 +38,7 @@ public class SecurityConfig {
 						.authenticationEntryPoint((req, res, e) -> writeJson(res, 401, "Sign in to continue"))
 						.accessDeniedHandler((req, res, e) -> writeJson(res, 403, "You do not have access to that")))
 				.authorizeHttpRequests(auth -> auth
-						.requestMatchers("/actuator/**", "/api/v1/auth/**", "/api/v1/webhooks/**",
+						.requestMatchers("/actuator/**", "/api/v1/auth/**", "/api/v1/webhooks/**", "/api/v1/test-pay/**",
 								"/api/v1/health", "/api/v1/staff/login", "/error")
 						.permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/**")
