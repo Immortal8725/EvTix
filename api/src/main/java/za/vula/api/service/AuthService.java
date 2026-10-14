@@ -160,6 +160,10 @@ public class AuthService {
 		return userView(users.save(user));
 	}
 
+	public java.util.Optional<User> find(java.util.UUID id) {
+		return id == null ? java.util.Optional.empty() : users.findById(id);
+	}
+
 	public User require(java.util.UUID id) {
 		return users.findById(id).orElseThrow(() -> ApiException.unauthorized("Account not found"));
 	}

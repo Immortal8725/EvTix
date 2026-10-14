@@ -39,7 +39,7 @@ public class SecurityConfig {
 						.accessDeniedHandler((req, res, e) -> writeJson(res, 403, "You do not have access to that")))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/actuator/**", "/api/v1/auth/**", "/api/v1/webhooks/**",
-								"/api/v1/health", "/api/v1/staff/login")
+								"/api/v1/health", "/api/v1/staff/login", "/error")
 						.permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/**")
 						.permitAll()

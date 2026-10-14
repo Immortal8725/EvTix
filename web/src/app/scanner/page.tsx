@@ -84,8 +84,12 @@ export default function ScannerPage() {
         setResult({ valid: false, severity: "red", message: "Unknown ticket (offline)" });
         return;
       }
-      if (t.status === "transferred" || (t.qrSeed && data[2] && t.qrSeed !== data[2])) {
+      if (t.status === "transferred") {
         setResult({ valid: false, severity: "red", message: "This code was replaced after resale" });
+        return;
+      }
+      if (t.qrSeed && data[2] && t.qrSeed !== data[2]) {
+        setResult({ valid: false, severity: "red", message: "Invalid code: signature check failed" });
         return;
       }
       if (t.unsealsAt && new Date(t.unsealsAt).getTime() > Date.now()) {

@@ -109,12 +109,32 @@ public class CatalogService {
 		Event e = new Event();
 		e.setOrganizerId(o.getId());
 		applyEvent(e, body);
+		requireEventBasics(e);
 		e.setStatus("draft");
 		e.setSlug(Util.slugify(e.getTitle()));
 		e = events.save(e);
 		saveTypes(e, body);
 		refreshCapacity(e);
 		return events.save(e);
+	}
+
+	/** Name the missing field instead of letting a database not-null error surface. */
+	static void requireEventBasics(Event e) {
+		java.util.LinkedHashMap<String, Object> need = new java.util.LinkedHashMap<>();
+		need.put("title", e.getTitle());
+		need.put("description", e.getDescription());
+		need.put("category", e.getCategory());
+		need.put("start date and time", e.getStartDateTime());
+		need.put("end date and time", e.getEndDateTime());
+		need.put("venue name", e.getVenueName());
+		need.put("venue address", e.getVenueAddress());
+		need.put("city", e.getCity());
+		for (var entry : need.entrySet()) {
+			Object v = entry.getValue();
+			if (v == null || (v instanceof String str && str.isBlank())) {
+				throw ApiException.bad("Add the event's " + entry.getKey());
+			}
+		}
 	}
 
 	@Transactional

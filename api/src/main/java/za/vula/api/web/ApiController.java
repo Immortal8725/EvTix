@@ -345,8 +345,11 @@ public class ApiController {
 
 	@GetMapping("/support/lookup")
 	@PreAuthorize("hasRole('ADMIN')")
-	public Map<String, Object> support(@RequestParam String q) {
+	public Map<String, Object> support(@RequestParam(required = false) String q) {
 		admin();
+		if (q == null || q.isBlank()) {
+			throw ApiException.bad("Enter a booking reference or phone number");
+		}
 		var byRef = commerce.tickets().findByBookingReference(q.toUpperCase());
 		if (byRef.isPresent()) {
 			Ticket t = byRef.get();

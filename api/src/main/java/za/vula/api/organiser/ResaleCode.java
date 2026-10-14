@@ -4,6 +4,8 @@ package za.vula.api.organiser;
 public final class ResaleCode {
 	public static final String REPLACED_MESSAGE = "This code was replaced after resale";
 
+	public static final String INVALID_MESSAGE = "Invalid code: signature check failed";
+
 	private ResaleCode() {}
 
 	public record Pass(String retiredSeed, String liveSeed) {}
@@ -22,7 +24,7 @@ public final class ResaleCode {
 			return new Decision(false, REPLACED_MESSAGE);
 		}
 		if (payloadSeed != null && currentSeed != null && !payloadSeed.equals(currentSeed)) {
-			return new Decision(false, REPLACED_MESSAGE);
+			return new Decision(false, INVALID_MESSAGE);
 		}
 		return new Decision(true, null);
 	}

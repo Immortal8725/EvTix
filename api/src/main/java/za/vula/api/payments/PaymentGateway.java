@@ -208,7 +208,7 @@ public class PaymentGateway {
 			throw ApiException.notFound("Payment not recognised");
 		}
 		if (p != null) {
-			p.setWebhookPayload(raw);
+			p.setWebhookPayload(jsonPayload(mapper, raw));
 			p.setStatus(ok ? "completed" : "failed");
 			payments.save(p);
 		}
@@ -359,5 +359,18 @@ public class PaymentGateway {
 
 	private static String url(String s) {
 		return java.net.URLEncoder.encode(s == null ? "" : s, StandardCharsets.UTF_8);
+	}
+
+	/** webhook_payload is JSONB: keep valid JSON as-is, wrap anything else (form posts) as a JSON string. */
+	static String jsonPayload(ObjectMapper mapper, String raw) {
+		if (raw == null || raw.isBlank()) {
+			return null;
+		}
+		try {
+			mapper.readTree(raw);
+			return raw;
+		} catch (Exception notJson) {
+			return mapper.createObjectNode().put("raw", raw).toString();
+		}
 	}
 }
