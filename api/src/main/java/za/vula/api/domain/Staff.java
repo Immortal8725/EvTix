@@ -1,5 +1,6 @@
 package za.vula.api.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -21,6 +22,7 @@ public class Staff {
 	private UUID eventId;
 	private UUID userId;
 	private String phone;
+	@JsonIgnore
 	private String pinHash;
 	private String role = "scanner";
 	private String gate;

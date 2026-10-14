@@ -43,6 +43,7 @@ import za.vula.api.repo.EmbedOriginRepo;
 import za.vula.api.repo.EventRepo;
 import za.vula.api.repo.OrderItemRepo;
 import za.vula.api.repo.OrderRepo;
+import za.vula.api.repo.OrganizerRepo;
 import za.vula.api.repo.SeatRepo;
 import za.vula.api.repo.SeatSectionRepo;
 import za.vula.api.repo.TicketRepo;
@@ -69,11 +70,12 @@ public class HouseService {
 	private final DoorBadgeRepo badges;
 	private final VulaProperties props;
 	private final StringRedisTemplate redis;
+	private final OrganizerRepo organizers;
 
 	public HouseService(CatalogService catalog, QueueService queue, AuthService auth, PaymentGateway payments,
 			EventRepo events, EmbedOriginRepo origins, SeatSectionRepo sections, SeatRepo seats, TicketTypeRepo types,
 			TicketRepo tickets, OrderRepo orders, OrderItemRepo items, DoorAuditRepo audits, DoorBadgeRepo badges,
-			VulaProperties props, StringRedisTemplate redis) {
+			VulaProperties props, StringRedisTemplate redis, OrganizerRepo organizers) {
 		this.catalog = catalog;
 		this.queue = queue;
 		this.auth = auth;
@@ -90,6 +92,7 @@ public class HouseService {
 		this.badges = badges;
 		this.props = props;
 		this.redis = redis;
+		this.organizers = organizers;
 	}
 
 	@Transactional
@@ -402,8 +405,8 @@ public class HouseService {
 		if (qty < 1 || qty > props.platform().maxTicketsPerOrder()) {
 			throw ApiException.bad("Quantity is out of range");
 		}
-		User user = auth.require(staff.id());
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		User user = tillAccount(staff, event);
 		if (!"published".equals(event.getStatus())) {
 			throw ApiException.bad("This event is not on sale");
 		}
@@ -421,7 +424,7 @@ public class HouseService {
 		Order order = newHeldOrder(user, event, subtotal, qty);
 		order.setChannel("door");
 		order.setDoorTender(tender);
-		order.setDoorStaffId(staff.id());
+		order.setDoorStaffId(staff.staffId() != null ? staff.staffId() : staff.id());
 		order.setBuyerName(buyerName.trim());
 		orders.save(order);
 		tt.setQuantityAvailable(tt.getQuantityAvailable() - qty);
@@ -578,6 +581,17 @@ public class HouseService {
 			throw ApiException.conflict("Not enough seats left in " + section.getName());
 		}
 		return picked;
+	}
+
+	/**
+	 * Gate staff sign in with phone + PIN and need not have a buyer account. Door sales are
+	 * booked to the staff member's own account when they have one, otherwise to the organiser's
+	 * account for that event, so the order always has an owner on record.
+	 */
+	User tillAccount(AuthUser staff, Event event) {
+		return auth.find(staff.id())
+				.or(() -> organizers.findById(event.getOrganizerId()).flatMap(o -> auth.find(o.getUserId())))
+				.orElseThrow(() -> ApiException.conflict("This event has no organiser account for door sales"));
 	}
 
 	private List<Map<String, Object>> issueDoorTickets(Order order, OrderItem item, Event event, User user, String buyerName,

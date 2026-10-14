@@ -3,7 +3,12 @@ import 'package:evtix_buyer/api/models.dart';
 import 'package:evtix_buyer/logic/pay.dart';
 
 class FakeApi implements EvtixApi {
-  FakeApi({this.held, this.catalog = const []});
+  FakeApi({this.held, this.catalog = const [], this.staffData = const {}, this.meRole = 'buyer'});
+
+  final String meRole;
+
+  /// Canned staff responses keyed by path (query string ignored).
+  Map<String, Map<String, dynamic>> staffData;
 
   Order? held;
   List<EvtixEvent> catalog;
@@ -28,7 +33,7 @@ class FakeApi implements EvtixApi {
   }
 
   @override
-  Future<UserProfile> me() async => const UserProfile(id: 'u1', phone: '0712345678', name: 'Buyer', city: 'Cape Town');
+  Future<UserProfile> me() async => UserProfile(id: 'u1', phone: '0712345678', name: 'Buyer', city: 'Cape Town', role: meRole);
 
   @override
   Future<UserProfile> updateProfile({
@@ -105,5 +110,11 @@ class FakeApi implements EvtixApi {
   @override
   Future<StokvelPool> contribute(String id, num amount) async {
     return StokvelPool(id: id, name: 'Pool', status: 'saving', target: 1000, pooled: amount, eventTitle: 'Show');
+  }
+
+  @override
+  Future<Map<String, dynamic>> staffCall(String method, String path, {Object? body}) async {
+    calls.add('staff:$method:$path');
+    return staffData[path.split('?').first] ?? <String, dynamic>{};
   }
 }

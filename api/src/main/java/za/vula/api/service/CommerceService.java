@@ -1,5 +1,7 @@
 package za.vula.api.service;
 
+import za.vula.api.security.AccessPolicy;
+
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -259,7 +261,7 @@ public class CommerceService {
 
 	private Order ownedOrder(User user, UUID orderId) {
 		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
-		if (!order.getUserId().equals(user.getId()) && !"admin".equals(user.getRole())) {
+		if (!order.getUserId().equals(user.getId()) && !AccessPolicy.isAdmin(user.getRole())) {
 			throw ApiException.forbidden("Not your order");
 		}
 		return order;
@@ -614,7 +616,7 @@ public class CommerceService {
 		Organizer org = organizers.findByUserId(actor.getId()).orElse(null);
 		Event event = events.findById(order.getEventId()).orElseThrow();
 		boolean organiser = org != null && org.getId().equals(event.getOrganizerId());
-		if (!owner && !organiser && !"admin".equals(actor.getRole())) {
+		if (!owner && !organiser && !AccessPolicy.isAdmin(actor.getRole())) {
 			throw ApiException.forbidden("You cannot refund this order");
 		}
 		if (!"paid".equals(order.getStatus())) {
@@ -769,7 +771,7 @@ public class CommerceService {
 
 	public Map<String, Object> qrFor(User user, UUID ticketId) {
 		Ticket t = tickets.findById(ticketId).orElseThrow(() -> ApiException.notFound("Ticket not found"));
-		if (!t.getUserId().equals(user.getId()) && !"admin".equals(user.getRole()) && !user.getRole().equals("staff")
+		if (!t.getUserId().equals(user.getId()) && !AccessPolicy.isAdmin(user.getRole()) && !user.getRole().equals("staff")
 				&& !user.getRole().equals("scanner") && !user.getRole().equals("supervisor")) {
 			throw ApiException.forbidden("Not your ticket");
 		}

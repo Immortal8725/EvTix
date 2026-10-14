@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import za.vula.api.common.ApiException;
 import za.vula.api.security.AuthUser;
 import za.vula.api.service.AuthService;
 import za.vula.api.service.HouseService;
@@ -114,7 +115,11 @@ public class HouseController {
 
 	@GetMapping("/door/audit")
 	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
-	public Map<String, Object> doorAudit(@RequestParam UUID eventId) {
+	public Map<String, Object> doorAudit(@RequestParam(required = false) UUID eventId) {
+		// Optional so the role check above answers first; a missing id is then a 400.
+		if (eventId == null) {
+			throw ApiException.bad("Choose an event");
+		}
 		return house.doorAudit(AuthUser.current(), eventId);
 	}
 

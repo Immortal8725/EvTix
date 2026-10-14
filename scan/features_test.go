@@ -109,3 +109,10 @@ func TestDoorTillRefusedForNonStaff(t *testing.T) {
 		}
 	}
 }
+
+func TestWrongSeedIsInvalidNotResale(t *testing.T) {
+	msg, no := resaleRejected("valid", "forged-seed", "real-seed", false)
+	if !no || msg != invalidCodeMessage {
+		t.Fatalf("want invalid-signature reason, got %q", msg)
+	}
+}

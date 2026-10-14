@@ -38,4 +38,7 @@ abstract class EvtixApi {
   Future<String> sendDigest();
   Future<List<StokvelPool>> stokvels();
   Future<StokvelPool> contribute(String id, num amount);
+
+  /// Organiser, admin, super admin and crew screens. Paths must be under /api/v1/ and the server checks the role.
+  Future<Map<String, dynamic>> staffCall(String method, String path, {Object? body});
 }

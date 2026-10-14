@@ -92,6 +92,9 @@ class OrganiserGateRulesTest {
 		assertTrue(oldCode.message().toLowerCase().contains("resale"));
 		assertFalse(ResaleCode.gate("valid", "old-seed", "new-seed", true).allowed());
 		assertTrue(ResaleCode.gate("valid", "new-seed", "new-seed", false).allowed());
+		ResaleCode.Decision forged = ResaleCode.gate("valid", "forged-seed", "new-seed", false);
+		assertFalse(forged.allowed());
+		assertEquals(ResaleCode.INVALID_MESSAGE, forged.message());
 		assertEquals(new BigDecimal("385.00"), GrowthMath.maxAsk(new BigDecimal("350.00"), new BigDecimal("1.10")));
 	}
 

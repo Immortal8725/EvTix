@@ -1,5 +1,7 @@
 package za.vula.api.service;
 
+import za.vula.api.security.AccessPolicy;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -205,7 +207,7 @@ public class CrewService {
 	public Map<String, Object> pick(User user, UUID needId, UUID responseId) {
 		Organizer org = organiser(user);
 		CrewNeed need = needs.findById(needId).orElseThrow(() -> ApiException.notFound("Call not found"));
-		if (!need.getOrganizerId().equals(org.getId()) && !"admin".equals(user.getRole())) {
+		if (!need.getOrganizerId().equals(org.getId()) && !AccessPolicy.isAdmin(user.getRole())) {
 			throw ApiException.forbidden("You do not own this call");
 		}
 		if (!"open".equals(need.getStatus())) {
@@ -307,7 +309,7 @@ public class CrewService {
 			CrewRules.requireOrganiser(false);
 			throw ApiException.forbidden("Organiser only");
 		}
-		if (!org.isApproved() && !"admin".equals(user.getRole())) {
+		if (!org.isApproved() && !AccessPolicy.isAdmin(user.getRole())) {
 			throw ApiException.forbidden("Your organiser account is " + org.getStatus().replace('_', ' '));
 		}
 		return org;
@@ -315,7 +317,7 @@ public class CrewService {
 
 	private Event ownedEvent(User user, Organizer org, UUID eventId) {
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
-		if (!"admin".equals(user.getRole()) && !event.getOrganizerId().equals(org.getId())) {
+		if (!AccessPolicy.isAdmin(user.getRole()) && !event.getOrganizerId().equals(org.getId())) {
 			throw ApiException.forbidden("You do not own this event");
 		}
 		return event;

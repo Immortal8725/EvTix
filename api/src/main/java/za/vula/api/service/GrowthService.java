@@ -1,5 +1,7 @@
 package za.vula.api.service;
 
+import za.vula.api.security.AccessPolicy;
+
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
@@ -572,7 +574,7 @@ public class GrowthService {
 	public Map<String, Object> createTrackingLink(User user, UUID eventId, String label) {
 		Organizer org = organizers.findByUserId(user.getId()).orElse(null);
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
-		if (!"admin".equals(user.getRole()) && (org == null || !org.getId().equals(event.getOrganizerId()))) {
+		if (!AccessPolicy.isAdmin(user.getRole()) && (org == null || !org.getId().equals(event.getOrganizerId()))) {
 			throw ApiException.forbidden("Not your event");
 		}
 		if (label == null || label.isBlank()) {
@@ -591,7 +593,7 @@ public class GrowthService {
 	public List<Map<String, Object>> listTrackingLinks(User user, UUID eventId) {
 		Organizer org = organizers.findByUserId(user.getId()).orElse(null);
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
-		if (!"admin".equals(user.getRole()) && (org == null || !org.getId().equals(event.getOrganizerId()))) {
+		if (!AccessPolicy.isAdmin(user.getRole()) && (org == null || !org.getId().equals(event.getOrganizerId()))) {
 			throw ApiException.forbidden("Not your event");
 		}
 		String origin = WebOrigin.join(props.publicWeb(), "/events/" + event.getSlug());
@@ -606,7 +608,7 @@ public class GrowthService {
 	@Transactional
 	public Map<String, Object> follow(User user, UUID organizerId, boolean want) {
 		Organizer org = organizers.findById(organizerId).orElseThrow(() -> ApiException.notFound("Organiser not found"));
-		if (!org.isApproved() && !"admin".equals(user.getRole())) {
+		if (!org.isApproved() && !AccessPolicy.isAdmin(user.getRole())) {
 			throw ApiException.bad("That organiser is not public yet");
 		}
 		var existing = follows.findByUserIdAndOrganizerId(user.getId(), org.getId());
@@ -678,7 +680,7 @@ public class GrowthService {
 
 	public Map<String, Object> walletPass(User user, UUID ticketId) {
 		Ticket t = tickets.findById(ticketId).orElseThrow(() -> ApiException.notFound("Ticket not found"));
-		if (!t.getUserId().equals(user.getId()) && !"admin".equals(user.getRole())) {
+		if (!t.getUserId().equals(user.getId()) && !AccessPolicy.isAdmin(user.getRole())) {
 			throw ApiException.forbidden("Not your ticket");
 		}
 		Event e = events.findById(t.getEventId()).orElseThrow();

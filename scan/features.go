@@ -108,9 +108,15 @@ func sealedRejected(unseals *time.Time, now time.Time) (string, bool) {
 	return "", false
 }
 
+const invalidCodeMessage = "Invalid code: signature check failed"
+
 func resaleRejected(status, payloadSeed, currentSeed string, revoked bool) (string, bool) {
-	if status == "transferred" || revoked || (payloadSeed != "" && currentSeed != "" && payloadSeed != currentSeed) {
+	if status == "transferred" || revoked {
 		return "This code was replaced after resale", true
+	}
+	if payloadSeed != "" && currentSeed != "" && payloadSeed != currentSeed {
+		// Not a retired resale code: the code was never issued for this ticket.
+		return invalidCodeMessage, true
 	}
 	return "", false
 }
