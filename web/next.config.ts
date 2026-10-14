@@ -7,9 +7,11 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" }],
   },
   async rewrites() {
+    const api = (process.env.API_INTERNAL_URL || "http://127.0.0.1:18080").replace(/\/$/, "");
+    const scan = (process.env.SCAN_INTERNAL_URL || "http://127.0.0.1:18081").replace(/\/$/, "");
     return [
-      { source: "/api/v1/scan/:path*", destination: "http://127.0.0.1:18081/api/v1/scan/:path*" },
-      { source: "/api/v1/:path*", destination: "http://127.0.0.1:18080/api/v1/:path*" },
+      { source: "/api/v1/scan/:path*", destination: `${scan}/api/v1/scan/:path*` },
+      { source: "/api/v1/:path*", destination: `${api}/api/v1/:path*` },
     ];
   },
 };
