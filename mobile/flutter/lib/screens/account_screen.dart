@@ -64,6 +64,14 @@ class AccountScreen extends StatelessWidget {
           const SizedBox(height: 8),
           GhostButton(label: 'Privacy notice', onPressed: () => Navigator.of(context).pushNamed(Routes.privacy)),
           const SizedBox(height: 8),
+          GhostButton(label: 'Terms of use', onPressed: () => Navigator.of(context).pushNamed(Routes.terms)),
+          const SizedBox(height: 8),
+          GhostButton(
+            key: const Key('account-delete-data'),
+            label: 'Delete my account and data',
+            onPressed: () => Navigator.of(context).pushNamed(Routes.deleteData),
+          ),
+          const SizedBox(height: 8),
           GhostButton(
             label: 'Sign out',
             onPressed: () async {

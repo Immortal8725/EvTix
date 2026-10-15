@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../logic/links.dart';
 import '../theme/brand.dart';
+import 'legal_draft.dart';
 
 class PrivacyScreen extends StatelessWidget {
   const PrivacyScreen({super.key});
@@ -18,6 +19,8 @@ class PrivacyScreen extends StatelessWidget {
           Display('Privacy notice', size: 36),
           SizedBox(height: 12),
           Text('Azantix processes personal information under South Africa’s Protection of Personal Information Act. You can read this without signing in.'),
+          SizedBox(height: 12),
+          LegalDraftNotice(),
           SizedBox(height: 16),
           Display('What we keep', size: 24),
           SizedBox(height: 8),
@@ -42,6 +45,12 @@ class PrivacyScreen extends StatelessWidget {
           Text('We do not store or show one-time sign-in codes, or campus codes. A code is checked as a hash, then discarded. It expires after 5 minutes.'),
           SizedBox(height: 8),
           Text('We do not show staff phone numbers or a shared demo code on the sign-in screen.'),
+          SizedBox(height: 16),
+          Display('Deleting your data', size: 24),
+          SizedBox(height: 8),
+          Text('Ask from Account → Delete my account and data. A super admin handles it, normally within 30 days. We first check nothing is owed: upcoming tickets must be used, transferred or refunded, and organiser payouts settled.'),
+          SizedBox(height: 8),
+          Text('We then remove your name, number, email, ID number, passcode, campus details, follows, interests, photos you posted, and any crew, vendor or affiliate profile and bank details. Orders, payments and payouts are kept for tax law (normally five years) without your name. You may also complain to the Information Regulator.'),
           SizedBox(height: 16),
           Display('Payments', size: 24),
           SizedBox(height: 8),

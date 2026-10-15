@@ -114,6 +114,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           {supportEmailIsPlaceholder ? " · placeholder until the mailbox is live" : ""}
           {" · "}
           <Link href="/privacy" className="hover:text-gold">Privacy notice</Link>
+          {" · "}
+          <Link href="/terms" className="hover:text-gold">Terms of use</Link>
+          {" · "}
+          <Link href="/account/delete" className="hover:text-gold">Delete my data</Link>
         </div>
       </footer>
     </>

@@ -16,7 +16,8 @@ public enum StaffPermission {
 	REFUND_LARGE(true),
 	FINANCE_REPORTS(true),
 	ORGANISER_SUSPEND(true),
-	AUDIT_LOG(true);
+	AUDIT_LOG(true),
+	DATA_DELETION(true);
 
 	private final boolean superAdminOnly;
 
