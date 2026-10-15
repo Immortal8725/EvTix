@@ -62,7 +62,7 @@ export default function RolesAdminPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="font-display text-4xl">Roles</h1>
+      <h2 className="font-display text-2xl">Roles</h2>
       <p className="text-paper/60">Everyone has buyer. Every other role is granted or revoked here, by a super admin only.</p>
 
       <section className="space-y-3">
