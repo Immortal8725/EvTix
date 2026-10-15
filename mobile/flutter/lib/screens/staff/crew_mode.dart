@@ -4,11 +4,40 @@ import '../../logic/money.dart';
 import '../../logic/staff_mode.dart';
 import '../../theme/brand.dart';
 import '../../theme/controls.dart';
+import 'crew_portal.dart';
 import 'staff_kit.dart';
 
-/// Crew home: my shifts and duties, event info, and check-in for my own shift.
+/// Crew home: shifts, hire requests from organisers, and my public crew profile.
 class CrewHome extends StatelessWidget {
-  const CrewHome({super.key, this.preview});
+  const CrewHome({super.key, this.preview, this.requestsPreview, this.profilePreview, this.initialTab = 0});
+
+  final Map<String, dynamic>? preview;
+  final Map<String, dynamic>? requestsPreview;
+  final Map<String, dynamic>? profilePreview;
+  final int initialTab;
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 3,
+      initialIndex: initialTab,
+      child: Column(children: [
+        const TabBar(tabs: [Tab(text: 'Shifts'), Tab(text: 'Requests'), Tab(text: 'Profile')]),
+        Expanded(
+          child: TabBarView(children: [
+            CrewShifts(preview: preview),
+            CrewRequests(preview: requestsPreview),
+            CrewProfileTab(preview: profilePreview),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// My shifts and duties, event info, and check-in for my own shift.
+class CrewShifts extends StatelessWidget {
+  const CrewShifts({super.key, this.preview});
 
   final Map<String, dynamic>? preview;
 
@@ -22,7 +51,7 @@ class CrewHome extends StatelessWidget {
         return staffList([
           const Kicker('My shifts'),
           const SizedBox(height: 10),
-          if (shifts.isEmpty) emptyNote('No shifts booked yet. Organisers book you from the crew roster.'),
+          if (shifts.isEmpty) emptyNote('No shifts booked yet. Keep your profile up to date so organisers can find you.'),
           for (final s in shifts)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

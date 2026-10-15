@@ -99,6 +99,7 @@ const roleLabels = {
   'buyer': 'Buyer',
   'organizer': 'Organiser',
   'crew': 'Crew',
+  'affiliate': 'Affiliate',
   'ambassador': 'Campus ambassador',
   'vendor': 'Vendor',
   'staff': 'Gate staff',

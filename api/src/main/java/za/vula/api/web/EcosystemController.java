@@ -30,9 +30,11 @@ public class EcosystemController {
 	private final CatalogService catalog;
 	private final ScanService scan;
 	private final CampusService campus;
+	private final za.vula.api.vendor.VendorService vendorPortal;
 
 	public EcosystemController(EcosystemService eco, AuthService auth, CatalogService catalog, ScanService scan,
-			CampusService campus) {
+			CampusService campus, za.vula.api.vendor.VendorService vendorPortal) {
+		this.vendorPortal = vendorPortal;
 		this.eco = eco;
 		this.auth = auth;
 		this.catalog = catalog;
@@ -121,7 +123,7 @@ public class EcosystemController {
 
 	@GetMapping("/jobs/{id}")
 	public Map<String, Object> job(@PathVariable UUID id) {
-		return eco.jobDetail(id);
+		return vendorPortal.jobDetail(id);
 	}
 
 	@PostMapping("/vendors/apply")
@@ -136,8 +138,9 @@ public class EcosystemController {
 	}
 
 	@PostMapping("/jobs/{id}/bids")
+	@PreAuthorize("hasRole('VENDOR')")
 	public Object bid(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
-		return eco.bid(me(), id, body);
+		return vendorPortal.placeBid(id, body);
 	}
 
 	@PostMapping("/jobs/{id}/award/{bidId}")

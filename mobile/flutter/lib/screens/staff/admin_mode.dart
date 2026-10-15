@@ -1,11 +1,13 @@
 import 'roles_admin.dart';
 import 'package:flutter/material.dart';
 
+import '../../logic/applications.dart';
 import '../../logic/money.dart';
 import '../../logic/staff_mode.dart';
 import '../../scope.dart';
 import '../../theme/brand.dart';
 import '../../theme/controls.dart';
+import 'affiliate_mode.dart';
 import 'ambassador_mode.dart';
 import 'staff_kit.dart';
 
@@ -101,12 +103,12 @@ class _SuperMoreState extends State<_SuperMore> {
   Widget build(BuildContext context) {
     final p = widget.previews;
     return DefaultTabController(
-      length: 7,
+      length: 8,
       child: Column(children: [
         const TabBar(
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          tabs: [Tab(text: 'Roles'), Tab(text: 'Payouts'), Tab(text: 'Admins'), Tab(text: 'Settings'), Tab(text: 'Organisers'), Tab(text: 'Audit log'), Tab(text: 'Ambassadors')],
+          tabs: [Tab(text: 'Roles'), Tab(text: 'Payouts'), Tab(text: 'Admins'), Tab(text: 'Settings'), Tab(text: 'Organisers'), Tab(text: 'Audit log'), Tab(text: 'Affiliates'), Tab(text: 'Ambassadors')],
         ),
         Expanded(
           child: TabBarView(children: [
@@ -116,6 +118,7 @@ class _SuperMoreState extends State<_SuperMore> {
             _Settings(preview: p['settings']),
             _Organisers(preview: p['organisers']),
             _Audit(preview: p['audit']),
+            AffiliatesAdmin(preview: p['affiliates']),
             AmbassadorsAdmin(preview: p['ambassadors']),
           ]),
         ),
@@ -298,8 +301,13 @@ class _Applications extends StatelessWidget {
                       child: GhostButton(
                         label: 'Reject',
                         onPressed: () async {
-                          final reason = await askText(context, 'Reason for rejecting');
-                          if (reason == null || reason.isEmpty || !context.mounted) return;
+                          final reason = await askText(context, 'Reason for rejecting', label: 'Reason (the applicant sees this)');
+                          if (reason == null || !context.mounted) return;
+                          final problem = declineReasonProblem(reason);
+                          if (problem != null) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+                            return;
+                          }
                           if (await staffAction(context, 'PUT', '/api/v1/admin/applications/${o['id']}/reject',
                               body: {'reason': reason}, done: 'Application rejected')) {
                             await reload();

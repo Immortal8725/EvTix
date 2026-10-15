@@ -42,7 +42,7 @@ export default function PromosPage() {
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Growth</p>
         <h1 className="font-display text-5xl">Promo codes</h1>
-        <p className="mt-2 text-paper/65">Percent off one event, or a rand amount across your catalogue. Demo: BRAAM20 and EVTIX50 are already live.</p>
+        <p className="mt-2 text-paper/65">Percent off one event, or a rand amount across your catalogue.</p>
       </div>
       <form
         className="card grid gap-3 p-5 md:grid-cols-2"
@@ -94,7 +94,7 @@ export default function PromosPage() {
       <TrackingLinks events={events} />
       <div className="space-y-2">
         {promos.map((p) => (
-          <div key={p.id} className="card flex justify-between p-4">
+          <div key={p.id} className="card flex items-center justify-between p-4">
             <div>
               <p className="font-display text-2xl">{p.code}</p>
               <p className="text-sm text-paper/55">
@@ -102,7 +102,23 @@ export default function PromosPage() {
                 {p.maxRedemptions ? `/${p.maxRedemptions}` : ""} used
               </p>
             </div>
-            <span className="text-xs text-paper/45">{p.active ? "live" : "off"}</span>
+            <span className="flex items-center gap-3 text-xs text-paper/55">
+              {p.active ? "live" : "paused"}
+              <Button
+                variant="ghost"
+                onClick={async () => {
+                  try {
+                    await api(`/api/v1/organizer/promos/${p.id}/active`, { method: "PUT", body: JSON.stringify({ active: !p.active }) });
+                    toast.success(p.active ? "Code paused" : "Code is live again");
+                    load();
+                  } catch (err) {
+                    toast.error((err as Error).message);
+                  }
+                }}
+              >
+                {p.active ? "Pause" : "Resume"}
+              </Button>
+            </span>
           </div>
         ))}
       </div>

@@ -16,11 +16,11 @@ public final class RoleGrants {
 
 	/** Order used by the role picker. */
 	public static final List<String> ORDER = List.of("buyer", "organizer", "crew", "vendor", "staff", "scanner",
-			"supervisor", "campus", "ambassador", "admin", "super_admin");
+			"supervisor", "campus", "affiliate", "ambassador", "admin", "super_admin");
 
 	/** Roles a super admin may grant, and a user may request. */
 	public static final List<String> GRANTABLE = List.of("organizer", "crew", "vendor", "staff", "scanner",
-			"supervisor", "ambassador", "admin", "super_admin");
+			"supervisor", "affiliate", "ambassador", "admin", "super_admin");
 
 	public static String requestable(String role) {
 		String r = normalise(role);

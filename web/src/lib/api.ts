@@ -25,6 +25,7 @@ export const ROLE_LABELS: Record<string, string> = {
   staff: "Gate staff",
   scanner: "Scanner",
   supervisor: "Door supervisor",
+  affiliate: "Affiliate",
   ambassador: "Campus ambassador",
   admin: "Admin",
   super_admin: "Super admin",
@@ -36,7 +37,9 @@ export const roleLabel = (r: string) => ROLE_LABELS[r] ?? r;
 export function homeForRole(role: string) {
   if (role === "admin" || role === "super_admin") return "/admin";
   if (role === "organizer") return "/organizer";
-  if (role === "crew") return "/jobs";
+  if (role === "crew") return "/jobs/profile";
+  if (role === "vendor") return "/vendor";
+  if (role === "affiliate") return "/affiliate";
   if (role === "ambassador") return "/ambassador";
   return "/";
 }
@@ -82,7 +85,20 @@ export function takeInterest(eventId: string) {
 
 export function captureReferral(code?: string | null) {
   if (typeof window === "undefined") return;
-  if (code && code.trim()) localStorage.setItem(REF, code.trim().toUpperCase());
+  if (!code || !code.trim()) return;
+  const clean = code.trim().toUpperCase();
+  localStorage.setItem(REF, clean);
+  // Count one visit per code per browser per day for the affiliate dashboard. Best effort; never blocks the page.
+  const key = `azantix.refclick.${clean}`;
+  const today = new Date().toISOString().slice(0, 10);
+  if (localStorage.getItem(key) === today) return;
+  localStorage.setItem(key, today);
+  fetch("/api/v1/affiliates/click", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: clean }),
+    keepalive: true,
+  }).catch(() => {});
 }
 
 export function getReferral() {

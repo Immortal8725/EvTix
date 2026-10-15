@@ -5,10 +5,24 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "vulascanner",
-    "ios": { "supportsTablet": false, "infoPlist": { "NFCReaderUsageDescription": "Read Azantix NTAG216 wristbands at the gate." } },
-    "android": {
-      "permissions": ["android.permission.NFC", "android.permission.CAMERA", "android.permission.ACCESS_WIFI_STATE"]
+    "ios": {
+      "supportsTablet": false,
+      "infoPlist": {
+        "NFCReaderUsageDescription": "Read Azantix NTAG216 wristbands at the gate."
+      },
+      "bundleIdentifier": "za.co.azantix.scanner"
     },
-    "plugins": ["expo-camera", "react-native-nfc-manager"]
+    "android": {
+      "permissions": [
+        "android.permission.NFC",
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_WIFI_STATE"
+      ],
+      "package": "za.co.azantix.scanner"
+    },
+    "plugins": [
+      "expo-camera",
+      "react-native-nfc-manager"
+    ]
   }
 }

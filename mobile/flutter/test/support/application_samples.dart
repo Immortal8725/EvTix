@@ -1,0 +1,40 @@
+Map<String, Map<String, dynamic>> applicationSamples() => {
+      '/api/v1/users/applications': {
+        'roles': ['buyer', 'vendor'],
+        'applications': [
+          {
+            'role': 'organizer',
+            'label': 'Organiser',
+            'status': 'pending',
+            'reason': null,
+            'submittedAt': '2026-10-13T08:30:00Z',
+            'decidedAt': null,
+            'nextStep': 'We check your business and bank details, usually within two working days.',
+            'canReapply': false,
+            'businessName': 'Thandi Live (Pty) Ltd',
+            'businessReview': 'approved',
+            'roleReview': 'pending',
+          },
+          {
+            'role': 'crew',
+            'label': 'Crew',
+            'status': 'declined',
+            'reason': 'Add your PSIRA number and a portfolio photo',
+            'submittedAt': '2026-10-09T10:00:00Z',
+            'decidedAt': '2026-10-10T14:00:00Z',
+            'nextStep': 'You can ask again once you have sorted out the reason above.',
+            'canReapply': true,
+          },
+          {
+            'role': 'vendor',
+            'label': 'Vendor',
+            'status': 'approved',
+            'reason': null,
+            'submittedAt': '2026-10-01T09:00:00Z',
+            'decidedAt': '2026-10-02T11:00:00Z',
+            'nextStep': 'Switch to Vendor to quote on event briefs.',
+            'canReapply': false,
+          },
+        ],
+      },
+    };

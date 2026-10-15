@@ -6,7 +6,11 @@ import java.util.List;
 import java.util.Set;
 
 public final class CrewRules {
-	public static final List<String> ROLES = List.of("sound", "security", "bar", "lighting", "doors");
+	/** Skill categories. The first five are the original gate/production roles; the rest came with crew profiles. */
+	public static final List<String> ROLES = List.of("sound", "security", "bar", "lighting", "doors",
+			"photographer", "videographer", "camera", "dj", "mc", "usher", "decor", "makeup", "medic", "stage", "runner");
+	/** Skills whose profiles should show a portfolio (photos, video or mixes). */
+	public static final Set<String> PORTFOLIO_SKILLS = Set.of("photographer", "videographer", "camera", "dj", "decor", "makeup");
 	public static final List<String> SHIFTS = List.of("load-in", "doors", "show", "strike");
 	private static final Set<String> ROLE_SET = Set.copyOf(ROLES);
 	private static final Set<String> SHIFT_SET = Set.copyOf(SHIFTS);
@@ -19,7 +23,7 @@ public final class CrewRules {
 		}
 		String role = raw.trim().toLowerCase();
 		if (!ROLE_SET.contains(role)) {
-			throw ApiException.bad("Role must be sound, security, bar, lighting, or doors");
+			throw ApiException.bad("Pick a crew skill from the list");
 		}
 		return role;
 	}
@@ -70,6 +74,17 @@ public final class CrewRules {
 			case "bar" -> "Bar";
 			case "lighting" -> "Lighting";
 			case "doors" -> "Doors";
+			case "photographer" -> "Photographer";
+			case "videographer" -> "Videographer";
+			case "camera" -> "Camera operator";
+			case "dj" -> "DJ";
+			case "mc" -> "MC";
+			case "usher" -> "Usher";
+			case "decor" -> "Décor";
+			case "makeup" -> "Make-up";
+			case "medic" -> "Medic";
+			case "stage" -> "Stagehand";
+			case "runner" -> "Runner";
 			case "load-in" -> "Load-in";
 			case "show" -> "Show";
 			case "strike" -> "Strike";

@@ -37,9 +37,14 @@ export default function OrganizerHome() {
       <div className="space-y-4">
         <h1 className="font-display text-4xl">Become an organiser</h1>
         <p className="text-paper/70">{err}</p>
-        <Link href="/organizer/apply">
-          <Button>Apply</Button>
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/organizer/apply">
+            <Button>Apply</Button>
+          </Link>
+          <Link href="/applications">
+            <Button variant="ghost">Check my application</Button>
+          </Link>
+        </div>
       </div>
     );
   }
@@ -54,6 +59,9 @@ export default function OrganizerHome() {
         </div>
         <Link href="/organizer/events/new">
           <Button>Create event</Button>
+        </Link>
+        <Link href="/organizer/payouts">
+          <Button variant="ghost">Payouts</Button>
         </Link>
         <Link href="/organizer/promos">
           <Button variant="ghost">Promo codes</Button>

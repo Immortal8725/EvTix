@@ -8,6 +8,7 @@ import 'routes.dart';
 import 'screens/campus_portal_screen.dart';
 import 'scope.dart';
 import 'screens/account_screen.dart';
+import 'screens/applications_screen.dart';
 import 'screens/browse_screen.dart';
 import 'screens/campus_screen.dart';
 import 'screens/checkout_screen.dart';
@@ -98,6 +99,7 @@ Route<dynamic> evtixRoute(RouteSettings settings) {
     Routes.ticket => TicketScreen(ticketId: settings.arguments! as String),
     Routes.stokvels => const StokvelsScreen(),
     Routes.roles => const RolePickerScreen(),
+    Routes.applications => const ApplicationsScreen(),
     Routes.societies => const SocietiesScreen(),
     _ => const HomeShell(),
   };

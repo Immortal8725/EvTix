@@ -114,6 +114,15 @@ public class ApiController {
 	@org.springframework.beans.factory.annotation.Autowired
 	private za.vula.api.service.RoleService roleService;
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.applications.ApplicationsService applications;
+
+	/** The caller's own organiser application and role requests, with the reason when declined. */
+	@GetMapping("/users/applications")
+	public Map<String, Object> myApplications() {
+		return applications.mine(current());
+	}
+
 	@GetMapping("/users/me")
 	public Map<String, Object> me() {
 		return auth.userView(current());
@@ -380,9 +389,9 @@ public class ApiController {
 	@PreAuthorize("hasRole('ADMIN')")
 	public Organizer reject(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
 		admin();
-		Organizer o = catalog.approve(id, false, str(body, "reason"));
-		adminConsole.audit(current(), "organiser.reject", "organizer", id,
-				str(body, "reason") == null ? Map.of() : Map.of("reason", str(body, "reason")));
+		String reason = za.vula.api.applications.ApplicationRules.declineReason(str(body, "reason"));
+		Organizer o = catalog.approve(id, false, reason);
+		adminConsole.audit(current(), "organiser.reject", "organizer", id, Map.of("reason", reason));
 		return o;
 	}
 
@@ -428,6 +437,12 @@ public class ApiController {
 	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> listPromos() {
 		return Map.of("promos", growth.organizerPromos(current()));
+	}
+
+	@PutMapping("/organizer/promos/{id}/active")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> promoActive(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return growth.setPromoActive(current(), id, Boolean.parseBoolean(String.valueOf(body == null ? null : body.get("active"))));
 	}
 
 	@PostMapping("/orders/{id}/promo")

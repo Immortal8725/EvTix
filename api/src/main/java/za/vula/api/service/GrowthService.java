@@ -59,6 +59,8 @@ public class GrowthService {
 	private final PromoCodeRepo promos;
 	private final PromoRedemptionRepo redemptions;
 	private final ReferralRepo referrals;
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.affiliates.AffiliateLedger affiliateLedger;
 	private final ResaleListingRepo listings;
 	private final OrderRepo orders;
 	private final TicketRepo tickets;
@@ -174,6 +176,19 @@ public class GrowthService {
 		return promos.findByOrganizerIdOrderByCreatedAtDesc(org.getId()).stream().map(this::promoView).toList();
 	}
 
+	/** Pause or resume a promo code. Only the organiser who owns it. */
+	@org.springframework.transaction.annotation.Transactional
+	public Map<String, Object> setPromoActive(User actor, UUID promoId, boolean active) {
+		var org = organizers.findByUserId(actor.getId()).orElseThrow(() -> ApiException.forbidden("Organiser only"));
+		PromoCode p = promos.findById(promoId).orElseThrow(() -> ApiException.notFound("Promo code not found"));
+		if (!org.getId().equals(p.getOrganizerId())) {
+			throw ApiException.forbidden("Not your promo code");
+		}
+		p.setActive(active);
+		promos.save(p);
+		return promoView(p);
+	}
+
 	public Map<String, Object> previewPromo(String code, UUID eventId, BigDecimal subtotal) {
 		PromoCode p = loadPromo(code, eventId, subtotal);
 		BigDecimal off = GrowthMath.discount(p.getDiscountType(), p.getValue(), subtotal);
@@ -268,6 +283,11 @@ public class GrowthService {
 				link.setSalesCount(link.getSalesCount() + 1);
 				trackingLinks.save(link);
 			});
+		}
+		// An active affiliate earns a share of the booking fee on every order through their link, instead of the
+		// one-off buyer referral credit.
+		if (affiliateLedger.onOrderPaid(order, buyer.getId(), referrerId)) {
+			return;
 		}
 		if (referrerId != null && !referrals.existsByRefereeIdAndStatus(buyer.getId(), "credited")) {
 			User referrer = users.findById(referrerId).orElse(null);

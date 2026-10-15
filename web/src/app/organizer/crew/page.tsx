@@ -72,6 +72,9 @@ export default function OrganizerCrewPage() {
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Azantix roster</p>
         <h1 className="font-display text-5xl">Hire crew</h1>
+        <Link href="/organizer/crew/find" className="mt-2 inline-block rounded-full bg-gold px-4 py-2 text-sm font-semibold text-ink">
+          Find crew by skill and distance →
+        </Link>
         <p className="mt-2 max-w-2xl text-paper/65">
           Post a call on an event, or hire someone already on the Azantix roster. Bids and interest show up here. You pick who works the show.
         </p>

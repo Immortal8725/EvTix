@@ -112,8 +112,8 @@ public class AdminService {
 		if (!"pending_review".equals(status) && !"rejected".equals(status)) {
 			throw ApiException.bad("Only pending applications can be reviewed here (status: " + status + ")");
 		}
-		if (!approve && (reason == null || reason.isBlank())) {
-			throw ApiException.bad("Give a reason for rejecting");
+		if (!approve) {
+			reason = za.vula.api.applications.ApplicationRules.declineReason(reason);
 		}
 		db.update("UPDATE organizers SET status = :s, rejection_reason = :r, approved_at = "
 				+ (approve ? "NOW()" : "NULL") + ", updated_at = NOW() WHERE id = :id",
@@ -335,7 +335,7 @@ public class AdminService {
 	public List<Map<String, Object>> payouts(String status) {
 		actor(StaffPermission.PAYOUT_APPROVAL);
 		String s = status == null || status.isBlank() ? "pending" : status;
-		return db.queryForList("SELECT p.id, p.amount, p.status, p.scheduled_for AS \"scheduledFor\", p.paid_at AS \"paidAt\", "
+		return db.queryForList("SELECT p.id, p.amount, p.status, p.scheduled_for AS \"scheduledFor\", p.paid_at AS \"paidAt\", p.hold_reason AS \"holdReason\", o.bank_status AS \"bankStatus\", "
 				+ "o.business_name AS \"organiser\", e.title AS \"eventTitle\" FROM payouts p JOIN organizers o ON o.id = p.organizer_id "
 				+ "LEFT JOIN events e ON e.id = p.event_id WHERE (:s = 'all' OR p.status = :s) ORDER BY p.scheduled_for LIMIT 100",
 				new MapSqlParameterSource("s", s));
@@ -345,11 +345,23 @@ public class AdminService {
 	public Map<String, Object> decidePayout(UUID id, boolean approve, String reason) {
 		User me = actor(StaffPermission.PAYOUT_APPROVAL);
 		String to = approve ? "approved" : "held";
-		int n = db.update("UPDATE payouts SET status = :s WHERE id = :id AND status = 'pending'",
-				new MapSqlParameterSource().addValue("s", to).addValue("id", id));
+		if (!approve && (reason == null || reason.isBlank())) throw ApiException.bad("Say why the payout is held");
+		int n = db.update("UPDATE payouts SET status = :s, hold_reason = :r WHERE id = :id AND status = 'pending'",
+				new MapSqlParameterSource().addValue("s", to).addValue("r", approve ? null : reason).addValue("id", id));
 		if (n == 0) throw ApiException.bad("Only pending payouts can be decided");
 		audit(me, approve ? "payout.approve" : "payout.hold", "payout", id, reason == null ? Map.of() : Map.of("reason", reason));
 		return Map.of("id", id, "status", to);
+	}
+
+	/** Returns a held payout to the pending queue. Audited. */
+	@Transactional
+	public Map<String, Object> releasePayout(UUID id) {
+		User me = actor(StaffPermission.PAYOUT_APPROVAL);
+		int n = db.update("UPDATE payouts SET status = 'pending', hold_reason = NULL WHERE id = :id AND status = 'held'",
+				new MapSqlParameterSource("id", id));
+		if (n == 0) throw ApiException.bad("Only held payouts can be released");
+		audit(me, "payout.release", "payout", id, Map.of());
+		return Map.of("id", id, "status", "pending");
 	}
 
 	public Map<String, Object> finance() {
