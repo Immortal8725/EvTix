@@ -5,6 +5,7 @@ import 'location/geo_fix.dart';
 import 'logic/links.dart';
 import 'logic/pay.dart';
 import 'routes.dart';
+import 'screens/campus_portal_screen.dart';
 import 'scope.dart';
 import 'screens/account_screen.dart';
 import 'screens/browse_screen.dart';
@@ -97,6 +98,7 @@ Route<dynamic> evtixRoute(RouteSettings settings) {
     Routes.ticket => TicketScreen(ticketId: settings.arguments! as String),
     Routes.stokvels => const StokvelsScreen(),
     Routes.roles => const RolePickerScreen(),
+    Routes.societies => const SocietiesScreen(),
     _ => const HomeShell(),
   };
   return MaterialPageRoute<void>(settings: settings, builder: (_) => page);

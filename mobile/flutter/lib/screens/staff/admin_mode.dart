@@ -6,6 +6,7 @@ import '../../logic/staff_mode.dart';
 import '../../scope.dart';
 import '../../theme/brand.dart';
 import '../../theme/controls.dart';
+import 'ambassador_mode.dart';
 import 'staff_kit.dart';
 
 /// Admin and super admin console: a dashboard of KPI cards plus a bottom
@@ -45,14 +46,15 @@ class _AdminHomeState extends State<AdminHome> {
       ),
       DefaultTabController(
         key: ValueKey('queue-$_queueTab'),
-        length: 2,
+        length: 3,
         initialIndex: _queueTab,
         child: Column(children: [
-          const TabBar(tabs: [Tab(text: 'Applications'), Tab(text: 'Reports')]),
+          const TabBar(tabs: [Tab(text: 'Applications'), Tab(text: 'Reports'), Tab(text: 'Societies')]),
           Expanded(
             child: TabBarView(children: [
               _Applications(preview: p['applications']),
               _Reports(preview: p['reports']),
+              SocietiesAdmin(preview: p['societies']),
             ]),
           ),
         ]),
@@ -99,12 +101,12 @@ class _SuperMoreState extends State<_SuperMore> {
   Widget build(BuildContext context) {
     final p = widget.previews;
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: Column(children: [
         const TabBar(
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          tabs: [Tab(text: 'Roles'), Tab(text: 'Payouts'), Tab(text: 'Admins'), Tab(text: 'Settings'), Tab(text: 'Organisers'), Tab(text: 'Audit log')],
+          tabs: [Tab(text: 'Roles'), Tab(text: 'Payouts'), Tab(text: 'Admins'), Tab(text: 'Settings'), Tab(text: 'Organisers'), Tab(text: 'Audit log'), Tab(text: 'Ambassadors')],
         ),
         Expanded(
           child: TabBarView(children: [
@@ -114,6 +116,7 @@ class _SuperMoreState extends State<_SuperMore> {
             _Settings(preview: p['settings']),
             _Organisers(preview: p['organisers']),
             _Audit(preview: p['audit']),
+            AmbassadorsAdmin(preview: p['ambassadors']),
           ]),
         ),
       ]),

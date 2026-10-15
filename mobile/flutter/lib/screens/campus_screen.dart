@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'campus_portal_screen.dart';
+
 import '../logic/safety.dart';
 import '../routes.dart';
 import '../scope.dart';
@@ -146,6 +148,8 @@ class _CampusScreenState extends State<CampusScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
+        const SocietiesEntry(),
+        const SizedBox(height: 16),
         const Kicker('University'),
         const SizedBox(height: 8),
         const Display('Campus', size: 40),

@@ -5,6 +5,7 @@ import '../../routes.dart';
 import '../../scope.dart';
 import '../../theme/brand.dart';
 import 'admin_mode.dart';
+import 'ambassador_mode.dart';
 import 'crew_mode.dart';
 import 'organiser_mode.dart';
 
@@ -51,6 +52,7 @@ class StaffShell extends StatelessWidget {
             StaffMode.admin => const AdminHome(key: ValueKey('admin'), superAdmin: false),
             StaffMode.superAdmin => const AdminHome(key: ValueKey('super'), superAdmin: true),
             StaffMode.crew => const CrewHome(),
+            StaffMode.ambassador => const AmbassadorHome(),
             StaffMode.buyer => const SizedBox.shrink(),
           },
     );
