@@ -4,7 +4,7 @@ import { ADMIN_TABS, tabsFor } from "../src/lib/admin-tabs";
 
 test("admins do not see super admin sections", () => {
   const hrefs = tabsFor(false).map((t) => t.href);
-  for (const s of ["/admin/payouts", "/admin/settings", "/admin/audit", "/admin/roles", "/admin/admins", "/admin/organisers"]) {
+  for (const s of ["/admin/payouts", "/admin/settings", "/admin/audit", "/admin/roles", "/admin/admins", "/admin/organisers", "/admin/affiliates"]) {
     assert.ok(!hrefs.includes(s), s);
   }
   assert.ok(hrefs.includes("/admin") && hrefs.includes("/admin/applications") && hrefs.includes("/admin/lookup"));

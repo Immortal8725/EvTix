@@ -59,6 +59,8 @@ public class GrowthService {
 	private final PromoCodeRepo promos;
 	private final PromoRedemptionRepo redemptions;
 	private final ReferralRepo referrals;
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.affiliates.AffiliateLedger affiliateLedger;
 	private final ResaleListingRepo listings;
 	private final OrderRepo orders;
 	private final TicketRepo tickets;
@@ -281,6 +283,11 @@ public class GrowthService {
 				link.setSalesCount(link.getSalesCount() + 1);
 				trackingLinks.save(link);
 			});
+		}
+		// An active affiliate earns a share of the booking fee on every order through their link, instead of the
+		// one-off buyer referral credit.
+		if (affiliateLedger.onOrderPaid(order, buyer.getId(), referrerId)) {
+			return;
 		}
 		if (referrerId != null && !referrals.existsByRefereeIdAndStatus(buyer.getId(), "credited")) {
 			User referrer = users.findById(referrerId).orElse(null);

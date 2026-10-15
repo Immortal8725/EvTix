@@ -10,6 +10,7 @@ export const ADMIN_TABS: { href: string; label: string; superOnly?: boolean }[] 
   { href: "/admin/admins", label: "Admins", superOnly: true },
   { href: "/admin/roles", label: "Roles", superOnly: true },
   { href: "/admin/settings", label: "Settings & finance", superOnly: true },
+  { href: "/admin/affiliates", label: "Affiliates", superOnly: true },
   { href: "/admin/audit", label: "Audit log", superOnly: true },
 ];
 
