@@ -59,12 +59,15 @@ String? bankFormProblem({
 }) {
   if (bank.isEmpty) return 'Choose your bank';
   final acc = account.replaceAll(RegExp(r'[\s-]'), '');
-  if (!RegExp(r'^\d{7,16}$').hasMatch(acc))
+  if (!RegExp(r'^\d{7,16}$').hasMatch(acc)) {
     return 'Account numbers are 7 to 16 digits';
+  }
   final br = branch.replaceAll(RegExp(r'[\s-]'), '');
-  if (br.isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(br))
+  if (br.isNotEmpty && !RegExp(r'^\d{6}$').hasMatch(br)) {
     return 'Branch codes are 6 digits';
-  if (holder.trim().length < 2)
+  }
+  if (holder.trim().length < 2) {
     return "Enter the account holder's name as the bank has it";
+  }
   return null;
 }
