@@ -14,7 +14,7 @@ npm ci
 npm test                     # logic tests (node --test)
 npx expo prebuild --platform android
 # arm64 only: set reactNativeArchitectures=arm64-v8a in android/gradle.properties and add
-# ndk { abiFilters "arm64-v8a" } to defaultConfig (react-native-webrtc ships every ABI otherwise).
+# ndk { abiFilters "arm64-v8a" } to defaultConfig for a smaller phone build.
 cd android && ./gradlew --no-daemon assembleRelease
 ```
 
