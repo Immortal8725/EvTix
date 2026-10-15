@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SaleDesk } from "@/components/sale-desk";
 import { MemoryWall } from "@/components/memory-wall";
+import { EventGallery } from "@/components/event-gallery";
 import { Badge } from "@/components/ui";
 import { InterestCount } from "@/components/interest-count";
 import { EventShare } from "@/components/event-share";
@@ -110,6 +111,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             Save with a stokvel
           </Link>
         </div>
+        <EventGallery eventId={event.id} />
         <MemoryWall eventId={event.id} minors={event.ageRestriction === "none" || !event.ageRestriction} />
       </div>
       <div id="tickets">

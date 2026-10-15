@@ -6,6 +6,7 @@ import '../../logic/safety.dart';
 import '../../scope.dart';
 import '../../theme/brand.dart';
 import '../../theme/controls.dart';
+import '../../widgets/photos.dart';
 
 /// In-app create-event flow for organisers: seven short steps, then publish
 /// or save as a draft. Uses POST /api/v1/events and PUT /events/{id}/publish;
@@ -27,6 +28,8 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
   var _shown = <String>[];
   var _busy = false;
   var _locating = false;
+  var _uploading = false;
+  var _bannerRev = 0;
   final _scroll = ScrollController();
 
   @override
@@ -39,6 +42,28 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
   void _showProblems(List<String> p) {
     setState(() => _shown = p);
     if (p.isNotEmpty && _scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  Future<void> _uploadBanner({required bool camera}) async {
+    final api = EvtixScope.of(context).api;
+    final photo = await pickPhoto(camera: camera);
+    if (photo == null || !mounted) return;
+    final problem = photoProblem(photo);
+    if (problem != null) return _showProblems([problem]);
+    setState(() => _uploading = true);
+    try {
+      final r = await api.uploadPhoto('/api/v1/organizer/media/banner', photo.bytes, filename: photo.name);
+      if (!mounted) return;
+      setState(() {
+        d.bannerUrl = '${r['url'] ?? ''}';
+        _bannerRev++;
+        _shown = [];
+      });
+    } catch (e) {
+      _showProblems([scrubCode(e.toString())]);
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
   }
 
   int get _i => CreateStep.values.indexOf(_step);
@@ -275,10 +300,37 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
         return [
           const Display('Add a banner', size: 26),
           const SizedBox(height: 14),
-          _field('Image link (https://…)', d.bannerUrl, (v) => d.bannerUrl = v.trim(), type: TextInputType.url, key: const Key('f-banner')),
-          const NoteText('Paste a link to a wide image (about 1200 × 630). Photo upload from the phone is coming; for now use a link.'),
-          const SizedBox(height: 12),
-          if (d.bannerUrl.startsWith('http')) ClipRRect(borderRadius: BorderRadius.circular(14), child: EventBanner(d.bannerUrl, height: 170)),
+          if (EventBanner.usable(d.bannerUrl))
+            ClipRRect(key: const Key('banner-preview'), borderRadius: BorderRadius.circular(14), child: EventBanner(d.bannerUrl, height: 170))
+          else
+            Container(
+              height: 150,
+              alignment: Alignment.center,
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: EvtixColors.line)),
+              child: Text('No banner yet', style: TextStyle(color: EvtixColors.paperMuted)),
+            ),
+          Row(children: [
+            Expanded(
+              child: EvtixButton(
+                key: const Key('banner-upload'),
+                label: _uploading ? 'Uploading…' : (d.bannerUrl.isEmpty ? 'Upload from phone' : 'Change photo'),
+                busy: _uploading,
+                onPressed: _uploading ? null : () => _uploadBanner(camera: false),
+              ),
+            ),
+            const SizedBox(width: 10),
+            GhostButton(label: 'Camera', onPressed: _uploading ? null : () => _uploadBanner(camera: true)),
+          ]),
+          const SizedBox(height: 6),
+          const NoteText('JPG or PNG up to 10 MB. A wide photo (about 1600 × 900) works best. We remove location data from photos.'),
+          const SizedBox(height: 14),
+          _field('Or paste an image link (https://…)', d.bannerUrl, (v) => d.bannerUrl = v.trim(), type: TextInputType.url, key: ValueKey('f-banner-$_bannerRev')),
+          if (d.bannerUrl.isNotEmpty)
+            TextButton(onPressed: () => setState(() {
+                  d.bannerUrl = '';
+                  _bannerRev++;
+                }), child: Text('Remove banner', style: TextStyle(color: EvtixColors.ember))),
         ];
       case CreateStep.tickets:
         return [
