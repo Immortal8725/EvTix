@@ -13,12 +13,12 @@ They are not live credentials. Android will not auto-verify, and iOS will not op
 
 ## Replace before a store build
 
-1. Flutter Android package: `za.evtix.evtix_buyer`. Put the release keystore SHA-256 in place of `REPLACE_WITH_FLUTTER_RELEASE_SHA256`.
+1. Flutter Android package: `za.co.azantix.buyer`. Put the release keystore SHA-256 in place of `REPLACE_WITH_FLUTTER_RELEASE_SHA256`.
    `keytool -list -v -keystore your-release.keystore` and copy the SHA-256 line.
-2. Expo Android package: `za.evtix.expo.buyer`. Put that app’s release SHA-256 in place of `REPLACE_WITH_EXPO_RELEASE_SHA256`. The Expo package is separate so it can be installed next to the Flutter app.
+2. Expo Android package: `za.co.azantix.expobuyer`. Put that app’s release SHA-256 in place of `REPLACE_WITH_EXPO_RELEASE_SHA256`. The Expo package is separate so it can be installed next to the Flutter app.
 3. Replace every `TEAMID` in the Apple file with the Apple Developer Team ID.
-   Flutter bundle id: `za.evtix.evtixBuyer`. Expo bundle id: `za.evtix.expoBuyer`.
-   These ids stay on `za.evtix.*` so an existing store listing keeps its identity. The name on the home screen is Azantix.
+   Flutter bundle id: `za.co.azantix.buyer`. Expo bundle id: `za.co.azantix.expobuyer`.
+   These ids use `za.co.azantix.*`, matching the scanner (`za.co.azantix.scanner`). No store listing existed under the old `za.evtix.*` ids, so nothing is lost. The name on the home screen is Azantix.
 4. Flutter associated domains are in `mobile/flutter/ios/Runner/Runner.entitlements` (`applinks:azantix.co.za`). The Android host is `azantix.co.za` in `AndroidManifest.xml`. The custom scheme is still `evtix://events/{slug}`.
 5. Expo declares the same host in `mobile/buyer/app.json` (`intentFilters` and `associatedDomains`) and the `evtix` scheme.
 

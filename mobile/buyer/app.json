@@ -5,11 +5,11 @@
     "version": "1.0.0",
     "scheme": "evtix",
     "ios": {
-      "bundleIdentifier": "za.evtix.expoBuyer",
+      "bundleIdentifier": "za.co.azantix.expobuyer",
       "associatedDomains": ["applinks:azantix.co.za"]
     },
     "android": {
-      "package": "za.evtix.expo.buyer",
+      "package": "za.co.azantix.expobuyer",
       "permissions": ["POST_NOTIFICATIONS"],
       "intentFilters": [
         {

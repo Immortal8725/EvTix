@@ -21,6 +21,7 @@ void main() {
     expect(parseAppLink('https://azantix.co.za/events/kasi-soul')?.kind, 'event');
     expect(parseAppLink('/events/kasi-soul')?.id, 'kasi-soul');
     expect(parseAppLink('evtix://events/kasi-soul')?.id, 'kasi-soul');
+    expect(parseAppLink('azantix://events/kasi-soul')?.id, 'kasi-soul');
     expect(parseAppLink('https://evil.example/events/kasi-soul'), isNull);
     expect(parseAppLink('https://azantix.co.za/split/abc')?.kind, 'split');
     expect(parseAppLink('https://azantix.co.za/claim/tok')?.kind, 'claim');
