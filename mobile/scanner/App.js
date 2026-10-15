@@ -1,182 +1,220 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SafeAreaView, Text, TextInput, View, Pressable, StyleSheet, Alert } from "react-native";
+import { Alert, SafeAreaView, ScrollView, Text, TextInput, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { api, liveWs, liveHttp } from "./src/api";
+import { api, liveUrl, liveWs } from "./src/api";
 import { applyRemote, alreadyIn, docId } from "./src/crdt";
-import { initNfc, readWristband, writeWristband } from "./src/nfc";
+import { initNfc, readWristband } from "./src/nfc";
+import { canUseTill, meshConfigured, nextMode, ticketIdFromQr, tone, whenLabel } from "./src/logic";
+import { modeLabel, palette } from "./src/theme";
+import EventPicker from "./src/EventPicker";
+import Till from "./src/Till";
+import { Btn, Chip, Kicker } from "./src/ui";
 
 const DEVICE = "gate-" + Math.random().toString(36).slice(2, 7);
+const MODE_KEY = "azantix.gate.mode";
 
 export default function App() {
+  const [mode, setMode] = useState("dark");
+  const t = palette(mode);
+  const [event, setEvent] = useState(null);
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
-  const [eventId, setEventId] = useState("");
-  const [token, setToken] = useState("");
-  const [result, setResult] = useState("Sign in, then scan QR or tap a wristband.");
+  const [session, setSession] = useState(null); // { token, role, gate, event }
+  const [tab, setTab] = useState("scan");
+  const [banner, setBanner] = useState({ tone: "info", text: "Scan a QR code or tap a wristband." });
   const [docs, setDocs] = useState({});
   const [nfcReady, setNfcReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [permission, requestPermission] = useCameraPermissions();
   const ws = useRef(null);
+  const lastQr = useRef({ data: "", at: 0 });
 
   useEffect(() => {
     initNfc().then(setNfcReady).catch(() => setNfcReady(false));
+    AsyncStorage.getItem(MODE_KEY).then((m) => m && setMode(m)).catch(() => {});
   }, []);
+
+  useEffect(() => () => ws.current?.close(), []);
+
+  function cycleMode() {
+    const m = nextMode(mode);
+    setMode(m);
+    AsyncStorage.setItem(MODE_KEY, m).catch(() => {});
+  }
 
   function remember(doc) {
     setDocs((cur) => applyRemote(cur, doc));
   }
 
-  async function login() {
-    const res = await api("/api/v1/staff/login", {
-      method: "POST",
-      body: { phone, pin, eventId },
-    });
-    setToken(res.staffToken);
-    const cache = await api(`/api/v1/scan/cache/${eventId}`, { token: res.staffToken });
-    const seeded = {};
-    for (const t of cache.tickets || []) {
-      if (t.scanCount > 0) {
-        const id = docId(eventId, t.ticketId);
-        seeded[id] = {
-          id,
-          ticketId: t.ticketId,
-          eventId,
-          firstScanAt: "1970-01-01T00:00:00Z",
-          scanCount: t.scanCount,
-          devices: ["server"],
+  async function signIn() {
+    if (!event) return setError("Choose your event first");
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api("/api/v1/staff/login", { method: "POST", body: { phone, pin, eventId: event.id } });
+      const cache = await api(`/api/v1/scan/cache/${event.id}`, { token: res.staffToken });
+      const seeded = {};
+      for (const tk of cache.tickets || []) {
+        if (tk.scanCount > 0) {
+          const id = docId(event.id, tk.ticketId);
+          seeded[id] = { id, ticketId: tk.ticketId, eventId: event.id, firstScanAt: "1970-01-01T00:00:00Z", scanCount: tk.scanCount, devices: ["server"] };
+        }
+      }
+      setDocs(seeded);
+      if (meshConfigured(liveUrl())) {
+        const socket = liveWs(event.id);
+        ws.current = socket;
+        socket.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (msg.ticketId) remember({ ...msg, id: docId(msg.eventId, msg.ticketId), firstScanAt: msg.at, scanCount: 1, devices: [msg.deviceId || "peer"] });
+          } catch {
+            /* ignore */
+          }
         };
       }
+      setPin("");
+      setSession({ token: res.staffToken, role: res.role, gate: res.gate || "Main", event: res.event || event });
+      setBanner({ tone: "info", text: `Ready at gate ${res.gate || "Main"}. ${nfcReady ? "NFC on." : "NFC not available on this phone."}` });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
     }
-    setDocs(seeded);
-    const socket = liveWs(eventId);
-    ws.current = socket;
-    socket.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(ev.data);
-        if (msg.ticketId) remember({ ...msg, id: docId(msg.eventId, msg.ticketId), firstScanAt: msg.at, scanCount: 1, devices: [msg.deviceId || "peer"] });
-      } catch {
-        /* ignore */
-      }
-    };
-    setResult("Offline CRDT ready. " + (nfcReady ? "NFC on." : "NFC unavailable in this build."));
+  }
+
+  function signOut() {
+    ws.current?.close();
+    ws.current = null;
+    setSession(null);
+    setDocs({});
+    setTab("scan");
   }
 
   function broadcast(doc) {
-    try {
-      ws.current?.send(JSON.stringify({ type: "scan", ...doc, deviceId: DEVICE }));
-    } catch {
-      /* hub down */
+    if (ws.current) {
+      try {
+        ws.current.send(JSON.stringify({ type: "scan", ...doc, deviceId: DEVICE }));
+      } catch {
+        /* hub down */
+      }
     }
-    fetch(`${liveHttp()}/signal/${eventId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ deviceId: DEVICE, doc }),
-    }).catch(() => {});
-    if (token) {
-      api("/api/v1/gate/mesh/push", { token, method: "POST", body: { scans: [doc] } }).catch(() => {});
-    }
+    api("/api/v1/gate/mesh/push", { token: session.token, method: "POST", body: { scans: [doc] } }).catch(() => {});
   }
 
   async function onQr(data) {
-    if (!token) return;
-    const parts = data.split(".");
-    const ticketId = (parts[1] || "").split("|")[0];
-    if (alreadyIn(docs, ticketId)) {
-      setResult("YELLOW · already scanned on this mesh");
+    if (!session) return;
+    const now = Date.now();
+    if (lastQr.current.data === data && now - lastQr.current.at < 3000) return; // camera fires repeatedly
+    lastQr.current = { data, at: now };
+    const ticketId = ticketIdFromQr(data);
+    if (ticketId && alreadyIn(docs, ticketId)) {
+      setBanner({ tone: "warn", text: "Already scanned at this venue" });
       return;
     }
     try {
-      const r = await api("/api/v1/scan/validate", {
-        token,
-        method: "POST",
-        body: { qrData: data, gate: "Main", scanMethod: "qr" },
-      });
-      setResult(`${r.severity?.toUpperCase()} · ${r.firstName} · ${r.message}`);
-      const doc = {
-        id: docId(eventId, ticketId),
-        ticketId,
-        eventId,
-        firstScanAt: new Date().toISOString(),
-        scanCount: 1,
-        devices: [DEVICE],
-      };
-      remember(doc);
-      broadcast(doc);
+      const r = await api("/api/v1/scan/validate", { token: session.token, method: "POST", body: { qrData: data, gate: session.gate, scanMethod: "qr" } });
+      setBanner({ tone: tone(r.severity), text: [r.firstName, r.message].filter(Boolean).join(" · ") });
+      if (ticketId && tone(r.severity) === "ok") {
+        const doc = { id: docId(session.event.id, ticketId), ticketId, eventId: session.event.id, firstScanAt: new Date().toISOString(), scanCount: 1, devices: [DEVICE] };
+        remember(doc);
+        broadcast(doc);
+      }
     } catch (e) {
-      setResult(e.message);
+      setBanner({ tone: "bad", text: e.message });
     }
   }
 
   async function tapNfc() {
     try {
       const uid = await readWristband();
-      const r = await api("/api/v1/gate/nfc", { token, method: "POST", body: { nfcUid: uid, gate: "Main" } });
-      setResult(`${r.severity?.toUpperCase()} · ${r.firstName || ""} · ${r.message} · ${uid}`);
+      const r = await api("/api/v1/gate/nfc", { token: session.token, method: "POST", body: { nfcUid: uid, gate: session.gate } });
+      setBanner({ tone: tone(r.severity), text: [r.firstName, r.message].filter(Boolean).join(" · ") });
     } catch (e) {
-      Alert.alert("NFC", e.message);
-    }
-  }
-
-  async function writeDemoBand() {
-    try {
-      await writeWristband("NFC-VLATHABO1");
-      Alert.alert("Wristband", "Wrote NFC-VLATHABO1 onto the tag.");
-    } catch (e) {
-      Alert.alert("Write failed", e.message);
+      Alert.alert("Wristband", e.message);
     }
   }
 
   const scanned = useMemo(() => Object.keys(docs).length, [docs]);
+  const till = session && canUseTill(session.role);
+  const input = { borderColor: t.line, borderWidth: t.borderWidth, color: t.text, backgroundColor: t.input, padding: 12, borderRadius: 12, fontSize: 16 * t.scale };
+  const header = (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <Kicker t={t}>Azantix gate</Kicker>
+      <Chip t={t} label={`${modeLabel(mode)} mode`} onPress={cycleMode} />
+    </View>
+  );
 
-  if (!token) {
+  if (!session) {
     return (
-      <SafeAreaView style={styles.wrap}>
-        <Text style={styles.kicker}>Azantix gate</Text>
-        <Text style={styles.h1}>Scanner + mesh</Text>
-        <TextInput style={styles.input} value={phone} onChangeText={setPhone} placeholder="Staff phone" />
-        <TextInput style={styles.input} value={pin} onChangeText={setPin} placeholder="PIN" />
-        <TextInput style={styles.input} value={eventId} onChangeText={setEventId} placeholder="Event UUID" />
-        <Pressable style={styles.btn} onPress={() => login().catch((e) => setResult(e.message))}>
-          <Text style={styles.btnText}>Sign in</Text>
-        </Pressable>
-        <Text style={styles.hint}>{result}</Text>
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
+        <StatusBar style={mode === "dark" ? "light" : "dark"} />
+        <View style={{ flex: 1, padding: 20, gap: 10 }}>
+          {header}
+          <Text style={{ color: t.text, fontSize: 26 * t.scale, fontWeight: "800" }}>Which event are you working?</Text>
+          {event ? (
+            <View style={{ gap: 10 }}>
+              <View style={{ borderColor: t.accent, borderWidth: t.borderWidth + 1, borderRadius: 14, padding: 12, backgroundColor: t.card }}>
+                <Text style={{ color: t.text, fontWeight: "800", fontSize: 17 * t.scale }}>{event.title}</Text>
+                <Text style={{ color: t.muted }}>{[whenLabel(event.startDateTime), event.venueName].filter(Boolean).join(" · ")}</Text>
+              </View>
+              <Btn t={t} ghost label="Change event" onPress={() => setEvent(null)} />
+              <TextInput style={input} value={phone} onChangeText={setPhone} placeholder="Your phone number" placeholderTextColor={t.muted} keyboardType="phone-pad" autoComplete="tel" />
+              <TextInput style={input} value={pin} onChangeText={setPin} placeholder="PIN from the organiser" placeholderTextColor={t.muted} keyboardType="number-pad" secureTextEntry />
+              <Btn t={t} label={busy ? "Signing in…" : "Sign in"} disabled={busy} onPress={signIn} testID="sign-in" />
+              {!!error && <Text style={{ color: t.bad, fontSize: 15 * t.scale }}>{error}</Text>}
+            </View>
+          ) : (
+            <EventPicker t={t} selected={event} onPick={setEvent} />
+          )}
+        </View>
       </SafeAreaView>
     );
   }
 
+  const bannerBg = { ok: t.ok, warn: t.warn, bad: t.bad, info: t.card }[banner.tone];
+  const bannerText = banner.tone === "info" ? t.text : t.onTone;
+
   return (
-    <SafeAreaView style={styles.wrap}>
-      <Text style={styles.kicker}>Mesh scans {scanned}</Text>
-      <Text style={styles.h1}>{result}</Text>
-      {permission?.granted ? (
-        <CameraView
-          style={styles.cam}
-          barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-          onBarcodeScanned={(e) => onQr(e.data)}
-        />
-      ) : (
-        <Pressable style={styles.btn} onPress={requestPermission}>
-          <Text style={styles.btnText}>Allow camera</Text>
-        </Pressable>
-      )}
-      <Pressable style={styles.btn} onPress={tapNfc}>
-        <Text style={styles.btnText}>Read NTAG216</Text>
-      </Pressable>
-      <Pressable style={styles.ghost} onPress={writeDemoBand}>
-        <Text style={styles.btnText}>Write NFC-VLATHABO1</Text>
-      </Pressable>
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.bg }}>
+      <StatusBar style={mode === "dark" ? "light" : "dark"} />
+      <View style={{ padding: 16, gap: 10, flex: 1 }}>
+        {header}
+        <Text style={{ color: t.text, fontWeight: "700", fontSize: 15 * t.scale }} numberOfLines={1}>
+          {session.event.title} · gate {session.gate} · {session.role}
+        </Text>
+        {till && (
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Chip t={t} label="Scan" on={tab === "scan"} onPress={() => setTab("scan")} />
+            <Chip t={t} label="Door till" on={tab === "till"} onPress={() => setTab("till")} />
+          </View>
+        )}
+        {tab === "till" && till ? (
+          <Till t={t} token={session.token} event={session.event} />
+        ) : (
+          <ScrollView contentContainerStyle={{ gap: 10 }}>
+            <View
+              accessibilityLiveRegion="assertive"
+              style={{ backgroundColor: bannerBg, borderColor: t.line, borderWidth: t.borderWidth, borderRadius: 16, padding: 18, minHeight: 90, justifyContent: "center" }}
+            >
+              <Text style={{ color: bannerText, fontSize: 24 * t.scale, fontWeight: "800" }}>{banner.text}</Text>
+            </View>
+            <Text style={{ color: t.muted }}>
+              {scanned} scanned on this phone{meshConfigured(liveUrl()) ? " and venue mesh" : ""}
+            </Text>
+            {permission?.granted ? (
+              <CameraView style={{ height: 260, borderRadius: 16, overflow: "hidden" }} barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={(e) => onQr(e.data)} />
+            ) : (
+              <Btn t={t} label="Allow camera" onPress={requestPermission} />
+            )}
+            {nfcReady && <Btn t={t} ghost label="Read wristband" onPress={tapNfc} />}
+          </ScrollView>
+        )}
+        <Btn t={t} ghost label="Sign out" onPress={signOut} />
+      </View>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: "#0c0906", padding: 20, gap: 10 },
-  kicker: { color: "#e4b93b", letterSpacing: 2, textTransform: "uppercase", fontSize: 12 },
-  h1: { color: "#f6efe3", fontSize: 22, fontWeight: "700" },
-  input: { borderColor: "#3a2f22", borderWidth: 1, color: "#f6efe3", padding: 12, borderRadius: 12 },
-  btn: { backgroundColor: "#e4b93b", padding: 14, borderRadius: 14, alignItems: "center" },
-  ghost: { borderColor: "#e4b93b", borderWidth: 1, padding: 14, borderRadius: 14, alignItems: "center" },
-  btnText: { color: "#0c0906", fontWeight: "700" },
-  hint: { color: "#cbbba0" },
-  cam: { height: 240, borderRadius: 16, overflow: "hidden" },
-});
