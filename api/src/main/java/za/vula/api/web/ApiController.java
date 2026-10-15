@@ -430,6 +430,12 @@ public class ApiController {
 		return Map.of("promos", growth.organizerPromos(current()));
 	}
 
+	@PutMapping("/organizer/promos/{id}/active")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> promoActive(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return growth.setPromoActive(current(), id, Boolean.parseBoolean(String.valueOf(body == null ? null : body.get("active"))));
+	}
+
 	@PostMapping("/orders/{id}/promo")
 	public Map<String, Object> applyPromo(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
 		return growth.applyPromo(current(), id, str(body, "code"));

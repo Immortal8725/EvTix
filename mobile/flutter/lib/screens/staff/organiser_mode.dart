@@ -8,21 +8,30 @@ import 'create_event.dart';
 import '../../scope.dart';
 import 'crew_portal.dart';
 import 'organiser_payouts.dart';
+import 'organiser_tools.dart';
 import 'staff_kit.dart';
 
 /// Organiser home: my events (with in-app event creation) and the crew desk.
 class OrganiserHome extends StatelessWidget {
-  const OrganiserHome({super.key, this.preview});
+  const OrganiserHome({super.key, this.preview, this.initialTab = 0});
 
   final Map<String, dynamic>? preview;
+  final int initialTab;
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 5,
+      initialIndex: initialTab,
       child: Column(
         children: [
-          const TabBar(tabs: [Tab(text: 'My events'), Tab(text: 'Crew'), Tab(text: 'Payouts')]),
+          const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            Tab(text: 'My events'),
+            Tab(text: 'Promos'),
+            Tab(text: 'Briefs'),
+            Tab(text: 'Crew'),
+            Tab(text: 'Payouts'),
+          ]),
           Expanded(
             child: TabBarView(children: [
               StaffLoader(
@@ -42,6 +51,12 @@ class OrganiserHome extends StatelessWidget {
                         if (made == true) await reload();
                       },
                     ),
+                    const SizedBox(height: 8),
+                    GhostButton(
+                      key: const Key('open-payouts'),
+                      label: 'Payouts and statements',
+                      onPressed: () => EvtixScope.of(context).openUrl(Uri.parse('$webBase/organizer/payouts')),
+                    ),
                     const SizedBox(height: 14),
                     if (events.isEmpty) emptyNote('No events yet.'),
                     for (final e in events)
@@ -56,6 +71,8 @@ class OrganiserHome extends StatelessWidget {
                   ]);
                 },
               ),
+              const OrganiserPromos(),
+              const OrganiserBriefs(),
               StaffLoader(
                 path: '/api/v1/organizer/crew',
                 builder: (context, data, reload) {
@@ -119,6 +136,28 @@ class OrganiserEventScreen extends StatelessWidget {
           final staff = rowsOf(data, 'staff');
           final crew = rowsOf(data, 'crew');
           return staffList([
+            Row(children: [
+              Expanded(
+                child: EvtixButton(
+                  key: const Key('open-live'),
+                  label: 'Live door view',
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => EventLiveScreen(eventId: eventId, title: title),
+                  )),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GhostButton(
+                  key: const Key('open-house'),
+                  label: 'House tools',
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => EventHouseScreen(eventId: eventId, title: title),
+                  )),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 14),
             Row(children: [
               StatTile('Tickets issued', '${asNum(tickets['issued'])}'),
               StatTile('Checked in', '${asNum(tickets['checkedIn'])}', color: EvtixColors.success),
