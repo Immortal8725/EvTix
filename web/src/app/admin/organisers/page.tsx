@@ -1,5 +1,6 @@
 "use client";
 
+import { askText } from "@/components/dialog";
 import { Badge, Button } from "@/components/ui";
 import { adminAction, useAdmin } from "@/lib/admin";
 
@@ -10,7 +11,7 @@ export default function Organisers() {
   async function act(o: Org, action: "suspend" | "ban" | "reinstate") {
     let reason: string | null = null;
     if (action !== "reinstate") {
-      reason = window.prompt(`Reason to ${action} ${o.businessName}?`);
+      reason = await askText(`${action === "ban" ? "Ban" : "Suspend"} ${o.businessName}?`, { label: "Reason", multiline: true, confirmLabel: action === "ban" ? "Ban" : "Suspend", danger: true });
       if (!reason) return;
     }
     if (await adminAction("PUT", `/api/v1/super/organisers/${o.id}/${action}`, reason ? { reason } : {}, "Organiser updated")) reload();

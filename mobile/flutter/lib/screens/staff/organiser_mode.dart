@@ -5,6 +5,7 @@ import '../../logic/staff_mode.dart';
 import '../../theme/brand.dart';
 import '../../theme/controls.dart';
 import 'create_event.dart';
+import 'organiser_payouts.dart';
 import 'staff_kit.dart';
 
 /// Organiser home: my events (with in-app event creation) and the crew desk.
@@ -16,10 +17,10 @@ class OrganiserHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Column(
         children: [
-          const TabBar(tabs: [Tab(text: 'My events'), Tab(text: 'Crew')]),
+          const TabBar(tabs: [Tab(text: 'My events'), Tab(text: 'Crew'), Tab(text: 'Payouts')]),
           Expanded(
             child: TabBarView(children: [
               StaffLoader(
@@ -69,6 +70,7 @@ class OrganiserHome extends StatelessWidget {
                   ]);
                 },
               ),
+              const OrganiserPayouts(),
             ]),
           ),
         ],

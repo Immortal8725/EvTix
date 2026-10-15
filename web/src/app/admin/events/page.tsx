@@ -1,5 +1,6 @@
 "use client";
 
+import { askText } from "@/components/dialog";
 import { Badge, Button } from "@/components/ui";
 import { adminAction, useAdmin } from "@/lib/admin";
 
@@ -28,7 +29,7 @@ export default function Events() {
               <Button
                 variant="ember"
                 onClick={async () => {
-                  const reason = window.prompt(`Take down "${e.title}"? Give a reason.`);
+                  const reason = await askText(`Take down "${e.title}"?`, { label: "Reason", multiline: true, confirmLabel: "Take down", danger: true });
                   if (reason && (await adminAction("PUT", `/api/v1/admin/events/${e.id}/takedown`, { reason }, "Event taken down"))) reload();
                 }}
               >

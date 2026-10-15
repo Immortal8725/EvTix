@@ -1,5 +1,6 @@
 "use client";
 
+import { askText } from "@/components/dialog";
 import { Button } from "@/components/ui";
 import { when } from "@/lib/api";
 import { adminAction, useAdmin } from "@/lib/admin";
@@ -24,7 +25,7 @@ export default function Reports() {
           </div>
           <Button
             onClick={async () => {
-              const note = window.prompt("What did you do?");
+              const note = await askText("Resolve this report", { label: "What did you do?", multiline: true, confirmLabel: "Resolve" });
               if (note && (await adminAction("PUT", `/api/v1/admin/reports/${r.id}/resolve`, { outcome: "resolved", resolution: note }, "Report resolved"))) reload();
             }}
           >

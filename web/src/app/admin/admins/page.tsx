@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/dialog";
 import { useState } from "react";
 import { Badge, Button, Input } from "@/components/ui";
 import { adminAction, useAdmin } from "@/lib/admin";
@@ -40,7 +41,7 @@ export default function Admins() {
                 </Button>
                 <Button
                   variant="ember"
-                  onClick={async () => window.confirm("Remove this admin?") && (await adminAction("DELETE", `/api/v1/super/admins/${a.id}`, {}, "Admin removed")) && reload()}
+                  onClick={async () => (await askConfirm("Remove this admin?", { confirmLabel: "Remove", danger: true })) && (await adminAction("DELETE", `/api/v1/super/admins/${a.id}`, {}, "Admin removed")) && reload()}
                 >
                   Remove
                 </Button>

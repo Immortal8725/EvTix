@@ -1,5 +1,6 @@
 "use client";
 
+import { askText } from "@/components/dialog";
 import { useState } from "react";
 import { Button, Input } from "@/components/ui";
 import { api, zar } from "@/lib/api";
@@ -52,7 +53,7 @@ export default function Lookup() {
             <Button
               variant="ember"
               onClick={async () => {
-                const reason = window.prompt("Reason for the refund?");
+                const reason = await askText("Refund this order?", { label: "Reason for the refund", confirmLabel: "Refund", danger: true });
                 if (reason && (await adminAction("POST", `/api/v1/admin/orders/${o.id}/refund`, { reason }, "Refund recorded"))) search();
               }}
             >
