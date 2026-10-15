@@ -370,7 +370,7 @@ public class CatalogService {
 		if (body.containsKey("title")) e.setTitle(str(body, "title"));
 		if (body.containsKey("description")) e.setDescription(str(body, "description"));
 		if (body.containsKey("category")) e.setCategory(str(body, "category"));
-		if (body.containsKey("bannerImageUrl")) e.setBannerImageUrl(str(body, "bannerImageUrl"));
+		if (body.containsKey("bannerImageUrl")) e.setBannerImageUrl(za.vula.api.media.GalleryRules.bannerLink(str(body, "bannerImageUrl")));
 		if (body.containsKey("startDateTime")) e.setStartDateTime(OffsetDateTime.parse(str(body, "startDateTime")));
 		if (body.containsKey("endDateTime")) e.setEndDateTime(OffsetDateTime.parse(str(body, "endDateTime")));
 		if (body.containsKey("venueName")) e.setVenueName(str(body, "venueName"));

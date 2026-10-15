@@ -19,6 +19,7 @@ public final class HttpAccess {
 			"/api/v1/crew/needs/**",
 			"/api/v1/embed/**",
 			"/api/v1/memories/*/photo",
+			"/api/v1/media/**",
 			"/api/v1/o/**",
 			"/api/v1/transfers/*"
 	};

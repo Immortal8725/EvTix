@@ -20,5 +20,8 @@ if [[ -n "${JWT_SECRET:-}" && "${JWT_SECRET:-}" == "${QR_HMAC_SECRET:-}" ]]; the
   echo "preflight: JWT_SECRET and QR_HMAC_SECRET must be different"; fail=1
 fi
 if [[ "${VULA_DEMO:-false}" == "true" ]]; then echo "preflight: VULA_DEMO must be off in production"; fail=1; fi
+if [[ -z "${CORS_ALLOWED_ORIGINS:-}" || "${CORS_ALLOWED_ORIGINS}" == "*" ]]; then
+  echo "preflight: CORS_ALLOWED_ORIGINS must list the real web origins (e.g. https://azantix.co.za)"; fail=1
+fi
 if (( fail )); then echo "preflight: refusing to deploy"; exit 1; fi
 echo "preflight: production secrets OK"
