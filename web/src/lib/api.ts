@@ -36,6 +36,7 @@ export function homeForRole(role: string) {
   if (role === "admin" || role === "super_admin") return "/admin";
   if (role === "organizer") return "/organizer";
   if (role === "crew") return "/jobs/profile";
+  if (role === "vendor") return "/vendor";
   return "/";
 }
 
