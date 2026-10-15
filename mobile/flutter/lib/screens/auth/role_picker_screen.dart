@@ -22,7 +22,7 @@ const _roleNotes = {
   'buyer': 'Find events and keep your tickets',
   'organizer': 'Create events, sell tickets, see sales',
   'crew': 'Your shifts and hire requests',
-  'vendor': 'Your stall and orders',
+  'vendor': 'Quote on event briefs',
   'admin': 'Applications, reports and lookups',
   'super_admin': 'Payouts, settings, admins and roles',
 };

@@ -22,11 +22,12 @@ export default async function VendorsPage() {
             <h2 className="font-display text-3xl">{j.title}</h2>
             <p className="mt-1 text-sm text-paper/60">{j.description}</p>
             <p className="mt-3 text-sm">
-              Budget {zar(j.budget)} · {j.bidCount} bid(s) · {j.status}
+              Budget {zar(j.budget)} · {j.bidCount === 1 ? "1 quote" : `${j.bidCount} quotes`} · {j.status}
             </p>
           </Link>
         ))}
         {!jobs.length && <p className="text-paper/55">No open briefs. Organisers post from the dashboard.</p>}
+        <p className="text-sm"><Link href="/vendor" className="text-gold">Vendor? Open your portal to quote →</Link></p>
       </div>
     </div>
   );

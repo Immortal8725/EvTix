@@ -55,6 +55,40 @@ Map<String, Map<String, dynamic>> staffSamples() => {
       '/api/v1/super/finance': {'totals': {}},
       '/api/v1/super/organisers': {'organisers': []},
       '/api/v1/super/audit': {'entries': []},
+      '/api/v1/vendor/me': {
+        'profile': {'businessName': 'Braam Sound Co-op', 'trade': 'sound', 'area': 'Braamfontein', 'city': 'Johannesburg', 'verified': true},
+        'openBriefs': 2, 'liveBids': 1, 'awarded': 1, 'escrowHeld': 5500, 'released': 5500,
+      },
+      '/api/v1/vendor/briefs': {
+        'myTrade': 'sound',
+        'briefs': [
+          {'id': 'j1', 'title': 'Amapiano After Dark — PA + monitors', 'trade': 'sound', 'budget': 18000, 'organiser': 'Nomsa Live',
+           'eventTitle': 'Amapiano After Dark', 'eventStart': '2026-11-02T20:00:00+02:00', 'bidCount': 3,
+           'description': 'Full stack, two delay speakers, generator-safe. Load-in 14:00.', 'myBid': {'id': 'b1', 'amount': 16500, 'status': 'submitted'}},
+          {'id': 'j2', 'title': '100 kVA silent generator', 'trade': 'power', 'budget': 9000, 'organiser': 'Nomsa Live',
+           'eventTitle': 'Amapiano After Dark', 'eventStart': '2026-11-02T20:00:00+02:00', 'bidCount': 1,
+           'description': 'Silent unit for the stage and food stalls, fuel for 10 hours.'},
+        ]
+      },
+      '/api/v1/vendor/bids': {
+        'bids': [
+          {'id': 'b1', 'jobId': 'j1', 'title': 'Amapiano After Dark — PA + monitors', 'trade': 'sound', 'budget': 18000, 'amount': 16500,
+           'note': 'Includes a tech for the night and a spare mixer.', 'status': 'submitted', 'jobStatus': 'open', 'bidCount': 3, 'editable': true},
+          {'id': 'b2', 'jobId': 'j3', 'title': 'Stage monitors and choir mics', 'trade': 'sound', 'budget': 12000, 'amount': 11000,
+           'note': 'Includes a monitor engineer.', 'status': 'awarded', 'jobStatus': 'awarded', 'bidCount': 2, 'editable': false},
+        ]
+      },
+      '/api/v1/vendor/work': {
+        'jobs': [
+          {'id': 'j3', 'title': 'Stage monitors and choir mics', 'trade': 'sound', 'status': 'awarded', 'amount': 11000,
+           'eventTitle': 'Soweto Gospel Experience', 'eventStart': '2026-11-08T16:00:00+02:00', 'venue': "Uncle Tom's Community Centre",
+           'city': 'Soweto', 'organiser': 'Nomsa Live', 'organiserPhone': '0821111111',
+           'milestones': [
+             {'id': 'm1', 'title': 'Load-in', 'amount': 5500, 'status': 'released'},
+             {'id': 'm2', 'title': 'Doors / show', 'amount': 5500, 'status': 'pending'},
+           ]},
+        ]
+      },
       '/api/v1/mobile/crew/shifts': {
         'shifts': [
           {
