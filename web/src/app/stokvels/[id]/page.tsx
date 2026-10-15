@@ -39,6 +39,7 @@ export default function StokvelDetail() {
   }
   useEffect(() => {
     load();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per id; load/send only read state
   }, [id]);
 
   if (note === "signin") {

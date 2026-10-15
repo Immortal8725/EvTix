@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api/http_api.dart';
@@ -9,7 +10,20 @@ import 'session/device_unlock.dart';
 import 'session/session.dart';
 import 'theme/theme_mode.dart';
 
+/// Error tracking is off unless the build passes --dart-define=SENTRY_DSN=... .
+const sentryDsn = String.fromEnvironment('SENTRY_DSN');
+
 Future<void> main() async {
+  if (sentryDsn.isEmpty) return _start();
+  await SentryFlutter.init((o) {
+    o.dsn = sentryDsn;
+    o.environment = const String.fromEnvironment('APP_ENV', defaultValue: 'production');
+    o.sendDefaultPii = false;
+    o.tracesSampleRate = 0;
+  }, appRunner: _start);
+}
+
+Future<void> _start() async {
   WidgetsFlutterBinding.ensureInitialized();
   PaintingBinding.instance.imageCache.maximumSize = 40;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 24 << 20;

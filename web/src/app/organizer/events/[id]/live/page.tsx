@@ -70,6 +70,7 @@ export default function LivePage() {
       clearInterval(i);
       ws?.close();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per id; load/send only read state
   }, [id]);
 
   if (!live) return <p>Connecting to gate…</p>;

@@ -61,6 +61,7 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(NullPointerException.class)
 	public ResponseEntity<Map<String, Object>> missing(NullPointerException ex) {
 		log.warn("Request missing a field", ex);
+		za.vula.api.ops.ErrorTracking.capture(ex);
 		return body(400, "Some required fields are missing");
 	}
 
@@ -71,6 +72,7 @@ public class GlobalExceptionHandler {
 			return body(status, status == 404 ? "Not found" : "Request could not be handled");
 		}
 		log.error("Unhandled error", ex);
+		za.vula.api.ops.ErrorTracking.capture(ex);
 		return body(500, "Something went wrong on our side. Please try again.");
 	}
 }
