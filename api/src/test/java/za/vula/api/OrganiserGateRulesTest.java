@@ -117,11 +117,11 @@ class OrganiserGateRulesTest {
 
 	@Test
 	void doorTillRefusedForNonStaff() throws Exception {
-		for (String role : new String[] { "buyer", "organizer", "organiser", "admin", "vendor", null, "" }) {
+		for (String role : new String[] { "buyer", "organizer", "organiser", "admin", "vendor", "staff", "scanner", null, "" }) {
 			assertFalse(DoorTill.allowed(role));
 			assertThrows(ApiException.class, () -> DoorTill.require(role));
 		}
-		for (String role : new String[] { "staff", "scanner", "supervisor" }) {
+		for (String role : new String[] { "supervisor", "SUPERVISOR", " supervisor " }) {
 			assertTrue(DoorTill.allowed(role));
 			DoorTill.require(role);
 		}
@@ -134,9 +134,14 @@ class OrganiserGateRulesTest {
 		assertEquals(403, refused.getStatus().value());
 		assertTrue(refused.getMessage().toLowerCase().contains("paid"));
 		DoorTill.refuseExistingOrder(false);
-		assertGuarded(HouseController.class.getMethod("doorSale", Map.class), "STAFF");
-		assertGuarded(HouseController.class.getMethod("doorBadge", Map.class), "STAFF");
-		assertGuarded(HouseController.class.getMethod("doorAudit", UUID.class), "STAFF");
+		assertSupervisorOnly(HouseController.class.getMethod("doorSale", Map.class));
+		assertSupervisorOnly(HouseController.class.getMethod("doorBadge", Map.class));
+		assertSupervisorOnly(HouseController.class.getMethod("doorAudit", UUID.class));
+	}
+
+	private static void assertSupervisorOnly(Method method) {
+		PreAuthorize pre = method.getAnnotation(PreAuthorize.class);
+		assertTrue(pre != null && pre.value().equals("hasRole('SUPERVISOR')"), method.getName());
 	}
 
 	private static void assertGuarded(Method method, String role) {
