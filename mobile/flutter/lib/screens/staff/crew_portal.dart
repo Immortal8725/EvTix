@@ -7,6 +7,7 @@ import '../../logic/staff_mode.dart';
 import '../../scope.dart';
 import '../../theme/brand.dart';
 import '../../theme/controls.dart';
+import '../../widgets/photos.dart';
 import 'staff_kit.dart';
 
 /// A crew card as organisers see it: approximate area and rounded distance only, no contact details.
@@ -49,7 +50,7 @@ class CrewTile extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                       child: AspectRatio(
                         aspectRatio: 4 / 3,
-                        child: Image.network('${p['url']}',
+                        child: Image(image: netImage('${p['url']}'),
                             fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(color: EvtixColors.card)),
                       ),
                     ),
@@ -204,6 +205,28 @@ class CrewProfileTab extends StatelessWidget {
                 },
               ),
             ),
+          EvtixButton(
+            key: const Key('portfolio-upload'),
+            label: 'Upload a photo',
+            onPressed: () async {
+              final photo = await pickPhoto();
+              if (photo == null || !context.mounted) return;
+              final problem = photoProblem(photo);
+              final messenger = ScaffoldMessenger.maybeOf(context);
+              if (problem != null) {
+                messenger?.showSnackBar(SnackBar(content: Text(problem)));
+                return;
+              }
+              try {
+                await EvtixScope.of(context).api.uploadPhoto('/api/v1/crew/me/portfolio/photo', photo.bytes, filename: photo.name);
+                messenger?.showSnackBar(const SnackBar(content: Text('Added to your portfolio')));
+                await reload();
+              } catch (e) {
+                messenger?.showSnackBar(SnackBar(content: Text(scrubCode(e.toString()))));
+              }
+            },
+          ),
+          const SizedBox(height: 8),
           EvtixButton(
             label: 'Add a link',
             ember: true,

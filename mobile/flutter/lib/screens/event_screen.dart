@@ -9,6 +9,7 @@ import '../routes.dart';
 import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
+import '../widgets/event_gallery.dart';
 
 class EventScreen extends StatefulWidget {
   const EventScreen({super.key, required this.slug, this.initial});
@@ -163,6 +164,7 @@ class _EventScreenState extends State<EventScreen> {
                   const SizedBox(height: 8),
                   Text(event.description),
                 ],
+                EventGallery(eventId: event.id),
                 const SizedBox(height: 18),
                 const Display('Tickets', size: 26),
                 const SizedBox(height: 8),

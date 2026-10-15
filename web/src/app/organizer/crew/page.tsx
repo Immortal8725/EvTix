@@ -61,6 +61,7 @@ export default function OrganizerCrewPage() {
       return;
     }
     load().catch((e) => setErr(e.message));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per id; load/send only read state
   }, []);
 
   if (err === "login") return <Link href="/login" className="text-gold">Sign in</Link>;

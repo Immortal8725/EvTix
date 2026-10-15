@@ -48,6 +48,7 @@ export default function CrewNeedPage() {
   useEffect(() => {
     setSignedIn(!!getToken());
     load().catch((e) => toast.error(e.message));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per id; load/send only read state
   }, [id]);
 
   if (!need) return <p>Loading call…</p>;
