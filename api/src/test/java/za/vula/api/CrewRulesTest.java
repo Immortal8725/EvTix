@@ -8,11 +8,13 @@ import za.vula.api.common.CrewRules;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CrewRulesTest {
 	@Test
 	void rolesAndShiftsMatchTheFloor() {
-		assertEquals(List.of("sound", "security", "bar", "lighting", "doors"), CrewRules.ROLES);
+		assertEquals(List.of("sound", "security", "bar", "lighting", "doors"), CrewRules.ROLES.subList(0, 5));
+		assertTrue(CrewRules.ROLES.containsAll(List.of("photographer", "videographer", "camera", "dj", "mc", "medic", "makeup")));
 		assertEquals("sound", CrewRules.role("Sound"));
 		assertEquals("doors", CrewRules.role(" doors "));
 		assertEquals("load-in", CrewRules.shift("Load-in"));

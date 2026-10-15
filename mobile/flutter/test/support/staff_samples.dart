@@ -1,4 +1,19 @@
 Map<String, Map<String, dynamic>> staffSamples() => {
+      '/api/v1/organizer/payouts/summary': {
+        'bank': {'bankName': 'Capitec', 'account': '•••• 7890', 'holder': 'Nomsa Live Pty Ltd', 'branchCode': '470010', 'accountType': 'cheque', 'status': 'verified'},
+        'banks': ['absa', 'capitec', 'fnb', 'nedbank', 'standard bank'],
+        'totals': [
+          {'status': 'paid', 'count': 2, 'amount': 18450.0},
+          {'status': 'approved', 'count': 1, 'amount': 3200.0},
+          {'status': 'pending', 'count': 3, 'amount': 7410.5},
+        ],
+        'payouts': [
+          {'id': 'p1', 'amount': 3200.0, 'status': 'approved', 'kind': 'sale', 'scheduledFor': '2026-10-16T10:00:00Z', 'eventTitle': 'Amapiano After Dark'},
+          {'id': 'p2', 'amount': 12000.0, 'status': 'paid', 'kind': 'sale', 'paidAt': '2026-10-10T09:00:00Z', 'bankReference': 'CAP 20261010 0001', 'eventTitle': 'Soweto Jazz Picnic'},
+          {'id': 'p3', 'amount': 1850.0, 'status': 'pending', 'kind': 'reserve', 'scheduledFor': '2026-11-23T21:00:00Z', 'eventTitle': 'Soweto Jazz Picnic'},
+        ],
+        'providerLive': false,
+      },
       '/api/v1/organizer/events': {
         'events': [
           {'id': 'e1', 'title': 'Amapiano After Dark — Braamfontein', 'status': 'published', 'startDateTime': '2026-10-24T21:00:00+02:00', 'venueName': 'Kitcheners'},
@@ -87,6 +102,44 @@ Map<String, Map<String, dynamic>> staffSamples() => {
              {'id': 'm1', 'title': 'Load-in', 'amount': 5500, 'status': 'released'},
              {'id': 'm2', 'title': 'Doors / show', 'amount': 5500, 'status': 'pending'},
            ]},
+        ]
+      },
+      '/api/v1/crew/requests': {
+        'requests': [
+          {
+            'id': 'h1', 'role': 'dj', 'shift': 'show', 'status': 'pending', 'rate': 2500,
+            'eventTitle': 'Amapiano After Dark — Braamfontein', 'organiser': 'Nomsa Live', 'venue': 'Kitcheners',
+            'eventStart': '2026-10-24T21:00:00+02:00', 'distanceKm': 4, 'message': 'Warm-up set 21:00 to 23:00',
+          },
+          {
+            'id': 'h2', 'role': 'mc', 'shift': 'doors', 'status': 'accepted', 'rate': 1500,
+            'eventTitle': 'Jazz on the Lawn', 'organiser': 'Nomsa Live', 'venue': 'Zoo Lake',
+            'eventStart': '2026-11-07T15:00:00+02:00', 'distanceKm': 9, 'contactPhone': '0837001001',
+          },
+        ]
+      },
+      '/api/v1/crew/me/profile': {
+        'id': 'c1', 'name': 'Thabo Mokoena', 'kind': 'individual', 'headline': 'Amapiano and deep house DJ, own decks',
+        'roles': ['dj', 'mc'], 'area': 'Braamfontein', 'city': 'Johannesburg', 'travelKm': 60, 'dayRate': 2500,
+        'bookedShifts': 7,
+        'portfolio': [
+          {'id': 'p1', 'kind': 'link', 'url': 'https://azantix.co.za/demo/mix-thabo', 'caption': 'Sunday mix, 60 min'},
+        ],
+      },
+      '/api/v1/organizer/crew/requests': {
+        'requests': [
+          {'id': 'h2', 'crewName': 'Thabo Mokoena', 'role': 'mc', 'rate': 1500, 'eventTitle': 'Jazz on the Lawn', 'status': 'accepted', 'contactPhone': '0837002003'},
+          {'id': 'h3', 'crewName': 'Ubuntu Shield Security', 'role': 'security', 'rate': 9000, 'eventTitle': 'Jazz on the Lawn', 'status': 'pending'},
+        ]
+      },
+      '/api/v1/organizer/events/e1/crew/search': {
+        'outOfRange': 2,
+        'crew': [
+          {'id': 'c2', 'name': 'Ubuntu Shield Security', 'kind': 'company', 'teamSize': 24, 'roles': ['security', 'usher'],
+           'psiraRegistered': true, 'area': 'Midrand', 'distanceKm': 13, 'dayRate': 9000, 'bookedShifts': 31,
+           'headline': 'PSIRA-registered guards, access control and crowd control'},
+          {'id': 'c1', 'name': 'Thabo Mokoena', 'kind': 'individual', 'roles': ['dj', 'mc'], 'area': 'Braamfontein',
+           'distanceKm': 4, 'dayRate': 2500, 'bookedShifts': 1, 'headline': 'Amapiano and deep house DJ, own decks'},
         ]
       },
       '/api/v1/mobile/crew/shifts': {

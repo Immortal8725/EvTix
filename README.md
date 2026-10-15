@@ -38,7 +38,7 @@ Wallet JSON is issued immediately. Real `.pkpass` / Google JWT need certs in `se
 
 ## Kafka & ClickHouse
 
-`docker compose up -d` — Redpanda `:19092`, ClickHouse `:18123`. Spring publishes `ticket.purchased` and `gate.scanned`. `live/` on :18083 consumes Kafka and Redis streams.
+`docker compose up -d` — Redpanda `:19092`, ClickHouse `:18123`. Spring publishes `ticket.purchased` and `gate.scanned`. `live/` on :18083 consumes Kafka and Redis streams. The web live view connects only when `NEXT_PUBLIC_LIVE_URL` is set (for example `http://localhost:18083` locally, an `https://` host, or a same-host path such as `/live-hub`); otherwise it polls the API.
 
 ## Run locally
 

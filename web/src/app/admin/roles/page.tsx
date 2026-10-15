@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/dialog";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, roleLabel } from "@/lib/api";
@@ -46,7 +47,7 @@ export default function RolesAdminPage() {
 
   async function change(role: string, grant: boolean) {
     if (!person) return;
-    if (!window.confirm(`${grant ? "Grant" : "Revoke"} ${roleLabel(role)} for ${person.name}? This is recorded in the audit log.`)) return;
+    if (!(await askConfirm(`${grant ? "Grant" : "Revoke"} ${roleLabel(role)} for ${person.name}?`, { confirmLabel: grant ? "Grant" : "Revoke", danger: !grant }))) return;
     try {
       setPerson(
         await api<Person>(`/api/v1/super/roles/user/${person.id}/${grant ? "grant" : "revoke"}`, {
@@ -62,7 +63,7 @@ export default function RolesAdminPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="font-display text-4xl">Roles</h1>
+      <h2 className="font-display text-2xl">Roles</h2>
       <p className="text-paper/60">Everyone has buyer. Every other role is granted or revoked here, by a super admin only.</p>
 
       <section className="space-y-3">
