@@ -139,6 +139,12 @@ public class AdminController {
 		return admin.decidePayout(id, false, str(body, "reason"));
 	}
 
+	@PutMapping("/super/payouts/{id}/release")
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
+	public Map<String, Object> releasePayout(@PathVariable UUID id) {
+		return admin.releasePayout(id);
+	}
+
 	@GetMapping("/super/finance")
 	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	public Map<String, Object> finance() {

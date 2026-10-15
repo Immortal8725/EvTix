@@ -1,4 +1,19 @@
 Map<String, Map<String, dynamic>> staffSamples() => {
+      '/api/v1/organizer/payouts/summary': {
+        'bank': {'bankName': 'Capitec', 'account': '•••• 7890', 'holder': 'Nomsa Live Pty Ltd', 'branchCode': '470010', 'accountType': 'cheque', 'status': 'verified'},
+        'banks': ['absa', 'capitec', 'fnb', 'nedbank', 'standard bank'],
+        'totals': [
+          {'status': 'paid', 'count': 2, 'amount': 18450.0},
+          {'status': 'approved', 'count': 1, 'amount': 3200.0},
+          {'status': 'pending', 'count': 3, 'amount': 7410.5},
+        ],
+        'payouts': [
+          {'id': 'p1', 'amount': 3200.0, 'status': 'approved', 'kind': 'sale', 'scheduledFor': '2026-10-16T10:00:00Z', 'eventTitle': 'Amapiano After Dark'},
+          {'id': 'p2', 'amount': 12000.0, 'status': 'paid', 'kind': 'sale', 'paidAt': '2026-10-10T09:00:00Z', 'bankReference': 'CAP 20261010 0001', 'eventTitle': 'Soweto Jazz Picnic'},
+          {'id': 'p3', 'amount': 1850.0, 'status': 'pending', 'kind': 'reserve', 'scheduledFor': '2026-11-23T21:00:00Z', 'eventTitle': 'Soweto Jazz Picnic'},
+        ],
+        'providerLive': false,
+      },
       '/api/v1/organizer/events': {
         'events': [
           {'id': 'e1', 'title': 'Amapiano After Dark — Braamfontein', 'status': 'published', 'startDateTime': '2026-10-24T21:00:00+02:00', 'venueName': 'Kitcheners'},
