@@ -102,19 +102,19 @@ public class HouseController {
 	}
 
 	@PostMapping("/door/sales")
-	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
+	@PreAuthorize("hasRole('SUPERVISOR')")
 	public Map<String, Object> doorSale(@RequestBody Map<String, Object> body) {
 		return house.doorSale(AuthUser.current(), body);
 	}
 
 	@PostMapping("/door/badges")
-	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
+	@PreAuthorize("hasRole('SUPERVISOR')")
 	public Map<String, Object> doorBadge(@RequestBody Map<String, Object> body) {
 		return house.doorBadge(AuthUser.current(), body);
 	}
 
 	@GetMapping("/door/audit")
-	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
+	@PreAuthorize("hasRole('SUPERVISOR')")
 	public Map<String, Object> doorAudit(@RequestParam(required = false) UUID eventId) {
 		// Optional so the role check above answers first; a missing id is then a 400.
 		if (eventId == null) {

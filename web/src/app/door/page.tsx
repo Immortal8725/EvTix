@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, getToken, getUser, money, setSession } from "@/lib/api";
 import { Button, Field, Input, Select } from "@/components/ui";
+import { canUseTill, tillRefusal } from "@/lib/door";
 
 type EventCard = { id: string; title: string; ticketTypes?: { id: string; name: string; price: number }[] };
 type Slip = { bookingReference: string; holderName: string; seatLabel?: string; qrData?: string; sealed?: boolean };
@@ -24,8 +25,6 @@ type CashSale = {
 };
 type Badge = { kind: string; name: string; detail?: string; code: string; event: string; venue?: string; ticket: boolean };
 type Audit = { id: string; action: string; tender?: string; amount?: number; note?: string; onlinePayment: boolean };
-
-const STAFF = new Set(["staff", "scanner", "supervisor"]);
 
 export default function DoorPage() {
   const [events, setEvents] = useState<EventCard[]>([]);
@@ -47,8 +46,8 @@ export default function DoorPage() {
 
   useEffect(() => {
     const user = getUser();
-    if (getToken() && user && STAFF.has(user.role)) setReady(true);
-    else if (getToken() && user && !STAFF.has(user.role)) setRefused("Only gate staff can use the door till.");
+    if (getToken() && user && canUseTill(user.role)) setReady(true);
+    else if (getToken() && user) setRefused(tillRefusal(user.role));
     api<{ events: EventCard[] }>("/api/v1/events")
       .then((d) => setEvents(d.events || []))
       .catch(() => undefined);
@@ -77,6 +76,10 @@ export default function DoorPage() {
     setSession(res.staffToken, { id: "gate", phone: "", name: "Gate", role: res.role });
     setPhone("");
     setPin("");
+    if (!canUseTill(res.role)) {
+      setRefused(tillRefusal(res.role));
+      return;
+    }
     setReady(true);
     setRefused("");
     toast.success("Door till unlocked");
@@ -111,15 +114,16 @@ export default function DoorPage() {
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Box office</p>
         <h1 className="font-display text-5xl">Door till</h1>
         <p className="mt-2 max-w-xl text-paper/75">
-          Cash is written into the audit by gate staff and stays separate from online payment. Card uses the same Peach, Paystack, or M-Pesa checkout and stays unpaid until the provider confirms it.
+          Only supervisors run the till. Cash is written into the audit and stays separate from online payment. Card uses the same Peach, Paystack, or M-Pesa checkout and stays unpaid until the provider confirms it.
         </p>
       </div>
 
       {refused && (
         <div className="card space-y-2 p-5">
-          <h2 className="font-display text-3xl">Staff only</h2>
+          <p className="text-xs uppercase tracking-[0.2em] text-gold">Supervisors only</p>
+          <h2 className="font-display text-3xl">Door till locked</h2>
           <p>{refused}</p>
-          <Link href="/scanner" className="text-gold">Open the gate sign-in</Link>
+          <Link href="/scanner" className="text-gold">Go to ticket scanning</Link>
         </div>
       )}
 

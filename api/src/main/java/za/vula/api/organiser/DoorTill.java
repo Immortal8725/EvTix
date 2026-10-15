@@ -1,10 +1,11 @@
 package za.vula.api.organiser;
 
 import za.vula.api.common.ApiException;
-import za.vula.api.security.AccessPolicy;
+import java.util.Locale;
 
 /**
- * Door cash is written by gate staff and stays off the online paid path.
+ * Only supervisors run the door till; scanners and staff keep scanning.
+ * Door cash is written by a supervisor and stays off the online paid path.
  * Card sales use the same rails and stay unpaid until a provider webhook.
  */
 public final class DoorTill {
@@ -13,12 +14,12 @@ public final class DoorTill {
 	private DoorTill() {}
 
 	public static boolean allowed(String role) {
-		return AccessPolicy.isGateStaff(role);
+		return role != null && "supervisor".equals(role.trim().toLowerCase(Locale.ROOT));
 	}
 
 	public static void require(String role) {
 		if (!allowed(role)) {
-			throw ApiException.forbidden("Only gate staff can use the door till");
+			throw ApiException.forbidden("The door till is for supervisors only");
 		}
 	}
 
