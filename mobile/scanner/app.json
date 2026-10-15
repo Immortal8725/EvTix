@@ -22,7 +22,8 @@
     },
     "plugins": [
       "expo-camera",
-      "react-native-nfc-manager"
+      "react-native-nfc-manager",
+      "@sentry/react-native"
     ]
   }
 }
