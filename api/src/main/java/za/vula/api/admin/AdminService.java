@@ -353,6 +353,17 @@ public class AdminService {
 		return Map.of("id", id, "status", to);
 	}
 
+	/** Returns a held payout to the pending queue. Audited. */
+	@Transactional
+	public Map<String, Object> releasePayout(UUID id) {
+		User me = actor(StaffPermission.PAYOUT_APPROVAL);
+		int n = db.update("UPDATE payouts SET status = 'pending', hold_reason = NULL WHERE id = :id AND status = 'held'",
+				new MapSqlParameterSource("id", id));
+		if (n == 0) throw ApiException.bad("Only held payouts can be released");
+		audit(me, "payout.release", "payout", id, Map.of());
+		return Map.of("id", id, "status", "pending");
+	}
+
 	public Map<String, Object> finance() {
 		actor(StaffPermission.FINANCE_REPORTS);
 		Map<String, Object> out = new LinkedHashMap<>();

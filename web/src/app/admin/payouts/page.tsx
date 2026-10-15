@@ -194,6 +194,10 @@ export default function Payouts() {
                   Hold
                 </Button>
               </div>
+            ) : p.status === "held" ? (
+              <Button variant="ghost" onClick={async () => (await adminAction("PUT", `/api/v1/super/payouts/${p.id}/release`, {}, "Hold released")) && reloadAll()}>
+                Release hold
+              </Button>
             ) : (
               <Badge tone="mute">{p.status}</Badge>
             )}
