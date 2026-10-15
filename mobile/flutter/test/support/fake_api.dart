@@ -173,4 +173,17 @@ class FakeApi implements EvtixApi {
     if (method == 'POST' && path == '/api/v1/events') return {'id': 'new-event', 'status': 'draft'};
     return <String, dynamic>{};
   }
+
+  final uploads = <String>[];
+
+  @override
+  Future<Map<String, dynamic>> uploadPhoto(String path, List<int> bytes, {String filename = 'photo.jpg', Map<String, String> fields = const {}}) async {
+    calls.add('upload:$path');
+    uploads.add(path);
+    bodies.add(fields);
+    if (staffError != null) throw staffError!;
+    final canned = staffData['UPLOAD $path'];
+    if (canned != null) return canned;
+    return {'url': 'https://media.example/banner/${uploads.length}.jpg', 'thumbUrl': 'https://media.example/banner/${uploads.length}_t.jpg'};
+  }
 }
