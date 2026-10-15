@@ -73,11 +73,14 @@ public class CatalogService {
 
 	@Transactional
 	public Organizer apply(User user, Map<String, Object> body) {
-		organizers.findByUserId(user.getId()).ifPresent(o -> {
-			throw ApiException.conflict("You already have an organiser profile");
-		});
-		Organizer o = new Organizer();
+		Organizer existing = organizers.findByUserId(user.getId()).orElse(null);
+		if (existing != null && !"rejected".equals(existing.getStatus())) {
+			throw ApiException.conflict("You already have an organiser application");
+		}
+		// A declined applicant fixes their details and sends the same application again.
+		Organizer o = existing != null ? existing : new Organizer();
 		o.setUserId(user.getId());
+		o.setRejectionReason(null);
 		o.setBusinessName(req(body, "businessName"));
 		o.setBusinessType(req(body, "businessType"));
 		o.setCipcNumber(opt(body, "cipcNumber"));

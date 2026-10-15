@@ -70,7 +70,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </button>
             {user ? (
               <>
-                <span className="hidden text-sm text-muted sm:inline">{user.name}</span>
+                <Link href="/applications" className="hidden text-sm text-muted hover:text-gold sm:inline" title="My applications">
+                  {user.name}
+                </Link>
                 <button
                   className="rounded-full border border-line px-3 py-1.5 text-sm hover:border-gold"
                   onClick={() => {
@@ -96,6 +98,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/tickets">My tickets</Link>
             <Link href="/invite">Invite</Link>
             <Link href="/organizer">For organisers</Link>
+            <Link href="/applications">My applications</Link>
             <Link href="/scanner">Scanner</Link>
             <Link href="/door">Door</Link>
           </div>

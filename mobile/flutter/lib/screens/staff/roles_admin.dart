@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../api/models.dart';
+import '../../logic/applications.dart';
 import '../../logic/staff_mode.dart';
 import '../../scope.dart';
 import '../../theme/brand.dart';
@@ -96,7 +97,17 @@ class _RolesAdminState extends State<RolesAdmin> {
                   tooltip: 'Decline',
                   icon: Icon(Icons.close, color: EvtixColors.error),
                   onPressed: () async {
-                    if (await staffAction(context, 'PUT', '/api/v1/super/roles/requests/${r['id']}/decline', body: {}, done: 'Declined')) await reload();
+                    final reason = await askText(context, 'Decline ${roleLabel('${r['role']}')}', label: 'Reason (the applicant sees this)');
+                    if (reason == null || !context.mounted) return;
+                    final problem = declineReasonProblem(reason);
+                    if (problem != null) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+                      return;
+                    }
+                    if (await staffAction(context, 'PUT', '/api/v1/super/roles/requests/${r['id']}/decline',
+                        body: {'note': reason}, done: 'Declined. They can see your reason.')) {
+                      await reload();
+                    }
                   },
                 ),
                 IconButton(
