@@ -57,3 +57,21 @@ test("mesh hub is optional; modes cycle dark, light, sunlight", () => {
   assert.equal(L.nextMode("light"), "sunlight");
   assert.equal(L.nextMode("sunlight"), "dark");
 });
+
+test("offline check admits once, then warns; server re-entries read clearly", () => {
+  const ev = "e1";
+  const cache = [{ ticketId: "t1", eventId: ev, qrSeed: "s1", firstName: "Lerato", scanCount: 0, status: "valid" },
+    { ticketId: "t2", eventId: ev, qrSeed: "s2", scanCount: 1, status: "used" }];
+  const admitted = new Set();
+  const a = L.offlineCheck(cache, `VULA2.t1|${ev}|s1|x.sig`, admitted);
+  assert.equal(a.ok, true);
+  admitted.add("t1");
+  assert.equal(L.offlineCheck(cache, `VULA2.t1|${ev}|s1|x.sig`, admitted).tone, "warn");
+  assert.equal(L.offlineCheck(cache, `VULA2.t2|${ev}|s2|x.sig`, new Set()).tone, "warn");
+  assert.equal(L.offlineCheck(cache, `VULA2.t1|${ev}|WRONG|x.sig`, new Set()).message, "Invalid code");
+  assert.equal(L.offlineCheck(cache, `VULA2.t1|other|s1|x.sig`, new Set()).message, "Wrong event");
+  assert.equal(L.offlineCheck(cache, "VULA2.zz|e1|s|x.sig", new Set()).ok, false);
+  assert.deepEqual([...L.admittedFromCache(cache)], ["t2"]);
+  const line = L.reentryLine({ firstName: "Lerato", bookingReference: "VLA1", firstGate: "North", laterGate: "South", firstAt: "x", laterAt: "y" }, (v) => v);
+  assert.equal(line, "Lerato (VLA1): in at gate North at x, again at gate South at y");
+});

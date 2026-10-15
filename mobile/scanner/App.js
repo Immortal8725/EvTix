@@ -6,7 +6,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { api, liveUrl, liveWs } from "./src/api";
 import { applyRemote, alreadyIn, docId } from "./src/crdt";
 import { initNfc, readWristband } from "./src/nfc";
-import { canUseTill, meshConfigured, nextMode, ticketIdFromQr, tone, whenLabel } from "./src/logic";
+import { admittedFromCache, canUseTill, meshConfigured, nextMode, offlineCheck, reentryLine, ticketIdFromQr, tone, whenLabel } from "./src/logic";
 import { modeLabel, palette } from "./src/theme";
 import EventPicker from "./src/EventPicker";
 import Till from "./src/Till";
@@ -14,6 +14,8 @@ import { Btn, Chip, Kicker } from "./src/ui";
 
 const DEVICE = "gate-" + Math.random().toString(36).slice(2, 7);
 const MODE_KEY = "azantix.gate.mode";
+const QUEUE_KEY = (eventId) => `azantix.gate.queue.${eventId}`;
+const SYNC_MS = 20000;
 
 export default function App() {
   const [mode, setMode] = useState("dark");
@@ -29,6 +31,10 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [permission, requestPermission] = useCameraPermissions();
+  const [reentries, setReentries] = useState([]);
+  const [offline, setOffline] = useState(false);
+  const [queued, setQueued] = useState(0);
+  const cacheRef = useRef([]);
   const ws = useRef(null);
   const lastQr = useRef({ data: "", at: 0 });
 
@@ -64,6 +70,7 @@ export default function App() {
         }
       }
       setDocs(seeded);
+      cacheRef.current = cache.tickets || [];
       if (meshConfigured(liveUrl())) {
         const socket = liveWs(event.id);
         ws.current = socket;
@@ -86,13 +93,61 @@ export default function App() {
     }
   }
 
-  function signOut() {
+  async function signOut() {
+    await syncNow();
     ws.current?.close();
     ws.current = null;
     setSession(null);
     setDocs({});
     setTab("scan");
   }
+
+  async function readQueue(eventId) {
+    try {
+      return JSON.parse((await AsyncStorage.getItem(QUEUE_KEY(eventId))) || "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  async function queueScan(eventId, item) {
+    const q = await readQueue(eventId);
+    q.push(item);
+    await AsyncStorage.setItem(QUEUE_KEY(eventId), JSON.stringify(q));
+    setQueued(q.length);
+  }
+
+  /** Send offline admits (first admit wins on the server), then pull what every other gate has let in. */
+  async function syncNow(s = session) {
+    if (!s) return;
+    const q = await readQueue(s.event.id);
+    try {
+      if (q.length) {
+        const r = await api("/api/v1/scan/sync", { token: s.token, method: "POST", body: { scans: q } });
+        await AsyncStorage.setItem(QUEUE_KEY(s.event.id), "[]");
+        setQueued(0);
+        if (r.reentries?.length) {
+          setReentries((cur) => [...r.reentries, ...cur].slice(0, 50));
+          setBanner({ tone: "warn", text: `Re-entry alert: ${r.reentries.length} ticket${r.reentries.length > 1 ? "s" : ""} let in at two gates` });
+        }
+      }
+      const cache = await api(`/api/v1/scan/cache/${s.event.id}`, { token: s.token });
+      cacheRef.current = cache.tickets || [];
+      for (const id of admittedFromCache(cacheRef.current)) {
+        remember({ id: docId(s.event.id, id), ticketId: id, eventId: s.event.id, firstScanAt: "1970-01-01T00:00:00Z", scanCount: 1, devices: ["server"] });
+      }
+      setOffline(false);
+    } catch (e) {
+      if (e.offline) setOffline(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!session) return undefined;
+    readQueue(session.event.id).then((q) => setQueued(q.length));
+    const timer = setInterval(() => syncNow(session), SYNC_MS);
+    return () => clearInterval(timer);
+  }, [session]);
 
   function broadcast(doc) {
     if (ws.current) {
@@ -124,7 +179,18 @@ export default function App() {
         broadcast(doc);
       }
     } catch (e) {
-      setBanner({ tone: "bad", text: e.message });
+      if (!e.offline) return setBanner({ tone: "bad", text: e.message });
+      setOffline(true);
+      const admitted = new Set(Object.values(docs).filter((d) => d.scanCount > 0).map((d) => d.ticketId));
+      const r = offlineCheck(cacheRef.current, data, admitted);
+      setBanner({ tone: r.tone, text: [r.firstName, r.message].filter(Boolean).join(" · ") });
+      if (r.ok) {
+        const at = new Date().toISOString();
+        const doc = { id: docId(session.event.id, r.ticketId), ticketId: r.ticketId, eventId: session.event.id, firstScanAt: at, scanCount: 1, devices: [DEVICE] };
+        remember(doc);
+        broadcast(doc);
+        await queueScan(session.event.id, { ticketId: r.ticketId, scannedAt: at, gate: session.gate, deviceId: DEVICE });
+      }
     }
   }
 
@@ -204,7 +270,21 @@ export default function App() {
             </View>
             <Text style={{ color: t.muted }}>
               {scanned} scanned on this phone{meshConfigured(liveUrl()) ? " and venue mesh" : ""}
+              {offline ? ` · offline, ${queued} waiting to sync` : queued ? ` · ${queued} waiting to sync` : ""}
             </Text>
+            {reentries.length > 0 && (
+              <View testID="reentry-alerts" style={{ borderColor: t.warn, borderWidth: t.borderWidth + 1, borderRadius: 14, padding: 12, gap: 6, backgroundColor: t.card }}>
+                <Text style={{ color: t.warn, fontWeight: "800", fontSize: 17 * t.scale }}>Re-entry alerts ({reentries.length})</Text>
+                <Text style={{ color: t.muted }}>The first gate's admit counts. Check these guests and their wristbands.</Text>
+                {reentries.map((r, i) => (
+                  <Text key={`${r.ticketId}-${i}`} style={{ color: t.text, fontSize: 15 * t.scale }}>
+                    {reentryLine(r)}
+                  </Text>
+                ))}
+                <Btn t={t} ghost label="Clear alerts" onPress={() => setReentries([])} />
+              </View>
+            )}
+            {queued > 0 && !offline && <Btn t={t} ghost label="Sync now" onPress={() => syncNow()} />}
             {permission?.granted ? (
               <CameraView style={{ height: 260, borderRadius: 16, overflow: "hidden" }} barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={(e) => onQr(e.data)} />
             ) : (
