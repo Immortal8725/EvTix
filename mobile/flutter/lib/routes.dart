@@ -10,4 +10,5 @@ abstract final class Routes {
   static const stokvels = '/stokvels';
   static const roles = '/roles';
   static const applications = '/applications';
+  static const societies = '/societies';
 }

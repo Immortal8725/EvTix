@@ -1,5 +1,5 @@
 /// Which home the app shows after sign-in. The server enforces every permission; this only picks screens.
-enum StaffMode { buyer, organiser, admin, superAdmin, crew, vendor, affiliate }
+enum StaffMode { buyer, organiser, admin, superAdmin, crew, vendor, affiliate, ambassador }
 
 StaffMode modeForRole(String? role) {
   switch ((role ?? '').toLowerCase()) {
@@ -16,6 +16,8 @@ StaffMode modeForRole(String? role) {
       return StaffMode.vendor;
     case 'affiliate':
       return StaffMode.affiliate;
+    case 'ambassador':
+      return StaffMode.ambassador;
     default:
       return StaffMode.buyer;
   }
@@ -29,6 +31,7 @@ String modeLabel(StaffMode mode) => switch (mode) {
       StaffMode.crew => 'Crew',
       StaffMode.vendor => 'Vendor',
       StaffMode.affiliate => 'Affiliate',
+      StaffMode.ambassador => 'Ambassador',
     };
 
 /// Web address for flows that stay on the website (event creation).

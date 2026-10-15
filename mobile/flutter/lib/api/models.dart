@@ -100,6 +100,7 @@ const roleLabels = {
   'organizer': 'Organiser',
   'crew': 'Crew',
   'affiliate': 'Affiliate',
+  'ambassador': 'Campus ambassador',
   'vendor': 'Vendor',
   'staff': 'Gate staff',
   'scanner': 'Scanner',

@@ -48,6 +48,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <summary className="cursor-pointer list-none hover:text-gold">More</summary>
               <div className="absolute right-0 z-40 mt-2 w-48 rounded-2xl border border-line bg-card p-3">
                 <Link className="block py-1 hover:text-gold" href="/campus">Campus</Link>
+                <Link className="block py-1 hover:text-gold" href="/campus/societies">Societies</Link>
                 <Link className="block py-1 hover:text-gold" href="/resale">Resale</Link>
                 <Link className="block py-1 hover:text-gold" href="/stokvels">Stokvels</Link>
                 <Link className="block py-1 hover:text-gold" href="/jobs">Crew</Link>

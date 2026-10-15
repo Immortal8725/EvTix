@@ -68,6 +68,9 @@ export default function CampusPage() {
       <p className="text-xs uppercase tracking-[0.2em] text-ink/70">University</p>
       <h1 className="font-display text-5xl">Campus</h1>
       <p>
+        <Link href="/campus/societies" className="font-semibold text-ink underline">Student societies →</Link>
+      </p>
+      <p>
         You stay a buyer. Campus events open after a code is sent to a real university email. The code expires, and it
         is not stored in the log. If the message is quarantined, resend it.
       </p>

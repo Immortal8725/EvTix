@@ -26,6 +26,7 @@ export const ROLE_LABELS: Record<string, string> = {
   scanner: "Scanner",
   supervisor: "Door supervisor",
   affiliate: "Affiliate",
+  ambassador: "Campus ambassador",
   admin: "Admin",
   super_admin: "Super admin",
 };
@@ -39,6 +40,7 @@ export function homeForRole(role: string) {
   if (role === "crew") return "/jobs/profile";
   if (role === "vendor") return "/vendor";
   if (role === "affiliate") return "/affiliate";
+  if (role === "ambassador") return "/ambassador";
   return "/";
 }
 
