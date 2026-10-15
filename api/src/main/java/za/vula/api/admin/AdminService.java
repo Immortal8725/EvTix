@@ -112,8 +112,8 @@ public class AdminService {
 		if (!"pending_review".equals(status) && !"rejected".equals(status)) {
 			throw ApiException.bad("Only pending applications can be reviewed here (status: " + status + ")");
 		}
-		if (!approve && (reason == null || reason.isBlank())) {
-			throw ApiException.bad("Give a reason for rejecting");
+		if (!approve) {
+			reason = za.vula.api.applications.ApplicationRules.declineReason(reason);
 		}
 		db.update("UPDATE organizers SET status = :s, rejection_reason = :r, approved_at = "
 				+ (approve ? "NOW()" : "NULL") + ", updated_at = NOW() WHERE id = :id",

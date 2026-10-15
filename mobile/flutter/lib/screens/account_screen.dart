@@ -41,6 +41,12 @@ class AccountScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           GhostButton(
+            key: const Key('account-applications'),
+            label: 'My applications',
+            onPressed: () => Navigator.of(context).pushNamed(Routes.applications),
+          ),
+          const SizedBox(height: 8),
+          GhostButton(
             label: (user?.hasPasscode ?? false) ? 'Change passcode' : 'Set a passcode',
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PasscodeSetupScreen())),
           ),

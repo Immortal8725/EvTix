@@ -59,7 +59,7 @@ export default function ApplyPage() {
             try {
               await api("/api/v1/organizers/apply", { method: "POST", body: JSON.stringify(form) });
               toast.success("Application in review");
-              router.push("/organizer");
+              router.push("/applications");
             } catch (e) {
               toast.error((e as Error).message);
             }

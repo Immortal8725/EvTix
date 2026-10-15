@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../api/models.dart';
 import '../../logic/safety.dart';
+import '../../routes.dart';
 import '../../scope.dart';
 import '../../theme/brand.dart';
 import '../../theme/controls.dart';
@@ -69,7 +70,7 @@ class _RolePickerScreenState extends State<RolePickerScreen> {
     if (role == null || !mounted) return;
     try {
       await EvtixScope.of(context).api.requestRole(role);
-      if (mounted) setState(() => _note = 'Request sent. A super admin will review it; you’ll see the new role here once it’s granted.');
+      if (mounted) setState(() => _note = 'Request sent. A super admin will review it. Track it under My applications.');
     } catch (e) {
       if (mounted) setState(() => _note = scrubCode(e.toString()));
     }
@@ -122,6 +123,12 @@ class _RolePickerScreenState extends State<RolePickerScreen> {
               onPressed: () => _ask(roles),
               icon: Icon(Icons.add, color: EvtixColors.gold),
               label: Text('Ask for another role', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600)),
+            ),
+            TextButton.icon(
+              key: const Key('role-applications'),
+              onPressed: () => Navigator.of(context).pushNamed(Routes.applications),
+              icon: Icon(Icons.fact_check_outlined, color: EvtixColors.gold),
+              label: Text('My applications', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600)),
             ),
             NoteText(_note),
           ],

@@ -81,6 +81,9 @@ public class RoleService {
 		if (!"pending".equals(row.get("status"))) throw ApiException.conflict("That request was already decided");
 		UUID userId = (UUID) row.get("user_id");
 		String role = row.get("role").toString();
+		if (!approve) {
+			note = za.vula.api.applications.ApplicationRules.declineReason(note);
+		}
 		db.update("UPDATE role_requests SET status = :s, decided_by = :me, decision_note = :n, decided_at = NOW() WHERE id = :id",
 				new MapSqlParameterSource().addValue("s", approve ? "approved" : "declined").addValue("me", me.getId())
 						.addValue("n", note).addValue("id", requestId));

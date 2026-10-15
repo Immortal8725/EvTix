@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { Button } from "@/components/ui";
+import { Button, Field, Input } from "@/components/ui";
 
 type Org = { id: string; businessName: string; status: string; contactEmail: string; bankName: string };
 
 export default function AdminPage() {
   const [rows, setRows] = useState<Org[]>([]);
+  const [rejecting, setRejecting] = useState("");
+  const [reason, setReason] = useState("");
 
   async function load() {
     try {
@@ -33,7 +35,7 @@ export default function AdminPage() {
       </p>
       {!rows.length && <p className="text-paper/60">Nothing pending.</p>}
       {rows.map((o) => (
-        <div key={o.id} className="card flex items-center justify-between p-4">
+        <div key={o.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <p className="font-display text-2xl">{o.businessName}</p>
             <p className="text-sm text-paper/55">
@@ -50,19 +52,33 @@ export default function AdminPage() {
             >
               Approve
             </Button>
-            <Button
-              variant="ember"
-              onClick={async () => {
-                await api(`/api/v1/admin/organizers/${o.id}/reject`, {
-                  method: "PUT",
-                  body: JSON.stringify({ reason: "Incomplete bank details" }),
-                });
-                load();
-              }}
-            >
+            <Button variant="ghost" onClick={() => { setRejecting(rejecting === o.id ? "" : o.id); setReason(""); }}>
               Reject
             </Button>
           </div>
+          {rejecting === o.id && (
+            <div className="w-full space-y-2">
+              <Field label="Reason (the applicant sees this)">
+                <Input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="What they need to fix before sending again" />
+              </Field>
+              <Button
+                variant="ember"
+                disabled={reason.trim().length < 5}
+                onClick={async () => {
+                  try {
+                    await api(`/api/v1/admin/organizers/${o.id}/reject`, { method: "PUT", body: JSON.stringify({ reason: reason.trim() }) });
+                    toast.success("Rejected. The applicant can see your reason.");
+                    setRejecting("");
+                    load();
+                  } catch (e) {
+                    toast.error((e as Error).message);
+                  }
+                }}
+              >
+                Reject with this reason
+              </Button>
+            </div>
+          )}
         </div>
       ))}
     </div>
