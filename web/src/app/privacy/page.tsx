@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { supportEmail, supportEmailIsPlaceholder } from "@/lib/site";
+import { LegalDraftNotice } from "@/components/legal-draft";
 
 export default function PrivacyPage() {
   return (
@@ -10,6 +11,7 @@ export default function PrivacyPage() {
         Azantix processes personal information under South Africa’s Protection of Personal Information Act (POPIA).
         This page is the notice. You can read it without signing in.
       </p>
+      <LegalDraftNotice />
 
       <section className="card space-y-3 p-5">
         <h2 className="font-display text-2xl">What we keep</h2>
@@ -49,6 +51,25 @@ export default function PrivacyPage() {
           You can correct your name from your profile after you sign in. On the nearby map you can allow location for that visit, or use the city you saved. City notices stay off until you turn them on from Campus, and you can turn them off there again.
         </p>
       </section>
+
+      <section id="delete" className="card space-y-3 p-5">
+        <h2 className="font-display text-2xl">Deleting your account and data</h2>
+        <p className="text-sm text-paper/75">
+          Under POPIA you can ask us to see, correct or delete the personal information we hold about you. To delete it, open{" "}
+          <Link href="/account/delete" className="text-gold hover:underline">Delete my account and data</Link>, or use Profile → Delete my account in the app.
+        </p>
+        <ul className="list-disc space-y-2 pl-5 text-sm text-paper/75">
+          <li>An Azantix super admin handles every request, normally within 30 days. You can see where your request stands on the same page, and you can withdraw it while it is open.</li>
+          <li>We first make sure nothing is still owed: tickets for upcoming events must be used, transferred or refunded, and an organiser&apos;s open payouts and upcoming events must be settled.</li>
+          <li>We then remove your name, number, email, ID number, passcode, campus details, saved city, follows, interests, wristband and gate PINs, photos you posted, and any crew, vendor or affiliate profile and bank details.</li>
+          <li>We keep orders, payments, refunds, payouts and invoices for as long as tax and anti-fraud law requires (normally five years), but they no longer name you. The account is closed and cannot be signed in to again.</li>
+          <li>If we cannot delete something, we tell you why. You may also complain to the Information Regulator (inforegulator.org.za).</li>
+        </ul>
+      </section>
+
+      <p className="text-sm text-paper/75">
+        <Link href="/terms" className="text-gold hover:underline">Terms of use</Link>
+      </p>
 
       <p className="text-sm text-paper/75">
         Questions: <a className="text-gold hover:underline" href={`mailto:${supportEmail}`}>{supportEmail}</a>

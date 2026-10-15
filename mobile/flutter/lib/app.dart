@@ -1,3 +1,5 @@
+import 'screens/delete_data_screen.dart';
+import 'screens/terms_screen.dart';
 import 'package:flutter/material.dart';
 
 import 'api/evtix_api.dart';
@@ -91,6 +93,8 @@ Route<dynamic> evtixRoute(RouteSettings settings) {
   final page = switch (settings.name) {
     Routes.signIn => const SignInScreen(),
     Routes.privacy => const PrivacyScreen(),
+    Routes.terms => const TermsScreen(),
+    Routes.deleteData => const DeleteDataScreen(),
     Routes.account => const AccountScreen(),
     Routes.event => EventScreen(slug: settings.arguments! as String),
     Routes.checkout => CheckoutScreen(orderId: settings.arguments! as String),
