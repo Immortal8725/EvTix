@@ -17,9 +17,11 @@ import za.vula.api.common.ApiException;
 @RequestMapping("/api/v1")
 public class MediaController {
 	private final MediaService media;
+	private final MediaCleanup cleanup;
 
-	public MediaController(MediaService media) {
+	public MediaController(MediaService media, MediaCleanup cleanup) {
 		this.media = media;
+		this.cleanup = cleanup;
 	}
 
 	private static byte[] bytes(MultipartFile file) {
@@ -74,5 +76,12 @@ public class MediaController {
 		return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
 				.cacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic().immutable())
 				.header("X-Content-Type-Options", "nosniff").body(media.read(key));
+	}
+
+	/** Super admin: see (dryRun=true, the default) or run the orphaned-image clean-up now. */
+	@PostMapping("/super/media/cleanup")
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
+	public Map<String, Object> cleanup(@RequestParam(defaultValue = "true") boolean dryRun) {
+		return cleanup.run(dryRun);
 	}
 }
