@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "@/components/dialog";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, roleLabel } from "@/lib/api";
@@ -46,7 +47,7 @@ export default function RolesAdminPage() {
 
   async function change(role: string, grant: boolean) {
     if (!person) return;
-    if (!window.confirm(`${grant ? "Grant" : "Revoke"} ${roleLabel(role)} for ${person.name}? This is recorded in the audit log.`)) return;
+    if (!(await askConfirm(`${grant ? "Grant" : "Revoke"} ${roleLabel(role)} for ${person.name}?`, { confirmLabel: grant ? "Grant" : "Revoke", danger: !grant }))) return;
     try {
       setPerson(
         await api<Person>(`/api/v1/super/roles/user/${person.id}/${grant ? "grant" : "revoke"}`, {

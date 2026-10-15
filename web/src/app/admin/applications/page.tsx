@@ -1,5 +1,6 @@
 "use client";
 
+import { askText } from "@/components/dialog";
 import { Button } from "@/components/ui";
 import { adminAction, useAdmin } from "@/lib/admin";
 
@@ -27,7 +28,7 @@ export default function Applications() {
             <Button
               variant="ember"
               onClick={async () => {
-                const reason = window.prompt("Why are you rejecting this application?");
+                const reason = await askText("Reject this application?", { label: "Reason (the organiser sees this)", multiline: true, confirmLabel: "Reject", danger: true });
                 if (reason && (await adminAction("PUT", `/api/v1/admin/applications/${o.id}/reject`, { reason }, "Application rejected"))) reload();
               }}
             >

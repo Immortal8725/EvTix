@@ -1,5 +1,6 @@
 "use client";
 
+import { askText } from "@/components/dialog";
 import { Button } from "@/components/ui";
 import { zar } from "@/lib/api";
 import { adminAction, useAdmin } from "@/lib/admin";
@@ -34,7 +35,7 @@ export default function SettingsPage() {
             <Button
               variant="ghost"
               onClick={async () => {
-                const nv = window.prompt(LABELS[k] ?? k, typeof v === "object" ? JSON.stringify(v) : String(v));
+                const nv = await askText(LABELS[k] ?? k, { label: "New value", initial: typeof v === "object" ? JSON.stringify(v) : String(v), confirmLabel: "Save" });
                 if (nv != null && (await adminAction("PUT", "/api/v1/super/settings", { [k]: nv }, "Setting saved"))) reload();
               }}
             >

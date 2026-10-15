@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { cn } from "@/components/ui";
+import { DialogHost } from "@/components/dialog";
 import { tabsFor } from "@/lib/admin-tabs";
 import { useAdmin, type Overview } from "@/lib/admin";
 
@@ -39,6 +40,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         ))}
       </nav>
       {children}
+      <DialogHost />
     </div>
   );
 }
