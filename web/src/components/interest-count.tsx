@@ -34,6 +34,7 @@ export function InterestCount({
     if (getToken() && takeInterest(eventId)) {
       send(true).catch(() => {});
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per id; load/send only read state
   }, [eventId]);
 
   async function mark() {
