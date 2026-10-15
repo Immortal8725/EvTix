@@ -3,14 +3,21 @@ const API = process.env.EXPO_PUBLIC_API_URL || "https://azantix-test-api.onrende
 const LIVE = (process.env.EXPO_PUBLIC_LIVE_URL || "").trim();
 
 export async function api(path, { token, method = "GET", body } = {}) {
-  const res = await fetch(`${API}${path}`, {
+  let res;
+  try {
+    res = await fetch(`${API}${path}`, {
     method,
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
-  });
+    });
+  } catch (e) {
+    const err = new Error("No signal");
+    err.offline = true; // the gate falls back to the downloaded ticket list
+    throw err;
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;

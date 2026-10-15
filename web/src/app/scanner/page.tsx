@@ -8,6 +8,7 @@ import { api, setSession } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 
 type Result = { valid: boolean; duplicate?: boolean; severity: string; message: string; firstName?: string; ticketType?: string };
+type Reentry = { ticketId: string; bookingReference?: string; firstName?: string; firstGate?: string; firstAt?: string; laterGate?: string; laterAt?: string; message: string };
 type CacheTicket = { ticketId: string; qrSeed: string; eventId: string; firstName: string; ticketType: string; status: string; scanCount: number; bookingReference: string; unsealsAt?: string };
 
 const CACHE_KEY = "vula.scan.cache";
@@ -20,6 +21,7 @@ export default function ScannerPage() {
   const [token, setToken] = useState<string | null>(null);
   const [online, setOnline] = useState(true);
   const [result, setResult] = useState<Result | null>(null);
+  const [reentries, setReentries] = useState<Reentry[]>([]);
   const [lookup, setLookup] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const cam = useRef<Html5Qrcode | null>(null);
@@ -104,7 +106,7 @@ export default function ScannerPage() {
         t.scanCount = 1;
         setResult({ valid: true, severity: "green", message: "Welcome in (offline)", firstName: t.firstName, ticketType: t.ticketType });
         const q = JSON.parse(localStorage.getItem("vula.scan.queue") || "[]");
-        q.push({ ticketId: t.ticketId, time: Date.now(), result: "valid" });
+        q.push({ ticketId: t.ticketId, time: Date.now(), scannedAt: new Date().toISOString(), gate: "Main", result: "valid" });
         localStorage.setItem("vula.scan.queue", JSON.stringify(q));
       }
       localStorage.setItem(CACHE_KEY, JSON.stringify(tickets));
@@ -119,9 +121,14 @@ export default function ScannerPage() {
       toast.message("Nothing to sync");
       return;
     }
-    await api("/api/v1/scan/sync", { method: "POST", body: JSON.stringify({ scans: q }) });
+    const r = await api<{ synced: number; reentries?: Reentry[] }>("/api/v1/scan/sync", { method: "POST", body: JSON.stringify({ scans: q }) });
     localStorage.setItem("vula.scan.queue", "[]");
-    toast.success("Offline scans synced");
+    if (r.reentries?.length) {
+      setReentries((cur) => [...(r.reentries || []), ...cur]);
+      toast.warning(`Re-entry alert: ${r.reentries.length} ticket${r.reentries.length > 1 ? "s" : ""} let in at two gates`);
+    } else {
+      toast.success("Offline scans synced");
+    }
   }
 
   const bg = result?.severity === "green" ? "bg-[#2f6a4a]" : result?.severity === "yellow" ? "bg-[#8a6a12]" : result?.severity === "red" ? "bg-[#7a2410]" : "bg-page";
@@ -134,6 +141,18 @@ export default function ScannerPage() {
           <Link href="/door" className="text-sm text-gold">Door till</Link>
           <span className="text-xs">{online ? "Online" : "Offline cache"}</span>
         </div>
+        {reentries.length > 0 && (
+          <section className="rounded-xl border-2 border-[#d9a520] bg-black/30 p-3 text-sm" aria-live="assertive">
+            <p className="font-semibold text-[#f3c74a]">Re-entry alerts ({reentries.length})</p>
+            <p className="text-xs opacity-80">The first gate&apos;s admit counts. Check these guests.</p>
+            <ul className="mt-2 space-y-1">
+              {reentries.map((r, i) => (
+                <li key={`${r.ticketId}-${i}`}>{r.message}{r.bookingReference ? ` (${r.bookingReference})` : ""}</li>
+              ))}
+            </ul>
+            <button type="button" className="mt-2 text-xs underline" onClick={() => setReentries([])}>Clear alerts</button>
+          </section>
+        )}
         {!token ? (
           <div className="space-y-3 rounded-2xl bg-input p-4">
             <Field label="Event">

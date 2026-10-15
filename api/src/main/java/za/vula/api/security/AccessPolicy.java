@@ -78,6 +78,21 @@ public final class AccessPolicy {
 		}
 	}
 
+	/**
+	 * Gate work (checking tickets, syncing offline scans, the till) needs a gate session: the PIN sign-in an
+	 * organiser issues for one event. A SUPERVISOR or SCANNER role on a normal account is not enough on its own.
+	 */
+	public static void requireGateSession(AuthUser user) {
+		requireGateStaff(user);
+		if (user.eventId() == null) {
+			throw ApiException.forbidden("Sign in to the gate for this event with your organiser PIN first");
+		}
+	}
+
+	public static boolean assignedTo(AuthUser user, UUID eventId) {
+		return user != null && user.eventId() != null && user.eventId().equals(eventId);
+	}
+
 	public static void requireScanCache(AuthUser user, UUID eventId) {
 		requireGateStaff(user);
 		if (eventId == null || user.eventId() == null || !user.eventId().equals(eventId)) {

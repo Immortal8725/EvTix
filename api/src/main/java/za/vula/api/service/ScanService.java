@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
+import za.vula.api.common.GateSyncRules;
 import za.vula.api.common.QrKeys;
 import za.vula.api.common.Util;
 import za.vula.api.organiser.ResaleCode;
@@ -67,13 +68,13 @@ public class ScanService {
 
 	@Transactional
 	public Map<String, Object> validate(AuthUser staff, String qrData, String gate, String method) {
-		AccessPolicy.requireGateStaff(staff);
+		AccessPolicy.requireGateSession(staff);
 		ParsedQr parsed = parse(qrData);
 		Ticket ticket = tickets.findById(parsed.ticketId).orElse(null);
 		if (ticket == null) {
 			return reject(null, staff, gate, method, "Unknown ticket");
 		}
-		if (staff.eventId() != null && !staff.eventId().equals(ticket.getEventId())) {
+		if (!AccessPolicy.assignedTo(staff, ticket.getEventId())) {
 			return reject(ticket, staff, gate, method, "Wrong event");
 		}
 		boolean revoked = revokedSeeds.existsByTicketIdAndQrSeed(ticket.getId(), parsed.seed());
@@ -149,7 +150,7 @@ public class ScanService {
 
 	@Transactional
 	public Map<String, Object> lookup(AuthUser staff, String q) {
-		AccessPolicy.requireGateStaff(staff);
+		AccessPolicy.requireGateSession(staff);
 		Ticket ticket = tickets.findByBookingReference(q.toUpperCase()).orElse(null);
 		if (ticket == null) {
 			User u = null;
@@ -165,7 +166,7 @@ public class ScanService {
 		if (ticket == null) {
 			return Map.of("found", false);
 		}
-		if (staff.eventId() != null && !staff.eventId().equals(ticket.getEventId())) {
+		if (!AccessPolicy.assignedTo(staff, ticket.getEventId())) {
 			return Map.of("found", false);
 		}
 		User holder = auth.require(ticket.getUserId());
@@ -192,71 +193,137 @@ public class ScanService {
 
 	@Transactional
 	public Map<String, Object> sync(AuthUser staff, List<Map<String, Object>> scans) {
-		AccessPolicy.requireGateStaff(staff);
-		int n = 0;
-		List<String> conflicts = new ArrayList<>();
-		if (scans != null) {
-			for (Map<String, Object> s : scans) {
-				try {
-					UUID tid = UUID.fromString(s.get("ticketId").toString());
-					Ticket t = tickets.findById(tid).orElse(null);
-					if (t == null) {
-						conflicts.add(tid.toString());
-						continue;
-					}
-					t.setScanCount(t.getScanCount() + 1);
-					t.setStatus("used");
-					t.setLastScannedAt(OffsetDateTime.now());
-					tickets.save(t);
-					log(t, staff, staff.gate(), "offline", "valid", null);
-					n++;
-				} catch (Exception e) {
-					conflicts.add(String.valueOf(s.get("ticketId")));
-				}
-			}
-		}
-		return Map.of("synced", n, "conflicts", conflicts);
+		AccessPolicy.requireGateSession(staff);
+		SyncResult r = applyOfflineScans(staff, scans, "offline");
+		return Map.of("synced", r.admitted, "conflicts", r.conflictIds, "reentries", r.reentries,
+				"rejected", r.rejected, "strategy", "first-admit-wins");
 	}
 
 	@Transactional
 	public Map<String, Object> meshPush(AuthUser staff, List<Map<String, Object>> scans) {
-		AccessPolicy.requireGateStaff(staff);
-		int applied = 0;
-		int skipped = 0;
-		List<String> conflicts = new ArrayList<>();
-		if (scans != null) {
-			for (Map<String, Object> s : scans) {
-				try {
-					UUID tid = UUID.fromString(s.get("ticketId").toString());
-					Ticket t = tickets.findById(tid).orElse(null);
-					if (t == null) {
-						conflicts.add(tid.toString());
-						continue;
-					}
-					if (t.getScanCount() > 0) {
-						skipped++;
-						continue;
-					}
-					t.setScanCount(1);
-					t.setStatus("used");
-					t.setLastScannedAt(OffsetDateTime.now());
-					tickets.save(t);
-					log(t, staff, staff.gate(), "mesh", "valid", null);
-					domainEvents.emit(DomainEvents.GATE_SCANNED, Map.of(
-							"eventId", t.getEventId().toString(),
-							"ticketId", t.getId().toString(),
-							"gate", staff.gate() == null ? "Main" : staff.gate(),
-							"result", "valid",
-							"method", "mesh"));
-					applied++;
-				} catch (Exception e) {
-					conflicts.add(String.valueOf(s.get("ticketId")));
-				}
-			}
-		}
-		return Map.of("applied", applied, "skipped", skipped, "conflicts", conflicts, "strategy", "first-scan-wins");
+		AccessPolicy.requireGateSession(staff);
+		SyncResult r = applyOfflineScans(staff, scans, "mesh");
+		return Map.of("applied", r.admitted, "skipped", r.reentries.size(), "conflicts", r.conflictIds,
+				"reentries", r.reentries, "rejected", r.rejected, "strategy", "first-admit-wins");
 	}
 
+	private static final class SyncResult {
+		int admitted;
+		final List<String> conflictIds = new ArrayList<>();
+		final List<Map<String, Object>> reentries = new ArrayList<>();
+		final List<Map<String, Object>> rejected = new ArrayList<>();
+	}
+
+	/** Oldest scan first, so within one upload the earliest admit wins too. */
+	private SyncResult applyOfflineScans(AuthUser staff, List<Map<String, Object>> scans, String method) {
+		SyncResult out = new SyncResult();
+		if (scans == null) {
+			return out;
+		}
+		OffsetDateTime received = OffsetDateTime.now();
+		List<Map<String, Object>> ordered = new ArrayList<>(scans);
+		ordered.removeIf(java.util.Objects::isNull);
+		ordered.sort(java.util.Comparator.comparing(s -> GateSyncRules.effectiveTime(scanTime(s), received)));
+		for (Map<String, Object> s : ordered) {
+			String raw = String.valueOf(s.get("ticketId"));
+			UUID tid;
+			try {
+				tid = UUID.fromString(raw);
+			} catch (Exception e) {
+				out.conflictIds.add(raw);
+				out.rejected.add(Map.of("ticketId", raw, "reason", "Unknown ticket"));
+				continue;
+			}
+			Ticket t = tickets.findById(tid).orElse(null);
+			if (t == null || !AccessPolicy.assignedTo(staff, t.getEventId())) {
+				out.conflictIds.add(raw);
+				out.rejected.add(Map.of("ticketId", raw, "reason", t == null ? "Unknown ticket" : "Wrong event"));
+				continue;
+			}
+			if (!"valid".equals(t.getStatus()) && !"used".equals(t.getStatus())) {
+				out.conflictIds.add(raw);
+				out.rejected.add(Map.of("ticketId", raw, "reason", "Ticket not valid (" + t.getStatus() + ")"));
+				continue;
+			}
+			String gate = s.get("gate") == null || s.get("gate").toString().isBlank() ? staff.gate() : s.get("gate").toString();
+			OffsetDateTime at = GateSyncRules.effectiveTime(scanTime(s), received);
+			boolean already = t.getScanCount() > 0;
+			if (GateSyncRules.decide(already) == GateSyncRules.Outcome.ADMIT) {
+				t.setScanCount(1);
+				t.setStatus("used");
+				t.setLastScannedAt(at);
+				t.setLastScannedGate(gate);
+				tickets.save(t);
+				logAt(t, staff, gate, method, "valid", null, at, s.get("deviceId"));
+				domainEvents.emit(DomainEvents.GATE_SCANNED, Map.of("eventId", t.getEventId().toString(),
+						"ticketId", t.getId().toString(), "gate", gate == null ? "Main" : gate, "result", "valid", "method", method));
+				out.admitted++;
+				continue;
+			}
+			ScanLog first = logs.findFirstByTicketIdAndResultOrderByScannedAtAsc(t.getId(), "valid").orElse(null);
+			String firstGate = first != null ? first.getGate() : t.getLastScannedGate();
+			OffsetDateTime firstAt = first != null ? first.getScannedAt() : t.getLastScannedAt();
+			boolean incomingLater = GateSyncRules.incomingIsLater(firstAt, at);
+			String earlyGate = incomingLater ? firstGate : gate;
+			String lateGate = incomingLater ? gate : firstGate;
+			String message = GateSyncRules.alertMessage(earlyGate, lateGate);
+			t.setScanCount(t.getScanCount() + 1);
+			tickets.save(t);
+			logAt(t, staff, gate, method, "duplicate", message, at, s.get("deviceId"));
+			domainEvents.emit(DomainEvents.GATE_SCANNED, Map.of("eventId", t.getEventId().toString(),
+					"ticketId", t.getId().toString(), "gate", gate == null ? "Main" : gate, "result", "reentry", "method", method));
+			User holder = auth.require(t.getUserId());
+			Map<String, Object> alert = new HashMap<>();
+			alert.put("ticketId", t.getId().toString());
+			alert.put("bookingReference", t.getBookingReference());
+			alert.put("firstName", holder.getFirstName() == null ? "Guest" : holder.getFirstName());
+			alert.put("firstGate", earlyGate == null ? "" : earlyGate);
+			alert.put("firstAt", incomingLater ? (firstAt == null ? "" : firstAt.toString()) : at.toString());
+			alert.put("laterGate", lateGate == null ? "" : lateGate);
+			alert.put("laterAt", incomingLater ? at.toString() : (firstAt == null ? "" : firstAt.toString()));
+			alert.put("scanCount", t.getScanCount());
+			alert.put("message", message);
+			out.reentries.add(alert);
+			out.conflictIds.add(t.getId().toString());
+		}
+		return out;
+	}
+
+	/** Device scan time: ISO "scannedAt"/"at", or "time" in epoch milliseconds (the web scanner). */
+	static OffsetDateTime scanTime(Map<String, Object> s) {
+		Object v = s.get("scannedAt") != null ? s.get("scannedAt") : s.get("at");
+		try {
+			if (v != null) {
+				return OffsetDateTime.parse(v.toString());
+			}
+			Object ms = s.get("time");
+			if (ms != null) {
+				return OffsetDateTime.ofInstant(java.time.Instant.ofEpochMilli(Long.parseLong(ms.toString().split("\\.")[0])), java.time.ZoneOffset.UTC);
+			}
+		} catch (Exception ignored) {
+			// fall through: the server's receive time is used instead
+		}
+		return null;
+	}
+
+	private void logAt(Ticket ticket, AuthUser staff, String gate, String method, String result, String reason,
+			OffsetDateTime at, Object deviceId) {
+		ScanLog l = new ScanLog();
+		l.setTicketId(ticket.getId());
+		l.setEventId(ticket.getEventId());
+		l.setStaffId(staff.staffId());
+		l.setGate(gate == null ? staff.gate() : gate);
+		l.setScanMethod(method);
+		l.setResult(result);
+		l.setInvalidReason(reason);
+		l.setScannedAt(at);
+		if (deviceId != null) {
+			l.setDeviceId(deviceId.toString());
+		}
+		logs.save(l);
+	}
+
+	@Transactional(readOnly = true)
 	public Map<String, Object> live(UUID eventId) {
 		Event e = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
 		long scanned = logs.countByEventIdAndResult(eventId, "valid")

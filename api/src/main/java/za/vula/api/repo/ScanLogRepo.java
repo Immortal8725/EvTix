@@ -9,5 +9,6 @@ import za.vula.api.domain.ScanLog;
 public interface ScanLogRepo extends JpaRepository<ScanLog, UUID> {
 	List<ScanLog> findByEventIdOrderByScannedAtDesc(UUID eventId);
 	List<ScanLog> findByEventIdAndScannedAtAfterOrderByScannedAtAsc(UUID eventId, OffsetDateTime after);
+	java.util.Optional<ScanLog> findFirstByTicketIdAndResultOrderByScannedAtAsc(UUID ticketId, String result);
 	long countByEventIdAndResult(UUID eventId, String result);
 }
