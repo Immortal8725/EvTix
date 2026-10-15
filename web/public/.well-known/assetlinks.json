@@ -3,7 +3,7 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "za.evtix.evtix_buyer",
+      "package_name": "za.co.azantix.buyer",
       "sha256_cert_fingerprints": ["REPLACE_WITH_FLUTTER_RELEASE_SHA256"]
     }
   },
@@ -11,7 +11,7 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "za.evtix.expo.buyer",
+      "package_name": "za.co.azantix.expobuyer",
       "sha256_cert_fingerprints": ["REPLACE_WITH_EXPO_RELEASE_SHA256"]
     }
   }

@@ -1,4 +1,4 @@
-package za.evtix.evtix_buyer
+package za.co.azantix.buyer
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

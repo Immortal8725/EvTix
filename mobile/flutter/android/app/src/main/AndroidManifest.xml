@@ -35,6 +35,7 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="azantix" android:host="events"/>
                 <data android:scheme="evtix" android:host="events"/>
             </intent-filter>
         </activity>

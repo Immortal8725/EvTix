@@ -3,11 +3,11 @@
     "apps": [],
     "details": [
       {
-        "appID": "TEAMID.za.evtix.evtixBuyer",
+        "appID": "TEAMID.za.co.azantix.buyer",
         "paths": ["/events/*"]
       },
       {
-        "appID": "TEAMID.za.evtix.expoBuyer",
+        "appID": "TEAMID.za.co.azantix.expobuyer",
         "paths": ["/events/*"]
       }
     ]

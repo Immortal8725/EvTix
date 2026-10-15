@@ -40,7 +40,7 @@ AppTarget? parseAppLink(String raw) {
     if (uri.host.toLowerCase() != publicHost) return null;
     return _fromSegments(uri.pathSegments);
   }
-  if (scheme == 'evtix' || scheme == 'vula') {
+  if (scheme == 'azantix' || scheme == 'evtix' || scheme == 'vula') {
     if (uri.host.toLowerCase() == 'events' && uri.pathSegments.isNotEmpty) {
       final slug = Uri.decodeComponent(uri.pathSegments.first);
       if (slug.isEmpty) return null;
