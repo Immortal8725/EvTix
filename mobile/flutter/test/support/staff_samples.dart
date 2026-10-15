@@ -70,6 +70,44 @@ Map<String, Map<String, dynamic>> staffSamples() => {
       '/api/v1/super/finance': {'totals': {}},
       '/api/v1/super/organisers': {'organisers': []},
       '/api/v1/super/audit': {'entries': []},
+      '/api/v1/crew/requests': {
+        'requests': [
+          {
+            'id': 'h1', 'role': 'dj', 'shift': 'show', 'status': 'pending', 'rate': 2500,
+            'eventTitle': 'Amapiano After Dark — Braamfontein', 'organiser': 'Nomsa Live', 'venue': 'Kitcheners',
+            'eventStart': '2026-10-24T21:00:00+02:00', 'distanceKm': 4, 'message': 'Warm-up set 21:00 to 23:00',
+          },
+          {
+            'id': 'h2', 'role': 'mc', 'shift': 'doors', 'status': 'accepted', 'rate': 1500,
+            'eventTitle': 'Jazz on the Lawn', 'organiser': 'Nomsa Live', 'venue': 'Zoo Lake',
+            'eventStart': '2026-11-07T15:00:00+02:00', 'distanceKm': 9, 'contactPhone': '0837001001',
+          },
+        ]
+      },
+      '/api/v1/crew/me/profile': {
+        'id': 'c1', 'name': 'Thabo Mokoena', 'kind': 'individual', 'headline': 'Amapiano and deep house DJ, own decks',
+        'roles': ['dj', 'mc'], 'area': 'Braamfontein', 'city': 'Johannesburg', 'travelKm': 60, 'dayRate': 2500,
+        'bookedShifts': 7,
+        'portfolio': [
+          {'id': 'p1', 'kind': 'link', 'url': 'https://azantix.co.za/demo/mix-thabo', 'caption': 'Sunday mix, 60 min'},
+        ],
+      },
+      '/api/v1/organizer/crew/requests': {
+        'requests': [
+          {'id': 'h2', 'crewName': 'Thabo Mokoena', 'role': 'mc', 'rate': 1500, 'eventTitle': 'Jazz on the Lawn', 'status': 'accepted', 'contactPhone': '0837002003'},
+          {'id': 'h3', 'crewName': 'Ubuntu Shield Security', 'role': 'security', 'rate': 9000, 'eventTitle': 'Jazz on the Lawn', 'status': 'pending'},
+        ]
+      },
+      '/api/v1/organizer/events/e1/crew/search': {
+        'outOfRange': 2,
+        'crew': [
+          {'id': 'c2', 'name': 'Ubuntu Shield Security', 'kind': 'company', 'teamSize': 24, 'roles': ['security', 'usher'],
+           'psiraRegistered': true, 'area': 'Midrand', 'distanceKm': 13, 'dayRate': 9000, 'bookedShifts': 31,
+           'headline': 'PSIRA-registered guards, access control and crowd control'},
+          {'id': 'c1', 'name': 'Thabo Mokoena', 'kind': 'individual', 'roles': ['dj', 'mc'], 'area': 'Braamfontein',
+           'distanceKm': 4, 'dayRate': 2500, 'bookedShifts': 1, 'headline': 'Amapiano and deep house DJ, own decks'},
+        ]
+      },
       '/api/v1/mobile/crew/shifts': {
         'shifts': [
           {

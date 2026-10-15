@@ -5,6 +5,8 @@ import '../../logic/staff_mode.dart';
 import '../../theme/brand.dart';
 import '../../theme/controls.dart';
 import 'create_event.dart';
+import '../../scope.dart';
+import 'crew_portal.dart';
 import 'organiser_payouts.dart';
 import 'staff_kit.dart';
 
@@ -59,9 +61,24 @@ class OrganiserHome extends StatelessWidget {
                 builder: (context, data, reload) {
                   final bookings = rowsOf(data, 'bookings');
                   return staffList([
+                    EvtixButton(
+                      key: const Key('find-crew'),
+                      label: 'Find crew by skill and distance',
+                      onPressed: () async {
+                        final api = EvtixScope.of(context).api;
+                        final ev = rowsOf(await api.staffCall('GET', '/api/v1/organizer/events'), 'events');
+                        if (!context.mounted) return;
+                        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FindCrewScreen(events: ev)));
+                        await reload();
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    const Kicker('Hire requests'),
+                    const OrganiserHireRequests(),
+                    const SizedBox(height: 14),
                     const Kicker('Booked crew and duties'),
                     const SizedBox(height: 10),
-                    if (bookings.isEmpty) emptyNote('No crew booked yet. Post a crew need on the website.'),
+                    if (bookings.isEmpty) emptyNote('No crew booked yet. Find crew above or post a crew need.'),
                     for (final b in bookings)
                       StaffRow(
                         title: '${b['name'] ?? 'Crew'} · ${b['role'] ?? ''}',
