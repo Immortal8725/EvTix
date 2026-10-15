@@ -51,6 +51,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <Link className="block py-1 hover:text-gold" href="/resale">Resale</Link>
                 <Link className="block py-1 hover:text-gold" href="/stokvels">Stokvels</Link>
                 <Link className="block py-1 hover:text-gold" href="/jobs">Crew</Link>
+                <Link className="block py-1 hover:text-gold" href="/vendor">Vendors</Link>
               </div>
             </details>
             <details className="relative">

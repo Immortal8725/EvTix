@@ -1,5 +1,6 @@
-const API = process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:18080";
-const LIVE = process.env.EXPO_PUBLIC_LIVE_URL || "http://127.0.0.1:18083";
+const API = process.env.EXPO_PUBLIC_API_URL || "https://azantix-test-api.onrender.com";
+// The venue mesh hub (node live/index.mjs on a laptop on venue Wi-Fi) is optional; no default address.
+const LIVE = (process.env.EXPO_PUBLIC_LIVE_URL || "").trim();
 
 export async function api(path, { token, method = "GET", body } = {}) {
   const res = await fetch(`${API}${path}`, {
@@ -15,11 +16,15 @@ export async function api(path, { token, method = "GET", body } = {}) {
   return data;
 }
 
+export function apiBase() {
+  return API;
+}
+
+export function liveUrl() {
+  return LIVE;
+}
+
 export function liveWs(eventId) {
   const u = LIVE.replace(/^http/, "ws");
   return new WebSocket(`${u}/live/${eventId}`);
-}
-
-export function liveHttp() {
-  return LIVE;
 }

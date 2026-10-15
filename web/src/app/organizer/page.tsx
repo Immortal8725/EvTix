@@ -60,6 +60,9 @@ export default function OrganizerHome() {
         <Link href="/organizer/events/new">
           <Button>Create event</Button>
         </Link>
+        <Link href="/organizer/payouts">
+          <Button variant="ghost">Payouts</Button>
+        </Link>
         <Link href="/organizer/promos">
           <Button variant="ghost">Promo codes</Button>
         </Link>

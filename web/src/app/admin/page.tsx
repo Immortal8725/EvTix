@@ -1,86 +1,43 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { api } from "@/lib/api";
-import { Button, Field, Input } from "@/components/ui";
+import Link from "next/link";
+import { zar } from "@/lib/api";
+import { useAdmin, type Overview } from "@/lib/admin";
 
-type Org = { id: string; businessName: string; status: string; contactEmail: string; bankName: string };
+function Kpi({ label, value, href, alert }: { label: string; value: string; href?: string; alert?: boolean }) {
+  const body = (
+    <div className={`card p-4 ${alert ? "ring-1 ring-ember" : ""}`}>
+      <p className="text-xs uppercase tracking-wide text-paper/55">{label}</p>
+      <p className="mt-1 font-display text-3xl">{value}</p>
+    </div>
+  );
+  return href ? <Link href={href}>{body}</Link> : body;
+}
 
-export default function AdminPage() {
-  const [rows, setRows] = useState<Org[]>([]);
-  const [rejecting, setRejecting] = useState("");
-  const [reason, setReason] = useState("");
-
-  async function load() {
-    try {
-      const d = await api<{ organizers: Org[] }>("/api/v1/admin/organizers/pending");
-      setRows(d.organizers);
-    } catch (e) {
-      toast.error((e as Error).message);
-    }
-  }
-
-  useEffect(() => {
-    load();
-  }, []);
-
+/** Admin dashboard: counts only, no personal details. */
+export default function AdminDashboard() {
+  const { data: d } = useAdmin<Overview>("/api/v1/admin/overview");
+  if (!d) return <p className="text-paper/60">Loading…</p>;
   return (
-    <div className="space-y-5">
-      <h1 className="font-display text-4xl">Approve organisers</h1>
-      <p className="text-sm">
-        <a href="/admin/roles" className="text-gold hover:underline">
-          Roles: grant, revoke and approve requests (super admin) →
-        </a>
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Kpi label="Pending applications" value={`${d.pendingOrganisers}`} href="/admin/applications" alert={d.pendingOrganisers > 0} />
+        <Kpi label="Open reports" value={`${d.openReports}`} href="/admin/reports" alert={d.openReports > 0} />
+        <Kpi
+          label="Payouts awaiting"
+          value={d.superAdmin ? `${d.pendingPayouts ?? 0}` : "—"}
+          href={d.superAdmin ? "/admin/payouts" : undefined}
+          alert={d.superAdmin && (d.pendingPayouts ?? 0) > 0}
+        />
+        <Kpi label="Orders today" value={`${d.todayOrders}`} />
+        <Kpi label="Sales today" value={zar(d.todaySales)} />
+        <Kpi label="Active events" value={`${d.activeEvents ?? d.liveEvents}`} href="/admin/events" />
+      </div>
+      <p className="text-sm text-paper/60">
+        {d.superAdmin
+          ? "You can refund any amount, approve payouts and change platform settings."
+          : `Refunds above ${zar(d.adminRefundLimit)} go to a super admin.`}
       </p>
-      {!rows.length && <p className="text-paper/60">Nothing pending.</p>}
-      {rows.map((o) => (
-        <div key={o.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
-          <div>
-            <p className="font-display text-2xl">{o.businessName}</p>
-            <p className="text-sm text-paper/55">
-              {o.contactEmail} · {o.bankName}
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              onClick={async () => {
-                await api(`/api/v1/admin/organizers/${o.id}/approve`, { method: "PUT" });
-                toast.success("Approved");
-                load();
-              }}
-            >
-              Approve
-            </Button>
-            <Button variant="ghost" onClick={() => { setRejecting(rejecting === o.id ? "" : o.id); setReason(""); }}>
-              Reject
-            </Button>
-          </div>
-          {rejecting === o.id && (
-            <div className="w-full space-y-2">
-              <Field label="Reason (the applicant sees this)">
-                <Input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="What they need to fix before sending again" />
-              </Field>
-              <Button
-                variant="ember"
-                disabled={reason.trim().length < 5}
-                onClick={async () => {
-                  try {
-                    await api(`/api/v1/admin/organizers/${o.id}/reject`, { method: "PUT", body: JSON.stringify({ reason: reason.trim() }) });
-                    toast.success("Rejected. The applicant can see your reason.");
-                    setRejecting("");
-                    load();
-                  } catch (e) {
-                    toast.error((e as Error).message);
-                  }
-                }}
-              >
-                Reject with this reason
-              </Button>
-            </div>
-          )}
-        </div>
-      ))}
     </div>
   );
 }
