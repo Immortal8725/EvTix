@@ -233,6 +233,34 @@ class HttpEvtixApi implements EvtixApi {
     return _send(method, path, body: body);
   }
 
+  @override
+  Future<Map<String, dynamic>> uploadPhoto(String path, List<int> bytes, {String filename = 'photo.jpg', Map<String, String> fields = const {}}) async {
+    if (!path.startsWith('/api/v1/')) throw ArgumentError('Uploads must use /api/v1/ paths');
+    assertSafePath(path);
+    final root = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+    final request = http.MultipartRequest('POST', Uri.parse('$root$path'))
+      ..headers['Accept'] = 'application/json'
+      ..fields.addAll(fields)
+      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    final tok = token?.call();
+    final hadToken = tok != null && tok.isNotEmpty;
+    if (hadToken) request.headers['Authorization'] = 'Bearer $tok';
+    final streamed = await _http.send(request).timeout(const Duration(seconds: 90));
+    final text = await streamed.stream.bytesToString();
+    Map<String, dynamic> data = {};
+    if (text.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(text);
+        if (decoded is Map) data = asJsonMap(decoded);
+      } catch (_) {}
+    }
+    if (streamed.statusCode == 401 && hadToken) onUnauthorized?.call();
+    if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+      throw ApiException(scrubCode(data['error']?.toString() ?? 'Upload failed (${streamed.statusCode})'), streamed.statusCode);
+    }
+    return data;
+  }
+
   Future<Map<String, dynamic>> _send(String method, String path, {Object? body}) async {
     assertSafePath(path);
     final root = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;

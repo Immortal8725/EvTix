@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api, getToken } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
+import { BannerUpload } from "@/components/banner-upload";
 
 type OrgEvent = {
   id: string;
@@ -16,6 +17,7 @@ type OrgEvent = {
   city?: string;
   lat?: number | null;
   lng?: number | null;
+  bannerImageUrl?: string | null;
 };
 
 export default function EditPlace() {
@@ -27,6 +29,7 @@ export default function EditPlace() {
   const [city, setCity] = useState("");
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [missing, setMissing] = useState("");
+  const [banner, setBanner] = useState("");
 
   useEffect(() => {
     if (!getToken()) {
@@ -44,6 +47,7 @@ export default function EditPlace() {
         setVenueName(event.venueName || "");
         setVenueAddress(event.venueAddress || "");
         setCity(event.city || "");
+        setBanner(event.bannerImageUrl || "");
         if (event.lat != null && event.lng != null) {
           setPin({ lat: Number(event.lat), lng: Number(event.lng) });
         }
@@ -69,6 +73,15 @@ export default function EditPlace() {
     }
   }
 
+  async function saveBannerLink() {
+    try {
+      await api(`/api/v1/events/${params.id}`, { method: "PUT", body: JSON.stringify({ bannerImageUrl: banner }) });
+      toast.success("Banner saved");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
   if (missing === "login") return <Link href="/login" className="text-gold">Sign in</Link>;
   if (missing) return <p>{missing}</p>;
   if (!title) return <p>Loading the place…</p>;
@@ -86,6 +99,10 @@ export default function EditPlace() {
         </Field>
         <PlacePin city={city} address={venueAddress} onAddress={setVenueAddress} pin={pin} onPin={setPin} />
         <Button onClick={save}>Save place</Button>
+      </div>
+      <div className="card space-y-4 p-5">
+        <BannerUpload value={banner} onChange={setBanner} eventId={params.id} />
+        <Button variant="ghost" onClick={saveBannerLink}>Save banner link</Button>
       </div>
     </div>
   );

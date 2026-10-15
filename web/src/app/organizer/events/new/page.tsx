@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
+import { BannerUpload } from "@/components/banner-upload";
 
 type Tier = { name: string; price: string; quantity: string; description: string };
 
@@ -146,9 +147,7 @@ export default function NewEvent() {
               <option value="21+">21+</option>
             </Select>
           </Field>
-          <Field label="Banner URL">
-            <Input value={bannerImageUrl} onChange={(e) => setBanner(e.target.value)} />
-          </Field>
+          <BannerUpload value={bannerImageUrl} onChange={setBanner} />
         </div>
         <h2 className="font-display text-2xl">Ticket types</h2>
         {tiers.map((t, i) => (

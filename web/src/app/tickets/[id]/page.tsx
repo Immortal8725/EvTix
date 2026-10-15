@@ -53,6 +53,7 @@ export default function TicketView() {
     api<Wallet>(`/api/v1/tickets/${id}/wallet`).then(setWallet).catch(() => undefined);
     const i = setInterval(load, 60_000);
     return () => clearInterval(i);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per id; load/send only read state
   }, [id]);
 
   if (!ticket) return <p>Opening ticket…</p>;

@@ -143,6 +143,22 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+/** Multipart upload (photos). The browser sets the multipart boundary, so no Content-Type here. */
+export async function upload<T>(path: string, file: File, fields: Record<string, string> = {}, method = "POST"): Promise<T> {
+  const form = new FormData();
+  form.append("file", file);
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  const headers = new Headers();
+  const token = getToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const res = await fetch(path, { method, body: form, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || `Upload failed (${res.status})`);
+  }
+  return data as T;
+}
+
 export function zar(n: number | string | undefined) {
   return money(n, "ZAR");
 }
