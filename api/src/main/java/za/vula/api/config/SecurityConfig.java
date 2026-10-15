@@ -52,15 +52,23 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	CorsConfigurationSource corsConfigurationSource() {
+	CorsConfigurationSource corsConfigurationSource(
+			@org.springframework.beans.factory.annotation.Value("${CORS_ALLOWED_ORIGINS:*}") String allowedOrigins) {
 		CorsConfiguration cfg = new CorsConfiguration();
-		cfg.setAllowedOriginPatterns(List.of("*"));
+		// Production: set CORS_ALLOWED_ORIGINS=https://azantix.co.za,https://www.azantix.co.za. Mobile apps send no Origin.
+		cfg.setAllowedOriginPatterns(corsOrigins(allowedOrigins));
 		cfg.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 		cfg.setAllowedHeaders(List.of("*"));
 		cfg.setAllowCredentials(false);
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		source.registerCorsConfiguration("/**", cfg);
 		return source;
+	}
+
+	static List<String> corsOrigins(String raw) {
+		List<String> list = java.util.Arrays.stream(raw == null ? new String[0] : raw.split(","))
+				.map(String::trim).filter(v -> !v.isEmpty()).toList();
+		return list.isEmpty() ? List.of("*") : list;
 	}
 
 	private static void writeJson(HttpServletResponse res, int status, String error) throws IOException {
