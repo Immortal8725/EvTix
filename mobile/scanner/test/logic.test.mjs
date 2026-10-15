@@ -9,7 +9,7 @@ const L = await import("data:text/javascript," + encodeURIComponent(src));
 test("door till is for supervisors and staff, not scanners", () => {
   assert.equal(L.canUseTill("supervisor"), true);
   assert.equal(L.canUseTill("SUPERVISOR"), true);
-  assert.equal(L.canUseTill("staff"), true);
+  assert.equal(L.canUseTill("staff"), false);
   assert.equal(L.canUseTill("scanner"), false);
   assert.equal(L.canUseTill(undefined), false);
 });

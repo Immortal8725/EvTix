@@ -2,7 +2,7 @@
 // The API enforces every rule; these only shape the screens.
 
 /** Roles that may open the door till in this app. The API also checks the role on every sale. */
-export const TILL_ROLES = ["supervisor", "staff"];
+export const TILL_ROLES = ["supervisor"];
 
 export function canUseTill(role) {
   return TILL_ROLES.includes(String(role || "").toLowerCase());
