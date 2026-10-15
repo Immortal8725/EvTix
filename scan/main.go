@@ -33,7 +33,8 @@ type claims struct {
 }
 
 func main() {
-	port := getenv("SCAN_PORT", "18081")
+	// Vercel and Render hand the port in PORT; SCAN_PORT still wins for local dev.
+	port := getenv("SCAN_PORT", getenv("PORT", "18081"))
 	dbURL := getenv("DB_URL", "postgres://vula:vula_dev@127.0.0.1:5432/vula?sslmode=disable")
 	jwtSecret, hmacSecret, err := loadSecrets(os.Getenv("VULA_ENV"), os.Getenv("JWT_SECRET"), os.Getenv("QR_HMAC_SECRET"))
 	if err != nil {
