@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/photos.dart';
+
 import 'brand.dart';
 
 class EvtixButton extends StatelessWidget {
@@ -147,8 +149,8 @@ class EventBanner extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 10),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: Image.network(
-          url.trim(),
+        child: Image(
+          image: netImage(url.trim()),
           height: height,
           width: double.infinity,
           fit: BoxFit.cover,

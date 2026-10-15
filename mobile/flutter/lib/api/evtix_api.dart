@@ -47,4 +47,7 @@ abstract class EvtixApi {
 
   /// Organiser, admin, super admin and crew screens. Paths must be under /api/v1/ and the server checks the role.
   Future<Map<String, dynamic>> staffCall(String method, String path, {Object? body});
+
+  /// Multipart photo upload (field "file"), for banners, the event gallery and crew portfolios.
+  Future<Map<String, dynamic>> uploadPhoto(String path, List<int> bytes, {String filename = 'photo.jpg', Map<String, String> fields = const {}});
 }

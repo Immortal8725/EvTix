@@ -26,6 +26,7 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
 
   useEffect(() => {
     load().catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per id; load/send only read state
   }, [eventId]);
 
   async function moderate(id: string, status: string) {

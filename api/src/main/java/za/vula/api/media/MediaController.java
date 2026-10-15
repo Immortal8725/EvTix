@@ -1,0 +1,87 @@
+package za.vula.api.media;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import za.vula.api.common.ApiException;
+
+@RestController
+@RequestMapping("/api/v1")
+public class MediaController {
+	private final MediaService media;
+	private final MediaCleanup cleanup;
+
+	public MediaController(MediaService media, MediaCleanup cleanup) {
+		this.media = media;
+		this.cleanup = cleanup;
+	}
+
+	private static byte[] bytes(MultipartFile file) {
+		if (file == null || file.isEmpty()) throw ApiException.bad("Choose a photo to upload");
+		if (file.getSize() > ImageProcessor.MAX_BYTES) throw ApiException.bad("Photos must be 10 MB or smaller");
+		try {
+			return file.getBytes();
+		} catch (IOException ex) {
+			throw ApiException.bad("That photo could not be read");
+		}
+	}
+
+	@PostMapping(value = "/organizer/media/banner", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> banner(@RequestParam("file") MultipartFile file) {
+		return media.uploadBanner(bytes(file));
+	}
+
+	@PostMapping(value = "/organizer/events/{id}/banner", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> eventBanner(@PathVariable UUID id, @RequestParam("file") MultipartFile file) {
+		return media.uploadEventBanner(id, bytes(file));
+	}
+
+	@GetMapping("/events/{id}/gallery")
+	public Map<String, Object> gallery(@PathVariable UUID id) {
+		return media.gallery(id);
+	}
+
+	/** Organiser, admin, or booked photo/video crew; checked in the service against the event's data. */
+	@PostMapping(value = "/events/{id}/gallery", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public Map<String, Object> addPhoto(@PathVariable UUID id, @RequestParam("file") MultipartFile file,
+			@RequestParam(value = "caption", required = false) String caption) {
+		return media.addPhoto(id, bytes(file), caption);
+	}
+
+	@DeleteMapping("/events/{id}/gallery/{photoId}")
+	public Map<String, Object> removePhoto(@PathVariable UUID id, @PathVariable UUID photoId) {
+		return media.removePhoto(id, photoId);
+	}
+
+	@PostMapping(value = "/crew/me/portfolio/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	@PreAuthorize("hasRole('CREW')")
+	public Map<String, Object> portfolioPhoto(@RequestParam("file") MultipartFile file,
+			@RequestParam(value = "caption", required = false) String caption) {
+		return media.addPortfolioPhoto(bytes(file), caption);
+	}
+
+	@GetMapping("/media/**")
+	public ResponseEntity<byte[]> read(HttpServletRequest req) {
+		String key = req.getRequestURI().substring(req.getRequestURI().indexOf("/api/v1/media/") + "/api/v1/media/".length());
+		return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+				.cacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic().immutable())
+				.header("X-Content-Type-Options", "nosniff").body(media.read(key));
+	}
+
+	/** Super admin: see (dryRun=true, the default) or run the orphaned-image clean-up now. */
+	@PostMapping("/super/media/cleanup")
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
+	public Map<String, Object> cleanup(@RequestParam(defaultValue = "true") boolean dryRun) {
+		return cleanup.run(dryRun);
+	}
+}

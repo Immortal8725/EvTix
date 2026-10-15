@@ -6,6 +6,20 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" }],
   },
+  // /embed is left out so the checkout widget can still be framed on organisers' own sites.
+  async headers() {
+    return [
+      {
+        source: "/((?!embed).*)",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=()" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     const api = (process.env.API_INTERNAL_URL || "http://127.0.0.1:18080").replace(/\/$/, "");
     const scan = (process.env.SCAN_INTERNAL_URL || "http://127.0.0.1:18081").replace(/\/$/, "");

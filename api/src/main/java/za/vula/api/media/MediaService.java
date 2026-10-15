@@ -1,0 +1,201 @@
+package za.vula.api.media;
+
+import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import za.vula.api.common.ApiException;
+import za.vula.api.common.CrewProfileRules;
+import za.vula.api.security.AccessPolicy;
+import za.vula.api.security.AuthUser;
+
+@Service
+public class MediaService {
+	private final NamedParameterJdbcTemplate db;
+	private final ImageStore store;
+
+	public MediaService(NamedParameterJdbcTemplate db, ImageStore store) {
+		this.db = db;
+		this.store = store;
+	}
+
+	private static MapSqlParameterSource p(String k, Object v) {
+		return new MapSqlParameterSource(k, v);
+	}
+
+	private AuthUser me() {
+		AuthUser au = AuthUser.current();
+		if (au.isStaff()) throw ApiException.forbidden("Door staff sign-ins cannot upload photos");
+		return au;
+	}
+
+	/** Absolute URL so the app, the website and portfolio links all work with the database fallback too. */
+	String absolute(String url) {
+		if (url.startsWith("http")) return url;
+		try {
+			return ServletUriComponentsBuilder.fromCurrentContextPath().path(url).toUriString();
+		} catch (IllegalStateException ex) {
+			return url;
+		}
+	}
+
+	record Stored(UUID id, String url, String thumbUrl, int width, int height) {}
+
+	private Stored save(UUID owner, String purpose, String folder, byte[] raw) {
+		ImageProcessor.Processed img = ImageProcessor.process(raw);
+		UUID id = UUID.randomUUID();
+		String key = purpose + "/" + (folder == null ? "" : folder + "/") + id + ".jpg";
+		String thumb = purpose + "/" + (folder == null ? "" : folder + "/") + id + "_t.jpg";
+		store.put(key, img.full(), "image/jpeg");
+		store.put(thumb, img.thumb(), "image/jpeg");
+		db.update("INSERT INTO media_objects (id, purpose, owner_user_id, store, storage_key, thumb_key, width, height, bytes) "
+				+ "VALUES (:id, :p, :o, :s, :k, :t, :w, :h, :b)", new MapSqlParameterSource().addValue("id", id).addValue("p", purpose)
+				.addValue("o", owner).addValue("s", store.name()).addValue("k", key).addValue("t", thumb)
+				.addValue("w", img.width()).addValue("h", img.height()).addValue("b", img.full().length));
+		return new Stored(id, absolute(store.url(key)), absolute(store.url(thumb)), img.width(), img.height());
+	}
+
+	/** Organisers upload a banner before or after creating the event; the returned URL goes in bannerImageUrl. */
+	@Transactional
+	public Map<String, Object> uploadBanner(byte[] raw) {
+		AuthUser au = me();
+		Stored s = save(au.id(), "banner", null, raw);
+		return Map.of("url", s.url(), "thumbUrl", s.thumbUrl(), "width", s.width(), "height", s.height());
+	}
+
+	/** Upload and attach a banner to an existing event (owner or admin only). */
+	@Transactional
+	public Map<String, Object> uploadEventBanner(UUID eventId, byte[] raw) {
+		AuthUser au = me();
+		if (!organiserOrAdmin(au, eventId)) throw ApiException.forbidden("Not your event");
+		Stored s = save(au.id(), "banner", null, raw);
+		db.update("UPDATE events SET banner_image_url = :u, updated_at = NOW() WHERE id = :e",
+				new MapSqlParameterSource().addValue("u", s.url()).addValue("e", eventId));
+		return Map.of("url", s.url(), "thumbUrl", s.thumbUrl());
+	}
+
+	boolean organiserOrAdmin(AuthUser au, UUID eventId) {
+		if (AccessPolicy.isAdmin(au.role())) return eventExists(eventId);
+		Long n = db.queryForObject("SELECT COUNT(*) FROM events e JOIN organizers o ON o.id = e.organizer_id WHERE e.id = :e AND o.user_id = :u",
+				new MapSqlParameterSource().addValue("e", eventId).addValue("u", au.id()), Long.class);
+		return n != null && n > 0;
+	}
+
+	private boolean eventExists(UUID eventId) {
+		Long n = db.queryForObject("SELECT COUNT(*) FROM events WHERE id = :e", p("e", eventId), Long.class);
+		return n != null && n > 0;
+	}
+
+	boolean bookedShooter(AuthUser au, UUID eventId) {
+		List<Map<String, Object>> rows = db.queryForList("SELECT cb.role, cm.roles FROM crew_bookings cb JOIN crew_members cm ON cm.id = cb.crew_id "
+				+ "WHERE cb.event_id = :e AND cm.user_id = :u AND COALESCE(cm.status, 'active') = 'active' "
+				+ "AND cb.status IN ('booked','checked_in','done')", new MapSqlParameterSource().addValue("e", eventId).addValue("u", au.id()));
+		return rows.stream().anyMatch(r -> GalleryRules.isShooter((String) r.get("role"), (String) r.get("roles")));
+	}
+
+	private OffsetDateTime start(UUID eventId) {
+		List<OffsetDateTime> r = db.queryForList("SELECT start_date_time FROM events WHERE id = :e", p("e", eventId), OffsetDateTime.class);
+		if (r.isEmpty()) throw ApiException.notFound("Event not found");
+		return r.get(0);
+	}
+
+	public Map<String, Object> gallery(UUID eventId) {
+		OffsetDateTime start = start(eventId);
+		List<Map<String, Object>> photos = db.queryForList("SELECT ph.id, ph.caption, ph.uploader_label, ph.created_at, m.storage_key, m.thumb_key, m.width, m.height "
+				+ "FROM event_photos ph JOIN media_objects m ON m.id = ph.media_id WHERE ph.event_id = :e ORDER BY ph.created_at DESC", p("e", eventId))
+				.stream().map(r -> {
+					Map<String, Object> v = new LinkedHashMap<>();
+					v.put("id", r.get("id"));
+					v.put("url", absolute(store.url((String) r.get("storage_key"))));
+					v.put("thumbUrl", absolute(store.url((String) r.get("thumb_key"))));
+					v.put("caption", r.get("caption") == null ? "" : r.get("caption"));
+					v.put("by", r.get("uploader_label") == null ? "" : r.get("uploader_label"));
+					v.put("width", r.get("width"));
+					v.put("height", r.get("height"));
+					v.put("at", r.get("created_at"));
+					return v;
+				}).toList();
+		Map<String, Object> res = new LinkedHashMap<>();
+		res.put("photos", photos);
+		res.put("open", !OffsetDateTime.now().isBefore(start));
+		boolean canUpload = false, canRemove = false;
+		var au = AuthUser.optional().filter(a -> !a.isStaff());
+		if (au.isPresent()) {
+			canRemove = organiserOrAdmin(au.get(), eventId);
+			canUpload = GalleryRules.canUpload(canRemove, !canRemove && bookedShooter(au.get(), eventId));
+		}
+		res.put("canUpload", canUpload);
+		res.put("canRemove", canRemove);
+		res.put("max", GalleryRules.MAX_PHOTOS);
+		return res;
+	}
+
+	@Transactional
+	public Map<String, Object> addPhoto(UUID eventId, byte[] raw, String caption) {
+		AuthUser au = me();
+		OffsetDateTime start = start(eventId);
+		boolean organiser = organiserOrAdmin(au, eventId);
+		boolean shooter = !organiser && bookedShooter(au, eventId);
+		if (!GalleryRules.canUpload(organiser, shooter)) {
+			throw ApiException.forbidden("Only the organiser and the photographers hired for this event can add photos");
+		}
+		GalleryRules.requireOpen(start, OffsetDateTime.now());
+		Long n = db.queryForObject("SELECT COUNT(*) FROM event_photos WHERE event_id = :e", p("e", eventId), Long.class);
+		GalleryRules.requireRoom(n == null ? 0 : n);
+		String cap = GalleryRules.caption(caption);
+		Stored s = save(au.id(), "gallery", eventId.toString(), raw);
+		String who = db.queryForObject("SELECT COALESCE(first_name, 'Azantix') || COALESCE(' ' || LEFT(last_name, 1) || '.', '') FROM users WHERE id = :u",
+				p("u", au.id()), String.class);
+		String label = (organiser ? "Organiser" : "Photographer") + " · " + who;
+		db.update("INSERT INTO event_photos (event_id, media_id, uploaded_by, uploader_label, caption) VALUES (:e, :m, :u, :l, :c)",
+				new MapSqlParameterSource().addValue("e", eventId).addValue("m", s.id()).addValue("u", au.id()).addValue("l", label).addValue("c", cap));
+		return gallery(eventId);
+	}
+
+	@Transactional
+	public Map<String, Object> removePhoto(UUID eventId, UUID photoId) {
+		AuthUser au = me();
+		if (!organiserOrAdmin(au, eventId)) throw ApiException.forbidden("Only the organiser can remove gallery photos");
+		List<Map<String, Object>> r = db.queryForList("SELECT m.id, m.storage_key, m.thumb_key FROM event_photos ph JOIN media_objects m ON m.id = ph.media_id "
+				+ "WHERE ph.id = :p AND ph.event_id = :e", new MapSqlParameterSource().addValue("p", photoId).addValue("e", eventId));
+		if (r.isEmpty()) throw ApiException.notFound("Photo not found");
+		db.update("DELETE FROM event_photos WHERE id = :p", p("p", photoId));
+		db.update("DELETE FROM media_objects WHERE id = :m", p("m", r.get(0).get("id")));
+		store.delete((String) r.get(0).get("storage_key"));
+		store.delete((String) r.get(0).get("thumb_key"));
+		return gallery(eventId);
+	}
+
+	/** Crew upload a portfolio photo straight from the phone; it becomes a "photo" portfolio item. */
+	@Transactional
+	public Map<String, Object> addPortfolioPhoto(byte[] raw, String caption) {
+		AuthUser au = me();
+		List<Map<String, Object>> c = db.queryForList("SELECT id FROM crew_members WHERE user_id = :u", p("u", au.id()));
+		if (c.isEmpty()) throw ApiException.notFound("You are not on the Azantix crew list yet");
+		Long n = db.queryForObject("SELECT COUNT(*) FROM crew_portfolio WHERE crew_id = :c", p("c", c.get(0).get("id")), Long.class);
+		if (n != null && n >= CrewProfileRules.MAX_PORTFOLIO) throw ApiException.bad("Portfolios hold up to " + CrewProfileRules.MAX_PORTFOLIO + " items");
+		String cap = CrewProfileRules.text(caption, 160, "Caption");
+		Stored s = save(au.id(), "portfolio", null, raw);
+		db.update("INSERT INTO crew_portfolio (crew_id, kind, url, caption) VALUES (:c, 'photo', :u, :cap)",
+				new MapSqlParameterSource().addValue("c", c.get(0).get("id")).addValue("u", s.url()).addValue("cap", cap));
+		return Map.of("url", s.url(), "thumbUrl", s.thumbUrl());
+	}
+
+	/** Serves the database fallback store. Supabase objects are served by Supabase directly. */
+	public byte[] read(String key) {
+		if (!GalleryRules.safeKey(key) || !(store instanceof DbImageStore dbs)) throw ApiException.notFound("Photo not found");
+		byte[] b = dbs.read(key);
+		if (b == null) throw ApiException.notFound("Photo not found");
+		return b;
+	}
+
+	public String storeName() {
+		return store.name();
+	}
+}

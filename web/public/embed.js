@@ -7,7 +7,7 @@
   if (!host) {
     try {
       host = new URL(script.src).origin;
-    } catch (e) {
+    } catch {
       host = "";
     }
   }
