@@ -235,6 +235,20 @@ public class CrewService {
 		return view;
 	}
 
+	/** Books an accepted hire request as a crew shift. Fills a matching open call if there is one. */
+	@Transactional
+	public UUID bookAcceptedRequest(UUID organizerId, UUID eventId, UUID crewId, String role, String shift, BigDecimal rate) {
+		Organizer org = organizers.findById(organizerId).orElseThrow(() -> ApiException.notFound("Organiser not found"));
+		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		CrewMember crew = members.findById(crewId).orElseThrow(() -> ApiException.notFound("Crew member not found"));
+		CrewNeed need = openNeed(eventId, role, shift);
+		CrewResponse existing = need == null ? null : responses.findByNeedIdAndCrewId(need.getId(), crew.getId()).orElse(null);
+		if (existing != null && !"open".equals(existing.getStatus())) existing = null;
+		UUID id = book(org, event, crew, role, shift, rate, "request", need, existing).getId();
+		bookings.flush(); // the hire request row references this booking via plain JDBC
+		return id;
+	}
+
 	private CrewResponse respond(User user, UUID needId, String kind, Map<String, Object> body) {
 		CrewMember crew = requireCrew(user);
 		CrewNeed need = needs.findById(needId).orElseThrow(() -> ApiException.notFound("Call not found"));
