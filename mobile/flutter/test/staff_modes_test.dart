@@ -15,7 +15,8 @@ void main() {
     expect(modeForRole('admin'), StaffMode.admin);
     expect(modeForRole('organizer'), StaffMode.organiser);
     expect(modeForRole('crew'), StaffMode.crew);
-    for (final r in ['buyer', 'vendor', 'scanner', '', null, 'ADMINISTRATOR']) {
+    expect(modeForRole('vendor'), StaffMode.vendor);
+    for (final r in ['buyer', 'scanner', '', null, 'ADMINISTRATOR']) {
       expect(modeForRole(r), StaffMode.buyer, reason: '$r');
     }
   });

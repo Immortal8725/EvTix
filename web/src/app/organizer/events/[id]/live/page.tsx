@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { liveSocketUrl } from "@/lib/live";
 import { api } from "@/lib/api";
 import { Badge, Button, Field, Input } from "@/components/ui";
 
@@ -34,8 +35,10 @@ export default function LivePage() {
     load();
     const i = setInterval(load, 8000);
     let ws: WebSocket | null = null;
+    const socketUrl = liveSocketUrl(`/live/${id}`);
     try {
-      ws = new WebSocket(`ws://127.0.0.1:18083/live/${id}`);
+      if (!socketUrl) throw new Error("no live hub configured; polling only");
+      ws = new WebSocket(socketUrl);
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);

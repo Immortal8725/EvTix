@@ -162,8 +162,8 @@ public class EcosystemService {
 		});
 		ServiceVendor v = new ServiceVendor();
 		v.setUserId(user.getId());
-		v.setTrade(String.valueOf(body.get("trade")));
-		v.setBusinessName(String.valueOf(body.get("businessName")));
+		v.setTrade(za.vula.api.common.VendorRules.trade(body.get("trade")));
+		v.setBusinessName(za.vula.api.common.VendorRules.name(body.get("businessName")));
 		v.setCity(body.get("city") == null ? user.getProvince() : body.get("city").toString());
 		v.setVerified(true);
 		if (!user.grantedRoles().contains("vendor")) {
@@ -177,31 +177,23 @@ public class EcosystemService {
 		var org = organizers.findByUserId(user.getId()).orElseThrow(() -> ApiException.forbidden("Organiser only"));
 		ServiceJob j = new ServiceJob();
 		j.setOrganizerId(org.getId());
-		if (body.get("eventId") != null) {
-			j.setEventId(UUID.fromString(body.get("eventId").toString()));
+		if (body.get("eventId") != null && !body.get("eventId").toString().isBlank()) {
+			UUID eventId = UUID.fromString(body.get("eventId").toString());
+			var ev = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+			if (!org.getId().equals(ev.getOrganizerId())) {
+				throw ApiException.forbidden("Not your event");
+			}
+			j.setEventId(eventId);
 		}
-		j.setTitle(String.valueOf(body.get("title")));
-		j.setTrade(String.valueOf(body.get("trade")));
-		j.setBudget(new BigDecimal(body.get("budget").toString()));
-		j.setDescription(body.get("description") == null ? "" : body.get("description").toString());
+		String title = za.vula.api.common.VendorRules.text(body.get("title"), 200);
+		if (title == null) throw ApiException.bad("Give the brief a title");
+		j.setTitle(title);
+		j.setTrade(za.vula.api.common.VendorRules.trade(body.get("trade")));
+		j.setBudget(za.vula.api.common.VendorRules.amount(body.get("budget"), "Budget"));
+		String desc = za.vula.api.common.VendorRules.text(body.get("description"), 2000);
+		j.setDescription(desc == null ? "" : desc);
 		j.setStatus("open");
 		return jobs.save(j);
-	}
-
-	@Transactional
-	public ServiceBid bid(User user, UUID jobId, Map<String, Object> body) {
-		ServiceVendor vendor = vendors.findByUserId(user.getId())
-				.orElseThrow(() -> ApiException.forbidden("Register as a vendor first"));
-		ServiceJob job = jobs.findById(jobId).orElseThrow(() -> ApiException.notFound("Job not found"));
-		if (!"open".equals(job.getStatus())) {
-			throw ApiException.bad("This brief is closed");
-		}
-		ServiceBid b = new ServiceBid();
-		b.setJobId(jobId);
-		b.setVendorId(vendor.getId());
-		b.setAmount(new BigDecimal(body.get("amount").toString()));
-		b.setNote(body.get("note") == null ? "" : body.get("note").toString());
-		return bids.save(b);
 	}
 
 	@Transactional
@@ -212,6 +204,15 @@ public class EcosystemService {
 			throw ApiException.forbidden("Not your brief");
 		}
 		ServiceBid bid = bids.findById(bidId).orElseThrow(() -> ApiException.notFound("Bid not found"));
+		if (!jobId.equals(bid.getJobId())) {
+			throw ApiException.bad("That bid is for another brief");
+		}
+		if (!"open".equals(job.getStatus())) {
+			throw ApiException.bad("This brief is already awarded or closed");
+		}
+		if (!"submitted".equals(bid.getStatus())) {
+			throw ApiException.bad("That bid was withdrawn");
+		}
 		job.setStatus("awarded");
 		job.setAwardedBidId(bid.getId());
 		job.setEscrowAmount(bid.getAmount());
@@ -219,11 +220,13 @@ public class EcosystemService {
 		bid.setStatus("awarded");
 		bids.save(bid);
 		for (ServiceBid other : bids.findByJobIdOrderByAmountAsc(jobId)) {
-			if (!other.getId().equals(bidId)) {
+			if (!other.getId().equals(bidId) && "submitted".equals(other.getStatus())) {
 				other.setStatus("rejected");
 				bids.save(other);
 			}
 		}
+		vendors.findById(bid.getVendorId()).flatMap(v -> users.findById(v.getUserId())).ifPresent(u -> notify.whatsapp(u, "vendor_awarded",
+				"Your quote for \"" + job.getTitle() + "\" was accepted. See the job and the organiser's number in your Azantix vendor portal."));
 		BigDecimal half = Util.money(bid.getAmount().multiply(new BigDecimal("0.50")));
 		ServiceMilestone loadIn = milestone(job.getId(), "Load-in", half);
 		ServiceMilestone doors = milestone(job.getId(), "Doors / show", bid.getAmount().subtract(half));
@@ -248,14 +251,6 @@ public class EcosystemService {
 			jobs.save(job);
 		}
 		return Map.of("milestone", msView(m), "jobStatus", job.getStatus());
-	}
-
-	public Map<String, Object> jobDetail(UUID id) {
-		ServiceJob job = jobs.findById(id).orElseThrow(() -> ApiException.notFound("Job not found"));
-		Map<String, Object> m = jobCard(job);
-		m.put("bids", bids.findByJobIdOrderByAmountAsc(id).stream().map(this::bidView).toList());
-		m.put("milestones", milestones.findByJobIdOrderByCreatedAtAsc(id).stream().map(this::msView).toList());
-		return m;
 	}
 
 	@Transactional
@@ -618,7 +613,7 @@ public class EcosystemService {
 		m.put("status", j.getStatus());
 		m.put("escrowAmount", j.getEscrowAmount());
 		m.put("eventId", j.getEventId());
-		m.put("bidCount", bids.findByJobIdOrderByAmountAsc(j.getId()).size());
+		m.put("bidCount", bids.findByJobIdOrderByAmountAsc(j.getId()).stream().filter(b -> !"withdrawn".equals(b.getStatus()) && !"rejected".equals(b.getStatus())).count());
 		return m;
 	}
 

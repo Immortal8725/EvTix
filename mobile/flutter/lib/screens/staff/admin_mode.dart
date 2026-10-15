@@ -1,6 +1,7 @@
 import 'roles_admin.dart';
 import 'package:flutter/material.dart';
 
+import '../../logic/applications.dart';
 import '../../logic/money.dart';
 import '../../logic/staff_mode.dart';
 import '../../scope.dart';
@@ -297,8 +298,13 @@ class _Applications extends StatelessWidget {
                       child: GhostButton(
                         label: 'Reject',
                         onPressed: () async {
-                          final reason = await askText(context, 'Reason for rejecting');
-                          if (reason == null || reason.isEmpty || !context.mounted) return;
+                          final reason = await askText(context, 'Reason for rejecting', label: 'Reason (the applicant sees this)');
+                          if (reason == null || !context.mounted) return;
+                          final problem = declineReasonProblem(reason);
+                          if (problem != null) {
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+                            return;
+                          }
                           if (await staffAction(context, 'PUT', '/api/v1/admin/applications/${o['id']}/reject',
                               body: {'reason': reason}, done: 'Application rejected')) {
                             await reload();

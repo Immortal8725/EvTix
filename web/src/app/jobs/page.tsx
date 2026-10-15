@@ -23,9 +23,14 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
             You bid, or show interest, for a role and a shift.
           </p>
         </div>
-        <Link href="/jobs/register" className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink">
-          Join the roster
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/jobs/profile" className="rounded-full border border-[var(--line)] px-5 py-2.5 text-sm font-semibold">
+            My crew profile
+          </Link>
+          <Link href="/jobs/register" className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink">
+            Join the roster
+          </Link>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
