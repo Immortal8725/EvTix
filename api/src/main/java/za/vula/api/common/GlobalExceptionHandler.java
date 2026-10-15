@@ -53,6 +53,18 @@ public class GlobalExceptionHandler {
 		return body(400, "Invalid request: check the IDs and fields you sent");
 	}
 
+	@ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+	public ResponseEntity<Map<String, Object>> tooBig(Exception ex) {
+		return body(400, "Photos must be 10 MB or smaller");
+	}
+
+	@ExceptionHandler({org.springframework.web.multipart.support.MissingServletRequestPartException.class,
+			org.springframework.web.bind.MissingServletRequestParameterException.class,
+			org.springframework.web.multipart.MultipartException.class})
+	public ResponseEntity<Map<String, Object>> missingPart(Exception ex) {
+		return body(400, "Choose a photo to upload");
+	}
+
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ResponseEntity<Map<String, Object>> integrity(DataIntegrityViolationException ex) {
 		return body(400, "Some required fields are missing or invalid");
