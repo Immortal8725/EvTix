@@ -30,6 +30,10 @@ export default function AdminPage() {
         <a href="/admin/roles" className="text-gold hover:underline">
           Roles: grant, revoke and approve requests (super admin) →
         </a>
+        {" · "}
+        <a href="/admin/affiliates" className="text-gold hover:underline">
+          Affiliates and their payouts (super admin) →
+        </a>
       </p>
       {!rows.length && <p className="text-paper/60">Nothing pending.</p>}
       {rows.map((o) => (

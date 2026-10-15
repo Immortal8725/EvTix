@@ -20,7 +20,7 @@ public final class RoleGrants {
 
 	/** Roles a super admin may grant, and a user may request. */
 	public static final List<String> GRANTABLE = List.of("organizer", "crew", "vendor", "staff", "scanner",
-			"supervisor", "admin", "super_admin");
+			"supervisor", "affiliate", "admin", "super_admin");
 
 	public static String requestable(String role) {
 		String r = normalise(role);

@@ -72,6 +72,8 @@ public class CommerceService {
 	private final GroupBookingRepo groups;
 	private final GroupMemberRepo members;
 	private final RefundRepo refunds;
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.affiliates.AffiliateLedger affiliateLedger;
 	private final PayoutRepo payouts;
 	private final OrganizerRepo organizers;
 	private final NotifyService notify;
@@ -641,6 +643,7 @@ public class CommerceService {
 		}
 		order.setStatus("refunded");
 		orders.save(order);
+		affiliateLedger.onRefund(order.getId());
 		for (Ticket t : tickets.findByOrderId(order.getId())) {
 			t.setStatus("refunded");
 			tickets.save(t);
