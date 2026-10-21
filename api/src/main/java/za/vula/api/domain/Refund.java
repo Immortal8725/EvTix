@@ -24,6 +24,11 @@ public class Refund {
 	private String status = "pending";
 	private BigDecimal amount;
 	private OffsetDateTime processedAt;
+	private String kind = "request";
+	private BigDecimal creditAmount = BigDecimal.ZERO;
+	private OffsetDateTime expectedBy;
+	private OffsetDateTime paidAt;
+	private String reference;
 	private OffsetDateTime createdAt;
 
 	@PrePersist

@@ -85,6 +85,67 @@ public class PayoutService {
 		return out;
 	}
 
+	/**
+	 * Per-event statement for the organiser: what sold, Azantix fees, refunds, and every payout with its date and status.
+	 * Payout rule shown to organisers: 80% of ticket revenue lands {rollingHours}h after each sale (once bank details are
+	 * verified); the 20% reserve is released 48h after the event ends, after refunds and chargebacks.
+	 */
+	public Map<String, Object> statement(UUID userId, UUID eventId) {
+		Map<String, Object> o = organiserRow(userId);
+		MapSqlParameterSource p = new MapSqlParameterSource("o", o.get("id")).addValue("e", eventId);
+		String only = eventId == null ? "" : " AND e.id = :e";
+		List<Map<String, Object>> rows = db.queryForList("SELECT e.id AS \"eventId\", e.title, e.start_date_time AS \"startDateTime\", e.status, "
+				+ "COALESCE((SELECT SUM(x.subtotal) FROM orders x WHERE x.event_id = e.id AND x.status IN ('paid','refunded')),0) AS gross, "
+				+ "COALESCE((SELECT SUM(x.platform_fee) FROM orders x WHERE x.event_id = e.id AND x.status = 'paid'),0) AS fees, "
+				+ "COALESCE((SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status IN ('valid','used')),0) AS \"ticketsSold\", "
+				+ "COALESCE((SELECT SUM(r.amount) FROM refunds r JOIN orders x ON x.id = r.order_id WHERE x.event_id = e.id),0) AS refunds, "
+				+ "COALESCE((SELECT SUM(x.subtotal) FROM orders x WHERE x.event_id = e.id AND x.status = 'refunded'),0) AS \"refundedRevenue\", "
+				+ "COALESCE((SELECT SUM(y.amount) FROM payouts y WHERE y.event_id = e.id AND y.status = 'paid'),0) AS paid, "
+				+ "COALESCE((SELECT SUM(y.amount) FROM payouts y WHERE y.event_id = e.id AND y.status IN ('pending','approved','scheduled') AND y.kind <> 'reserve'),0) AS upcoming, "
+				+ "COALESCE((SELECT SUM(y.amount) FROM payouts y WHERE y.event_id = e.id AND y.kind = 'reserve' AND y.status <> 'paid'),0) AS reserve, "
+				+ "COALESCE((SELECT SUM(y.amount) FROM payouts y WHERE y.event_id = e.id AND y.status = 'held'),0) AS held, "
+				+ "(SELECT MIN(y.scheduled_for) FROM payouts y WHERE y.event_id = e.id AND y.status IN ('pending','approved','scheduled')) AS \"nextPayoutAt\" "
+				+ "FROM events e WHERE e.organizer_id = :o" + only + " ORDER BY e.start_date_time DESC LIMIT 100", p);
+		for (Map<String, Object> r : rows) {
+			java.math.BigDecimal gross = (java.math.BigDecimal) r.get("gross");
+			java.math.BigDecimal refunded = (java.math.BigDecimal) r.get("refundedRevenue");
+			r.put("net", gross.subtract(refunded));
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("organiser", o.get("business_name"));
+		out.put("events", rows);
+		out.put("rules", List.of(
+				"80% of ticket revenue is paid " + props.payout().rollingHours() + " hours after each sale, once your bank account is verified.",
+				"The 20% reserve is paid 48 hours after the event ends, after refunds and chargebacks.",
+				"If an event is cancelled, payouts pause and buyers are refunded in full first.",
+				"Azantix fees are paid by the buyer and are not taken from your ticket price unless you chose to absorb them."));
+		out.put("bankVerified", "verified".equals(o.get("bank_status")));
+		out.put("generatedAt", java.time.OffsetDateTime.now());
+		return out;
+	}
+
+	public static String statementCsv(Map<String, Object> s) {
+		StringBuilder b = new StringBuilder("event,start,status,tickets_sold,gross,refunds,net,fees_paid_by_buyers,paid_out,upcoming,reserve,held,next_payout\n");
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> rows = (List<Map<String, Object>>) s.get("events");
+		for (Map<String, Object> r : rows) {
+			b.append(csv(r.get("title"))).append(',').append(csv(r.get("startDateTime"))).append(',').append(csv(r.get("status")))
+					.append(',').append(csv(r.get("ticketsSold"))).append(',').append(csv(r.get("gross"))).append(',')
+					.append(csv(r.get("refunds"))).append(',').append(csv(r.get("net"))).append(',').append(csv(r.get("fees")))
+					.append(',').append(csv(r.get("paid"))).append(',').append(csv(r.get("upcoming"))).append(',')
+					.append(csv(r.get("reserve"))).append(',').append(csv(r.get("held"))).append(',').append(csv(r.get("nextPayoutAt")))
+					.append('\n');
+		}
+		return b.toString();
+	}
+
+	static String csv(Object v) {
+		String t = v == null ? "" : String.valueOf(v);
+		// Stop spreadsheet formula injection, then quote.
+		if (!t.isEmpty() && "=+-@".indexOf(t.charAt(0)) >= 0 && !t.matches("-?[0-9.]+")) t = "'" + t;
+		return "\"" + t.replace("\"", "\"\"") + "\"";
+	}
+
 	@Transactional
 	public Map<String, Object> saveBank(UUID userId, Map<String, Object> body) {
 		Map<String, Object> o = organiserRow(userId);
