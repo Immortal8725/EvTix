@@ -8,6 +8,8 @@ import { api, getToken } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
 import { BannerUpload } from "@/components/banner-upload";
+import { TicketTypesEditor } from "@/components/ticket-types-editor";
+import { fromApi, ticketProblems, toPayload, type TicketDraft } from "@/lib/tickets";
 
 type OrgEvent = {
   id: string;
@@ -18,6 +20,7 @@ type OrgEvent = {
   lat?: number | null;
   lng?: number | null;
   bannerImageUrl?: string | null;
+  ticketTypes?: Parameters<typeof fromApi>[0][];
 };
 
 export default function EditPlace() {
@@ -30,6 +33,7 @@ export default function EditPlace() {
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [missing, setMissing] = useState("");
   const [banner, setBanner] = useState("");
+  const [tickets, setTickets] = useState<TicketDraft[]>([]);
 
   useEffect(() => {
     if (!getToken()) {
@@ -48,6 +52,7 @@ export default function EditPlace() {
         setVenueAddress(event.venueAddress || "");
         setCity(event.city || "");
         setBanner(event.bannerImageUrl || "");
+        setTickets((event.ticketTypes || []).map(fromApi));
         if (event.lat != null && event.lng != null) {
           setPin({ lat: Number(event.lat), lng: Number(event.lng) });
         }
@@ -82,6 +87,24 @@ export default function EditPlace() {
     }
   }
 
+  async function saveTickets() {
+    const problems = ticketProblems(tickets);
+    if (problems.length) {
+      toast.error(problems[0]);
+      return;
+    }
+    try {
+      await api(`/api/v1/events/${params.id}`, { method: "PUT", body: JSON.stringify({ ticketTypes: toPayload(tickets) }) });
+      // Reload so new tickets get their ids (a second save then updates instead of duplicating).
+      const r = await api<{ events: OrgEvent[] }>("/api/v1/organizer/events");
+      const fresh = (r.events || []).find((item) => item.id === params.id);
+      if (fresh) setTickets((fresh.ticketTypes || []).map(fromApi));
+      toast.success("Tickets saved");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
   if (missing === "login") return <Link href="/login" className="text-gold">Sign in</Link>;
   if (missing) return <p>{missing}</p>;
   if (!title) return <p>Loading the place…</p>;
@@ -103,6 +126,10 @@ export default function EditPlace() {
       <div className="card space-y-4 p-5">
         <BannerUpload value={banner} onChange={setBanner} eventId={params.id} />
         <Button variant="ghost" onClick={saveBannerLink}>Save banner link</Button>
+      </div>
+      <div className="card space-y-4 p-5">
+        <TicketTypesEditor tickets={tickets} onChange={setTickets} />
+        <Button onClick={saveTickets}>Save tickets</Button>
       </div>
     </div>
   );

@@ -419,6 +419,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
             const SizedBox(width: 10),
             Expanded(child: _field('Quantity', t.quantity, (v) => t.quantity = v, type: TextInputType.number, key: Key('t$i-qty'))),
           ]),
+          _field('Description', t.description, (v) => t.description = v, key: Key('t$i-description')),
           _field('Max per order', t.maxPerOrder, (v) => t.maxPerOrder = v, type: TextInputType.number, key: Key('t$i-max')),
           Material(
             type: MaterialType.transparency,

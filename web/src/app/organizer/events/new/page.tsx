@@ -7,8 +7,9 @@ import { api } from "@/lib/api";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
 import { BannerUpload } from "@/components/banner-upload";
+import { TicketTypesEditor } from "@/components/ticket-types-editor";
+import { blankTicket, ticketProblems, toPayload, type TicketDraft } from "@/lib/tickets";
 
-type Tier = { name: string; price: string; quantity: string; description: string };
 
 export default function NewEvent() {
   const router = useRouter();
@@ -27,19 +28,14 @@ export default function NewEvent() {
   const [activity, setActivity] = useState("");
   const [country, setCountry] = useState("ZA");
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
-  const [tiers, setTiers] = useState<Tier[]>([
-    { name: "General Admission", price: "250", quantity: "200", description: "Floor access" },
-    { name: "VIP", price: "600", quantity: "40", description: "Lounge + skip queue" },
-    { name: "Early Bird", price: "180", quantity: "50", description: "Same as GA, first 50" },
-  ]);
-
-  function update(i: number, k: keyof Tier, v: string) {
-    const next = [...tiers];
-    next[i] = { ...next[i], [k]: v };
-    setTiers(next);
-  }
+  const [tiers, setTiers] = useState<TicketDraft[]>([blankTicket()]);
 
   async function save(publish: boolean) {
+    const problems = ticketProblems(tiers);
+    if (problems.length) {
+      toast.error(problems[0]);
+      return;
+    }
     try {
       const created = await api<{ id: string; slug: string }>("/api/v1/events", {
         method: "POST",
@@ -59,13 +55,7 @@ export default function NewEvent() {
           campus: audience === "campus" ? campus : "",
           activity,
           country,
-          ticketTypes: tiers.map((t) => ({
-            name: t.name,
-            price: Number(t.price),
-            quantity: Number(t.quantity),
-            description: t.description,
-          })),
-        }),
+          ticketTypes: toPayload(tiers),        }),
       });
       if (publish) {
         await api(`/api/v1/events/${created.id}/publish`, { method: "PUT" });
@@ -149,15 +139,7 @@ export default function NewEvent() {
           </Field>
           <BannerUpload value={bannerImageUrl} onChange={setBanner} />
         </div>
-        <h2 className="font-display text-2xl">Ticket types</h2>
-        {tiers.map((t, i) => (
-          <div key={i} className="grid gap-2 rounded-2xl border border-[var(--line)] p-3 md:grid-cols-4">
-            <Input value={t.name} onChange={(e) => update(i, "name", e.target.value)} />
-            <Input value={t.price} onChange={(e) => update(i, "price", e.target.value)} placeholder="ZAR" />
-            <Input value={t.quantity} onChange={(e) => update(i, "quantity", e.target.value)} placeholder="Qty" />
-            <Input value={t.description} onChange={(e) => update(i, "description", e.target.value)} />
-          </div>
-        ))}
+        <TicketTypesEditor tickets={tiers} onChange={setTiers} />
         <div className="flex gap-3">
           <Button variant="ghost" onClick={() => save(false)}>
             Save draft
