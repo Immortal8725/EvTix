@@ -3,7 +3,7 @@ import { Alert, SafeAreaView, ScrollView, Text, TextInput, View } from "react-na
 import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { api, liveUrl, liveWs } from "./src/api";
+import { api, wake, liveUrl, liveWs } from "./src/api";
 import { applyRemote, alreadyIn, docId } from "./src/crdt";
 import { initNfc, readWristband } from "./src/nfc";
 import { admittedFromCache, canUseTill, meshConfigured, nextMode, offlineCheck, reentryLine, ticketIdFromQr, tone, whenLabel } from "./src/logic";
@@ -39,6 +39,7 @@ export default function App() {
   const lastQr = useRef({ data: "", at: 0 });
 
   useEffect(() => {
+    wake();
     initNfc().then(setNfcReady).catch(() => setNfcReady(false));
     AsyncStorage.getItem(MODE_KEY).then((m) => m && setMode(m)).catch(() => {});
   }, []);
@@ -60,8 +61,10 @@ export default function App() {
     setBusy(true);
     setError("");
     try {
-      const res = await api("/api/v1/staff/login", { method: "POST", body: { phone, pin, eventId: event.id } });
-      const cache = await api(`/api/v1/scan/cache/${event.id}`, { token: res.staffToken });
+      const waitMsg = () => setError("Server is waking up, still trying…");
+      const res = await api("/api/v1/staff/login", { method: "POST", body: { phone, pin, eventId: event.id }, retries: 4, onWait: waitMsg });
+      setError("");
+      const cache = await api(`/api/v1/scan/cache/${event.id}`, { token: res.staffToken, retries: 4, onWait: waitMsg });
       const seeded = {};
       for (const tk of cache.tickets || []) {
         if (tk.scanCount > 0) {
@@ -87,7 +90,7 @@ export default function App() {
       setSession({ token: res.staffToken, role: res.role, gate: res.gate || "Main", event: res.event || event });
       setBanner({ tone: "info", text: `Ready at gate ${res.gate || "Main"}. ${nfcReady ? "NFC on." : "NFC not available on this phone."}` });
     } catch (e) {
-      setError(e.message);
+      setError(e.message === "Staff login failed" ? "Sign-in failed. Check the phone number and PIN, and that you picked the event you were assigned to." : e.message);
     } finally {
       setBusy(false);
     }
