@@ -138,6 +138,8 @@ public class CommerceService {
 		}
 		int totalQty = 0;
 		BigDecimal subtotal = BigDecimal.ZERO;
+		BigDecimal saleSavings = BigDecimal.ZERO;
+		OffsetDateTime priceAt = OffsetDateTime.now();
 		List<Held> held = new ArrayList<>();
 		for (Map<String, Object> line : cart) {
 			UUID typeId = UUID.fromString(line.get("ticketTypeId").toString());
@@ -164,9 +166,14 @@ public class CommerceService {
 			tt.setQuantityHeld(tt.getQuantityHeld() + qty);
 			types.save(tt);
 			totalQty += qty;
-			BigDecimal lineTotal = Util.money(tt.getPrice().multiply(BigDecimal.valueOf(qty)));
-			subtotal = subtotal.add(lineTotal);
-			held.add(new Held(tt, qty, tt.getPrice(), lineTotal));
+			SaleRules.Line priced = SaleRules.line(tt, qty, priceAt);
+			if (priced.saleQty() > 0) {
+				tt.setSaleUsed(tt.getSaleUsed() + priced.saleQty());
+				types.save(tt);
+			}
+			subtotal = subtotal.add(priced.total());
+			saleSavings = saleSavings.add(priced.savings());
+			held.add(new Held(tt, qty, priced.unit(), priced.total(), priced.saleQty(), priced.fullUnit()));
 		}
 		if (totalQty == 0) {
 			throw ApiException.bad("Select at least one ticket");
@@ -193,6 +200,8 @@ public class CommerceService {
 		order.setTotal(Util.money(subtotal.add(fee).add(levy)));
 		order.setHoldExpiresAt(OffsetDateTime.now().plusSeconds(props.platform().holdSeconds()));
 		order.setDiscountAmount(BigDecimal.ZERO);
+		order.setSaleSavings(Util.money(saleSavings));
+		order.setDiscountSource(saleSavings.signum() > 0 ? "sale" : null);
 		order.setCreditApplied(BigDecimal.ZERO);
 		if (trackingCode != null && !trackingCode.isBlank()) {
 			order.setTrackingCode(trackingCode.trim());
@@ -205,6 +214,8 @@ public class CommerceService {
 			item.setQuantity(h.qty);
 			item.setUnitPrice(h.unit);
 			item.setTotalPrice(h.line);
+			item.setSaleQuantity(h.saleQty);
+			item.setFullUnitPrice(h.fullUnit);
 			items.save(item);
 		}
 		try {
@@ -424,6 +435,7 @@ public class CommerceService {
 			types.lockById(item.getTicketTypeId()).ifPresent(tt -> {
 				tt.setQuantityHeld(Math.max(0, tt.getQuantityHeld() - item.getQuantity()));
 				tt.setQuantityAvailable(tt.getQuantityAvailable() + item.getQuantity());
+				tt.setSaleUsed(Math.max(0, tt.getSaleUsed() - item.getSaleQuantity()));
 				types.save(tt);
 			});
 		}
@@ -711,6 +723,8 @@ public class CommerceService {
 		m.put("subtotal", order.getSubtotal());
 		m.put("platformFee", order.getPlatformFee());
 		m.put("discountAmount", order.getDiscountAmount() == null ? BigDecimal.ZERO : order.getDiscountAmount());
+		m.put("saleSavings", order.getSaleSavings() == null ? BigDecimal.ZERO : order.getSaleSavings());
+		m.put("discountSource", order.getDiscountSource() == null ? "" : order.getDiscountSource());
 		m.put("creditApplied", order.getCreditApplied() == null ? BigDecimal.ZERO : order.getCreditApplied());
 		m.put("rightsLevy", order.getRightsLevy() == null ? BigDecimal.ZERO : order.getRightsLevy());
 		m.put("addonsTotal", order.getAddonsTotal() == null ? BigDecimal.ZERO : order.getAddonsTotal());
@@ -854,5 +868,5 @@ public class CommerceService {
 	public PaymentRepo payments() { return payments; }
 	public PayoutRepo payouts() { return payouts; }
 
-	private record Held(TicketType type, int qty, BigDecimal unit, BigDecimal line) {}
+	private record Held(TicketType type, int qty, BigDecimal unit, BigDecimal line, int saleQty, BigDecimal fullUnit) {}
 }

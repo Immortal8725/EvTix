@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../api/models.dart';
+import '../logic/sale.dart';
 import '../logic/links.dart';
 import '../logic/money.dart';
 import '../logic/safety.dart';
@@ -177,7 +178,26 @@ class _EventScreenState extends State<EventScreen> {
                         if (type.description.isNotEmpty) Text(type.description, style: TextStyle(color: EvtixColors.paperMuted)),
                         if (type.studentOnly) Text('Verified university email', style: TextStyle(color: EvtixColors.gold)),
                         const SizedBox(height: 6),
-                        Text(type.price == 0 ? 'Free' : money(type.price, event.currency), style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+                        if (type.onSale) ...[
+                          Wrap(
+                            key: Key('sale-${type.id}'),
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            children: [
+                              Text(money(type.wasPrice!, event.currency),
+                                  style: TextStyle(color: EvtixColors.paperMuted, decoration: TextDecoration.lineThrough)),
+                              Text(money(type.price, event.currency), style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+                              Text('${percentOff(type.wasPrice!, type.price)}% off', style: TextStyle(color: EvtixColors.gold, fontSize: 12, fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                          Text(
+                            [saleEndsLabel(type.saleEndsAt), if (type.saleLeft != null) '${type.saleLeft} left at this price']
+                                .where((s) => s.isNotEmpty)
+                                .join(' · '),
+                            style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13),
+                          ),
+                        ] else
+                          Text(type.price == 0 ? 'Free' : money(type.price, event.currency), style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
                         Text('${type.quantityAvailable} left', style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
                         const SizedBox(height: 8),
                         if (type.soldOut || type.quantityAvailable <= 0)

@@ -121,11 +121,25 @@ class TicketType {
     this.description = '',
     this.soldOut = false,
     this.studentOnly = false,
+    this.wasPrice,
+    this.saleEndsAt,
+    this.saleLeft,
   });
 
   final String id;
   final String name;
+
+  /// What it costs right now (the sale price while a sale runs).
   final num price;
+
+  /// The normal price, only while a sale runs.
+  final num? wasPrice;
+  final DateTime? saleEndsAt;
+
+  /// Tickets left at the sale price when the organiser set a limit.
+  final int? saleLeft;
+
+  bool get onSale => wasPrice != null && wasPrice! > price;
   final int quantityAvailable;
   final int maxPerOrder;
   final String description;
@@ -142,6 +156,9 @@ class TicketType {
       description: _s(json['description']),
       soldOut: _b(json['soldOut']),
       studentOnly: _b(json['studentOnly']),
+      wasPrice: _b(json['onSale']) && json['wasPrice'] != null ? _n(json['wasPrice']) : null,
+      saleEndsAt: json['saleEndsAt'] == null ? null : DateTime.tryParse(json['saleEndsAt'].toString()),
+      saleLeft: json['saleLeft'] == null ? null : _i(json['saleLeft']),
     );
   }
 }
@@ -308,6 +325,9 @@ class Order {
     this.subtotal = 0,
     this.platformFee = 0,
     this.discountAmount = 0,
+    this.saleSavings = 0,
+    this.discountSource = '',
+    this.promoNote = '',
     this.creditApplied = 0,
     this.rightsLevy = 0,
     this.addonsTotal = 0,
@@ -330,6 +350,15 @@ class Order {
   final num subtotal;
   final num platformFee;
   final num discountAmount;
+
+  /// What the sale price saved (already in the ticket prices unless a bigger promo replaced it).
+  final num saleSavings;
+
+  /// "sale" or "promo": the bigger discount wins.
+  final String discountSource;
+
+  /// The server's explanation after a promo code is tried while a sale runs.
+  final String promoNote;
   final num creditApplied;
   final num rightsLevy;
   final num addonsTotal;
@@ -361,6 +390,9 @@ class Order {
       subtotal: _n(json['subtotal']),
       platformFee: _n(json['platformFee']),
       discountAmount: _n(json['discountAmount']),
+      saleSavings: _n(json['saleSavings']),
+      discountSource: _s(json['discountSource']),
+      promoNote: _s(json['promoNote']),
       creditApplied: _n(json['creditApplied']),
       rightsLevy: _n(json['rightsLevy']),
       addonsTotal: _n(json['addonsTotal']),

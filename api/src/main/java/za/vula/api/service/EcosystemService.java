@@ -498,12 +498,17 @@ public class EcosystemService {
 		List<Map<String, Object>> rows = new ArrayList<>();
 		for (TicketType t : types.findByEventIdOrderBySortOrderAsc(eventId)) {
 			BigDecimal suggest = PhaseMath.suggestedPrice(t.getPrice(), t.getQuantitySold(), t.getQuantityTotal(), days);
-			rows.add(Map.of("id", t.getId(), "name", t.getName(), "price", t.getPrice(),
+			Map<String, Object> row = new java.util.HashMap<>(Map.of("id", t.getId(), "name", t.getName(), "price", t.getPrice(),
 					"suggested", suggest, "sold", t.getQuantitySold(), "total", t.getQuantityTotal(),
 					"demand", t.getQuantitySold() * 100 / Math.max(1, t.getQuantityTotal())));
+			// Slow sellers get a suggested sale (R off) instead of a silent price change.
+			if (suggest != null && t.getPrice() != null && suggest.compareTo(t.getPrice()) < 0) {
+				row.put("suggestedSale", Map.of("discountType", "fixed", "value", t.getPrice().subtract(suggest)));
+			}
+			rows.add(row);
 		}
 		return Map.of("daysOut", days, "types", rows,
-				"copy", "Rule-based demand bump — not a trained model. Apply it before a rush, not after.");
+				"copy", "Rule-based suggestion, not a trained model. For slow sellers, start a time-limited sale instead of cutting the price.");
 	}
 
 	@Transactional
@@ -512,6 +517,10 @@ public class EcosystemService {
 		Event e = events.findById(eventId).orElseThrow();
 		if (!e.getOrganizerId().equals(org.getId())) {
 			throw ApiException.forbidden("Not your event");
+		}
+		if (e != null) {
+			// Prices are no longer overwritten in bulk: buyers would see no "was" price and the change never ends.
+			throw ApiException.bad("Use Start a sale on a ticket type instead. The normal price stays and the sale ends on its own.");
 		}
 		Map<String, Object> view = pricing(eventId);
 		@SuppressWarnings("unchecked")

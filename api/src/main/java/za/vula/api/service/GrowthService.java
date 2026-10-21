@@ -76,6 +76,8 @@ public class GrowthService {
 	private final TicketTransferRepo transfers;
 	private final TrackingLinkRepo trackingLinks;
 	private final OrganizerFollowRepo follows;
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private za.vula.api.repo.OrderItemRepo orderItems;
 
 	public GrowthService(PromoCodeRepo promos, PromoRedemptionRepo redemptions, ReferralRepo referrals,
 			ResaleListingRepo listings, OrderRepo orders, TicketRepo tickets, TicketTypeRepo types, EventRepo events,
@@ -207,18 +209,54 @@ public class GrowthService {
 		if (!"held".equals(order.getStatus()) && !"payment_pending".equals(order.getStatus())) {
 			throw ApiException.bad("Promo can only be applied before payment");
 		}
-		PromoCode p = loadPromo(code, order.getEventId(), order.getSubtotal());
+		BigDecimal saleSavings = nz(order.getSaleSavings());
+		boolean saleInPrice = saleSavings.signum() > 0 && !"promo".equals(order.getDiscountSource());
+		// A promo is worked out on the full price; the bigger of the promo and the sale wins.
+		BigDecimal fullSubtotal = saleInPrice ? order.getSubtotal().add(saleSavings) : order.getSubtotal();
+		PromoCode p = loadPromo(code, order.getEventId(), fullSubtotal);
 		if (redemptions.existsByPromoIdAndUserId(p.getId(), user.getId())) {
 			throw ApiException.conflict("You already used this code");
 		}
-		BigDecimal off = GrowthMath.discount(p.getDiscountType(), p.getValue(), order.getSubtotal());
+		BigDecimal off = GrowthMath.discount(p.getDiscountType(), p.getValue(), fullSubtotal);
+		if (saleSavings.signum() > 0 && !SaleRules.promoWins(saleSavings, off)) {
+			Map<String, Object> kept = new HashMap<>();
+			kept.put("applied", false);
+			kept.put("kept", "sale");
+			kept.put("code", p.getCode());
+			kept.put("discount", off);
+			kept.put("saleSavings", saleSavings);
+			kept.put("total", order.getTotal());
+			kept.put("subtotal", order.getSubtotal());
+			kept.put("platformFee", order.getPlatformFee());
+			kept.put("creditApplied", nz(order.getCreditApplied()));
+			kept.put("message", "The sale already saves you R" + saleSavings.toPlainString() + ", more than " + p.getCode()
+					+ " (R" + off.toPlainString() + "). You keep the sale price. The bigger discount wins.");
+			return kept;
+		}
+		if (saleInPrice) {
+			restoreFullPrices(order);
+			order.setSubtotal(Util.money(fullSubtotal));
+		}
 		order.setPromoCodeId(p.getId());
 		order.setDiscountAmount(off);
+		order.setDiscountSource("promo");
 		reprice(order);
 		orders.save(order);
-		return Map.of("discount", off, "total", order.getTotal(), "subtotal", order.getSubtotal(),
-				"platformFee", order.getPlatformFee(), "creditApplied", nz(order.getCreditApplied()),
-				"code", p.getCode());
+		Map<String, Object> m = new HashMap<>();
+		m.put("applied", true);
+		m.put("kept", "promo");
+		m.put("discount", off);
+		m.put("saleSavings", saleSavings);
+		m.put("total", order.getTotal());
+		m.put("subtotal", order.getSubtotal());
+		m.put("platformFee", order.getPlatformFee());
+		m.put("creditApplied", nz(order.getCreditApplied()));
+		m.put("code", p.getCode());
+		if (saleSavings.signum() > 0) {
+			m.put("message", p.getCode() + " saves you R" + off.toPlainString() + ", more than the sale (R" + saleSavings.toPlainString()
+					+ "), so it replaces the sale price. The bigger discount wins.");
+		}
+		return m;
 	}
 
 	@Transactional
@@ -773,9 +811,28 @@ public class GrowthService {
 		return p;
 	}
 
+	/** The promo won: tickets go back to the full price (the promo comes off that) and the sale allowance is freed. */
+	private void restoreFullPrices(Order order) {
+		if (orderItems == null) return;
+		for (za.vula.api.domain.OrderItem item : orderItems.findByOrderId(order.getId())) {
+			if (item.getSaleQuantity() <= 0 || item.getFullUnitPrice() == null) continue;
+			int freed = item.getSaleQuantity();
+			types.findById(item.getTicketTypeId()).ifPresent(tt -> {
+				tt.setSaleUsed(Math.max(0, tt.getSaleUsed() - freed));
+				types.save(tt);
+			});
+			item.setUnitPrice(item.getFullUnitPrice());
+			item.setTotalPrice(Util.money(item.getFullUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity()))));
+			item.setSaleQuantity(0);
+			orderItems.save(item);
+		}
+	}
+
 	private void reprice(Order order) {
 		BigDecimal fee = order.getPlatformFee();
+		// The music-rights levy and bar-tab add-ons are part of what the buyer pays; a promo or credit never drops them.
 		BigDecimal total = order.getSubtotal().subtract(nz(order.getDiscountAmount())).add(fee)
+				.add(nz(order.getRightsLevy())).add(nz(order.getAddonsTotal()))
 				.subtract(nz(order.getCreditApplied()));
 		if (total.signum() < 0) {
 			total = BigDecimal.ZERO;

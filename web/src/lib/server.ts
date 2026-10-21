@@ -10,6 +10,12 @@ export type TicketType = {
   soldOut: boolean;
   maxPerOrder: number;
   studentOnly?: boolean;
+  /** Normal price; `price` is what it costs right now (the sale price while a sale runs). */
+  basePrice?: number;
+  onSale?: boolean;
+  wasPrice?: number;
+  saleEndsAt?: string;
+  saleLeft?: number;
 };
 
 export type Event = {

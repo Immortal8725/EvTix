@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { isOnSale, percentOff, saleEndsLabel } from "@/lib/sale";
 import { api, getSource, getToken, money, safeNext } from "@/lib/api";
 import type { Event } from "@/lib/server";
 import { Button } from "@/components/ui";
@@ -133,7 +134,21 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
               <p className="font-semibold">{t.name}</p>
               <p className="text-sm text-paper/55">{t.description}</p>
               {t.studentOnly && <p className="text-xs text-gold">Verified university email</p>}
-              <p className="mt-1 text-gold">{Number(t.price) === 0 ? "Free" : money(t.price, cur)}</p>
+              {isOnSale(t) ? (
+                <div className="mt-1" data-testid="sale-price">
+                  <p>
+                    <span className="mr-2 text-paper/45 line-through">{money(t.wasPrice, cur)}</span>
+                    <span className="font-semibold text-gold">{money(t.price, cur)}</span>
+                    <span className="ml-2 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold">{percentOff(t)}% off</span>
+                  </p>
+                  <p className="text-xs text-paper/60">
+                    {saleEndsLabel(t.saleEndsAt)}
+                    {t.saleLeft != null ? ` · ${t.saleLeft} left at this price` : ""}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-1 text-gold">{Number(t.price) === 0 ? "Free" : money(t.price, cur)}</p>
+              )}
               <p className="text-xs text-paper/45">{t.quantityAvailable} left</p>
             </div>
             {t.soldOut ? (
@@ -155,7 +170,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
             )}
           </div>
           {!t.soldOut && (
-            <button className="mt-2 text-xs text-gold underline" onClick={() => openSplit({ id: t.id, name: t.name, price: Number(t.price) })}>
+            <button className="mt-2 text-xs text-gold underline" onClick={() => openSplit({ id: t.id, name: t.name, price: Number(t.basePrice ?? t.price) })}>
               Split with friends
             </button>
           )}
@@ -217,7 +232,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
             <button className="h-10 w-10 rounded-full border border-line" onClick={() => setSplitCount((n) => Math.min(10, n + 1))} type="button">+</button>
           </div>
           <p className="mt-3 text-sm text-muted">
-            Each person pays {money(shareEach(splitFor.price, event.feeAbsorbed), cur)}, fee included. You’ll send the link on WhatsApp. No one else can pay your seat.
+            Each person pays {money(shareEach(splitFor.price, event.feeAbsorbed), cur)}, fee included. Split pay uses the normal price, not a sale price. You’ll send the link on WhatsApp. No one else can pay your seat.
           </p>
           <div className="mt-4 flex gap-2">
             <Button className="flex-1" onClick={createSplit}>Add from WhatsApp</Button>
