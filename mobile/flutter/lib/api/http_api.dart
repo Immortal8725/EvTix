@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -13,7 +14,17 @@ class HttpEvtixApi implements EvtixApi {
     http.Client? client,
     this.token,
     this.onUnauthorized,
+    this.timeout = const Duration(seconds: 60),
+    this.wakeRetries = 3,
+    this.retryDelay = const Duration(seconds: 4),
   }) : _http = client ?? http.Client();
+
+  /// The free Render test server sleeps and takes about a minute to wake.
+  final Duration timeout;
+
+  /// Extra tries while the server is waking (502/503/504 or Render's HTML holding page).
+  final int wakeRetries;
+  final Duration retryDelay;
 
   final String baseUrl;
   final http.Client _http;
@@ -261,6 +272,13 @@ class HttpEvtixApi implements EvtixApi {
     return data;
   }
 
+  /// True for the proxy answers and HTML holding page Render serves while a sleeping server starts.
+  static bool isWaking(int status, String body) {
+    if (status == 502 || status == 503 || status == 504) return true;
+    final b = body.trimLeft().toLowerCase();
+    return b.startsWith('<!doctype html') || b.startsWith('<html');
+  }
+
   Future<Map<String, dynamic>> _send(String method, String path, {Object? body}) async {
     assertSafePath(path);
     final root = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
@@ -269,19 +287,53 @@ class HttpEvtixApi implements EvtixApi {
     final tok = token?.call();
     final hadToken = tok != null && tok.isNotEmpty;
     if (hadToken) headers['Authorization'] = 'Bearer $tok';
-    final request = http.Request(method, uri)..headers.addAll(headers);
-    if (body != null) request.body = jsonEncode(body);
-    final streamed = await _http.send(request).timeout(const Duration(seconds: 25));
-    final text = await streamed.stream.bytesToString();
-    Map<String, dynamic> data = {};
-    if (text.isNotEmpty) {
-      final decoded = jsonDecode(text);
-      if (decoded is Map) data = asJsonMap(decoded);
+    // Only GETs are retried after a timeout or dropped connection; other methods only when the
+    // server clearly never handled the request (a waking 502/503/504 or the holding page).
+    final safe = method == 'GET';
+    for (var attempt = 0;; attempt++) {
+      final last = attempt >= wakeRetries;
+      final request = http.Request(method, uri)..headers.addAll(headers);
+      if (body != null) request.body = jsonEncode(body);
+      int status;
+      String text;
+      try {
+        final streamed = await _http.send(request).timeout(timeout);
+        status = streamed.statusCode;
+        text = await streamed.stream.bytesToString().timeout(timeout);
+      } on TimeoutException {
+        if (safe && !last) {
+          await Future<void>.delayed(retryDelay);
+          continue;
+        }
+        throw ApiException('The server is taking too long. It may be waking up, so try again in a minute.', 0);
+      } on http.ClientException {
+        if (safe && !last) {
+          await Future<void>.delayed(retryDelay);
+          continue;
+        }
+        throw ApiException('No connection to Azantix. Check your signal and try again.', 0);
+      }
+      if (isWaking(status, text)) {
+        if (!last) {
+          await Future<void>.delayed(retryDelay);
+          continue;
+        }
+        throw ApiException('Azantix is waking up. Try again in a minute.', status);
+      }
+      Map<String, dynamic> data = {};
+      if (text.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(text);
+          if (decoded is Map) data = asJsonMap(decoded);
+        } on FormatException {
+          data = {};
+        }
+      }
+      if (status == 401 && hadToken) onUnauthorized?.call();
+      if (status < 200 || status >= 300) {
+        throw ApiException(scrubCode(data['error']?.toString() ?? 'Request failed ($status)'), status);
+      }
+      return data;
     }
-    if (streamed.statusCode == 401 && hadToken) onUnauthorized?.call();
-    if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
-      throw ApiException(scrubCode(data['error']?.toString() ?? 'Request failed (${streamed.statusCode})'), streamed.statusCode);
-    }
-    return data;
   }
 }

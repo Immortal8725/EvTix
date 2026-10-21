@@ -63,7 +63,7 @@ void main() {
       expect(j['refundPolicy'], refundPolicies['standard']);
       final types = j['ticketTypes']! as List;
       expect(types, hasLength(2));
-      expect(types[1], {'name': 'Student', 'price': 80, 'quantity': 100, 'maxPerOrder': 2, 'studentOnly': true});
+      expect(types[1], {'name': 'Student', 'price': 80, 'quantity': 100, 'description': '', 'maxPerOrder': 2, 'studentOnly': true});
     });
 
     test('a custom refund policy needs real text', () {

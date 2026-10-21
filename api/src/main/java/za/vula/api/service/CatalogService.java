@@ -445,27 +445,16 @@ public class CatalogService {
 				tt.setQuantityHeld(0);
 				tt.setQuantitySold(0);
 			}
+			boolean existing = tt.getId() != null;
 			tt.setEventId(e.getId());
-			tt.setName(str(t, "name"));
-			tt.setPrice(new BigDecimal(t.get("price").toString()));
-			int qty = Integer.parseInt(t.get("quantity").toString());
-			int sold = tt.getQuantitySold();
-			int held = tt.getQuantityHeld();
-			tt.setQuantityTotal(qty);
-			tt.setQuantityAvailable(Math.max(0, qty - sold - held));
-			tt.setDescription(t.get("description") != null ? t.get("description").toString() : "");
-			tt.setMaxPerOrder(t.get("maxPerOrder") != null ? Integer.parseInt(t.get("maxPerOrder").toString()) : 10);
 			tt.setSortOrder(order++);
-			tt.setActive(true);
-			if (t.get("studentOnly") != null) {
-				tt.setStudentOnly(Boolean.parseBoolean(t.get("studentOnly").toString()));
-			}
+			TicketTypeRules.apply(tt, t, existing);
 			types.save(tt);
 		}
 	}
 
 	private void refreshCapacity(Event e) {
-		int cap = types.findByEventIdOrderBySortOrderAsc(e.getId()).stream().mapToInt(TicketType::getQuantityTotal).sum();
+		int cap = types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId()).stream().mapToInt(TicketType::getQuantityTotal).sum();
 		e.setTotalCapacity(cap);
 		boolean soldOut = types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId()).stream()
 				.allMatch(t -> t.getQuantityAvailable() <= 0);

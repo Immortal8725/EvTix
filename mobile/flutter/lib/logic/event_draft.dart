@@ -2,7 +2,7 @@
 /// Field names match POST /api/v1/events; the server re-validates and names
 /// any missing field, so these checks are only there to stop a wasted trip.
 class TicketDraft {
-  TicketDraft({this.name = '', this.price = '', this.quantity = '', this.maxPerOrder = '10', this.studentOnly = false});
+  TicketDraft({this.name = '', this.price = '', this.quantity = '', this.maxPerOrder = '10', this.studentOnly = false, this.description = ''});
 
   String name;
   String price;
@@ -10,10 +10,14 @@ class TicketDraft {
   String maxPerOrder;
   bool studentOnly;
 
+  /// Shown to buyers under the ticket name, e.g. "Lounge access and a welcome drink".
+  String description;
+
   Map<String, Object?> toJson() => {
         'name': name.trim(),
         'price': num.tryParse(price.trim()) ?? 0,
         'quantity': int.tryParse(quantity.trim()) ?? 0,
+        'description': description.trim(),
         'maxPerOrder': int.tryParse(maxPerOrder.trim()) ?? 10,
         'studentOnly': studentOnly,
       };

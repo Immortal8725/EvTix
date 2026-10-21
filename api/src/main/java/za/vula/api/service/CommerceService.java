@@ -147,6 +147,7 @@ public class CommerceService {
 			if (!tt.getEventId().equals(eventId)) {
 				throw ApiException.bad("Ticket does not belong to this event");
 			}
+			if (!tt.isActive()) throw ApiException.bad("That ticket type is no longer on sale");
 			if (HouseService.SEATED.equals(tt.getDescription())) {
 				throw ApiException.bad("Choose a seat on the map");
 			}
@@ -511,6 +512,7 @@ public class CommerceService {
 			int deadlineHours) {
 		if (total < 2) throw ApiException.bad("Split pay needs at least 2 tickets");
 		TicketType tt = types.lockById(ticketTypeId).orElseThrow(() -> ApiException.notFound("Ticket type not found"));
+		if (!tt.isActive()) throw ApiException.bad("That ticket type is no longer on sale");
 		if (tt.getQuantityAvailable() < total) {
 			throw ApiException.conflict("Not enough tickets left for this group");
 		}
