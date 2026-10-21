@@ -10,7 +10,6 @@ ALTER TABLE events ADD COLUMN scaled_up_at TIMESTAMPTZ;
 ALTER TABLE events ADD COLUMN scaled_down_at TIMESTAMPTZ;
 ALTER TABLE events ADD COLUMN page_views BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE drop_queue_entries ADD COLUMN early BOOLEAN NOT NULL DEFAULT FALSE;
-CREATE INDEX IF NOT EXISTS idx_dropq_event_status_pos ON drop_queue_entries(event_id, status, position);
 CREATE TABLE ops_alerts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     kind VARCHAR(40) NOT NULL,
