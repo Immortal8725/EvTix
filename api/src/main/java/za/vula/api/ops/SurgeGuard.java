@@ -16,7 +16,16 @@ import za.vula.api.repo.EventRepo;
  */
 @Component
 public class SurgeGuard {
-	public static final int THRESHOLD = 120;
+	/** Checkout attempts per event per 10 s before the queue opens. Override with SURGE_THRESHOLD (0 = never). */
+	public static final int THRESHOLD = parse(System.getenv("SURGE_THRESHOLD"), 120);
+
+	static int parse(String v, int dflt) {
+		try {
+			return v == null || v.isBlank() ? dflt : Integer.parseInt(v.trim());
+		} catch (NumberFormatException e) {
+			return dflt;
+		}
+	}
 	public static final long WINDOW_MS = 10_000;
 	private final Map<UUID, SurgeMath> windows = new ConcurrentHashMap<>();
 	private final EventRepo events;
@@ -38,7 +47,7 @@ public class SurgeGuard {
 
 	public boolean attempt(Event event) {
 		int n = windows.computeIfAbsent(event.getId(), k -> new SurgeMath(WINDOW_MS)).hit(System.currentTimeMillis());
-		if (n < THRESHOLD || event.isQueueEnabled()) return false;
+		if (THRESHOLD <= 0 || n < THRESHOLD || event.isQueueEnabled()) return false;
 		event.setQueueEnabled(true);
 		event.setQueueStartsAt(OffsetDateTime.now());
 		event.setQueueBatchSize(SurgeMath.batchFor(n));
