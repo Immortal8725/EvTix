@@ -1,3 +1,4 @@
+import { StatusBanner } from "@/components/status-banner";
 import type { Metadata } from "next";
 import { Fraunces, Outfit } from "next/font/google";
 import type { ReactNode } from "react";
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-full flex flex-col">
         <a href="#main" className="skip-link">Skip to main content</a>
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 grain opacity-40" />
+        <StatusBanner />
         <Shell>{children}</Shell>
         <AppToaster />
       </body>

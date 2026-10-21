@@ -12,7 +12,8 @@ import { FollowOrganiser } from "@/components/follow-organiser";
 import { money, when } from "@/lib/api";
 import { fetchEvent } from "@/lib/server";
 
-export const dynamic = "force-dynamic";
+// Static at the edge: rebuilt at most every 30 s, so a rush of visitors is served by the CDN, not the API.
+export const revalidate = 30;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
