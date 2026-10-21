@@ -1,6 +1,7 @@
 /** Admin portal sections. Super-only tabs are hidden for admins and also refused by the API. */
 export const ADMIN_TABS: { href: string; label: string; superOnly?: boolean }[] = [
   { href: "/admin", label: "Dashboard" },
+  { href: "/admin/ops", label: "Ops", superOnly: true },
   { href: "/admin/applications", label: "Applications" },
   { href: "/admin/events", label: "Events" },
   { href: "/admin/reports", label: "Reports" },

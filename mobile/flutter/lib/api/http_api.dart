@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../logic/pay.dart';
 import '../logic/safety.dart';
 import 'evtix_api.dart';
+import '../logic/waiting_room.dart';
 import 'models.dart';
 
 class HttpEvtixApi implements EvtixApi {
@@ -182,6 +183,19 @@ class HttpEvtixApi implements EvtixApi {
   @override
   Future<Ticket> ticketQr(String id) async => Ticket.fromJson(await _send('GET', '/api/v1/tickets/$id/qr?rotating=true'));
 
+  /// Signed per-install token the server asks for on big on-sales (bot protection).
+  String? deviceToken;
+
+  @override
+  Future<QueueStatus> queueStatus(String eventId) async =>
+      QueueStatus.fromJson(await _send('GET', '/api/v1/events/$eventId/queue'));
+
+  @override
+  Future<QueueStatus> joinQueue(String eventId) async {
+    deviceToken ??= (await _send('POST', '/api/v1/device-token'))['deviceToken']?.toString();
+    return QueueStatus.fromJson(await _send('POST', '/api/v1/events/$eventId/queue/join'));
+  }
+
   @override
   Future<String> sendTicket(String id, String phone, {String holderName = ''}) async {
     final data = await _send('POST', '/api/v1/tickets/$id/send', body: {'phone': phone, 'holderName': holderName});
@@ -296,6 +310,8 @@ class HttpEvtixApi implements EvtixApi {
     final tok = token?.call();
     final hadToken = tok != null && tok.isNotEmpty;
     if (hadToken) headers['Authorization'] = 'Bearer $tok';
+    final device = deviceToken;
+    if (device != null) headers['X-Device-Token'] = device;
     // Only GETs are retried after a timeout or dropped connection; other methods only when the
     // server clearly never handled the request (a waking 502/503/504 or the holding page).
     final safe = method == 'GET';

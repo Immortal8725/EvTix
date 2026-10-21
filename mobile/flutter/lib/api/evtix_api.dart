@@ -1,5 +1,6 @@
 import 'models.dart';
 import '../logic/pay.dart';
+import '../logic/waiting_room.dart';
 
 abstract class EvtixApi {
   Future<void> requestOtp(String phone);
@@ -39,6 +40,10 @@ abstract class EvtixApi {
 
   /// Named transfer to another Azantix account by SA cellphone number. Returns the masked number.
   Future<String> sendTicket(String id, String phone, {String holderName = ''});
+
+  /// Big on-sale waiting room.
+  Future<QueueStatus> queueStatus(String eventId);
+  Future<QueueStatus> joinQueue(String eventId);
   Future<int> joinWaitlist(String ticketTypeId);
   Future<({String message, bool sent, String campus})> requestCampus(String email);
   Future<String> verifyCampus(String code);

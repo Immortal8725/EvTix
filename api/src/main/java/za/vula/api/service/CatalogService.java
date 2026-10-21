@@ -323,6 +323,9 @@ public class CatalogService {
 		m.put("activity", e.getActivity() == null ? "" : e.getActivity());
 		m.put("audience", e.isStudentGated() ? "campus" : "everyone");
 		m.put("queueEnabled", e.isQueueEnabled());
+		m.put("bigOnsale", e.isBigOnsale());
+		m.put("onsaleAt", e.getOnsaleAt());
+		m.put("roomOpensAt", e.getOnsaleAt() == null ? null : za.vula.api.onsale.OnSaleRules.roomOpensAt(e.getOnsaleAt(), e.getRoomOpensMinutes()));
 		m.put("queueStartsAt", e.getQueueStartsAt());
 		m.put("queueBatchSize", e.getQueueBatchSize());
 		m.put("queueBatchSeconds", e.getQueueBatchSeconds());

@@ -3,10 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, getToken, money, safeNext, when } from "@/lib/api";
+import { ensureDeviceToken, api, getToken, money, safeNext, when } from "@/lib/api";
 import type { Event } from "@/lib/server";
 import { TicketPicker } from "@/components/ticket-picker";
 import { Button } from "@/components/ui";
+import { turnstileToken, waitText } from "@/lib/waiting-room";
 
 type QueueState = {
   enabled: boolean;
@@ -17,6 +18,12 @@ type QueueState = {
   status?: string;
   admitted?: boolean;
   joined?: boolean;
+  bigOnsale?: boolean;
+  onsaleAt?: string;
+  etaSeconds?: number;
+  early?: boolean;
+  waiting?: number;
+  admitPerMinute?: number;
 };
 
 type SeatCell = { id: string; number: number; status: string };
@@ -45,7 +52,7 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
   }, [event.id]);
 
   useEffect(() => {
-    if (!event.queueEnabled) return;
+    if (!event.queueEnabled && !event.bigOnsale) return;
     let stop = false;
     const load = () =>
       api<QueueState>(`/api/v1/events/${event.id}/queue`)
@@ -59,9 +66,11 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
       stop = true;
       clearInterval(timer);
     };
-  }, [event.id, event.queueEnabled]);
+  }, [event.id, event.queueEnabled, event.bigOnsale]);
 
-  const waiting = !!event.queueEnabled && !queue?.admitted;
+  // The page itself is cached at the edge, so trust the live queue state over the cached event.
+  const roomOn = queue ? queue.enabled : !!event.queueEnabled;
+  const waiting = roomOn && !queue?.admitted;
   const batch = queue?.batchSize || event.queueBatchSize || 25;
   const gaTypes = event.ticketTypes.filter((t) => t.description !== "seated-section");
 
@@ -79,7 +88,11 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
       return;
     }
     try {
-      setQueue(await api<QueueState>(`/api/v1/events/${event.id}/queue/join`, { method: "POST" }));
+      await ensureDeviceToken();
+      const headers: Record<string, string> = {};
+      const human = await turnstileToken();
+      if (human) headers["X-Turnstile-Token"] = human;
+      setQueue(await api<QueueState>(`/api/v1/events/${event.id}/queue/join`, { method: "POST", headers }));
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -116,22 +129,39 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
 
   return (
     <div className="space-y-4">
-      {event.queueEnabled && (
-        <div className="card space-y-3 p-5">
-          <p className="text-xs uppercase tracking-[0.2em] text-gold">Drop queue</p>
-          <h2 className="font-display text-3xl">Wait for your batch</h2>
+      {event.bigOnsale && !roomOn && event.onsaleAt && (
+        <div className="card space-y-2 p-5" role="status">
+          <p className="text-xs uppercase tracking-[0.2em] text-gold">Big on-sale</p>
+          <h2 className="font-display text-3xl">Tickets release {when(event.onsaleAt)}</h2>
           <p className="text-sm text-paper/70">
-            {batch} {batch === 1 ? "person" : "people"} at a time
-            {event.queueStartsAt ? ` from ${when(event.queueStartsAt)}` : ""}. Checkout stays closed until your batch is called.
+            The waiting room opens {event.roomOpensAt ? when(event.roomOpensAt) : "shortly before"}. Everyone who joins before the
+            release gets a random, fair place in line, so there is no need to refresh.
+          </p>
+        </div>
+      )}
+      {roomOn && (
+        <div className="card space-y-3 p-5" aria-live="polite">
+          <p className="text-xs uppercase tracking-[0.2em] text-gold">{queue?.bigOnsale ? "Waiting room" : "Drop queue"}</p>
+          <h2 className="font-display text-3xl">{queue?.admitted ? "You're in" : "Wait for your turn"}</h2>
+          <p className="text-sm text-paper/70">
+            {queue?.bigOnsale
+              ? `About ${queue.admitPerMinute} people are let in each minute${queue.onsaleAt ? ` from ${when(queue.onsaleAt)}` : ""}.`
+              : `${batch} ${batch === 1 ? "person" : "people"} at a time${event.queueStartsAt ? ` from ${when(event.queueStartsAt)}` : ""}.`}{" "}
+            Checkout opens when it is your turn. Keep this page open.
           </p>
           {queue?.admitted ? (
-            <p className="text-sm text-success">Your batch is in. Seats and tickets are open.</p>
+            <p className="text-sm text-success">Your turn. Choose your tickets now; your place is held for a few minutes.</p>
           ) : queue?.joined ? (
-            <p className="text-sm text-paper/80">
-              You are #{queue.position}. {queue.ahead || 0} waiting ahead. Status: {queue.status}.
-            </p>
+            <div className="space-y-1">
+              <p className="font-display text-4xl">#{queue.position?.toLocaleString("en-ZA")}</p>
+              <p className="text-sm text-paper/80">{waitText(queue.ahead || 0, queue.etaSeconds || 0, !!queue.early)}</p>
+            </div>
           ) : (
-            <Button onClick={join}>Join the queue</Button>
+            <>
+              <div id="turnstile" />
+              <Button onClick={join}>Join the waiting room</Button>
+              {!!queue?.waiting && <p className="text-sm text-paper/70">{queue.waiting.toLocaleString("en-ZA")} people waiting</p>}
+            </>
           )}
         </div>
       )}

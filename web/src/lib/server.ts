@@ -48,6 +48,9 @@ export type Event = {
   feeAbsorbed: boolean;
   refundPolicy: string;
   queueEnabled?: boolean;
+  bigOnsale?: boolean;
+  onsaleAt?: string;
+  roomOpensAt?: string;
   queueStartsAt?: string;
   queueBatchSize?: number;
   sealHoursBefore?: number | null;
@@ -58,7 +61,7 @@ export type Event = {
 export async function fetchEvents(query = "") {
   const url = new URL("/api/v1/events", API);
   if (query) url.searchParams.set("q", query);
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await fetch(url, { next: { revalidate: 30 } });
   if (!res.ok) {
     throw new Error("Could not load events");
   }
@@ -67,7 +70,7 @@ export async function fetchEvents(query = "") {
 }
 
 export async function fetchEvent(slug: string) {
-  const res = await fetch(`${API}/api/v1/events/${encodeURIComponent(slug)}`, { cache: "no-store" });
+  const res = await fetch(`${API}/api/v1/events/${encodeURIComponent(slug)}`, { next: { revalidate: 30 } });
   if (!res.ok) return null;
   return (await res.json()) as Event;
 }

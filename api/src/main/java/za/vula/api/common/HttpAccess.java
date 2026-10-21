@@ -5,6 +5,7 @@ import java.util.regex.Pattern;
 /** Public GETs. Split and stokvel detail are not on this list. */
 public final class HttpAccess {
 	public static final String[] PUBLIC_GET = {
+			"/api/v1/status",
 			"/api/v1/resale",
 			"/api/v1/resale/**",
 			"/api/v1/promos/validate",

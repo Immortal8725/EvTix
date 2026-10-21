@@ -404,10 +404,10 @@ public class CommerceService {
 
 	@Transactional
 	public void releaseExpired() {
-		for (Order order : orders.findByStatusAndHoldExpiresAtBefore("held", OffsetDateTime.now())) {
+		for (Order order : orders.findTop200ByStatusAndHoldExpiresAtBeforeOrderByHoldExpiresAtAsc("held", OffsetDateTime.now())) {
 			releaseIfExpired(order);
 		}
-		for (Order order : orders.findByStatusAndHoldExpiresAtBefore("payment_pending", OffsetDateTime.now())) {
+		for (Order order : orders.findTop200ByStatusAndHoldExpiresAtBeforeOrderByHoldExpiresAtAsc("payment_pending", OffsetDateTime.now())) {
 			order.setStatus("failed");
 			orders.save(order);
 			releaseInventory(order);
@@ -418,6 +418,7 @@ public class CommerceService {
 	}
 
 	@Scheduled(fixedDelay = 15000)
+	@Transactional
 	public void reapHolds() {
 		releaseExpired();
 	}

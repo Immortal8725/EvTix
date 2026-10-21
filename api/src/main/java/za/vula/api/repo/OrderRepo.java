@@ -13,6 +13,9 @@ public interface OrderRepo extends JpaRepository<Order, UUID> {
 	List<Order> findByEventIdOrderByCreatedAtDesc(UUID eventId);
 	List<Order> findByStatusAndHoldExpiresAtBefore(String status, OffsetDateTime when);
 
+	/** One page per reaper run so a backlog never ties up the scheduler. */
+	List<Order> findTop200ByStatusAndHoldExpiresAtBeforeOrderByHoldExpiresAtAsc(String status, OffsetDateTime when);
+
 	/** Everyone who has bought (or claimed) a ticket to any of this organiser's events. */
 	@Query("select distinct o.userId from Order o where o.status in ('paid','claimed') and o.eventId in "
 			+ "(select e.id from Event e where e.organizerId = :organizerId)")

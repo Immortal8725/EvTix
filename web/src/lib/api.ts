@@ -107,6 +107,22 @@ export function getReferral() {
 }
 
 const TOKEN = "vula.token";
+export const DEVICE = "vula.device";
+
+/** Server errors become something a buyer can act on. Read-only mode carries its own friendly message. */
+export function friendlyError(status: number, data: { error?: string; readOnly?: boolean }): string {
+  if (data.readOnly && data.error) return data.error;
+  if (status === 429) return data.error || "Too many tries. Wait a minute; your place is kept.";
+  if (status >= 500) return "Azantix is very busy right now. Please try again in a moment.";
+  return data.error || `Request failed (${status})`;
+}
+
+/** One signed token per browser, needed to join big on-sale waiting rooms and check out. */
+export async function ensureDeviceToken(): Promise<void> {
+  if (typeof window === "undefined" || localStorage.getItem(DEVICE)) return;
+  const r = await api<{ deviceToken: string }>("/api/v1/device-token", { method: "POST" });
+  localStorage.setItem(DEVICE, r.deviceToken);
+}
 const USER = "vula.user";
 
 export function getToken() {
@@ -135,10 +151,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   headers.set("Content-Type", "application/json");
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  const device = typeof window === "undefined" ? null : localStorage.getItem(DEVICE);
+  if (device) headers.set("X-Device-Token", device);
   const res = await fetch(path, { ...init, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
+    throw new Error(friendlyError(res.status, data as { error?: string; readOnly?: boolean }));
   }
   return data as T;
 }

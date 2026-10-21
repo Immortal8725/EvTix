@@ -40,6 +40,8 @@ public class ApiController {
 	@org.springframework.beans.factory.annotation.Autowired
 	private za.vula.api.privacy.ConsentService consentService;
 	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.onsale.BotGuard botGuard;
+	@org.springframework.beans.factory.annotation.Autowired
 	private za.vula.api.repo.EventRepo catalogEvents;
 
 	private final AuthService auth;
@@ -202,10 +204,11 @@ public class ApiController {
 
 	@PostMapping("/orders")
 	@SuppressWarnings("unchecked")
-	public Map<String, Object> order(@RequestBody Map<String, Object> body) {
+	public Map<String, Object> order(@RequestBody Map<String, Object> body, jakarta.servlet.http.HttpServletRequest req) {
 		UUID eventId = UUID.fromString(body.get("eventId").toString());
 		List<Map<String, Object>> items = (List<Map<String, Object>>) body.get("items");
 		User buyer = current();
+		botGuard.check(catalogEvents.findById(eventId).orElse(null), buyer.getId(), req, false);
 		surgeGuard.guard(eventId);
 		Map<String, Object> order = opsMetrics.timeCheckout(() -> commerce.createOrder(buyer, eventId, items, null, str(body, "trackingCode")));
 		if (body.get("marketingOptIn") != null) {

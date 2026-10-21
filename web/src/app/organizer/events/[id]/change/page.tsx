@@ -15,6 +15,22 @@ export default function ChangeEvent() {
   const [reason, setReason] = useState("");
   const [done, setDone] = useState("");
   const [markup, setMarkup] = useState("0");
+  const [onsaleAt, setOnsaleAt] = useState("");
+  const [opens, setOpens] = useState("20");
+  const [rate, setRate] = useState("300");
+
+  async function saveOnsale() {
+    if (!onsaleAt) return toast.error("Pick the release time");
+    try {
+      const r = await api<{ roomOpensAt: string }>(`/api/v1/organizer/events/${id}/big-onsale`, {
+        method: "PUT",
+        body: JSON.stringify({ onsaleAt: new Date(onsaleAt).toISOString(), opensMinutesBefore: Number(opens), admitPerMinute: Number(rate) }),
+      });
+      toast.success(`Waiting room opens ${when(r.roomOpensAt)}`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
 
   async function saveResale() {
     const p = markupProblem(markup);
@@ -74,6 +90,23 @@ export default function ChangeEvent() {
         <Button onClick={postpone}>Move the event</Button>
         <Button variant="ghost" onClick={cancel}>Cancel the event and refund everyone</Button>
       </div>
+      <section aria-labelledby="onsale-h" className="card space-y-3 p-5">
+        <h2 id="onsale-h" className="font-display text-2xl">Big on-sale</h2>
+        <p className="text-sm text-paper/70">
+          Expecting a rush? A waiting room opens before the release. Everyone who arrives early gets a random, fair place, and people
+          are let in at a steady rate so the site stays fast.
+        </p>
+        <Field label="Tickets release at">
+          <Input type="datetime-local" value={onsaleAt} onChange={(e) => setOnsaleAt(e.target.value)} />
+        </Field>
+        <Field label="Open the waiting room (minutes before)">
+          <Input type="number" min={5} max={120} value={opens} onChange={(e) => setOpens(e.target.value)} />
+        </Field>
+        <Field label="Let in per minute">
+          <Input type="number" min={10} max={20000} value={rate} onChange={(e) => setRate(e.target.value)} />
+        </Field>
+        <Button onClick={saveOnsale}>Schedule big on-sale</Button>
+      </section>
       <section aria-labelledby="resale-h" className="card space-y-3 p-5">
         <h2 id="resale-h" className="font-display text-2xl">Fan resale</h2>
         <p className="text-sm text-paper/70">Fans can resell tickets they cannot use. Face value is the default; you may allow up to 10% above face.</p>
