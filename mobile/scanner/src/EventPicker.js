@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from "react-native";
-import { api } from "./api";
+import { api, wake } from "./api";
 import { pickableEvents, whenLabel } from "./logic";
 
 /** Choose the event you are working instead of typing its id. Uses the public event list. */
@@ -9,16 +9,36 @@ export default function EventPicker({ t, selected, onPick }) {
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
 
+  const [waiting, setWaiting] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    api("/api/v1/events")
+    setError("");
+    setEvents(null);
+    api("/api/v1/events", { retries: 4, onWait: () => setWaiting(true) })
       .then((d) => setEvents(d.events || d.content || []))
-      .catch((e) => setError(e.message));
-  }, []);
+      .catch((e) => setError(e.message))
+      .finally(() => setWaiting(false));
+  }, [attempt]);
 
   const rows = useMemo(() => pickableEvents(events || [], query), [events, query]);
 
-  if (error) return <Text style={{ color: t.bad }}>Could not load events: {error}</Text>;
-  if (!events) return <ActivityIndicator color={t.accent} />;
+  if (error)
+    return (
+      <View style={{ gap: 8 }}>
+        <Text style={{ color: t.bad }}>Could not load events: {error}</Text>
+        <Pressable accessibilityRole="button" testID="retry-events" onPress={() => { wake(); setAttempt((a) => a + 1); }} style={{ padding: 12, borderRadius: 12, borderWidth: t.borderWidth, borderColor: t.line }}>
+          <Text style={{ color: t.accent, fontWeight: "700" }}>Try again</Text>
+        </Pressable>
+      </View>
+    );
+  if (!events)
+    return (
+      <View style={{ gap: 6 }}>
+        <ActivityIndicator color={t.accent} />
+        {waiting ? <Text style={{ color: t.muted }}>Server is waking up, this can take up to a minute…</Text> : null}
+      </View>
+    );
 
   return (
     <View style={{ gap: 8, flex: 1 }}>
