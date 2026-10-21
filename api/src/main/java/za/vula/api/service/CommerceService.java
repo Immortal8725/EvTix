@@ -141,6 +141,7 @@ public class CommerceService {
 		BigDecimal saleSavings = BigDecimal.ZERO;
 		OffsetDateTime priceAt = OffsetDateTime.now();
 		List<Held> held = new ArrayList<>();
+		cart = za.vula.api.ops.LockOrder.sortByType(cart);
 		for (Map<String, Object> line : cart) {
 			UUID typeId = UUID.fromString(line.get("ticketTypeId").toString());
 			int qty = Integer.parseInt(line.get("quantity").toString());
