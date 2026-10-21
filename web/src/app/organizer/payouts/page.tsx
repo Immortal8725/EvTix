@@ -77,7 +77,7 @@ export default function OrganiserPayouts() {
           ["On hold", zar(sum(["held"]))],
         ].map(([l, x]) => (
           <div key={l} className="card p-4">
-            <p className="text-xs uppercase tracking-wide text-paper/55">{l}</p>
+            <p className="text-xs uppercase tracking-wide text-paper/70">{l}</p>
             <p className="mt-1 font-display text-2xl">{x}</p>
           </div>
         ))}
@@ -137,14 +137,14 @@ export default function OrganiserPayouts() {
                 </Button>
               )}
             </div>
-            <p className="text-xs text-paper/55 md:col-span-2">Your account number is stored encrypted. We only ever show the last four digits.</p>
+            <p className="text-xs text-paper/70 md:col-span-2">Your account number is stored encrypted. We only ever show the last four digits.</p>
           </form>
         )}
       </section>
 
       <section className="space-y-3">
         <h2 className="font-display text-2xl">History</h2>
-        {v && !v.payouts.length && <p className="text-paper/60">No payouts yet. They appear here after your first paid ticket sale.</p>}
+        {v && !v.payouts.length && <p className="text-paper/70">No payouts yet. They appear here after your first paid ticket sale.</p>}
         {(v?.payouts ?? []).map((p) => (
           <div key={p.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
@@ -152,7 +152,7 @@ export default function OrganiserPayouts() {
                 {zar(p.amount)} · {p.eventTitle ?? "Event"}
                 {p.kind === "reserve" ? " (reserve)" : ""}
               </p>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {p.status === "paid" ? `Paid ${when(p.paidAt)}${p.bankReference ? ` · ref ${p.bankReference}` : ""}` : `Due ${when(p.scheduledFor)}`}
                 {p.holdReason ? ` · ${p.holdReason}` : ""}
               </p>

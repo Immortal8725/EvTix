@@ -99,7 +99,7 @@ export default function CheckoutPage() {
           </p>
         )}
         <h1 className="mt-2 font-display text-3xl">{order.event.title}</h1>
-        <p className="text-sm text-paper/60">
+        <p className="text-sm text-paper/70">
           {when(order.event.startDateTime)} · {order.event.venueName}
         </p>
         <div className="mt-4 space-y-2 text-sm">
@@ -111,7 +111,7 @@ export default function CheckoutPage() {
               <span>{zar(i.totalPrice)}</span>
             </div>
           ))}
-          <div className="flex justify-between text-paper/60">
+          <div className="flex justify-between text-paper/70">
             <span>Fee</span>
             <span>{zar(order.platformFee)}</span>
           </div>
@@ -134,13 +134,13 @@ export default function CheckoutPage() {
             </div>
           )}
           {Number(order.rightsLevy) > 0 && (
-            <div className="flex justify-between text-paper/60">
+            <div className="flex justify-between text-paper/70">
               <span>SAMRO / SAMPRA</span>
               <span>{zar(order.rightsLevy)}</span>
             </div>
           )}
           {Number(order.addonsTotal) > 0 && (
-            <div className="flex justify-between text-paper/60">
+            <div className="flex justify-between text-paper/70">
               <span>Bar tab</span>
               <span>{zar(order.addonsTotal)}</span>
             </div>
@@ -152,7 +152,7 @@ export default function CheckoutPage() {
         </div>
         <div className="mt-4 space-y-2">
           {Number(order.saleSavings) > 0 && (
-            <p className="text-xs text-paper/60">Got a promo code too? We compare it with the sale and give you whichever saves more. The bigger discount wins.</p>
+            <p className="text-xs text-paper/70">Got a promo code too? We compare it with the sale and give you whichever saves more. The bigger discount wins.</p>
           )}
           <Field label="Promo code">
             <div className="flex gap-2">
@@ -201,7 +201,7 @@ export default function CheckoutPage() {
         <p className={`mt-4 font-display text-3xl ${left < 60 ? "text-gold-2" : "text-gold"}`}>
           {left < 60 ? "⏱ " : ""}{mm}:{ss}
         </p>
-        <p className="text-xs text-paper/50">Hold expires. After that these tickets go back on sale — or to the waitlist.</p>
+        <p className="text-xs text-paper/70">Hold expires. After that these tickets go back on sale — or to the waitlist.</p>
         {order.cpaQuote && <p className="mt-2 text-xs text-paper/70">{order.cpaQuote.policy}</p>}
       </div>
       <div className="card space-y-3 p-5">

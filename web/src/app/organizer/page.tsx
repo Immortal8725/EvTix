@@ -60,6 +60,9 @@ export default function OrganizerHome() {
         <Link href="/organizer/events/new">
           <Button>Create event</Button>
         </Link>
+        <Link href="/organizer/launch-kit">
+          <Button variant="ghost">Launch kit</Button>
+        </Link>
         <Link href="/organizer/payouts">
           <Button variant="ghost">Payouts</Button>
         </Link>
@@ -88,15 +91,15 @@ export default function OrganizerHome() {
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <div className="card p-5">
-          <p className="text-xs uppercase text-paper/50">Tickets sold</p>
+          <p className="text-xs uppercase text-paper/70">Tickets sold</p>
           <p className="font-display text-4xl">{dash.totalSold}</p>
         </div>
         <div className="card p-5">
-          <p className="text-xs uppercase text-paper/50">Pending 24h payout</p>
+          <p className="text-xs uppercase text-paper/70">Pending 24h payout</p>
           <p className="font-display text-4xl">{zar(dash.pendingPayout)}</p>
         </div>
         <div className="card p-5">
-          <p className="text-xs uppercase text-paper/50">Already paid out</p>
+          <p className="text-xs uppercase text-paper/70">Already paid out</p>
           <p className="font-display text-4xl">{zar(dash.paidOut)}</p>
         </div>
       </div>
@@ -105,7 +108,7 @@ export default function OrganizerHome() {
           <div key={e.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p className="font-display text-2xl">{e.title}</p>
-              <p className="text-sm text-paper/55">
+              <p className="text-sm text-paper/70">
                 {e.city} · {e.sold}/{e.capacity} sold
               </p>
             </div>

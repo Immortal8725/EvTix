@@ -25,7 +25,7 @@ export default function ApplyPage() {
   return (
     <div className="mx-auto max-w-lg space-y-5">
       <h1 className="font-display text-4xl">Organiser application</h1>
-      <p className="text-paper/65">Bank details are used for 24-hour rolling payouts. Admin reviews before you can publish.</p>
+      <p className="text-paper/70">Bank details are used for 24-hour rolling payouts. Admin reviews before you can publish.</p>
       <div className="card space-y-4 p-5">
         <Field label="Brand / business name">
           <Input value={form.businessName} onChange={(e) => set("businessName", e.target.value)} />

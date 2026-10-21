@@ -59,7 +59,7 @@ export default function CrewNeedPage() {
         {crewLabel(need.role)} · {crewLabel(need.shift)} · Azantix crew
       </p>
       <h1 className="font-display text-4xl">{need.eventTitle}</h1>
-      <p className="text-paper/65">{need.city}{need.note ? ` · ${need.note}` : ""}</p>
+      <p className="text-paper/70">{need.city}{need.note ? ` · ${need.note}` : ""}</p>
       <p>
         Offered {zar(need.rate)} · {need.filled}/{need.headcount} booked · {need.status}
       </p>
@@ -68,13 +68,13 @@ export default function CrewNeedPage() {
         {need.responses.map((response) => (
           <div key={response.id} className="border-b border-[var(--line)] py-2 text-sm">
             {response.name} · {response.city} · {response.kind === "bid" && response.amount != null ? zar(response.amount) : "Interest"} · {response.status}
-            {response.note && <span className="block text-xs text-paper/50">{response.note}</span>}
+            {response.note && <span className="block text-xs text-paper/70">{response.note}</span>}
           </div>
         ))}
-        {!need.responses.length && <p className="text-sm text-paper/55">No one has answered this call yet.</p>}
+        {!need.responses.length && <p className="text-sm text-paper/70">No one has answered this call yet.</p>}
       </div>
       {need.status === "open" && !signedIn && (
-        <p className="text-sm text-paper/65">
+        <p className="text-sm text-paper/70">
           <Link href="/login" className="text-gold">Sign in</Link> to bid or show interest. New to the roster?{" "}
           <Link href="/jobs/register" className="text-gold">Register as Azantix crew</Link>.
         </p>
@@ -123,7 +123,7 @@ export default function CrewNeedPage() {
             }}
           >
             <h2 className="font-display text-2xl">Show interest</h2>
-            <p className="text-sm text-paper/60">You’ll take the offered {zar(need.rate)}.</p>
+            <p className="text-sm text-paper/70">You’ll take the offered {zar(need.rate)}.</p>
             <Field label="Note">
               <Input value={note} onChange={(e) => setNote(e.target.value)} />
             </Field>

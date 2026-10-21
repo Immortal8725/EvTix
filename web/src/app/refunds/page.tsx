@@ -57,7 +57,7 @@ export default function MyRefunds() {
       )}
       <section className="space-y-3" aria-labelledby="list">
         <h2 id="list" className="font-display text-2xl">Refund tracker</h2>
-        {d.refunds.length === 0 && <p className="text-paper/60">No refunds yet.</p>}
+        {d.refunds.length === 0 && <p className="text-paper/70">No refunds yet.</p>}
         {d.refunds.map((r) => (
           <article key={r.id} className="card space-y-3 p-5">
             <div className="flex items-center justify-between gap-3">
@@ -70,7 +70,7 @@ export default function MyRefunds() {
             </p>
             <ol className="space-y-1 text-sm">
               {r.timeline.map((s) => (
-                <li key={s.label} className={s.done ? "text-moss" : "text-paper/60"}>
+                <li key={s.label} className={s.done ? "text-moss" : "text-paper/70"}>
                   <span aria-hidden="true">{s.done ? "✓ " : "○ "}</span>
                   {s.label}
                   <span className="sr-only">{s.done ? " (done)" : " (not yet)"}</span>

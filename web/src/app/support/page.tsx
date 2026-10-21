@@ -12,7 +12,7 @@ export default function SupportPage() {
   return (
     <div className="mx-auto max-w-lg space-y-4">
       <h1 className="font-display text-4xl">Support lookup</h1>
-      <p className="text-paper/65">Find a booking by reference or phone. Admin only.</p>
+      <p className="text-paper/70">Find a booking by reference or phone. Admin only.</p>
       <Field label="Query">
         <Input value={q} onChange={(e) => setQ(e.target.value)} />
       </Field>

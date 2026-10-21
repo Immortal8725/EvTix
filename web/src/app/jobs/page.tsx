@@ -18,7 +18,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-gold">Azantix roster</p>
           <h1 className="font-display text-5xl">Crew belong to Azantix</h1>
-          <p className="mt-2 max-w-2xl text-paper/65">
+          <p className="mt-2 max-w-2xl text-paper/70">
             Register as a person on the platform roster. When an organiser has a show, they hire you through Azantix or post a call.
             You bid, or show interest, for a role and a shift.
           </p>
@@ -56,13 +56,13 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
               {crewLabel(need.role)} · {crewLabel(need.shift)}
             </p>
             <h3 className="font-display text-3xl">{need.eventTitle}</h3>
-            <p className="mt-1 text-sm text-paper/60">{need.city}{need.note ? ` · ${need.note}` : ""}</p>
+            <p className="mt-1 text-sm text-paper/70">{need.city}{need.note ? ` · ${need.note}` : ""}</p>
             <p className="mt-3 text-sm">
               {zar(need.rate)} offered · {need.filled}/{need.headcount} booked · {need.responseCount} response(s)
             </p>
           </Link>
         ))}
-        {!needs.length && <p className="text-paper/55">No open calls for this role. Organisers post them from the desk.</p>}
+        {!needs.length && <p className="text-paper/70">No open calls for this role. Organisers post them from the desk.</p>}
       </section>
 
       <section className="space-y-3">
@@ -72,16 +72,16 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
             <article key={person.id} className="card p-5">
               <p className="text-xs uppercase text-gold">{person.roster}</p>
               <h3 className="font-display text-3xl">{person.name}</h3>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {person.city}
                 {person.dayRate != null ? ` · ${zar(person.dayRate)} / day` : ""}
               </p>
               <p className="mt-2 text-sm">{person.roles.map((roleId) => crewLabel(roleId)).join(" · ")}</p>
-              {person.bio && <p className="mt-2 text-sm text-paper/55">{person.bio}</p>}
+              {person.bio && <p className="mt-2 text-sm text-paper/70">{person.bio}</p>}
             </article>
           ))}
         </div>
-        {!people.length && <p className="text-paper/55">No one on the roster for this role yet.</p>}
+        {!people.length && <p className="text-paper/70">No one on the roster for this role yet.</p>}
       </section>
     </div>
   );

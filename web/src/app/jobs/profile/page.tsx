@@ -86,13 +86,13 @@ export default function CrewProfilePage() {
       <div className="card space-y-3 p-6">
         <p className="font-display text-2xl">Crew profile</p>
         <p className="text-paper/70">{err}</p>
-        <p className="text-sm text-paper/60">
+        <p className="text-sm text-paper/70">
           Join the crew list first, then a super admin approves your crew role. <Link href="/jobs/register" className="text-gold hover:underline">Join the crew list</Link>
         </p>
       </div>
     );
   }
-  if (!me) return <p className="text-paper/60">Loading…</p>;
+  if (!me) return <p className="text-paper/70">Loading…</p>;
 
   const pending = requests.filter((r) => r.status === "pending");
   const wantsPortfolio = f.roles.some((r) => PORTFOLIO_SKILLS.has(r));
@@ -110,14 +110,14 @@ export default function CrewProfilePage() {
         <h2 className="font-display text-2xl">
           Hire requests {pending.length > 0 && <Badge tone="gold">{pending.length} new</Badge>}
         </h2>
-        {!requests.length && <p className="text-paper/60">No requests yet. Organisers find you by skill and distance.</p>}
+        {!requests.length && <p className="text-paper/70">No requests yet. Organisers find you by skill and distance.</p>}
         {requests.map((r) => (
           <div key={r.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p className="font-semibold">
                 {r.organiser} · {crewLabel(r.role)} · {crewLabel(r.shift)} · {zar(r.rate)}
               </p>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {r.eventTitle} · {when(r.eventStart)}
                 {r.venue ? ` · ${r.venue}` : ""}
                 {r.distanceKm != null ? ` · ~${r.distanceKm} km from you` : ""}
@@ -173,7 +173,7 @@ export default function CrewProfilePage() {
             <Input maxLength={140} value={f.headline} onChange={(e) => setF({ ...f, headline: e.target.value })} placeholder="What you do, in one line" />
           </Field>
           <div className="md:col-span-2">
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-paper/60">Skills</p>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-paper/70">Skills</p>
             <div className="flex flex-wrap gap-2">
               {CREW_ROLES.map((r) => {
                 const on = f.roles.includes(r.id);
@@ -228,11 +228,11 @@ export default function CrewProfilePage() {
         </form>
 
         <aside className="space-y-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-paper/60">How organisers see you</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-paper/70">How organisers see you</p>
           <CrewSummary c={me} />
           <div className="card space-y-3 p-4">
             <h2 className="font-display text-xl">Portfolio</h2>
-            <p className="text-sm text-paper/60">
+            <p className="text-sm text-paper/70">
               {wantsPortfolio ? "Photographers, video, camera and DJ crew get hired faster with examples." : "Optional: add photos or links to past work."} Up to 12
               items, https links only.
             </p>

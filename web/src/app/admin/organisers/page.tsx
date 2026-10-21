@@ -23,7 +23,7 @@ export default function Organisers() {
         <div key={o.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <p className="font-semibold">{o.businessName}</p>
-            {o.suspensionReason && <p className="text-sm text-paper/60">{o.suspensionReason}</p>}
+            {o.suspensionReason && <p className="text-sm text-paper/70">{o.suspensionReason}</p>}
           </div>
           <div className="flex items-center gap-2">
             <Badge tone={o.status === "approved" ? "moss" : o.status === "banned" ? "danger" : "mute"}>{o.status.replace("_", " ")}</Badge>

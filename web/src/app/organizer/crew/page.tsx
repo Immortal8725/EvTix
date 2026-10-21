@@ -76,7 +76,7 @@ export default function OrganizerCrewPage() {
         <Link href="/organizer/crew/find" className="mt-2 inline-block rounded-full bg-gold px-4 py-2 text-sm font-semibold text-ink">
           Find crew by skill and distance →
         </Link>
-        <p className="mt-2 max-w-2xl text-paper/65">
+        <p className="mt-2 max-w-2xl text-paper/70">
           Post a call on an event, or hire someone already on the Azantix roster. Bids and interest show up here. You pick who works the show.
         </p>
       </div>
@@ -204,7 +204,7 @@ export default function OrganizerCrewPage() {
                 {crewLabel(need.role)} · {crewLabel(need.shift)} · {need.status}
               </p>
               <h3 className="font-display text-2xl">{need.eventTitle}</h3>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {zar(need.rate)} · {need.filled}/{need.headcount} booked{need.note ? ` · ${need.note}` : ""}
               </p>
             </div>
@@ -212,7 +212,7 @@ export default function OrganizerCrewPage() {
               <div key={response.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-3 text-sm">
                 <span>
                   {response.name} · {response.city} · {response.kind === "bid" && response.amount != null ? zar(response.amount) : "Interest"} · {response.status}
-                  {response.note && <span className="block text-xs text-paper/50">{response.note}</span>}
+                  {response.note && <span className="block text-xs text-paper/70">{response.note}</span>}
                 </span>
                 {need.status === "open" && response.status === "open" && (
                   <Button
@@ -232,10 +232,10 @@ export default function OrganizerCrewPage() {
                 )}
               </div>
             ))}
-            {!need.responses.length && <p className="text-sm text-paper/55">No bids or interest yet.</p>}
+            {!need.responses.length && <p className="text-sm text-paper/70">No bids or interest yet.</p>}
           </article>
         ))}
-        {!desk.needs.length && <p className="text-paper/55">No calls posted yet.</p>}
+        {!desk.needs.length && <p className="text-paper/70">No calls posted yet.</p>}
       </section>
 
       <section className="space-y-3">
@@ -245,7 +245,7 @@ export default function OrganizerCrewPage() {
             {booking.name} · {booking.eventTitle} · {crewLabel(booking.role)} · {crewLabel(booking.shift)} · {zar(booking.rate)} · {booking.source}
           </div>
         ))}
-        {!desk.bookings.length && <p className="text-paper/55">Nobody booked yet.</p>}
+        {!desk.bookings.length && <p className="text-paper/70">Nobody booked yet.</p>}
       </section>
     </div>
   );

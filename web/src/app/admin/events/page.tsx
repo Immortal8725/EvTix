@@ -12,12 +12,12 @@ export default function Events() {
   return (
     <div className="space-y-3">
       <h2 className="font-display text-2xl">Events</h2>
-      {data && !rows.length && <p className="text-paper/60">No events.</p>}
+      {data && !rows.length && <p className="text-paper/70">No events.</p>}
       {rows.map((e) => (
         <div key={e.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <p className="font-semibold">{e.title}</p>
-            <p className="text-sm text-paper/60">
+            <p className="text-sm text-paper/70">
               {e.organiser} · {e.city} · {e.ticketsIssued ?? 0} tickets
             </p>
           </div>

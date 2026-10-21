@@ -51,7 +51,7 @@ export default function AffiliatesAdmin() {
     <div className="space-y-8">
       <div>
         <h1 className="font-display text-4xl">Affiliates</h1>
-        <p className="text-paper/60">
+        <p className="text-paper/70">
           Grant or remove the affiliate role on the <a href="/admin/roles" className="text-gold">Roles</a> page. Affiliates earn a share of the booking fee, never the organiser&apos;s money.
         </p>
       </div>
@@ -70,12 +70,12 @@ export default function AffiliatesAdmin() {
 
       <section className="space-y-3">
         <h2 className="text-xs font-bold uppercase tracking-widest text-gold">Payout requests ({open.length} open)</h2>
-        {!d.payouts.length && <p className="text-paper/60">No payout requests yet.</p>}
+        {!d.payouts.length && <p className="text-paper/70">No payout requests yet.</p>}
         {d.payouts.map((p) => (
           <div key={p.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p className="font-semibold">{p.name} · {rand(p.amount)}</p>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {new Date(p.requestedAt).toLocaleDateString("en-ZA")} · {p.lines} orders · bank {BANK_TEXT[p.bankStatus]?.toLowerCase()}
                 {p.reason ? ` · ${p.reason}` : ""}{p.bankReference ? ` · ref ${p.bankReference}` : ""}
               </p>
@@ -94,13 +94,13 @@ export default function AffiliatesAdmin() {
 
       <section className="space-y-3">
         <h2 className="text-xs font-bold uppercase tracking-widest text-gold">Affiliates</h2>
-        {!d.affiliates.length && <p className="text-paper/60">No affiliates yet. Grant the role on the Roles page.</p>}
+        {!d.affiliates.length && <p className="text-paper/70">No affiliates yet. Grant the role on the Roles page.</p>}
         {d.affiliates.map((a) => (
           <div key={a.id} className="card space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="font-semibold">{a.name || a.phone} <span className="text-paper/50">· {a.code}</span></p>
-                <p className="text-sm text-paper/60">{a.phone} · {a.clicks} visits · {a.orders} orders · earned {rand(a.earned)} · paid {rand(a.paid)}</p>
+                <p className="font-semibold">{a.name || a.phone} <span className="text-paper/70">· {a.code}</span></p>
+                <p className="text-sm text-paper/70">{a.phone} · {a.clicks} visits · {a.orders} orders · earned {rand(a.earned)} · paid {rand(a.paid)}</p>
               </div>
               <div className="flex gap-2">
                 {!a.hasRole && <Badge tone="danger">Role removed</Badge>}

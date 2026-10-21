@@ -37,6 +37,10 @@ public class ApiController {
 	private za.vula.api.ops.OpsMetrics opsMetrics;
 	@org.springframework.beans.factory.annotation.Autowired
 	private za.vula.api.ops.SurgeGuard surgeGuard;
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.privacy.ConsentService consentService;
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.repo.EventRepo catalogEvents;
 
 	private final AuthService auth;
 	private final CatalogService catalog;
@@ -203,7 +207,12 @@ public class ApiController {
 		List<Map<String, Object>> items = (List<Map<String, Object>>) body.get("items");
 		User buyer = current();
 		surgeGuard.guard(eventId);
-		return opsMetrics.timeCheckout(() -> commerce.createOrder(buyer, eventId, items, null, str(body, "trackingCode")));
+		Map<String, Object> order = opsMetrics.timeCheckout(() -> commerce.createOrder(buyer, eventId, items, null, str(body, "trackingCode")));
+		if (body.get("marketingOptIn") != null) {
+			catalogEvents.findById(eventId).ifPresent(ev -> consentService.fromCheckout(buyer, ev.getOrganizerId(),
+					Boolean.parseBoolean(body.get("marketingOptIn").toString())));
+		}
+		return order;
 	}
 
 	@GetMapping("/orders/my")

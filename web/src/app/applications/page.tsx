@@ -78,7 +78,7 @@ export default function ApplicationsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-2xl">{a.label}</h2>
-                {a.businessName && <p className="text-sm text-paper/60">{a.businessName}</p>}
+                {a.businessName && <p className="text-sm text-paper/70">{a.businessName}</p>}
               </div>
               <Badge tone={statusTone(a.status)}>{STATUS_TEXT[a.status]}</Badge>
             </div>
@@ -95,7 +95,7 @@ export default function ApplicationsPage() {
               </div>
             )}
             <p className="text-paper/80">{a.nextStep}</p>
-            <p className="text-xs text-paper/50">
+            <p className="text-xs text-paper/70">
               Sent {dayLabel(a.submittedAt)}
               {a.decidedAt ? ` · decided ${dayLabel(a.decidedAt)}` : ""}
             </p>

@@ -45,19 +45,19 @@ export default function ManageSociety() {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="card p-4"><p className="text-xs uppercase tracking-[0.15em] text-paper/60">Members</p><p className="font-display text-3xl">{d.members}</p></div>
-        <div className="card p-4"><p className="text-xs uppercase tracking-[0.15em] text-paper/60">Joined in the last 30 days</p><p className="font-display text-3xl">{d.joinedLast30Days}</p></div>
+        <div className="card p-4"><p className="text-xs uppercase tracking-[0.15em] text-paper/70">Members</p><p className="font-display text-3xl">{d.members}</p></div>
+        <div className="card p-4"><p className="text-xs uppercase tracking-[0.15em] text-paper/70">Joined in the last 30 days</p><p className="font-display text-3xl">{d.joinedLast30Days}</p></div>
       </div>
-      <p className="text-sm text-paper/60">For privacy you see how many people joined, not who they are.</p>
+      <p className="text-sm text-paper/70">For privacy you see how many people joined, not who they are.</p>
 
       <section className="space-y-3">
-        <h2 className="text-xs uppercase tracking-[0.2em] text-paper/60">Society events</h2>
-        {!d.events.length && <p className="text-paper/60">No events yet.</p>}
+        <h2 className="text-xs uppercase tracking-[0.2em] text-paper/70">Society events</h2>
+        {!d.events.length && <p className="text-paper/70">No events yet.</p>}
         {d.events.map((e) => (
           <div key={e.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p className="font-semibold">{e.title}</p>
-              <p className="text-xs text-paper/60">{shortDate(e.startDateTime)} · {e.tickets} tickets · {e.memberTickets} bought by members</p>
+              <p className="text-xs text-paper/70">{shortDate(e.startDateTime)} · {e.tickets} tickets · {e.memberTickets} bought by members</p>
             </div>
             <Button variant="ghost" onClick={() => host(e.id, false)}>Remove</Button>
           </div>
@@ -76,7 +76,7 @@ export default function ManageSociety() {
               <Button disabled={!pick} onClick={() => host(pick, true)}>Add to society</Button>
             </div>
           ) : (
-            <p className="text-sm text-paper/60">To host an event, create it as an organiser first. <Link href="/organizer" className="text-gold">Organiser tools →</Link></p>
+            <p className="text-sm text-paper/70">To host an event, create it as an organiser first. <Link href="/organizer" className="text-gold">Organiser tools →</Link></p>
           )
         )}
       </section>

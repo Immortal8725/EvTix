@@ -83,29 +83,29 @@ export default function LivePage() {
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Live ops</p>
         <h1 className="font-display text-4xl">{live.title}</h1>
-        <p className="mt-1 text-xs text-paper/50">Event ID for scanner: {id} · heat map from ClickHouse when the live-gate consumer is up, otherwise Postgres.</p>
+        <p className="mt-1 text-xs text-paper/70">Event ID for scanner: {id} · heat map from ClickHouse when the live-gate consumer is up, otherwise Postgres.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
         <div className="card p-5">
-          <p className="text-xs text-paper/50">Scanned in</p>
+          <p className="text-xs text-paper/70">Scanned in</p>
           <p className="font-display text-5xl text-gold">{live.scannedIn}</p>
         </div>
         <div className="card p-5">
-          <p className="text-xs text-paper/50">Sold</p>
+          <p className="text-xs text-paper/70">Sold</p>
           <p className="font-display text-5xl">{live.sold}</p>
         </div>
         <div className="card p-5">
-          <p className="text-xs text-paper/50">Through the gate</p>
+          <p className="text-xs text-paper/70">Through the gate</p>
           <p className="font-display text-5xl">{pct}%</p>
         </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="card p-5">
           <h2 className="font-display text-2xl">Venue heat</h2>
-          <p className="text-xs text-paper/50">Last 4 hours · brighter = more scans</p>
+          <p className="text-xs text-paper/70">Last 4 hours · brighter = more scans</p>
           <div className="relative mt-4 aspect-[4/3] overflow-hidden rounded-2xl border border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_70%,#2a1c10)]">
             <div className="absolute inset-6 rounded-xl border border-dashed border-gold/25" />
-            <p className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[10px] uppercase tracking-[0.2em] text-paper/40">Stage</p>
+            <p className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[10px] uppercase tracking-[0.2em] text-paper/70">Stage</p>
             {(live.heatmap || []).map((g) => {
               const size = 18 + Math.min(48, g.scans * 4);
               const glow = Math.min(0.85, 0.2 + g.scans / 12);
@@ -134,7 +134,7 @@ export default function LivePage() {
         </div>
         <div className="card p-5">
           <h2 className="font-display text-2xl">Flow</h2>
-          <p className="text-xs text-paper/50">Scans per 15 minutes</p>
+          <p className="text-xs text-paper/70">Scans per 15 minutes</p>
           <div className="mt-4 flex h-40 items-end gap-1">
             {(live.timeline || []).map((b) => {
               const max = Math.max(1, ...(live.timeline || []).map((t) => t.scans));
@@ -197,10 +197,10 @@ export default function LivePage() {
               <span>
                 {r.result} {r.reason && `· ${r.reason}`}
               </span>
-              <span className="text-paper/45">{r.gate}</span>
+              <span className="text-paper/70">{r.gate}</span>
             </li>
           ))}
-          {!live.recent.length && <p className="text-paper/50">No scans yet.</p>}
+          {!live.recent.length && <p className="text-paper/70">No scans yet.</p>}
         </ul>
       </div>
       <TicketSales eventId={id} />

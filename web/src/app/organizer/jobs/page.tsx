@@ -66,12 +66,12 @@ export default function OrganizerJobs() {
         <Button className="self-end">Post brief</Button>
       </form>
       <h2 className="font-display text-3xl">Your briefs</h2>
-      {!jobs.length && <p className="text-paper/55">No briefs yet. Vendors in that trade see a brief as soon as you post it.</p>}
+      {!jobs.length && <p className="text-paper/70">No briefs yet. Vendors in that trade see a brief as soon as you post it.</p>}
       {jobs.map((j) => (
         <a key={j.id} href={`/vendors/${j.id}`} className="card flex flex-wrap items-center justify-between gap-3 p-4 hover:border-gold/40">
           <span>
             <span className="font-semibold">{j.title}</span>
-            <span className="block text-sm text-paper/60">
+            <span className="block text-sm text-paper/70">
               {j.tradeLabel} · budget {zar(j.budget)}
               {j.eventTitle ? ` · ${j.eventTitle}` : ""}
             </span>

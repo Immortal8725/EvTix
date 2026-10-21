@@ -12,12 +12,12 @@ export default function Applications() {
   return (
     <div className="space-y-3">
       <h2 className="font-display text-2xl">Organiser applications</h2>
-      {data && !rows.length && <p className="text-paper/60">Nothing pending.</p>}
+      {data && !rows.length && <p className="text-paper/70">Nothing pending.</p>}
       {rows.map((o) => (
         <div key={o.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <p className="font-display text-xl">{o.businessName}</p>
-            <p className="text-sm text-paper/60">
+            <p className="text-sm text-paper/70">
               {[`${o.firstName ?? ""} ${o.lastName ?? ""}`.trim(), o.phone, o.businessType].filter(Boolean).join(" · ")}
             </p>
           </div>

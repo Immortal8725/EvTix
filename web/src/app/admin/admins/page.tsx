@@ -30,7 +30,7 @@ export default function Admins() {
         <div key={a.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <p className="font-semibold">{`${a.firstName ?? ""} ${a.lastName ?? ""}`.trim() || "—"}</p>
-            <p className="text-sm text-paper/60">{a.phone}</p>
+            <p className="text-sm text-paper/70">{a.phone}</p>
           </div>
           <div className="flex items-center gap-2">
             <Badge tone={a.role === "super_admin" ? "ember" : "gold"}>{a.role === "super_admin" ? "Super admin" : "Admin"}</Badge>

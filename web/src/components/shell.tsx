@@ -26,7 +26,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   if (scan) {
     // The scanner and embeds stay dark (high-contrast / sunlight mode is a follow-up).
     return (
-      <main data-theme="dark" className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
+      <main id="main" tabIndex={-1} data-theme="dark" className="min-h-screen bg-[var(--bg)] text-[var(--fg)]">
         {children}
       </main>
     );
@@ -44,6 +44,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/campus/nearby" className="hover:text-gold">Map</Link>
             <Link href="/tickets" className="hover:text-gold">My tickets</Link>
             <Link href="/refunds" className="hover:text-gold">Refunds</Link>
+            <Link href="/account/marketing" className="hover:text-gold">Messages</Link>
             <Link href="/invite" className="hover:text-gold">Invite</Link>
             <details className="relative">
               <summary className="cursor-pointer list-none hover:text-gold">More</summary>
@@ -100,6 +101,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/campus/nearby">Map</Link>
             <Link href="/tickets">My tickets</Link>
             <Link href="/refunds">Refunds</Link>
+            <Link href="/account/marketing">Messages</Link>
             <Link href="/invite">Invite</Link>
             <Link href="/organizer">For organisers</Link>
             <Link href="/applications">My applications</Link>
@@ -108,7 +110,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         )}
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
       <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-muted">
         Azantix · South Africa first · 3% + R3.50 per ticket · Fast 24h payouts · WhatsApp delivery
         <div className="mt-2">

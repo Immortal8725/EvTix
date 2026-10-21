@@ -31,16 +31,16 @@ export default function AmbassadorsAdmin() {
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-4xl">Campus ambassadors</h1>
-        <p className="text-paper/60">Grant or remove the ambassador role on the <a href="/admin/roles" className="text-gold">Roles</a> page, then link each ambassador to a campus here.</p>
+        <p className="text-paper/70">Grant or remove the ambassador role on the <a href="/admin/roles" className="text-gold">Roles</a> page, then link each ambassador to a campus here.</p>
       </div>
-      {!d.ambassadors.length && <p className="text-paper/60">No ambassadors yet.</p>}
+      {!d.ambassadors.length && <p className="text-paper/70">No ambassadors yet.</p>}
       {d.ambassadors.map((a) => {
         const campus = pick[a.id] ?? a.campus ?? "";
         return (
           <div key={a.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p className="font-semibold">{a.name || a.phone}</p>
-              <p className="text-xs text-paper/60">{a.phone} · {a.studentsReferred} verified students brought in</p>
+              <p className="text-xs text-paper/70">{a.phone} · {a.studentsReferred} verified students brought in</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={a.status === "active" ? "moss" : a.status === "paused" ? "danger" : "gold"}>{a.status === "unassigned" ? "No campus yet" : a.status === "active" ? "Active" : "Paused"}</Badge>

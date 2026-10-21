@@ -87,7 +87,7 @@ export function TicketSales({ eventId }: { eventId: string }) {
   return (
     <div className="card space-y-4 p-5" data-testid="ticket-sales">
       <h2 className="font-display text-2xl">Sales</h2>
-      <p className="text-sm text-paper/60">
+      <p className="text-sm text-paper/70">
         Run a time-limited sale on a ticket type. Buyers see the old price crossed out, and the normal price comes back on its own when the sale ends.
         People who already bought keep what they paid.
       </p>
@@ -101,7 +101,7 @@ export function TicketSales({ eventId }: { eventId: string }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-semibold">{r.name}</p>
-                <p className="text-sm text-paper/60">
+                <p className="text-sm text-paper/70">
                   {zar(base)}
                   {p ? ` · ${p.demand}% sold` : ""}
                 </p>
@@ -109,9 +109,9 @@ export function TicketSales({ eventId }: { eventId: string }) {
               {sale ? (
                 <div className="text-right text-sm">
                   <p className="text-gold">
-                    {sale.onSale ? "On sale" : "Sale scheduled"}: <span className="line-through text-paper/45">{zar(base)}</span> {zar(sale.salePrice ?? base)}
+                    {sale.onSale ? "On sale" : "Sale scheduled"}: <span className="line-through text-paper/70">{zar(base)}</span> {zar(sale.salePrice ?? base)}
                   </p>
-                  <p className="text-paper/60">
+                  <p className="text-paper/70">
                     {saleEndsLabel(sale.saleEndsAt)}
                     {sale.saleCap ? ` · ${sale.saleUsed}/${sale.saleCap} used` : ""}
                   </p>
@@ -132,7 +132,7 @@ export function TicketSales({ eventId }: { eventId: string }) {
               )}
             </div>
             {!sale && p?.suggestedSale && editing !== r.id && (
-              <p className="text-xs text-paper/55">Selling slowly. Suggested: {zar(p.suggestedSale.value)} off for a few days.</p>
+              <p className="text-xs text-paper/70">Selling slowly. Suggested: {zar(p.suggestedSale.value)} off for a few days.</p>
             )}
             {editing === r.id && (
               <div className="space-y-3" data-testid="sale-form">
@@ -158,7 +158,7 @@ export function TicketSales({ eventId }: { eventId: string }) {
                 </div>
                 {preview != null && (
                   <p className="text-sm">
-                    Buyers will see <span className="line-through text-paper/45">{zar(base)}</span> <span className="font-semibold text-gold">{zar(preview)}</span>
+                    Buyers will see <span className="line-through text-paper/70">{zar(base)}</span> <span className="font-semibold text-gold">{zar(preview)}</span>
                   </p>
                 )}
                 <div className="flex gap-2">
@@ -181,9 +181,9 @@ export function TicketSales({ eventId }: { eventId: string }) {
               Tell them about the sale
             </Button>
           ) : (
-            <p className="text-paper/60">One sale message per event per week. Next one from {saleEndsLabel(audience.nextAllowedAt || "").replace("Sale ends ", "")}.</p>
+            <p className="text-paper/70">One sale message per event per week. Next one from {saleEndsLabel(audience.nextAllowedAt || "").replace("Sale ends ", "")}.</p>
           )}
-          {!anyOnSale && <p className="text-xs text-paper/50">Start a sale first.</p>}
+          {!anyOnSale && <p className="text-xs text-paper/70">Start a sale first.</p>}
         </div>
       )}
     </div>

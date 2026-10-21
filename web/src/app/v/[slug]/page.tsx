@@ -18,7 +18,7 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
         </p>
         <h1 className="mt-2 font-display text-6xl">{venue.name}</h1>
         <p className="mt-3 max-w-xl text-paper/70">{venue.tagline}</p>
-        <p className="mt-2 text-sm text-paper/50">{venue.city}</p>
+        <p className="mt-2 text-sm text-paper/70">{venue.city}</p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {events.map((e) => (

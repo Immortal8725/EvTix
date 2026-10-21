@@ -63,7 +63,7 @@ export default function DeleteMyData() {
         <Link href="/privacy#delete" className="text-gold hover:underline">How deletion works</Link>
       </p>
 
-      {state === "loading" && <p className="text-paper/60">Loading…</p>}
+      {state === "loading" && <p className="text-paper/70">Loading…</p>}
       {state === "login" && (
         <p className="card p-4 text-sm">
           <Link href="/login?next=/account/delete" className="text-gold">Sign in</Link> with the number you want deleted. If you no longer have that number, email support and we&apos;ll verify you another way.
@@ -90,7 +90,7 @@ export default function DeleteMyData() {
               <ul className="list-disc pl-5 text-sm text-paper/80">
                 {d.blockers.map((b) => <li key={b}>{b}</li>)}
               </ul>
-              <p className="text-xs text-paper/60">You can still send the request now; we&apos;ll finish it once these are settled.</p>
+              <p className="text-xs text-paper/70">You can still send the request now; we&apos;ll finish it once these are settled.</p>
             </section>
           )}
 

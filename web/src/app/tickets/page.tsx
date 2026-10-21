@@ -34,7 +34,7 @@ export default function TicketsPage() {
   }
 
   if (!tickets.length) {
-    return <p className="text-paper/60">No tickets yet. Buy one — it lands on WhatsApp and here.</p>;
+    return <p className="text-paper/70">No tickets yet. Buy one — it lands on WhatsApp and here.</p>;
   }
 
   return (
@@ -50,7 +50,7 @@ export default function TicketsPage() {
             <div className="p-4">
               <Badge tone={t.status === "valid" ? "moss" : "mute"}>{t.status}</Badge>
               <h2 className="mt-2 font-display text-2xl">{t.event.title}</h2>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {t.ticketType} · {when(t.event.startDateTime)} · {t.event.venueName}
               </p>
               <p className="mt-2 font-mono text-xs text-gold">{t.bookingReference}</p>

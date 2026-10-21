@@ -42,7 +42,7 @@ export default function AmbassadorPage() {
         <>
           {d.status === "paused" && <p className="text-danger">Your ambassador role is paused. Endorsing is off until a super admin turns it back on.</p>}
           <div className="card space-y-3 p-5">
-            <p className="text-xs uppercase tracking-[0.15em] text-paper/60">Your link</p>
+            <p className="text-xs uppercase tracking-[0.15em] text-paper/70">Your link</p>
             <div className="flex flex-wrap items-center gap-3">
               <code className="rounded-xl border border-line px-3 py-2 text-sm">{link}</code>
               <Button variant="ghost" onClick={() => copy(link)}>Copy</Button>
@@ -61,21 +61,21 @@ export default function AmbassadorPage() {
               ["Waiting for review", d.societiesPending],
             ].map(([label, v]) => (
               <div key={label as string} className="card p-4">
-                <p className="text-xs uppercase tracking-[0.15em] text-paper/60">{label}</p>
+                <p className="text-xs uppercase tracking-[0.15em] text-paper/70">{label}</p>
                 <p className="font-display text-3xl">{v as number}</p>
               </div>
             ))}
           </div>
 
           <section className="space-y-3">
-            <h2 className="text-xs uppercase tracking-[0.2em] text-paper/60">New societies</h2>
-            {!d.pending?.length && <p className="text-paper/60">Nothing waiting on {d.campus}.</p>}
+            <h2 className="text-xs uppercase tracking-[0.2em] text-paper/70">New societies</h2>
+            {!d.pending?.length && <p className="text-paper/70">Nothing waiting on {d.campus}.</p>}
             {d.pending?.map((s) => (
               <div key={s.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
                 <div>
                   <p className="font-semibold">{s.name}</p>
                   {s.about && <p className="text-sm text-paper/70">{s.about}</p>}
-                  <p className="text-xs text-paper/60">Sent {shortDate(s.createdAt)}</p>
+                  <p className="text-xs text-paper/70">Sent {shortDate(s.createdAt)}</p>
                 </div>
                 {s.endorsed ? (
                   <Badge tone="moss">Endorsed</Badge>
@@ -99,13 +99,13 @@ export default function AmbassadorPage() {
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-xs uppercase tracking-[0.2em] text-paper/60">Upcoming on campus</h2>
-            {!d.events?.length && <p className="text-paper/60">No campus events coming up.</p>}
+            <h2 className="text-xs uppercase tracking-[0.2em] text-paper/70">Upcoming on campus</h2>
+            {!d.events?.length && <p className="text-paper/70">No campus events coming up.</p>}
             {d.events?.map((e) => (
               <div key={e.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
                 <div>
                   <p className="font-semibold">{e.title}</p>
-                  <p className="text-xs text-paper/60">{shortDate(e.startDateTime)}{e.society ? ` · ${e.society}` : ""} · {e.tickets} tickets</p>
+                  <p className="text-xs text-paper/70">{shortDate(e.startDateTime)}{e.society ? ` · ${e.society}` : ""} · {e.tickets} tickets</p>
                 </div>
                 <Button variant="ghost" onClick={() => copy(ambassadorLink(SITE, d.code, e.slug))}>Copy event link</Button>
               </div>
