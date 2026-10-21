@@ -471,6 +471,17 @@ public class ApiController {
 		return Map.of("listings", growth.marketplace(city));
 	}
 
+	@GetMapping("/events/{id}/resale")
+	public Map<String, Object> eventResale(@PathVariable UUID id) {
+		return Map.of("listings", growth.eventResale(id));
+	}
+
+	@PutMapping("/organizer/events/{id}/resale-policy")
+	public Map<String, Object> resalePolicy(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		Object pct = body.get("maxMarkupPct");
+		return growth.setResalePolicy(current(), id, pct == null ? null : new java.math.BigDecimal(pct.toString()));
+	}
+
 	@GetMapping("/resale/{id}")
 	public Map<String, Object> getResale(@PathVariable UUID id) {
 		return growth.getListing(id);

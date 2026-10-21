@@ -11,4 +11,5 @@ public interface ResaleListingRepo extends JpaRepository<ResaleListing, UUID> {
 	List<ResaleListing> findByEventIdAndStatus(UUID eventId, String status);
 	List<ResaleListing> findBySellerIdOrderByCreatedAtDesc(UUID sellerId);
 	Optional<ResaleListing> findByTicketIdAndStatus(UUID ticketId, String status);
+	List<ResaleListing> findByTicketTypeIdAndStatus(UUID ticketTypeId, String status);
 }

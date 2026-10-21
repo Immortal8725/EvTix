@@ -28,6 +28,9 @@ public class ResaleListing {
 	private UUID newTicketId;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime soldAt;
+	/** First dibs: the next person on the waiting list may buy before anyone else until reservedUntil. */
+	private UUID reservedFor;
+	private OffsetDateTime reservedUntil;
 
 	@PrePersist
 	void persist() {

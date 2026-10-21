@@ -162,6 +162,10 @@ public class CommerceService {
 			if (tt.getQuantityAvailable() < qty) {
 				throw ApiException.conflict(tt.getName() + " does not have " + qty + " tickets left");
 			}
+			if (waitlistService != null) {
+				waitlistService.guardPrimary(tt, user.getId(), qty);
+				waitlistService.claimed(user.getId(), tt.getId());
+			}
 			tt.setQuantityAvailable(tt.getQuantityAvailable() - qty);
 			tt.setQuantityHeld(tt.getQuantityHeld() + qty);
 			types.save(tt);
@@ -499,18 +503,8 @@ public class CommerceService {
 	}
 
 	private void notifyWaitlist(UUID eventId) {
-		for (TicketType tt : types.findByEventIdAndActiveTrueOrderBySortOrderAsc(eventId)) {
-			if (tt.getQuantityAvailable() <= 0) continue;
-			waitlist.findByTicketTypeIdAndStatusOrderByPositionAsc(tt.getId(), "waiting").stream().findFirst().ifPresent(w -> {
-				w.setStatus("notified");
-				w.setNotifiedAt(OffsetDateTime.now());
-				w.setFlashWindowExpires(OffsetDateTime.now().plusMinutes(30));
-				waitlist.save(w);
-				User u = auth.require(w.getUserId());
-				Event e = events.findById(eventId).orElseThrow();
-				notify.whatsapp(u, "waitlist_available",
-						"A ticket is available for " + e.getTitle() + "! You have 30 minutes to buy. Open Azantix now.");
-			});
+		if (waitlistService != null) {
+			waitlistService.offerFreed(eventId);
 		}
 	}
 
@@ -893,6 +887,13 @@ public class CommerceService {
 	public GroupBookingRepo groups() { return groups; }
 	public GroupMemberRepo members() { return members; }
 	public RefundRepo refunds() { return refunds; }
+
+	private za.vula.api.resale.WaitlistService waitlistService;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	void setWaitlistService(@org.springframework.context.annotation.Lazy za.vula.api.resale.WaitlistService w) {
+		this.waitlistService = w;
+	}
 	public PaymentRepo payments() { return payments; }
 	public PayoutRepo payouts() { return payouts; }
 

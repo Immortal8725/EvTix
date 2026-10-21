@@ -126,7 +126,7 @@ public class PaymentGateway {
 
 	@Transactional
 	public Map<String, Object> startResale(User buyer, UUID listingId) {
-		ResaleListing listing = growth.requireListed(listingId);
+		ResaleListing listing = growth.requireListed(listingId, buyer);
 		if (listing.getSellerId().equals(buyer.getId())) {
 			throw ApiException.bad("You cannot buy your own listing");
 		}

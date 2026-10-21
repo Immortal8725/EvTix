@@ -380,9 +380,9 @@ public class GrowthService {
 			throw ApiException.conflict("Already listed");
 		});
 		TicketType tt = types.findById(t.getTicketTypeId()).orElseThrow();
-		BigDecimal cap = GrowthMath.maxAsk(tt.getPrice(), props.growth().resaleCap());
+		BigDecimal cap = za.vula.api.resale.FairResale.cap(tt.getPrice(), event.getResaleMaxMarkupPct());
 		if (asking.compareTo(cap) > 0) {
-			throw ApiException.bad("Asking price cannot exceed " + cap + " (10% above face, anti-scalp)");
+			throw ApiException.bad(za.vula.api.resale.FairResale.capMessage(cap, event.getResaleMaxMarkupPct()));
 		}
 		if (asking.signum() <= 0) {
 			throw ApiException.bad("Asking price must be positive");
@@ -398,6 +398,7 @@ public class GrowthService {
 		listing.setAskingPrice(Util.money(asking));
 		listing.setStatus("listed");
 		listing = listings.save(listing);
+		if (waitlistService != null) waitlistService.offerResale(listing);
 		return listingView(listing, event, tt);
 	}
 
@@ -439,20 +440,68 @@ public class GrowthService {
 	}
 
 	public ResaleListing requireListed(UUID listingId) {
+		return requireListed(listingId, null);
+	}
+
+	/** {@code buyer} may be null for a read; a buyer is refused while the ticket is held for the next person on the waiting list. */
+	public ResaleListing requireListed(UUID listingId, User buyer) {
 		ResaleListing listing = listings.findById(listingId).orElseThrow(() -> ApiException.notFound("Listing not found"));
 		if (!"listed".equals(listing.getStatus())) {
 			throw ApiException.conflict("This listing is not available");
 		}
-		BigDecimal cap = GrowthMath.maxAsk(listing.getFaceValue(), props.growth().resaleCap());
-		if (listing.getAskingPrice().compareTo(cap) > 0) {
-			throw ApiException.bad("Asking price cannot exceed " + cap + " (10% above face, anti-scalp)");
+		BigDecimal markup = events.findById(listing.getEventId()).map(Event::getResaleMaxMarkupPct).orElse(BigDecimal.ZERO);
+		BigDecimal cap = za.vula.api.resale.FairResale.cap(listing.getFaceValue(), markup);
+		// Listings made before face-value resale keep the old platform ceiling.
+		BigDecimal legacy = GrowthMath.maxAsk(listing.getFaceValue(), props.growth().resaleCap());
+		if (listing.getAskingPrice().compareTo(cap.max(legacy)) > 0) {
+			throw ApiException.bad(za.vula.api.resale.FairResale.capMessage(cap, markup));
+		}
+		if (buyer != null && za.vula.api.resale.FairResale.firstDibsBlocks(listing.getReservedFor(), listing.getReservedUntil(),
+				buyer.getId(), OffsetDateTime.now())) {
+			throw ApiException.conflict("Held for the next person on the waiting list until "
+					+ listing.getReservedUntil().atZoneSameInstant(java.time.ZoneId.of("Africa/Johannesburg")).toLocalTime().withNano(0)
+					+ ". Check back after that.");
 		}
 		return listing;
 	}
 
+	public List<Map<String, Object>> eventResale(UUID eventId) {
+		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		List<Map<String, Object>> out = new java.util.ArrayList<>();
+		for (ResaleListing l : listings.findByEventIdAndStatus(eventId, "listed")) {
+			TicketType tt = types.findById(l.getTicketTypeId()).orElseThrow();
+			Map<String, Object> v = new java.util.HashMap<>(listingView(l, event, tt));
+			v.put("heldForWaitlist", za.vula.api.resale.FairResale.firstDibsBlocks(l.getReservedFor(), l.getReservedUntil(), null,
+					OffsetDateTime.now()));
+			out.add(v);
+		}
+		return out;
+	}
+
+	@Transactional
+	public Map<String, Object> setResalePolicy(User user, UUID eventId, BigDecimal pct) {
+		Event e = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		Organizer org = organizers.findByUserId(user.getId()).orElse(null);
+		if (!AccessPolicy.isAdmin(user.getRole()) && (org == null || !org.getId().equals(e.getOrganizerId()))) {
+			throw ApiException.forbidden("Not your event");
+		}
+		e.setResaleMaxMarkupPct(za.vula.api.resale.FairResale.checkMarkup(pct));
+		events.save(e);
+		return Map.of("resaleMaxMarkupPct", e.getResaleMaxMarkupPct(), "example",
+				za.vula.api.resale.FairResale.capMessage(za.vula.api.resale.FairResale.cap(new BigDecimal("100.00"), e.getResaleMaxMarkupPct()),
+						e.getResaleMaxMarkupPct()) + " on a R100 ticket");
+	}
+
+	private za.vula.api.resale.WaitlistService waitlistService;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	void setWaitlistService(@org.springframework.context.annotation.Lazy za.vula.api.resale.WaitlistService w) {
+		this.waitlistService = w;
+	}
+
 	@Transactional
 	public Order reserveResale(User buyer, UUID listingId) {
-		ResaleListing listing = requireListed(listingId);
+		ResaleListing listing = requireListed(listingId, buyer);
 		if (listing.getSellerId().equals(buyer.getId())) {
 			throw ApiException.bad("You cannot buy your own listing");
 		}
@@ -912,9 +961,11 @@ public class GrowthService {
 	}
 
 	private Map<String, Object> listingView(ResaleListing listing, Event event, TicketType tt) {
-		BigDecimal cap = GrowthMath.maxAsk(listing.getFaceValue(), props.growth().resaleCap());
+		BigDecimal cap = za.vula.api.resale.FairResale.cap(listing.getFaceValue(), event.getResaleMaxMarkupPct());
 		Map<String, Object> m = new HashMap<>();
 		m.put("id", listing.getId());
+		m.put("resaleMaxMarkupPct", event.getResaleMaxMarkupPct());
+		m.put("reservedUntil", listing.getReservedUntil());
 		m.put("status", listing.getStatus());
 		m.put("askingPrice", listing.getAskingPrice());
 		m.put("faceValue", listing.getFaceValue());

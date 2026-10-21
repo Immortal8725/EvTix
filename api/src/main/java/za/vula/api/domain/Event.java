@@ -64,6 +64,8 @@ public class Event {
 	private OffsetDateTime postponedFrom;
 	private OffsetDateTime postponedAt;
 	private OffsetDateTime refundWindowUntil;
+	/** Fan resale ceiling above face value, in percent. 0 = face value only (the default); never more than 10. */
+	private java.math.BigDecimal resaleMaxMarkupPct = java.math.BigDecimal.ZERO;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 
