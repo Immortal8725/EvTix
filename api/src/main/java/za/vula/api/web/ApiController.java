@@ -33,6 +33,11 @@ import za.vula.api.service.ScanService;
 @RestController
 @RequestMapping("/api/v1")
 public class ApiController {
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.ops.OpsMetrics opsMetrics;
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.ops.SurgeGuard surgeGuard;
+
 	private final AuthService auth;
 	private final CatalogService catalog;
 	private final CommerceService commerce;
@@ -196,7 +201,9 @@ public class ApiController {
 	public Map<String, Object> order(@RequestBody Map<String, Object> body) {
 		UUID eventId = UUID.fromString(body.get("eventId").toString());
 		List<Map<String, Object>> items = (List<Map<String, Object>>) body.get("items");
-		return commerce.createOrder(current(), eventId, items, null, str(body, "trackingCode"));
+		User buyer = current();
+		surgeGuard.guard(eventId);
+		return opsMetrics.timeCheckout(() -> commerce.createOrder(buyer, eventId, items, null, str(body, "trackingCode")));
 	}
 
 	@GetMapping("/orders/my")
