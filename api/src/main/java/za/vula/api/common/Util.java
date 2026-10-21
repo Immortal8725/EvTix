@@ -20,6 +20,12 @@ public final class Util {
 
 	private Util() {}
 
+	/** "082 *** 1111" style, for messages that should not show a full number. */
+	public static String maskPhone(String phone) {
+		if (phone == null || phone.length() < 7) return "***";
+		return phone.substring(0, 3) + " *** " + phone.substring(phone.length() - 4);
+	}
+
 	public static String normalizePhone(String raw) {
 		if (raw == null) {
 			throw ApiException.bad("Phone number is required");

@@ -77,8 +77,13 @@ public class ScanService {
 		if (!AccessPolicy.assignedTo(staff, ticket.getEventId())) {
 			return reject(ticket, staff, gate, method, "Wrong event");
 		}
-		boolean revoked = revokedSeeds.existsByTicketIdAndQrSeed(ticket.getId(), parsed.seed());
-		ResaleCode.Decision resale = ResaleCode.gate(ticket.getStatus(), parsed.seed(), ticket.getQrSeed(), revoked);
+		if (!parsed.rotating() && ticket.isRotatingQr()) {
+			return reject(ticket, staff, gate, method, "Old code or screenshot — ask the guest to open the ticket in the app");
+		}
+		// A rotating code carries no seed; its signature is checked against the live seed below, so an old holder's code fails.
+		String seed = parsed.rotating() ? ticket.getQrSeed() : parsed.seed();
+		boolean revoked = !parsed.rotating() && revokedSeeds.existsByTicketIdAndQrSeed(ticket.getId(), seed);
+		ResaleCode.Decision resale = ResaleCode.gate(ticket.getStatus(), seed, ticket.getQrSeed(), revoked);
 		if (!resale.allowed()) {
 			return reject(ticket, staff, gate, method, resale.message());
 		}
@@ -88,10 +93,17 @@ public class ScanService {
 		if (!seal.allowed()) {
 			return reject(ticket, staff, gate, method, seal.message());
 		}
-		int current = Util.qrWindow(OffsetDateTime.now(), props.qr().windowHours());
-		int prev = Math.floorMod(current - 1, 24 / Math.max(props.qr().windowHours(), 1));
-		if (parsed.window != current && parsed.window != prev) {
-			return reject(ticket, staff, gate, method, "Expired QR — ask the guest to refresh");
+		if (parsed.rotating()) {
+			long drift = Math.abs(parsed.step() - QrKeys.step(java.time.Instant.now()));
+			if (drift > QrKeys.SKEW_STEPS) {
+				return reject(ticket, staff, gate, method, "Expired code (screenshot?) — ask the guest to open the live ticket");
+			}
+		} else {
+			int current = Util.qrWindow(OffsetDateTime.now(), props.qr().windowHours());
+			int prev = Math.floorMod(current - 1, 24 / Math.max(props.qr().windowHours(), 1));
+			if (parsed.window != current && parsed.window != prev) {
+				return reject(ticket, staff, gate, method, "Expired QR — ask the guest to refresh");
+			}
 		}
 		if (!signatureOk(parsed, ticket)) {
 			return reject(ticket, staff, gate, method, "Tampered QR");
@@ -142,9 +154,15 @@ public class ScanService {
 		if (ticket == null) {
 			return Map.of("valid", false, "duplicate", false, "message", "Unknown wristband", "severity", "red");
 		}
-		int window = Util.qrWindow(OffsetDateTime.now(), props.qr().windowHours());
-		String qr = Util.qrPayload(ticket.getId().toString(), ticket.getEventId().toString(), ticket.getQrSeed(), window,
-				props.qr().hmacSecret());
+		String qr;
+		if (ticket.isRotatingQr()) {
+			String key = QrKeys.ticketKey(props.qr().hmacSecret(), ticket.getEventId().toString(), ticket.getId().toString(), ticket.getQrSeed());
+			qr = QrKeys.rotatingPayload(key, ticket.getId().toString(), ticket.getEventId().toString(), QrKeys.step(java.time.Instant.now()));
+		} else {
+			int window = Util.qrWindow(OffsetDateTime.now(), props.qr().windowHours());
+			qr = Util.qrPayload(ticket.getId().toString(), ticket.getEventId().toString(), ticket.getQrSeed(), window,
+					props.qr().hmacSecret());
+		}
 		return validate(staff, qr, gate, "nfc");
 	}
 
@@ -188,7 +206,8 @@ public class ScanService {
 		}
 		// Only this event's derived key leaves the server, never the master QR_HMAC_SECRET.
 		return Map.of("tickets", list, "eventKey", QrKeys.eventKey(props.qr().hmacSecret(), eventId),
-				"keyVersion", "VULA2", "windowHours", props.qr().windowHours(), "downloadedAt", OffsetDateTime.now());
+				"keyVersion", "VULA2", "windowHours", props.qr().windowHours(), "downloadedAt", OffsetDateTime.now(),
+				"rotateSeconds", QrKeys.STEP_SECONDS, "skewSteps", QrKeys.SKEW_STEPS, "serverTime", java.time.Instant.now().toString());
 	}
 
 	@Transactional
@@ -425,6 +444,7 @@ public class ScanService {
 		Map<String, Object> row = new HashMap<>();
 		row.put("ticketId", t.getId());
 		row.put("qrSeed", t.getQrSeed());
+		row.put("rotatingQr", t.isRotatingQr());
 		row.put("eventId", t.getEventId());
 		row.put("nfcUid", t.getNfcUid() == null ? "" : t.getNfcUid());
 		row.put("firstName", u.getFirstName() == null ? "Guest" : u.getFirstName());
@@ -460,6 +480,10 @@ public class ScanService {
 	 * VULA2 uses the per-event key. VULA1 (master-key) codes only pass while QR_LEGACY_ACCEPT_UNTIL is in the future.
 	 */
 	private boolean signatureOk(ParsedQr parsed, Ticket ticket) {
+		if (parsed.rotating()) {
+			return QrKeys.verifyRotating(props.qr().hmacSecret(), ticket.getEventId(), ticket.getId(), ticket.getQrSeed(),
+					parsed.step(), parsed.sig(), java.time.Instant.now());
+		}
 		String data = QrKeys.data(ticket.getId().toString(), ticket.getEventId().toString(), ticket.getQrSeed(), parsed.window);
 		if (parsed.legacy) {
 			return QrKeys.legacyAccepted(props.qr().legacyAcceptUntil(), java.time.Instant.now())
@@ -469,6 +493,18 @@ public class ScanService {
 	}
 
 	static ParsedQr parse(String qrData) {
+		if (qrData != null && qrData.startsWith(QrKeys.ROTATING_PREFIX)) {
+			int dot = qrData.lastIndexOf('.');
+			if (dot < 7) throw ApiException.bad("Malformed QR");
+			String[] p = qrData.substring(6, dot).split("\\|");
+			if (p.length != 3) throw ApiException.bad("Malformed QR");
+			try {
+				return new ParsedQr(UUID.fromString(p[0]), UUID.fromString(p[1]), null, -1, qrData.substring(dot + 1), false, true,
+						Long.parseLong(p[2]));
+			} catch (IllegalArgumentException e) {
+				throw ApiException.bad("Malformed QR");
+			}
+		}
 		boolean legacy;
 		if (qrData != null && qrData.startsWith(QrKeys.PREFIX)) {
 			legacy = false;
@@ -484,11 +520,11 @@ public class ScanService {
 		String[] parts = data.split("\\|");
 		if (parts.length != 4) throw ApiException.bad("Malformed QR");
 		try {
-			return new ParsedQr(UUID.fromString(parts[0]), UUID.fromString(parts[1]), parts[2], Integer.parseInt(parts[3]), sig, legacy);
+			return new ParsedQr(UUID.fromString(parts[0]), UUID.fromString(parts[1]), parts[2], Integer.parseInt(parts[3]), sig, legacy, false, -1);
 		} catch (IllegalArgumentException e) {
 			throw ApiException.bad("Malformed QR");
 		}
 	}
 
-	record ParsedQr(UUID ticketId, UUID eventId, String seed, int window, String sig, boolean legacy) {}
+	record ParsedQr(UUID ticketId, UUID eventId, String seed, int window, String sig, boolean legacy, boolean rotating, long step) {}
 }

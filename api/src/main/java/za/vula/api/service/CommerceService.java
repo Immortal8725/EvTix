@@ -758,6 +758,16 @@ public class CommerceService {
 	}
 
 	public Map<String, Object> ticketView(Ticket t, Event event, boolean withQr) {
+		return ticketView(t, event, withQr, false);
+	}
+
+	/**
+	 * {@code rotating}: the holder's own app or web page asked for the rotating key (VULA3). The key is delivered even
+	 * while the ticket is sealed so the phone can show the code offline at the door; the code only scans once unsealed.
+	 * Delivering it switches the ticket to rotating-only, so earlier static codes and screenshots stop scanning.
+	 */
+	@Transactional
+	public Map<String, Object> ticketView(Ticket t, Event event, boolean withQr, boolean rotating) {
 		TicketType tt = types.findById(t.getTicketTypeId()).orElseThrow();
 		Map<String, Object> m = new HashMap<>();
 		m.put("id", t.getId());
@@ -778,7 +788,18 @@ public class CommerceService {
 				"venueName", event.getVenueName(), "startDateTime", event.getStartDateTime(),
 				"endDateTime", event.getEndDateTime(), "city", event.getCity(),
 				"bannerImageUrl", event.getBannerImageUrl() == null ? "" : event.getBannerImageUrl()));
-		if (withQr && show && "valid".equals(t.getStatus())) {
+		if (rotating && "valid".equals(t.getStatus())) {
+			if (!t.isRotatingQr()) {
+				t.setRotatingQr(true);
+				tickets.save(t);
+			}
+			m.put("qrFormat", "VULA3");
+			m.put("rotatingKey", za.vula.api.common.QrKeys.ticketKey(props.qr().hmacSecret(), t.getEventId().toString(),
+					t.getId().toString(), t.getQrSeed()));
+			m.put("rotateSeconds", za.vula.api.common.QrKeys.STEP_SECONDS);
+			m.put("serverTime", java.time.Instant.now().toString());
+		}
+		if (withQr && show && "valid".equals(t.getStatus()) && !t.isRotatingQr()) {
 			int window = Util.qrWindow(OffsetDateTime.now(), props.qr().windowHours());
 			m.put("qrData", Util.qrPayload(t.getId().toString(), t.getEventId().toString(), t.getQrSeed(), window,
 					props.qr().hmacSecret()));
@@ -789,13 +810,19 @@ public class CommerceService {
 	}
 
 	public Map<String, Object> qrFor(User user, UUID ticketId) {
+		return qrFor(user, ticketId, false);
+	}
+
+	@Transactional
+	public Map<String, Object> qrFor(User user, UUID ticketId, boolean rotating) {
 		Ticket t = tickets.findById(ticketId).orElseThrow(() -> ApiException.notFound("Ticket not found"));
 		if (!t.getUserId().equals(user.getId()) && !AccessPolicy.isAdmin(user.getRole()) && !user.getRole().equals("staff")
 				&& !user.getRole().equals("scanner") && !user.getRole().equals("supervisor")) {
 			throw ApiException.forbidden("Not your ticket");
 		}
 		Event e = events.findById(t.getEventId()).orElseThrow();
-		return ticketView(t, e, true);
+		// Only the holder gets the rotating key; staff and admins see the static code as before.
+		return ticketView(t, e, true, rotating && t.getUserId().equals(user.getId()));
 	}
 
 	public Map<String, Object> groupView(GroupBooking g, User viewer) {

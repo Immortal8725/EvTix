@@ -424,7 +424,24 @@ class Ticket {
     this.city = '',
     this.startDateTime = '',
     this.windowHours = 4,
+    this.eventId = '',
+    this.rotatingKey = '',
+    this.serverTime = '',
+    this.holderName = '',
+    this.raw = const {},
   });
+
+  final String eventId;
+
+  /// Per-ticket secret for rotating (VULA3) codes. Only the holder gets it; the phone draws codes offline.
+  final String rotatingKey;
+  final String serverTime;
+  final String holderName;
+
+  /// The JSON this ticket came from, kept so the ticket can be saved on the phone for offline use.
+  final Map<String, dynamic> raw;
+
+  bool get rotates => rotatingKey.isNotEmpty;
 
   final String id;
   final String bookingReference;
@@ -453,6 +470,11 @@ class Ticket {
       city: _s(eventMap['city']),
       startDateTime: _s(eventMap['startDateTime']),
       windowHours: _i(json['windowHours'], 4),
+      eventId: _s(eventMap['id']),
+      rotatingKey: _s(json['rotatingKey']),
+      serverTime: _s(json['serverTime']),
+      holderName: _s(json['holderName']),
+      raw: json,
     );
   }
 }

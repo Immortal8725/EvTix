@@ -131,17 +131,33 @@ func main() {
 }
 
 func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret string, legacyUntil time.Time, windowHours int, cl *claims, qr, gate, method string) (gin.H, int) {
-	ticketID, eventID, seed, window, sig, legacy, err := parseQR(qr)
+	rotating := strings.HasPrefix(qr, rotatingPrefix)
+	var ticketID, eventID, seed, sig string
+	var window int
+	var step int64
+	var legacy bool
+	var err error
+	if rotating {
+		ticketID, eventID, step, sig, err = parseRotating(qr)
+	} else {
+		ticketID, eventID, seed, window, sig, legacy, err = parseQR(qr)
+	}
 	if err != nil {
 		return gin.H{"valid": false, "severity": "red", "message": err.Error()}, 200
 	}
 	if cl.EventID != "" && cl.EventID != eventID {
 		return gin.H{"valid": false, "severity": "red", "message": "Wrong event"}, 200
 	}
-	cur := time.Now().UTC().Hour() / max(windowHours, 1)
-	prev := (cur + 24/max(windowHours, 1) - 1) % (24 / max(windowHours, 1))
-	if window != cur && window != prev {
-		return gin.H{"valid": false, "severity": "red", "message": "Expired QR — ask the guest to refresh"}, 200
+	if rotating {
+		if d := step - qrStep(time.Now()); d > skewSteps || d < -skewSteps {
+			return gin.H{"valid": false, "severity": "red", "message": "Expired code (screenshot?) — ask the guest to open the live ticket"}, 200
+		}
+	} else {
+		cur := time.Now().UTC().Hour() / max(windowHours, 1)
+		prev := (cur + 24/max(windowHours, 1) - 1) % (24 / max(windowHours, 1))
+		if window != cur && window != prev {
+			return gin.H{"valid": false, "severity": "red", "message": "Expired QR — ask the guest to refresh"}, 200
+		}
 	}
 	var status string
 	var scanCount int
@@ -151,7 +167,8 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 	var sealHours sqlNullInt32
 	var revoked bool
 	var realEventID string
-	err = pool.QueryRow(ctx, `SELECT t.event_id::text, t.status, t.scan_count, t.qr_seed, t.booking_reference, t.user_id,
+	var rotatingOnly bool
+	err = pool.QueryRow(ctx, `SELECT t.rotating_qr, t.event_id::text, t.status, t.scan_count, t.qr_seed, t.booking_reference, t.user_id,
 		t.unseals_at, e.start_date_time, e.seal_hours_before,
 		COALESCE(u.first_name,'Guest'), COALESCE(tt.name,'Ticket'),
 		EXISTS(SELECT 1 FROM revoked_qr_seeds r WHERE r.ticket_id = t.id AND r.qr_seed = $2)
@@ -159,7 +176,7 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 		JOIN users u ON u.id=t.user_id
 		JOIN ticket_types tt ON tt.id=t.ticket_type_id
 		JOIN events e ON e.id=t.event_id
-		WHERE t.id=$1`, ticketID, seed).Scan(&realEventID, &status, &scanCount, &dbSeed, &ref, &userID, &unsealsAt, &doors, &sealHours, &first, &ttype, &revoked)
+		WHERE t.id=$1`, ticketID, seed).Scan(&rotatingOnly, &realEventID, &status, &scanCount, &dbSeed, &ref, &userID, &unsealsAt, &doors, &sealHours, &first, &ttype, &revoked)
 	if err != nil {
 		return gin.H{"valid": false, "severity": "red", "message": "Unknown ticket"}, 200
 	}
@@ -167,6 +184,15 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 		return gin.H{"valid": false, "severity": "red", "message": "Wrong event"}, 200
 	}
 	eventID = realEventID
+	if !rotating && rotatingOnly {
+		msg := "Old code or screenshot — ask the guest to open the ticket in the app"
+		logInvalid(ctx, pool, ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"), msg)
+		return gin.H{"valid": false, "severity": "red", "message": msg, "bookingReference": ref}, 200
+	}
+	if rotating {
+		// A rotating code carries no seed; its signature is checked against the live seed below.
+		seed, revoked = dbSeed, false
+	}
 	if msg, no := resaleRejected(status, seed, dbSeed, revoked); no {
 		logInvalid(ctx, pool, ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"), msg)
 		return gin.H{"valid": false, "severity": "red", "message": msg, "bookingReference": ref}, 200
@@ -194,7 +220,13 @@ func validate(ctx context.Context, pool *pgxpool.Pool, rdb *redis.Client, secret
 		return gin.H{"valid": false, "severity": "red", "message": "Ticket not valid (" + status + ")"}, 200
 	}
 	// Always verify the signature (previously it was skipped whenever the seed matched).
-	if !verifyQR(secret, legacy, legacyUntil, time.Now(), ticketID, realEventID, dbSeed, window, sig) {
+	sigOK := false
+	if rotating {
+		sigOK = verifyRotating(secret, realEventID, ticketID, dbSeed, step, sig, time.Now())
+	} else {
+		sigOK = verifyQR(secret, legacy, legacyUntil, time.Now(), ticketID, realEventID, dbSeed, window, sig)
+	}
+	if !sigOK {
 		logInvalid(ctx, pool, ticketID, eventID, gateOr(gate, cl.Gate), or(method, "qr"), "Tampered QR")
 		return gin.H{"valid": false, "severity": "red", "message": "Tampered QR"}, 200
 	}

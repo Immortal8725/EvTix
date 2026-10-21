@@ -233,18 +233,19 @@ public class ApiController {
 	}
 
 	@GetMapping("/tickets/my")
-	public Map<String, Object> myTickets() {
+	public Map<String, Object> myTickets(@RequestParam(value = "rotating", defaultValue = "false") boolean rotating) {
 		User u = current();
 		var list = commerce.tickets().findByUserIdOrderByCreatedAtDesc(u.getId()).stream().map(t -> {
 			Event e = catalog.events().findById(t.getEventId()).orElseThrow();
-			return commerce.ticketView(t, e, false);
+			return commerce.ticketView(t, e, false, rotating);
 		}).toList();
 		return Map.of("tickets", list);
 	}
 
 	@GetMapping("/tickets/{id}/qr")
-	public Map<String, Object> qr(@PathVariable UUID id) {
-		return commerce.qrFor(current(), id);
+	public Map<String, Object> qr(@PathVariable UUID id,
+			@RequestParam(value = "rotating", defaultValue = "false") boolean rotating) {
+		return commerce.qrFor(current(), id, rotating);
 	}
 
 	@PostMapping("/waitlist/{ticketTypeId}/join")
@@ -498,6 +499,13 @@ public class ApiController {
 	@PostMapping("/tickets/{id}/transfer")
 	public Map<String, Object> transfer(@PathVariable UUID id) {
 		return growth.openTransfer(current(), id);
+	}
+
+	/** Named transfer: send the ticket straight to another Azantix account by phone number. The old QR dies at once. */
+	@PostMapping("/tickets/{id}/send")
+	public Map<String, Object> sendTicket(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return growth.sendToPhone(current(), id, String.valueOf(body.getOrDefault("phone", "")),
+				body.get("holderName") == null ? null : String.valueOf(body.get("holderName")));
 	}
 
 	@GetMapping("/transfers/{token}")
