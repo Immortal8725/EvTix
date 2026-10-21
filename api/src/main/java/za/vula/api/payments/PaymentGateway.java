@@ -75,6 +75,13 @@ public class PaymentGateway {
 				Map<String, String> peach = peachCheckout(order, method);
 				providerRef = peach.get("id");
 				checkoutUrl = peach.get("checkoutUrl");
+			} else if (rail == PaymentRail.OZOW) {
+				providerRef = "OZ" + order.getId().toString().replace("-", "").substring(0, 18).toUpperCase();
+				String web = props.publicWeb() == null ? "" : props.publicWeb().replaceAll("/+$", "");
+				String api = org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentContextPath().toUriString();
+				checkoutUrl = OzowPay.checkoutUrl(OzowPay.request(OzowPay.fromEnv(), providerRef, "AZANTIX " + order.getId().toString().substring(0, 8),
+						order.getTotal(), web + "/pay/" + order.getId() + "?cancelled=1", web + "/pay/" + order.getId() + "?failed=1",
+						web + "/orders/" + order.getId(), api + "/api/v1/webhooks/ozow"));
 			} else if (rail == PaymentRail.PAYSTACK) {
 				Map<String, String> ps = paystackInit(user, order);
 				providerRef = ps.get("reference");
@@ -149,6 +156,9 @@ public class PaymentGateway {
 
 	public boolean isLive(PaymentRail rail) {
 		var pay = props.payments();
+		if (rail == PaymentRail.OZOW) {
+			return OzowPay.configured();
+		}
 		if (pay == null) {
 			return rail == PaymentRail.PEACH && SimulatedPay.active(props);
 		}
@@ -156,6 +166,7 @@ public class PaymentGateway {
 			case PEACH -> pay.peachLive() || SimulatedPay.active(props);
 			case PAYSTACK -> pay.paystackLive();
 			case MPESA -> pay.mpesaLive();
+			case OZOW -> OzowPay.configured();
 		};
 	}
 
@@ -223,6 +234,14 @@ public class PaymentGateway {
 		String listingId = text(data.path("metadata"), "listingId");
 		boolean ok = "charge.success".equals(event);
 		return settle(ref, orderId, listingId, ok, raw, "paystack");
+	}
+
+	/** Ozow posts form fields; the hash is verified with the private key before anything is marked paid. */
+	public Map<String, Object> ozowWebhook(Map<String, String> fields) {
+		if (!OzowPay.verifyNotify(OzowPay.fromEnv(), fields)) {
+			throw ApiException.forbidden("Bad Ozow signature");
+		}
+		return settle(fields.get("TransactionReference"), null, null, OzowPay.paid(fields), fields.toString(), "ozow");
 	}
 
 	public Map<String, Object> mpesaWebhook(String raw, String callbackSecret) {

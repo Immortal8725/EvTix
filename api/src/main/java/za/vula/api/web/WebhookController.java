@@ -31,6 +31,11 @@ public class WebhookController {
 		return payments.paystackWebhook(raw(req), sig);
 	}
 
+	@PostMapping("/ozow")
+	public Map<String, Object> ozow(@org.springframework.web.bind.annotation.RequestParam Map<String, String> fields) {
+		return payments.ozowWebhook(fields);
+	}
+
 	@PostMapping("/mpesa")
 	public Map<String, Object> mpesa(HttpServletRequest req,
 			@RequestHeader(value = "X-EvTix-Mpesa-Secret", required = false) String secret,
