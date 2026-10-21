@@ -1,3 +1,4 @@
+import 'package:evtix_buyer/logic/waiting_room.dart';
 import 'package:evtix_buyer/api/evtix_api.dart';
 import 'package:evtix_buyer/api/models.dart';
 import 'package:evtix_buyer/logic/pay.dart';
@@ -138,6 +139,18 @@ class FakeApi implements EvtixApi {
   Future<Ticket> ticketQr(String id) async => const Ticket(id: 't1', bookingReference: 'EVT-7K2M', status: 'valid', ticketType: 'GA', qrData: 'evtix.ticket.EVT-7K2M.window');
 
   final sentTickets = <String>[];
+
+  QueueStatus queue = const QueueStatus(enabled: false, bigOnsale: false, joined: false, admitted: false);
+
+  @override
+  Future<QueueStatus> queueStatus(String eventId) async => queue;
+
+  @override
+  Future<QueueStatus> joinQueue(String eventId) async {
+    queue = QueueStatus(enabled: true, bigOnsale: queue.bigOnsale, joined: true, admitted: false, position: 1201, ahead: 1200,
+        etaSeconds: 240, early: true, admitPerMinute: 300);
+    return queue;
+  }
 
   @override
   Future<String> sendTicket(String id, String phone, {String holderName = ''}) async {

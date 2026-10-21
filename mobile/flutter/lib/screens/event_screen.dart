@@ -11,6 +11,7 @@ import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
 import '../widgets/event_gallery.dart';
+import '../widgets/waiting_room_card.dart';
 
 class EventScreen extends StatefulWidget {
   const EventScreen({super.key, required this.slug, this.initial});
@@ -169,6 +170,7 @@ class _EventScreenState extends State<EventScreen> {
                 const SizedBox(height: 18),
                 const Display('Tickets', size: 26),
                 const SizedBox(height: 8),
+                WaitingRoomCard(eventId: event.id),
                 for (final type in event.ticketTypes) ...[
                   EvtixCard(
                     child: Column(
