@@ -11,4 +11,6 @@ public interface WaitlistRepo extends JpaRepository<WaitlistEntry, UUID> {
 	Optional<WaitlistEntry> findByUserIdAndTicketTypeIdAndStatus(UUID userId, UUID ticketTypeId, String status);
 	long countByTicketTypeIdAndStatus(UUID ticketTypeId, String status);
 	List<WaitlistEntry> findByUserIdOrderByCreatedAtDesc(UUID userId);
+	List<WaitlistEntry> findByTicketTypeIdAndStatusAndFlashWindowExpiresAfter(UUID ticketTypeId, String status, java.time.OffsetDateTime when);
+	List<WaitlistEntry> findByStatusAndFlashWindowExpiresBefore(String status, java.time.OffsetDateTime when);
 }

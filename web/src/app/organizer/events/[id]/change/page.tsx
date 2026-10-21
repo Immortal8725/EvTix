@@ -7,12 +7,25 @@ import { toast } from "sonner";
 import { Button, Field, Input } from "@/components/ui";
 import { api, when, zar } from "@/lib/api";
 import { postponeProblems } from "@/lib/refunds";
+import { markupProblem, resaleCapText } from "@/lib/resale";
 
 export default function ChangeEvent() {
   const { id } = useParams<{ id: string }>();
   const [newStart, setNewStart] = useState("");
   const [reason, setReason] = useState("");
   const [done, setDone] = useState("");
+  const [markup, setMarkup] = useState("0");
+
+  async function saveResale() {
+    const p = markupProblem(markup);
+    if (p) return toast.error(p);
+    try {
+      await api(`/api/v1/organizer/events/${id}/resale-policy`, { method: "PUT", body: JSON.stringify({ maxMarkupPct: Number(markup) }) });
+      toast.success(resaleCapText(100, Number(markup)) + " on a R100 ticket");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
 
   async function postpone() {
     const p = postponeProblems(newStart, reason);
@@ -61,6 +74,14 @@ export default function ChangeEvent() {
         <Button onClick={postpone}>Move the event</Button>
         <Button variant="ghost" onClick={cancel}>Cancel the event and refund everyone</Button>
       </div>
+      <section aria-labelledby="resale-h" className="card space-y-3 p-5">
+        <h2 id="resale-h" className="font-display text-2xl">Fan resale</h2>
+        <p className="text-sm text-paper/70">Fans can resell tickets they cannot use. Face value is the default; you may allow up to 10% above face.</p>
+        <Field label="Most above face value (%)">
+          <Input type="number" min={0} max={10} step={0.5} value={markup} onChange={(e) => setMarkup(e.target.value)} />
+        </Field>
+        <Button onClick={saveResale}>Save resale rule</Button>
+      </section>
     </div>
   );
 }
