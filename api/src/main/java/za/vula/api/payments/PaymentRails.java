@@ -5,7 +5,55 @@ import java.util.Locale;
 
 /** Country checkout rails. A buyer only sees the methods for the event's country. */
 public final class PaymentRails {
-	public static final List<String> SOUTH_AFRICA = List.of("card", "capitec", "eft", "snapscan", "voucher");
+	/** Bank-first: no card fees for the buyer's bank, no chargebacks, and most South Africans bank on their phone. */
+	public static final List<String> SOUTH_AFRICA = List.of("capitec", "eft", "card", "snapscan", "voucher");
+	/** PayShap (instant bank-to-bank by cellphone ShapID) is offered once PAYSHAP_ENABLED=true on a Peach account that has it. */
+	public static final List<String> SOUTH_AFRICA_WITH_PAYSHAP = List.of("capitec", "payshap", "eft", "card", "snapscan", "voucher");
+
+	public static boolean payShapEnabled() {
+		return "true".equalsIgnoreCase(System.getenv("PAYSHAP_ENABLED"));
+	}
+
+	/** What the checkout shows for each method, bank options first; {@code recommended} marks the default choice. */
+	public static List<java.util.Map<String, Object>> describe(String country) {
+		java.util.List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
+		List<String> methods = forCountry(country);
+		for (String m : methods) {
+			out.add(java.util.Map.of("id", m, "label", label(m), "note", note(m), "kind", isBank(m) ? "bank" : "other",
+					"recommended", m.equals(methods.get(0))));
+		}
+		return out;
+	}
+
+	public static boolean isBank(String m) {
+		return "capitec".equals(m) || "payshap".equals(m) || "eft".equals(m);
+	}
+
+	static String label(String m) {
+		return switch (m) {
+			case "capitec" -> "Capitec Pay";
+			case "payshap" -> "PayShap";
+			case "eft" -> "Instant EFT";
+			case "card" -> "Card";
+			case "snapscan" -> "SnapScan";
+			case "voucher" -> "1Voucher (cash)";
+			case "paystack" -> "Paystack";
+			case "mpesa" -> "M-Pesa";
+			default -> m;
+		};
+	}
+
+	static String note(String m) {
+		return switch (m) {
+			case "capitec" -> "Approve in your Capitec app. No card needed.";
+			case "payshap" -> "Instant from any big SA bank app with your cellphone number.";
+			case "eft" -> "Pay from your bank app. Any SA bank.";
+			case "card" -> "Visa or Mastercard";
+			case "snapscan" -> "Scan with SnapScan";
+			case "voucher" -> "Buy a voucher with cash at a till, then pay";
+			default -> "";
+		};
+	}
 	public static final List<String> NIGERIA = List.of("paystack");
 	public static final List<String> KENYA = List.of("mpesa");
 
@@ -15,7 +63,7 @@ public final class PaymentRails {
 		return switch (code(country)) {
 			case "NG" -> NIGERIA;
 			case "KE" -> KENYA;
-			default -> SOUTH_AFRICA;
+			default -> payShapEnabled() ? SOUTH_AFRICA_WITH_PAYSHAP : SOUTH_AFRICA;
 		};
 	}
 
@@ -42,6 +90,7 @@ public final class PaymentRails {
 		return switch (method.toLowerCase(Locale.ROOT)) {
 			case "capitec" -> "CAPITECPAY";
 			case "eft" -> "EFTSECURE";
+			case "payshap" -> System.getenv().getOrDefault("PEACH_PAYSHAP_BRAND", "PAYSHAP");
 			case "snapscan" -> "SNAPSCAN";
 			case "voucher" -> "ONEVOUCHER";
 			default -> "CARD";

@@ -48,10 +48,10 @@ void main() {
   });
 
   test('country rails stay on the event country', () {
-    expect(railsForCountry('ZA').toList(), ['card', 'capitec', 'eft', 'snapscan', 'voucher']);
+    expect(railsForCountry('ZA').toList(), ['capitec', 'eft', 'card', 'snapscan', 'voucher'], reason: 'bank payments first');
     expect(railsForCountry('NG'), ['paystack']);
     expect(railsForCountry('KE'), ['mpesa']);
-    expect(railsForCountry(null), ['card', 'capitec', 'eft', 'snapscan', 'voucher']);
+    expect(railsForCountry(null), ['capitec', 'eft', 'card', 'snapscan', 'voucher']);
     expect(payHeading('NG'), 'Pay in naira');
     expect(payHeading('KE'), 'Pay with M-Pesa');
     expect(payHeading('ZA'), 'Pay in rand');

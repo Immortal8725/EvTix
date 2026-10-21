@@ -751,6 +751,7 @@ public class CommerceService {
 		m.put("event", eventView);
 		m.put("free", OrderTotals.claim(order.getTotal()));
 		m.put("rails", PaymentRails.forCountry(event.getCountry()));
+		m.put("railDetails", PaymentRails.describe(event.getCountry()));
 		m.put("items", lines);
 		m.put("tickets", tix);
 		m.put("secondsLeft", Math.max(0, Duration.between(OffsetDateTime.now(), order.getHoldExpiresAt()).getSeconds()));

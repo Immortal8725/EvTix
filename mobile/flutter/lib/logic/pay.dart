@@ -8,9 +8,10 @@ class Rail {
 }
 
 const railCatalog = <String, Rail>{
-  'card': Rail('card', 'Card', 'Visa / Mastercard · Peach'),
-  'capitec': Rail('capitec', 'Capitec Pay', 'Remote PIN · Peach'),
-  'eft': Rail('eft', 'Instant EFT', 'Pay from your bank app · Peach'),
+  'capitec': Rail('capitec', 'Capitec Pay', 'Approve in your Capitec app. No card needed.'),
+  'payshap': Rail('payshap', 'PayShap', 'Instant from your bank app with your cellphone number'),
+  'eft': Rail('eft', 'Instant EFT', 'Pay from your bank app. Any SA bank.'),
+  'card': Rail('card', 'Card', 'Visa / Mastercard'),
   'snapscan': Rail('snapscan', 'SnapScan', 'Scan to pay · Peach'),
   'voucher': Rail('voucher', '1Voucher', 'Shoprite / Checkers / usave · Peach'),
   'paystack': Rail('paystack', 'Paystack', 'Nigeria card / transfer'),
@@ -28,7 +29,7 @@ List<String> railsForCountry(String? country) {
     case 'KES':
       return const ['mpesa'];
     default:
-      return const ['card', 'capitec', 'eft', 'snapscan', 'voucher'];
+      return const ['capitec', 'eft', 'card', 'snapscan', 'voucher'];
   }
 }
 

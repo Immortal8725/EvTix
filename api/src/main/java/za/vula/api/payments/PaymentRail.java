@@ -1,7 +1,7 @@
 package za.vula.api.payments;
 
 public enum PaymentRail {
-	PEACH, PAYSTACK, MPESA;
+	PEACH, PAYSTACK, MPESA, OZOW;
 
 	public static PaymentRail of(String method, String currency) {
 		String m = method == null ? "" : method.toLowerCase();
@@ -11,6 +11,10 @@ public enum PaymentRail {
 		}
 		if ("mpesa".equals(m) || "KES".equals(c)) {
 			return MPESA;
+		}
+		// Instant EFT goes through Ozow when Ozow keys are set, otherwise Peach EFTsecure.
+		if ("ozow".equals(m) || ("eft".equals(m) && OzowPay.configured())) {
+			return OZOW;
 		}
 		return PEACH;
 	}

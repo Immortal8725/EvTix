@@ -476,7 +476,9 @@ public class HouseService {
 			}
 		}
 		rememberHold(order.getId(), eventId, qty);
-		String method = PaymentRails.forCountry(event.getCountry()).get(0);
+		// Door card sale: card where the country has it, otherwise that country's main rail.
+		java.util.List<String> rails = PaymentRails.forCountry(event.getCountry());
+		String method = rails.contains("card") ? "card" : rails.get(0);
 		PaymentRail rail = PaymentRail.of(method, order.getCurrency());
 		audit(eventId, staff.id(), "card_checkout", "card", order.getTotal(), order.getId(), null,
 				"Card checkout started on the event rails. Unpaid until the provider webhook.");

@@ -31,9 +31,10 @@ type Order = {
 };
 
 const METHODS = [
-  { id: "card", label: "Card", note: "Visa / Mastercard · Peach" },
-  { id: "capitec", label: "Capitec Pay", note: "Remote PIN · Peach" },
-  { id: "eft", label: "Instant EFT", note: "Pay from your bank app · Peach" },
+  { id: "capitec", label: "Capitec Pay", note: "Approve in your Capitec app. No card needed." },
+  { id: "payshap", label: "PayShap", note: "Instant from your bank app with your cellphone number" },
+  { id: "eft", label: "Instant EFT", note: "Pay from your bank app. Any SA bank." },
+  { id: "card", label: "Card", note: "Visa / Mastercard" },
   { id: "snapscan", label: "SnapScan", note: "Scan to pay · Peach" },
   { id: "voucher", label: "1Voucher", note: "Shoprite / Checkers / usave · Peach" },
   { id: "paystack", label: "Paystack", note: "Nigeria card / transfer" },
@@ -41,7 +42,7 @@ const METHODS = [
 ];
 
 const RAILS: Record<string, string[]> = {
-  ZA: ["card", "capitec", "eft", "snapscan", "voucher"],
+  ZA: ["capitec", "eft", "card", "snapscan", "voucher"],
   NG: ["paystack"],
   KE: ["mpesa"],
 };
@@ -86,7 +87,7 @@ export default function CheckoutPage() {
   const ss = String(left % 60).padStart(2, "0");
   const country = order.event.country || "ZA";
   const railIds = order.rails?.length ? order.rails : RAILS[country] || RAILS.ZA;
-  const offered = METHODS.filter((m) => railIds.includes(m.id));
+  const offered = railIds.map((id) => METHODS.find((m) => m.id === id)).filter((m): m is (typeof METHODS)[number] => Boolean(m));
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6 md:grid-cols-2">
@@ -235,10 +236,13 @@ export default function CheckoutPage() {
             {offered.map((m) => (
               <label key={m.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border p-3 ${method === m.id ? "border-gold" : "border-[var(--line)]"}`}>
                 <span>
-                  <span className="block font-semibold">{m.label}</span>
+                  <span className="block font-semibold">
+                    {m.label}
+                    {m.id === offered[0]?.id && <span className="ml-2 rounded-full bg-moss/20 px-2 py-0.5 text-xs text-moss">Recommended</span>}
+                  </span>
                   <span className="text-xs text-paper/70">{m.note}</span>
                 </span>
-                <input type="radio" checked={method === m.id} onChange={() => setMethod(m.id)} />
+                <input type="radio" name="pay-method" checked={method === m.id} onChange={() => setMethod(m.id)} aria-label={m.label} />
               </label>
             ))}
             <Button
