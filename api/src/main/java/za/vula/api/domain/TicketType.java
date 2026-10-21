@@ -38,6 +38,14 @@ public class TicketType {
 	private boolean active = true;
 	private boolean studentOnly;
 	private BigDecimal suggestedPrice;
+	/** "percent" or "fixed" while a sale is set, otherwise null. */
+	private String saleType;
+	private BigDecimal saleValue;
+	private OffsetDateTime saleStartsAt;
+	private OffsetDateTime saleEndsAt;
+	/** Optional: only the first N tickets go at the sale price. */
+	private Integer saleCap;
+	private int saleUsed;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

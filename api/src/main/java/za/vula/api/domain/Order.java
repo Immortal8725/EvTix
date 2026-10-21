@@ -37,6 +37,9 @@ public class Order {
 	private OffsetDateTime holdExpiresAt;
 	private BigDecimal discountAmount = BigDecimal.ZERO;
 	private UUID promoCodeId;
+	private BigDecimal saleSavings = BigDecimal.ZERO;
+	/** Which discount won: "sale" or "promo" (the bigger one). */
+	private String discountSource;
 	private String referralCode;
 	private BigDecimal creditApplied = BigDecimal.ZERO;
 	private BigDecimal rightsLevy = BigDecimal.ZERO;

@@ -29,6 +29,7 @@ public class Event {
 	private String category;
 	private String bannerImageUrl;
 	private OffsetDateTime startDateTime;
+	private OffsetDateTime saleNotifiedAt;
 	private OffsetDateTime endDateTime;
 	private String venueName;
 	private String venueAddress;

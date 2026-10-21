@@ -12,6 +12,8 @@ type Order = {
   subtotal: number;
   platformFee: number;
   discountAmount?: number;
+  saleSavings?: number;
+  discountSource?: string;
   creditApplied?: number;
   rightsLevy?: number;
   addonsTotal?: number;
@@ -50,7 +52,8 @@ export default function CheckoutPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [method, setMethod] = useState("");
   const [left, setLeft] = useState(0);
-  const [promo, setPromo] = useState("BRAAM20");
+  const [promo, setPromo] = useState("");
+  const [promoNote, setPromoNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -111,9 +114,15 @@ export default function CheckoutPage() {
             <span>Fee</span>
             <span>{zar(order.platformFee)}</span>
           </div>
+          {order.discountSource === "sale" && Number(order.saleSavings) > 0 && (
+            <div className="flex justify-between text-success" data-testid="sale-savings">
+              <span>Sale price (already in the ticket price)</span>
+              <span>You save {zar(order.saleSavings)}</span>
+            </div>
+          )}
           {Number(order.discountAmount) > 0 && (
             <div className="flex justify-between text-success">
-              <span>Promo</span>
+              <span>Promo{order.discountSource === "promo" && Number(order.saleSavings) > 0 ? " (instead of the sale)" : ""}</span>
               <span>−{zar(order.discountAmount)}</span>
             </div>
           )}
@@ -141,6 +150,9 @@ export default function CheckoutPage() {
           </div>
         </div>
         <div className="mt-4 space-y-2">
+          {Number(order.saleSavings) > 0 && (
+            <p className="text-xs text-paper/60">Got a promo code too? We compare it with the sale and give you whichever saves more. The bigger discount wins.</p>
+          )}
           <Field label="Promo code">
             <div className="flex gap-2">
               <Input value={promo} onChange={(e) => setPromo(e.target.value)} />
@@ -150,12 +162,14 @@ export default function CheckoutPage() {
                 onClick={async () => {
                   setBusy(true);
                   try {
-                    const r = await api<Order & { discount: number; total: number }>(`/api/v1/orders/${orderId}/promo`, {
-                      method: "POST",
-                      body: JSON.stringify({ code: promo }),
-                    });
+                    const r = await api<Order & { discount: number; total: number; applied?: boolean; message?: string }>(
+                      `/api/v1/orders/${orderId}/promo`,
+                      { method: "POST", body: JSON.stringify({ code: promo }) },
+                    );
                     setOrder(await api<Order>(`/api/v1/orders/${orderId}`));
-                    toast.success(`Saved ${zar(r.discount)}`);
+                    setPromoNote(r.message || "");
+                    if (r.applied === false) toast.message("You already have the better deal");
+                    else toast.success(`Saved ${zar(r.discount)}`);
                   } catch (e) {
                     toast.error((e as Error).message);
                   } finally {
@@ -167,6 +181,7 @@ export default function CheckoutPage() {
               </Button>
             </div>
           </Field>
+          {promoNote && <p className="text-sm text-success" data-testid="promo-note">{promoNote}</p>}
           <button
             className="text-xs text-gold underline"
             onClick={async () => {

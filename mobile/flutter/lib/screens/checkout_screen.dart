@@ -187,7 +187,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                   ),
                 _row('Fee', money(order.platformFee, order.currency)),
-                if (order.discountAmount > 0) _row('Promo', '−${money(order.discountAmount, order.currency)}'),
+                if (order.discountSource == 'sale' && order.saleSavings > 0)
+                  _row('Sale price (in the ticket price)', 'You save ${money(order.saleSavings, order.currency)}'),
+                if (order.discountAmount > 0)
+                  _row(order.discountSource == 'promo' && order.saleSavings > 0 ? 'Promo (instead of the sale)' : 'Promo',
+                      '−${money(order.discountAmount, order.currency)}'),
                 if (order.creditApplied > 0) _row('Referral credit', '−${money(order.creditApplied, order.currency)}'),
                 if (order.rightsLevy > 0) _row('SAMRO / SAMPRA', money(order.rightsLevy, order.currency)),
                 if (order.addonsTotal > 0) _row('Bar tab', money(order.addonsTotal, order.currency)),
@@ -201,6 +205,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ],
                 const SizedBox(height: 14),
                 if (!order.isFree) ...[
+                  if (order.saleSavings > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text('Got a promo code too? We give you whichever saves more. The bigger discount wins.',
+                          style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
+                    ),
+                  if (order.promoNote.isNotEmpty)
+                    Padding(
+                      key: const Key('promo-note'),
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(order.promoNote, style: TextStyle(color: EvtixColors.gold)),
+                    ),
                   TextField(
                     controller: _promo,
                     style: TextStyle(color: EvtixColors.paper),

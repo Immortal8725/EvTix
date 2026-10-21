@@ -26,6 +26,8 @@ public class OrderItem {
 	private int quantity;
 	private BigDecimal unitPrice;
 	private BigDecimal totalPrice;
+	private int saleQuantity;
+	private BigDecimal fullUnitPrice;
 	private OffsetDateTime createdAt;
 
 	@PrePersist

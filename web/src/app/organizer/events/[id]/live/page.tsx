@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { liveSocketUrl } from "@/lib/live";
 import { api } from "@/lib/api";
+import { TicketSales } from "@/components/ticket-sales";
 import { Badge, Button, Field, Input } from "@/components/ui";
 
 type Live = {
@@ -202,49 +203,7 @@ export default function LivePage() {
           {!live.recent.length && <p className="text-paper/50">No scans yet.</p>}
         </ul>
       </div>
-      <PricingBox eventId={id} />
-    </div>
-  );
-}
-
-function PricingBox({ eventId }: { eventId: string }) {
-  const [rows, setRows] = useState<{ id: string; name: string; price: number; suggested: number; demand: number }[]>([]);
-  useEffect(() => {
-    api<{ types: { id: string; name: string; price: number; suggested: number; demand: number }[] }>(
-      `/api/v1/organizer/events/${eventId}/pricing`,
-    )
-      .then((d) => setRows(d.types || []))
-      .catch(() => {});
-  }, [eventId]);
-  if (!rows.length) return null;
-  return (
-    <div className="card space-y-3 p-5">
-      <h2 className="font-display text-2xl">Demand pricing</h2>
-      <p className="text-xs text-paper/50">Rule-based bump. Not a neural net.</p>
-      {rows.map((r) => (
-        <div key={r.id} className="flex justify-between text-sm">
-          <span>
-            {r.name} · {r.demand}% sold
-          </span>
-          <span>
-            {r.price} → {r.suggested}
-          </span>
-        </div>
-      ))}
-      <Button
-        variant="ghost"
-        onClick={async () => {
-          try {
-            const d = await api<{ types: typeof rows }>(`/api/v1/organizer/events/${eventId}/pricing/apply`, { method: "POST" });
-            setRows(d.types);
-            toast.success("Prices updated");
-          } catch (e) {
-            toast.error((e as Error).message);
-          }
-        }}
-      >
-        Apply suggested prices
-      </Button>
+      <TicketSales eventId={id} />
     </div>
   );
 }

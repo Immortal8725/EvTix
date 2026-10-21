@@ -20,6 +20,7 @@ type ApiTicket = {
   id: string;
   name: string;
   price: number | string;
+  basePrice?: number | string;
   quantityTotal?: number;
   quantitySold?: number;
   quantityHeld?: number;
@@ -32,7 +33,8 @@ export function fromApi(t: ApiTicket): TicketDraft {
   return {
     id: t.id,
     name: t.name || "",
-    price: String(t.price ?? ""),
+    // The normal price, never the sale price (saving the edit form must not lock a sale in).
+    price: String(t.basePrice ?? t.price ?? ""),
     quantity: String(t.quantityTotal ?? ""),
     description: t.description || "",
     maxPerOrder: String(t.maxPerOrder ?? 10),

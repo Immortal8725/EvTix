@@ -338,7 +338,16 @@ public class CatalogService {
 			Map<String, Object> tv = new HashMap<>();
 			tv.put("id", t.getId());
 			tv.put("name", t.getName());
-			tv.put("price", t.getPrice());
+			OffsetDateTime priceAt = OffsetDateTime.now();
+			boolean onSale = SaleRules.active(t, priceAt);
+			tv.put("price", SaleRules.price(t, priceAt));
+			tv.put("basePrice", t.getPrice());
+			tv.put("onSale", onSale);
+			if (onSale) {
+				tv.put("wasPrice", t.getPrice());
+				tv.put("saleEndsAt", t.getSaleEndsAt());
+				if (t.getSaleCap() != null) tv.put("saleLeft", Math.max(0, t.getSaleCap() - t.getSaleUsed()));
+			}
 			tv.put("quantityTotal", t.getQuantityTotal());
 			tv.put("quantityAvailable", t.getQuantityAvailable());
 			tv.put("quantitySold", t.getQuantitySold());
@@ -348,6 +357,7 @@ public class CatalogService {
 			tv.put("studentOnly", t.isStudentOnly());
 			if (includeInternal) {
 				tv.put("quantityHeld", t.getQuantityHeld());
+				tv.put("sale", t.getSaleType() == null ? null : SaleService.view(t, priceAt));
 			}
 			tix.add(tv);
 		}

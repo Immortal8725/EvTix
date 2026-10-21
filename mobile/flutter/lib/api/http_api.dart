@@ -153,8 +153,11 @@ class HttpEvtixApi implements EvtixApi {
 
   @override
   Future<Order> applyPromo(String orderId, String code) async {
-    await _send('POST', '/api/v1/orders/$orderId/promo', body: {'code': code});
-    return order(orderId);
+    final r = await _send('POST', '/api/v1/orders/$orderId/promo', body: {'code': code});
+    final fresh = await _send('GET', '/api/v1/orders/$orderId');
+    // While a sale runs the bigger discount wins; the server explains which one was kept.
+    if (r['message'] != null) fresh['promoNote'] = r['message'].toString();
+    return Order.fromJson(fresh);
   }
 
   @override
