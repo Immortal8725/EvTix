@@ -60,18 +60,50 @@ test("mesh hub is optional; modes cycle dark, light, sunlight", () => {
 
 test("offline check admits once, then warns; server re-entries read clearly", () => {
   const ev = "e1";
+  const KEY = "event-key";
   const cache = [{ ticketId: "t1", eventId: ev, qrSeed: "s1", firstName: "Lerato", scanCount: 0, status: "valid" },
     { ticketId: "t2", eventId: ev, qrSeed: "s2", scanCount: 1, status: "used" }];
+  const v2 = (t, e, seed) => `VULA2.${t}|${e}|${seed}|3.${L.hmacHex(KEY, `${t}|${e}|${seed}|3`)}`;
   const admitted = new Set();
-  const a = L.offlineCheck(cache, `VULA2.t1|${ev}|s1|x.sig`, admitted);
+  const now = Date.now();
+  const a = L.offlineCheck(cache, v2("t1", ev, "s1"), admitted, now, KEY);
   assert.equal(a.ok, true);
   admitted.add("t1");
-  assert.equal(L.offlineCheck(cache, `VULA2.t1|${ev}|s1|x.sig`, admitted).tone, "warn");
-  assert.equal(L.offlineCheck(cache, `VULA2.t2|${ev}|s2|x.sig`, new Set()).tone, "warn");
-  assert.equal(L.offlineCheck(cache, `VULA2.t1|${ev}|WRONG|x.sig`, new Set()).message, "Invalid code");
-  assert.equal(L.offlineCheck(cache, `VULA2.t1|other|s1|x.sig`, new Set()).message, "Wrong event");
-  assert.equal(L.offlineCheck(cache, "VULA2.zz|e1|s|x.sig", new Set()).ok, false);
+  assert.equal(L.offlineCheck(cache, v2("t1", ev, "s1"), admitted, now, KEY).tone, "warn");
+  assert.equal(L.offlineCheck(cache, v2("t2", ev, "s2"), new Set(), now, KEY).tone, "warn");
+  assert.equal(L.offlineCheck(cache, v2("t1", ev, "WRONG"), new Set(), now, KEY).message, "Invalid code");
+  assert.equal(L.offlineCheck(cache, v2("t1", "other", "s1"), new Set(), now, KEY).message, "Wrong event");
+  assert.equal(L.offlineCheck(cache, "VULA2.zz|e1|s|3.sig", new Set(), now, KEY).ok, false);
   assert.deepEqual([...L.admittedFromCache(cache)], ["t2"]);
   const line = L.reentryLine({ firstName: "Lerato", bookingReference: "VLA1", firstGate: "North", laterGate: "South", firstAt: "x", laterAt: "y" }, (v) => v);
   assert.equal(line, "Lerato (VLA1): in at gate North at x, again at gate South at y");
+});
+
+test("HMAC-SHA256 matches RFC 4231 case 2 and the API's shared VULA3 vector", () => {
+  assert.equal(L.hmacHex("Jefe", "what do ya want for nothing?"), "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+  const ek = "2caf3e4cabbc72a982eb010ecb5d7c296781ee17e9b3d9116631446737273748";
+  const t = "22222222-2222-4222-8222-222222222222";
+  const e = "11111111-1111-4111-8111-111111111111";
+  const tk = L.ticketKey(ek, t, "seed-abc");
+  assert.equal(tk, "a6367d13eb796f096d5042adf5770e514ac161a1933066870a3e986836363026");
+  assert.equal(L.rotatingQr(tk, t, e, 58000000), `VULA3.${t}|${e}|58000000.fe7c07324599fb02c17ee6107dec547b`);
+});
+
+test("offline gate verifies signatures: forged, edited, stale and transferred codes are refused", () => {
+  const KEY = "event-key";
+  const t = { ticketId: "t1", eventId: "e1", qrSeed: "s1", scanCount: 0, status: "valid", rotatingQr: true };
+  const now = Date.UTC(2026, 9, 24, 18, 0, 0);
+  const step = L.qrStep(now);
+  const live = L.rotatingQr(L.ticketKey(KEY, "t1", "s1"), "t1", "e1", step);
+  assert.equal(L.offlineCheck([t], live, new Set(), now, KEY).ok, true);
+  assert.equal(L.offlineCheck([t], live, new Set(), now + 50_000, KEY).ok, true, "a minute of clock drift is fine");
+  assert.match(L.offlineCheck([t], live, new Set(), now + 5 * 60_000, KEY).message, /Expired/);
+  assert.equal(L.offlineCheck([t], live.slice(0, -2) + "00", new Set(), now, KEY).message, "Invalid code");
+  assert.equal(L.offlineCheck([t], live, new Set(), now, "another-events-key").message, "Invalid code");
+  assert.equal(L.offlineCheck([{ ...t, qrSeed: "after-transfer" }], live, new Set(), now, KEY).message, "Invalid code");
+  const staticCode = `VULA2.t1|e1|s1|3.${L.hmacHex(KEY, "t1|e1|s1|3")}`;
+  assert.match(L.offlineCheck([t], staticCode, new Set(), now, KEY).message, /screenshot/);
+  assert.equal(L.offlineCheck([{ ...t, rotatingQr: false }], staticCode, new Set(), now, KEY).ok, true, "older tickets still scan");
+  assert.equal(L.offlineCheck([t], `VULA2.t1|e1|s1|3.deadbeef`, new Set(), now, KEY).ok, false);
+  assert.equal(L.offlineCheck([t], live, new Set(), now, "").ok, false, "no key, no offline admit");
 });

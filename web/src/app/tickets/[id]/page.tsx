@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, zar, when } from "@/lib/api";
 import { whatsAppHref } from "@/lib/share";
+import { clockOffsetMs, liveCode, saCell } from "@/lib/qrsig";
 import { Badge, Button, Field, Input } from "@/components/ui";
 
 type Ticket = {
@@ -14,13 +15,17 @@ type Ticket = {
   ticketType: string;
   status: string;
   qrData?: string;
+  qrFormat?: string;
+  rotatingKey?: string;
+  serverTime?: string;
+  holderName?: string;
   sealed?: boolean;
   unsealsAt?: string;
   seatLabel?: string;
   faceValue?: number;
   resaleCap?: number;
   nfcUid?: string;
-  event: { title: string; venueName: string; startDateTime: string; city: string };
+  event: { id: string; title: string; venueName: string; startDateTime: string; city: string };
 };
 
 type Wallet = {
@@ -31,7 +36,7 @@ type Wallet = {
   applePassUrl?: string;
   googleSaveUrl?: string;
   signed?: boolean;
-  event: { title: string; venueName: string; city: string; startDateTime: string };
+  event: { id: string; title: string; venueName: string; city: string; startDateTime: string };
 };
 
 export default function TicketView() {
@@ -41,23 +46,49 @@ export default function TicketView() {
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [ask, setAsk] = useState("");
   const [claimUrl, setClaimUrl] = useState("");
+  const [sendPhone, setSendPhone] = useState("");
+  const [sendName, setSendName] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  const [offset, setOffset] = useState(0);
+  const [offline, setOffline] = useState(false);
+  const store = `azantix.ticket.${id}`;
 
   async function load() {
-    const t = await api<Ticket>(`/api/v1/tickets/${id}/qr`);
-    setTicket(t);
-    if (!ask && t.faceValue) setAsk(String(t.faceValue));
+    try {
+      const t = await api<Ticket>(`/api/v1/tickets/${id}/qr?rotating=true`);
+      setTicket(t);
+      setOffline(false);
+      const off = clockOffsetMs(t.serverTime);
+      setOffset(off);
+      // Keep the ticket (and its rotating key) on this device so the code still draws with no signal at the gate.
+      localStorage.setItem(store, JSON.stringify({ ...t, offsetMs: off }));
+      if (!ask && t.faceValue) setAsk(String(t.faceValue));
+    } catch (e) {
+      const saved = localStorage.getItem(store);
+      if (!saved) throw e;
+      const t = JSON.parse(saved) as Ticket & { offsetMs?: number };
+      setTicket(t);
+      setOffset(t.offsetMs || 0);
+      setOffline(true);
+    }
   }
 
   useEffect(() => {
-    load();
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, []);
+
+  useEffect(() => {
+    load().catch(() => undefined);
     api<Wallet>(`/api/v1/tickets/${id}/wallet`).then(setWallet).catch(() => undefined);
-    const i = setInterval(load, 60_000);
+    const i = setInterval(() => load().catch(() => undefined), 60_000);
     return () => clearInterval(i);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per id; load/send only read state
   }, [id]);
 
   if (!ticket) return <p>Opening ticket…</p>;
   const booking = ticket.bookingReference;
+  const live = ticket.rotatingKey && ticket.status === "valid" ? liveCode(ticket.rotatingKey, ticket.id, ticket.event.id, now + offset) : null;
 
   function downloadCalendar() {
     if (!wallet) return;
@@ -91,6 +122,13 @@ export default function TicketView() {
               The QR opens {ticket.unsealsAt ? when(ticket.unsealsAt) : "closer to the event"}. The gate rejects a code before then.
             </p>
           </div>
+        ) : live ? (
+          <div className="bg-paper p-3" aria-live="polite">
+            <QRCodeSVG value={live.code} size={240} level="M" aria-label={`Live ticket code, changes in ${live.secondsLeft} seconds`} />
+            <div className="mt-2 h-1 w-full overflow-hidden rounded bg-ink/10" aria-hidden="true">
+              <div className="h-1 bg-moss transition-all" style={{ width: `${(live.secondsLeft / 30) * 100}%` }} />
+            </div>
+          </div>
         ) : ticket.qrData && ticket.status === "valid" ? (
           <div className="bg-paper p-3">
             <QRCodeSVG value={ticket.qrData} size={240} level="M" />
@@ -99,7 +137,12 @@ export default function TicketView() {
           <p>QR unavailable for this status</p>
         )}
       </div>
-      <p className="text-sm text-paper/55">QR rotates every 4 hours. Brightness up. Screenshots of old codes will fail.</p>
+      <p className="text-sm text-paper/55">
+        {live
+          ? `Live code · new one in ${live.secondsLeft}s. Screenshots stop working within a minute.${offline ? " Offline: saved on this device." : ""}`
+          : "Brightness up. Screenshots of old codes will fail."}
+      </p>
+      {ticket.holderName && <p className="text-sm text-paper/75">Named to {ticket.holderName}</p>}
       {ticket.nfcUid && (
         <p className="font-mono text-xs text-gold">Wristband · {ticket.nfcUid}</p>
       )}
@@ -141,6 +184,38 @@ export default function TicketView() {
             </Button>
           )}
         </div>
+      )}
+      {ticket.status === "valid" && !offline && (
+        <form
+          className="card space-y-3 p-5 text-left"
+          onSubmit={async (ev) => {
+            ev.preventDefault();
+            const phone = saCell(sendPhone);
+            if (!phone) return toast.error("Enter a valid SA cellphone number");
+            if (!window.confirm(`Send this ticket to ${phone}? Your QR stops working straight away.`)) return;
+            try {
+              const r = await api<{ to: string }>(`/api/v1/tickets/${id}/send`, {
+                method: "POST",
+                body: JSON.stringify({ phone, holderName: sendName }),
+              });
+              localStorage.removeItem(store);
+              toast.success(`Sent to ${r.to}. Your old QR is dead.`);
+              router.push("/tickets");
+            } catch (e) {
+              toast.error((e as Error).message);
+            }
+          }}
+        >
+          <h2 className="font-display text-2xl">Send to a phone number</h2>
+          <p className="text-sm text-muted">The ticket moves to their Azantix account, named to them. Your code stops working at every gate.</p>
+          <Field label="Their cellphone number">
+            <Input value={sendPhone} onChange={(e) => setSendPhone(e.target.value)} inputMode="tel" autoComplete="tel" placeholder="082 123 4567" />
+          </Field>
+          <Field label="Name on the ticket (optional)">
+            <Input value={sendName} onChange={(e) => setSendName(e.target.value)} autoComplete="name" />
+          </Field>
+          <Button className="w-full" type="submit" variant="ghost">Send ticket</Button>
+        </form>
       )}
       {ticket.status === "valid" && (
         <div className="card space-y-3 p-5 text-left">

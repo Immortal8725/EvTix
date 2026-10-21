@@ -5,7 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"strconv"
 	"strings"
+
+	"github.com/google/uuid"
 	"time"
 )
 
@@ -114,4 +117,53 @@ func parseLegacyUntil(v string) time.Time {
 		return time.Time{}
 	}
 	return t
+}
+
+// Rotating (VULA3) codes: "VULA3.<ticketId>|<eventId>|<step>.<sig>", a new code every 30 seconds.
+// Same scheme as QrKeys.java and Azantix Gate; the tests pin the shared vector.
+const (
+	rotatingPrefix = "VULA3."
+	stepSeconds    = 30
+	skewSteps      = 2
+)
+
+func qrStep(now time.Time) int64 { return now.Unix() / stepSeconds }
+
+func ticketKey(eventKeyHex, ticketID, seed string) string {
+	return hex.EncodeToString(hmacSHA256([]byte(eventKeyHex), []byte("ticket:"+strings.ToLower(ticketID)+"|"+seed)))
+}
+
+func rotatingCode(tk, ticketID, eventID string, step int64) string {
+	data := strings.ToLower(ticketID) + "|" + strings.ToLower(eventID) + "|" + strconv.FormatInt(step, 10)
+	return rotatingPrefix + data + "." + hex.EncodeToString(hmacSHA256([]byte(tk), []byte(data)))[:32]
+}
+
+func verifyRotating(master, realEventID, ticketID, liveSeed string, step int64, sig string, now time.Time) bool {
+	if d := step - qrStep(now); d > skewSteps || d < -skewSteps {
+		return false
+	}
+	want := rotatingCode(ticketKey(eventKey(master, realEventID), ticketID, liveSeed), ticketID, realEventID, step)
+	return sigEqual(sig, want[strings.LastIndex(want, ".")+1:])
+}
+
+func parseRotating(qr string) (ticketID, eventID string, step int64, sig string, err error) {
+	last := strings.LastIndex(qr, ".")
+	if !strings.HasPrefix(qr, rotatingPrefix) || last < 7 {
+		return "", "", 0, "", fmt.Errorf("Malformed QR")
+	}
+	parts := strings.Split(qr[6:last], "|")
+	if len(parts) != 3 {
+		return "", "", 0, "", fmt.Errorf("Malformed QR")
+	}
+	if _, e := uuid.Parse(parts[0]); e != nil {
+		return "", "", 0, "", fmt.Errorf("Malformed QR")
+	}
+	if _, e := uuid.Parse(parts[1]); e != nil {
+		return "", "", 0, "", fmt.Errorf("Malformed QR")
+	}
+	step, err = strconv.ParseInt(parts[2], 10, 64)
+	if err != nil {
+		return "", "", 0, "", fmt.Errorf("Malformed QR")
+	}
+	return parts[0], parts[1], step, qr[last+1:], nil
 }

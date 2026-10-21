@@ -36,6 +36,8 @@ public class Ticket {
 	private UUID seatId;
 	private String seatLabel;
 	private String holderName;
+	/** Set once the holder's app or web ticket has the rotating key; from then on static codes (screenshots) are refused. */
+	private boolean rotatingQr;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

@@ -137,6 +137,14 @@ class FakeApi implements EvtixApi {
   @override
   Future<Ticket> ticketQr(String id) async => const Ticket(id: 't1', bookingReference: 'EVT-7K2M', status: 'valid', ticketType: 'GA', qrData: 'evtix.ticket.EVT-7K2M.window');
 
+  final sentTickets = <String>[];
+
+  @override
+  Future<String> sendTicket(String id, String phone, {String holderName = ''}) async {
+    sentTickets.add('$id>$phone');
+    return '${phone.substring(0, 3)} *** ${phone.substring(phone.length - 4)}';
+  }
+
   @override
   Future<int> joinWaitlist(String ticketTypeId) async => 1;
 

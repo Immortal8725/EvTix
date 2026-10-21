@@ -589,6 +589,64 @@ public class GrowthService {
 				"event", event.getTitle(), "price", java.math.BigDecimal.ZERO);
 	}
 
+	/**
+	 * Named transfer to a phone number that already has an Azantix account. The ticket is reissued to that person
+	 * with a new seed, so the sender's QR (static or rotating, online or on an offline gate after its next sync) dies.
+	 */
+	@Transactional
+	public Map<String, Object> sendToPhone(User owner, UUID ticketId, String rawPhone, String holderName) {
+		Ticket ticket = tickets.findById(ticketId).orElseThrow(() -> ApiException.notFound("Ticket not found"));
+		if (!ticket.getUserId().equals(owner.getId())) {
+			throw ApiException.forbidden("Not your ticket");
+		}
+		if (!"valid".equals(ticket.getStatus()) || ticket.getScanCount() > 0) {
+			throw ApiException.bad("Only an unused, valid ticket can be sent");
+		}
+		String phone;
+		try {
+			phone = Util.normalizePhone(rawPhone);
+		} catch (RuntimeException e) {
+			throw ApiException.bad("Enter a valid SA cellphone number");
+		}
+		if (phone == null || !phone.matches("0[6-8]\\d{8}")) {
+			throw ApiException.bad("Enter a valid SA cellphone number");
+		}
+		User to = users.findByPhone(phone).orElseThrow(() -> ApiException.notFound(
+				"No Azantix account on that number yet. Ask them to sign up, or send a claim link instead."));
+		if (to.getId().equals(owner.getId())) {
+			throw ApiException.bad("That is your own number");
+		}
+		listings.findByTicketIdAndStatus(ticketId, "listed").ifPresent(l -> {
+			throw ApiException.conflict("Cancel the resale listing before sending this ticket");
+		});
+		transfers.findByTicketIdAndStatus(ticketId, "open").ifPresent(open -> {
+			open.setStatus("cancelled");
+			transfers.save(open);
+		});
+		Ticket fresh = reissueTo(ticket, to.getId(), "named_transfer");
+		String name = holderName == null || holderName.isBlank()
+				? ((to.getFirstName() == null ? "" : to.getFirstName()) + " " + (to.getLastName() == null ? "" : to.getLastName())).trim()
+				: holderName.trim();
+		if (!name.isEmpty()) {
+			fresh.setHolderName(name.length() > 120 ? name.substring(0, 120) : name);
+			tickets.save(fresh);
+		}
+		TicketTransfer record = new TicketTransfer();
+		record.setTicketId(ticket.getId());
+		record.setFromUserId(owner.getId());
+		record.setToken(Util.randomHex(16));
+		record.setStatus("claimed");
+		record.setClaimedBy(to.getId());
+		record.setClaimedAt(OffsetDateTime.now());
+		record.setToPhone(phone);
+		transfers.save(record);
+		Event event = events.findById(ticket.getEventId()).orElseThrow();
+		note(owner, "ticket_sent", "You sent your " + event.getTitle() + " ticket to " + Util.maskPhone(phone) + ". Your old QR no longer works.");
+		note(to, "ticket_received", "A " + event.getTitle() + " ticket was sent to you. Ref: " + fresh.getBookingReference() + ".");
+		return Map.of("status", "sent", "ticketId", fresh.getId(), "to", Util.maskPhone(phone),
+				"holderName", fresh.getHolderName() == null ? "" : fresh.getHolderName());
+	}
+
 	public Map<String, Object> previewTransfer(String token) {
 		TicketTransfer transfer = transfers.findByToken(token).orElseThrow(() -> ApiException.notFound("Claim link not found"));
 		Ticket ticket = tickets.findById(transfer.getTicketId()).orElseThrow();

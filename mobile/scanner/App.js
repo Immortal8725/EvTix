@@ -35,6 +35,7 @@ export default function App() {
   const [offline, setOffline] = useState(false);
   const [queued, setQueued] = useState(0);
   const cacheRef = useRef([]);
+  const keyRef = useRef(""); // this event's verification key, for offline signature checks
   const ws = useRef(null);
   const lastQr = useRef({ data: "", at: 0 });
 
@@ -74,6 +75,7 @@ export default function App() {
       }
       setDocs(seeded);
       cacheRef.current = cache.tickets || [];
+      keyRef.current = cache.eventKey || "";
       if (meshConfigured(liveUrl())) {
         const socket = liveWs(event.id);
         ws.current = socket;
@@ -136,6 +138,7 @@ export default function App() {
       }
       const cache = await api(`/api/v1/scan/cache/${s.event.id}`, { token: s.token });
       cacheRef.current = cache.tickets || [];
+      keyRef.current = cache.eventKey || keyRef.current;
       for (const id of admittedFromCache(cacheRef.current)) {
         remember({ id: docId(s.event.id, id), ticketId: id, eventId: s.event.id, firstScanAt: "1970-01-01T00:00:00Z", scanCount: 1, devices: ["server"] });
       }
@@ -185,7 +188,7 @@ export default function App() {
       if (!e.offline) return setBanner({ tone: "bad", text: e.message });
       setOffline(true);
       const admitted = new Set(Object.values(docs).filter((d) => d.scanCount > 0).map((d) => d.ticketId));
-      const r = offlineCheck(cacheRef.current, data, admitted);
+      const r = offlineCheck(cacheRef.current, data, admitted, Date.now(), keyRef.current);
       setBanner({ tone: r.tone, text: [r.firstName, r.message].filter(Boolean).join(" · ") });
       if (r.ok) {
         const at = new Date().toISOString();

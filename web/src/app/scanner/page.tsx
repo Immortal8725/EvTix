@@ -6,10 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, setSession } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
+import { signatureCheck } from "@/lib/qrsig";
 
 type Result = { valid: boolean; duplicate?: boolean; severity: string; message: string; firstName?: string; ticketType?: string };
 type Reentry = { ticketId: string; bookingReference?: string; firstName?: string; firstGate?: string; firstAt?: string; laterGate?: string; laterAt?: string; message: string };
-type CacheTicket = { ticketId: string; qrSeed: string; eventId: string; firstName: string; ticketType: string; status: string; scanCount: number; bookingReference: string; unsealsAt?: string };
+type CacheTicket = { ticketId: string; qrSeed: string; eventId: string; firstName: string; ticketType: string; status: string; scanCount: number; bookingReference: string; unsealsAt?: string; rotatingQr?: boolean };
 
 const CACHE_KEY = "vula.scan.cache";
 
@@ -47,8 +48,9 @@ export default function ScannerPage() {
     });
     setToken(res.staffToken);
     setSession(res.staffToken, { id: "gate", phone: "", name: "Gate", role: res.role || "scanner" });
-    const cache = await api<{ tickets: CacheTicket[] }>(`/api/v1/scan/cache/${eventId}`);
+    const cache = await api<{ tickets: CacheTicket[]; eventKey?: string }>(`/api/v1/scan/cache/${eventId}`);
     localStorage.setItem(CACHE_KEY, JSON.stringify(cache.tickets));
+    localStorage.setItem(CACHE_KEY + ".key", cache.eventKey || "");
     toast.success("Offline cache ready");
   }
 
@@ -79,6 +81,7 @@ export default function ScannerPage() {
         return;
       }
       const tickets: CacheTicket[] = JSON.parse(localStorage.getItem(CACHE_KEY) || "[]");
+      const eventKey = localStorage.getItem(CACHE_KEY + ".key") || "";
       const parts = qrData.split(".");
       const data = parts.slice(1, -1).join(".").split("|");
       const t = tickets.find((x) => x.ticketId === data[0]);
@@ -90,8 +93,13 @@ export default function ScannerPage() {
         setResult({ valid: false, severity: "red", message: "This code was replaced after resale" });
         return;
       }
-      if (t.qrSeed && data[2] && t.qrSeed !== data[2]) {
+      if (!qrData.startsWith("VULA3.") && t.qrSeed && data[2] && t.qrSeed !== data[2]) {
         setResult({ valid: false, severity: "red", message: "Invalid code: signature check failed" });
+        return;
+      }
+      const sig = signatureCheck(eventKey, t, qrData);
+      if (!sig.ok) {
+        setResult({ valid: false, severity: "red", message: sig.reason || "Invalid code" });
         return;
       }
       if (t.unsealsAt && new Date(t.unsealsAt).getTime() > Date.now()) {

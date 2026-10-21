@@ -36,6 +36,9 @@ abstract class EvtixApi {
   Future<void> refund(String orderId, String reason);
   Future<List<Ticket>> myTickets();
   Future<Ticket> ticketQr(String id);
+
+  /// Named transfer to another Azantix account by SA cellphone number. Returns the masked number.
+  Future<String> sendTicket(String id, String phone, {String holderName = ''});
   Future<int> joinWaitlist(String ticketTypeId);
   Future<({String message, bool sent, String campus})> requestCampus(String email);
   Future<String> verifyCampus(String code);

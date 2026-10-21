@@ -173,14 +173,20 @@ class HttpEvtixApi implements EvtixApi {
 
   @override
   Future<List<Ticket>> myTickets() async {
-    final data = await _send('GET', '/api/v1/tickets/my');
+    final data = await _send('GET', '/api/v1/tickets/my?rotating=true');
     final rows = data['tickets'];
     if (rows is! List) return const [];
     return rows.whereType<Map>().map((row) => Ticket.fromJson(asJsonMap(row))).toList();
   }
 
   @override
-  Future<Ticket> ticketQr(String id) async => Ticket.fromJson(await _send('GET', '/api/v1/tickets/$id/qr'));
+  Future<Ticket> ticketQr(String id) async => Ticket.fromJson(await _send('GET', '/api/v1/tickets/$id/qr?rotating=true'));
+
+  @override
+  Future<String> sendTicket(String id, String phone, {String holderName = ''}) async {
+    final data = await _send('POST', '/api/v1/tickets/$id/send', body: {'phone': phone, 'holderName': holderName});
+    return '${data['to'] ?? phone}';
+  }
 
   @override
   Future<int> joinWaitlist(String ticketTypeId) async {

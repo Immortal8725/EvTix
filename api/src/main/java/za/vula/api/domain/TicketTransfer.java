@@ -22,6 +22,7 @@ public class TicketTransfer {
 	private String status = "open";
 	private UUID claimedBy;
 	private OffsetDateTime claimedAt;
+	private String toPhone;
 	private OffsetDateTime createdAt;
 
 	@PrePersist
