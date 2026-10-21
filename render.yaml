@@ -1,0 +1,29 @@
+# Render blueprint for the Azantix API. Autoscaling needs a paid plan (Standard or higher) on a Professional workspace.
+# The on-sale job (RENDER_API_KEY + RENDER_SERVICE_ID) raises the instance count 30 minutes before a big on-sale and
+# lowers it 2 hours after; autoscaling then handles anything the forecast missed.
+services:
+  - type: web
+    name: azantix-api
+    runtime: docker
+    rootDir: api
+    plan: standard            # 1 CPU / 2 GB. Use "pro" (2 CPU / 4 GB) for stadium-size on-sales.
+    region: frankfurt         # pick the region closest to the Supabase project
+    healthCheckPath: /actuator/health/liveness
+    scaling:
+      minInstances: 1
+      maxInstances: 4         # 4 x 12 pooled connections = 48: under Supabase Micro's ~60 direct connections
+      targetCPUPercent: 60    # scale early, before p95 climbs
+      targetMemoryPercent: 75
+    envVars:
+      - key: SURGE_THRESHOLD
+        value: "120"
+      - key: ONSALE_SCALE_UP_INSTANCES
+        value: "3"
+      - key: ONSALE_SCALE_DOWN_INSTANCES
+        value: "1"
+      - key: RENDER_API_KEY
+        sync: false
+      - key: RENDER_SERVICE_ID
+        sync: false
+      - key: TURNSTILE_SECRET
+        sync: false
