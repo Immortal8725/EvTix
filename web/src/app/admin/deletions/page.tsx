@@ -31,18 +31,18 @@ export default function DeletionsAdmin() {
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-4xl">Data deletion</h1>
-        <p className="text-paper/60">
+        <p className="text-paper/70">
           POPIA requests. Processing removes the person&apos;s details everywhere and closes the account; orders, payments and payouts are kept without a name. {d.pending} open.
         </p>
       </div>
-      {d.requests.length === 0 && <p className="text-paper/60">No requests yet.</p>}
+      {d.requests.length === 0 && <p className="text-paper/70">No requests yet.</p>}
       {d.requests.map((r) => (
         <div key={r.id} className="card space-y-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="font-semibold">{r.firstName || "—"} · {r.phone} <span className="text-xs text-paper/50">{r.roles}</span></p>
+            <p className="font-semibold">{r.firstName || "—"} · {r.phone} <span className="text-xs text-paper/70">{r.roles}</span></p>
             <Badge tone={r.status === "pending" ? "gold" : r.status === "processed" ? "moss" : "mute"}>{r.status}</Badge>
           </div>
-          <p className="text-xs text-paper/60">Asked {new Date(r.requestedAt).toLocaleString("en-ZA")}{r.reason ? ` · “${r.reason}”` : ""}</p>
+          <p className="text-xs text-paper/70">Asked {new Date(r.requestedAt).toLocaleString("en-ZA")}{r.reason ? ` · “${r.reason}”` : ""}</p>
           {r.note && <p className="text-sm">Note: {r.note}</p>}
           {r.status === "pending" && (
             <>

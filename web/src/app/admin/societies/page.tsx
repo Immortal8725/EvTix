@@ -38,7 +38,7 @@ export default function SocietiesAdmin() {
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-4xl">Student societies</h1>
-        <p className="text-paper/60">Check new societies before students can join them. A reason is required to reject or suspend; the student sees it.</p>
+        <p className="text-paper/70">Check new societies before students can join them. A reason is required to reject or suspend; the student sees it.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {TABS.map((t) => (
@@ -47,14 +47,14 @@ export default function SocietiesAdmin() {
           </button>
         ))}
       </div>
-      {!rows ? <p>Loading…</p> : !rows.length ? <p className="text-paper/60">Nothing here.</p> : null}
+      {!rows ? <p>Loading…</p> : !rows.length ? <p className="text-paper/70">Nothing here.</p> : null}
       {rows?.map((s) => (
         <div key={s.id} className="card space-y-3 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="font-semibold">{s.name} · {s.campus}</p>
               {s.about && <p className="text-sm text-paper/70">{s.about}</p>}
-              <p className="text-xs text-paper/60">Lead {s.lead || "—"} · {s.members} members · sent {shortDate(s.createdAt)}</p>
+              <p className="text-xs text-paper/70">Lead {s.lead || "—"} · {s.members} members · sent {shortDate(s.createdAt)}</p>
               {s.reason && <p className="text-sm text-danger">{s.reason}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-2">

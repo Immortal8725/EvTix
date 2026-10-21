@@ -23,7 +23,7 @@ export default function ResaleBuyPage() {
     <div className="mx-auto max-w-lg space-y-5">
       <p className="text-xs uppercase tracking-[0.2em] text-gold">Official resale</p>
       <h1 className="font-display text-4xl">{listing.event.title}</h1>
-      <p className="text-paper/65">
+      <p className="text-paper/70">
         {listing.ticketType} · {when(listing.event.startDateTime)} · {listing.event.venueName}
       </p>
       <div className="card space-y-2 p-5">
@@ -31,7 +31,7 @@ export default function ResaleBuyPage() {
           <span>Asking</span>
           <span className="text-gold">{zar(listing.askingPrice)}</span>
         </div>
-        <div className="flex justify-between text-sm text-paper/55">
+        <div className="flex justify-between text-sm text-paper/70">
           <span>Face value</span>
           <span>{zar(listing.faceValue)}</span>
         </div>

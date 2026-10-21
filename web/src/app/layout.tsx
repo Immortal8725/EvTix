@@ -25,12 +25,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en-ZA" className={`${display.variable} ${sans.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <div className="pointer-events-none fixed inset-0 grain opacity-40" />
+        <a href="#main" className="skip-link">Skip to main content</a>
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 grain opacity-40" />
         <Shell>{children}</Shell>
         <AppToaster />
       </body>

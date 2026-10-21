@@ -12,7 +12,7 @@ export function CrewSummary({ c, children }: { c: CrewCard; children?: React.Rea
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-display text-xl">{c.name}</p>
-          <p className="text-sm text-paper/60">
+          <p className="text-sm text-paper/70">
             {c.kind === "company" ? `Company${c.teamSize ? ` · team of ${c.teamSize}` : ""}` : "Individual"}
             {c.area ? ` · ${c.area}` : ""}
             {c.distanceKm != null ? ` · ~${c.distanceKm} km away` : ""}

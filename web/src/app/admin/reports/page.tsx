@@ -13,13 +13,13 @@ export default function Reports() {
   return (
     <div className="space-y-3">
       <h2 className="font-display text-2xl">Open reports</h2>
-      {data && !rows.length && <p className="text-paper/60">No open reports.</p>}
+      {data && !rows.length && <p className="text-paper/70">No open reports.</p>}
       {rows.map((r) => (
         <div key={r.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-gold">{r.kind}</p>
             <p>{r.reason}</p>
-            <p className="text-sm text-paper/55">
+            <p className="text-sm text-paper/70">
               From {r.reporter} · {when(r.createdAt)}
             </p>
           </div>

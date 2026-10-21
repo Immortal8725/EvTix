@@ -57,7 +57,7 @@ export default function Payouts() {
           ["Payout provider", r?.providerLive ? "Live" : "Off: export for the bank"],
         ].map(([l, v]) => (
           <div key={l} className="card p-4">
-            <p className="text-xs uppercase tracking-wide text-paper/55">{l}</p>
+            <p className="text-xs uppercase tracking-wide text-paper/70">{l}</p>
             <p className="mt-1 font-display text-xl">{v}</p>
           </div>
         ))}
@@ -70,18 +70,18 @@ export default function Payouts() {
             Create batch from approved payouts
           </Button>
         </div>
-        <p className="text-sm text-paper/60">
+        <p className="text-sm text-paper/70">
           A batch only takes approved payouts that are due and whose organiser&apos;s bank details are verified. Export the CSV, pay it from the bank,
           then confirm with the bank&apos;s reference.
         </p>
-        {batches.data && !batches.data.batches.length && <p className="text-paper/60">No batches yet.</p>}
+        {batches.data && !batches.data.batches.length && <p className="text-paper/70">No batches yet.</p>}
         {(batches.data?.batches ?? []).map((b) => (
           <div key={b.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p className="font-semibold">
                 {b.reference} · {b.count} payout{b.count === 1 ? "" : "s"} · {zar(b.total)}
               </p>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 Created {when(b.createdAt)}
                 {b.exportedAt ? ` · exported ${when(b.exportedAt)}` : ""}
                 {b.completedAt ? ` · closed ${when(b.completedAt)}` : ""}
@@ -125,13 +125,13 @@ export default function Payouts() {
 
       <section className="space-y-3">
         <h2 className="font-display text-2xl">Bank details to check</h2>
-        <p className="text-sm text-paper/60">Check against the organiser&apos;s bank confirmation letter. Only the last four digits are shown here.</p>
-        {banks.data && !banks.data.banks.length && <p className="text-paper/60">Nothing waiting.</p>}
+        <p className="text-sm text-paper/70">Check against the organiser&apos;s bank confirmation letter. Only the last four digits are shown here.</p>
+        {banks.data && !banks.data.banks.length && <p className="text-paper/70">Nothing waiting.</p>}
         {(banks.data?.banks ?? []).map((b) => (
           <div key={b.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p className="font-semibold">{b.organiser}</p>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {b.holder} · {b.bankName} {b.branchCode} · {b.accountType} {b.account} · updated {when(b.updatedAt)}
               </p>
             </div>
@@ -166,7 +166,7 @@ export default function Payouts() {
             </Select>
           </div>
         </div>
-        <p className="text-sm text-paper/60">
+        <p className="text-sm text-paper/70">
           {rows.length} payout{rows.length === 1 ? "" : "s"} · {zar(total)}
         </p>
         {rows.map((p) => (
@@ -175,7 +175,7 @@ export default function Payouts() {
               <p className="font-semibold">
                 {p.organiser} · {zar(p.amount)}
               </p>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {p.eventTitle ?? ""} · Due {when(p.scheduledFor)}
                 {p.bankStatus && p.bankStatus !== "verified" ? ` · bank ${p.bankStatus.replace("_", " ")}` : ""}
                 {p.holdReason ? ` · held: ${p.holdReason}` : ""}

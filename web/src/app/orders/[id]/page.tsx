@@ -56,7 +56,7 @@ export default function OrderPage() {
           <Link key={t.id} href={`/tickets/${t.id}`} className="card block p-4 hover:border-gold/40">
             <p className="text-xs text-gold">{t.bookingReference}</p>
             <p className="font-display text-2xl">{t.ticketType}</p>
-            <p className="text-sm text-paper/55">Open QR at the gate</p>
+            <p className="text-sm text-paper/70">Open QR at the gate</p>
           </Link>
         ))}
       </div>

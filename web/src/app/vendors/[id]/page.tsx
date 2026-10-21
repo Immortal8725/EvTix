@@ -51,7 +51,7 @@ export default function VendorJobPage() {
     <div className="mx-auto max-w-2xl space-y-5">
       <p className="text-xs uppercase text-gold">{job.tradeLabel}</p>
       <h1 className="font-display text-4xl">{job.title}</h1>
-      <p className="text-paper/60">{job.organiser}</p>
+      <p className="text-paper/70">{job.organiser}</p>
       <p className="text-paper/75">{job.description}</p>
       <p>
         Budget {zar(job.budget)} · {quotesLabel(job.bidCount)} · <Badge tone={job.status === "open" ? "gold" : "moss"}>{job.status}</Badge>
@@ -61,13 +61,13 @@ export default function VendorJobPage() {
       {owner && (
         <div className="card space-y-2 p-5">
           <h2 className="font-display text-2xl">Quotes</h2>
-          {!job.bids?.length && <p className="text-paper/55">No quotes yet.</p>}
+          {!job.bids?.length && <p className="text-paper/70">No quotes yet.</p>}
           {job.bids?.map((b) => (
             <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2">
               <span>
                 <span className="font-semibold">{b.vendor}</span> · {zar(b.amount)}{" "}
                 <Badge tone={bidTone(b.status)}>{b.status}</Badge>
-                <span className="block text-xs text-paper/55">
+                <span className="block text-xs text-paper/70">
                   {[b.area, b.city].filter(Boolean).join(", ")}
                   {b.verified ? " · verified" : ""}
                   {b.note ? ` · ${b.note}` : ""}
@@ -137,7 +137,7 @@ export default function VendorJobPage() {
           <p>
             {zar(job.myBid.amount)} <Badge tone={bidTone(job.myBid.status)}>{job.myBid.status}</Badge>
           </p>
-          {job.myBid.note && <p className="text-sm text-paper/65">{job.myBid.note}</p>}
+          {job.myBid.note && <p className="text-sm text-paper/70">{job.myBid.note}</p>}
           <Link href="/vendor?tab=bids" className="text-sm text-gold">Edit or withdraw in your vendor portal →</Link>
         </div>
       )}
@@ -167,7 +167,7 @@ export default function VendorJobPage() {
             <Button>Send quote</Button>
           </form>
         ) : (
-          <p className="text-sm text-paper/65">
+          <p className="text-sm text-paper/70">
             {getToken() ? "Quoting is for approved vendors." : "Sign in as a vendor to quote."}{" "}
             <Link href="/vendor" className="text-gold">Open the vendor portal →</Link>
           </p>

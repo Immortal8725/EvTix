@@ -57,7 +57,7 @@ export default function JoinCrewPage() {
     return (
       <div className="mx-auto max-w-lg space-y-4">
         <h1 className="font-display text-4xl">Join the Azantix roster</h1>
-        <p className="text-paper/65">Sign in with your phone, then come back. Crew are people on the Azantix roster.</p>
+        <p className="text-paper/70">Sign in with your phone, then come back. Crew are people on the Azantix roster.</p>
         <Link href="/login" className="inline-block rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink">
           Sign in
         </Link>
@@ -70,7 +70,7 @@ export default function JoinCrewPage() {
       <div className="mx-auto max-w-2xl space-y-6">
         <p className="text-xs uppercase tracking-[0.2em] text-gold">{mine.crew.roster} roster</p>
         <h1 className="font-display text-5xl">{mine.crew.name}</h1>
-        <p className="text-paper/65">
+        <p className="text-paper/70">
           {mine.crew.city}
           {mine.crew.dayRate != null ? ` · ${zar(mine.crew.dayRate)} / day` : ""} · {mine.crew.roles.map((role) => crewLabel(role)).join(" · ")}
         </p>
@@ -83,7 +83,7 @@ export default function JoinCrewPage() {
               {response.amount != null ? ` · ${zar(response.amount)}` : ""}
             </div>
           ))}
-          {!mine.responses.length && <p className="text-paper/55">You have not bid or shown interest yet. Open calls are on the crew board.</p>}
+          {!mine.responses.length && <p className="text-paper/70">You have not bid or shown interest yet. Open calls are on the crew board.</p>}
         </section>
         <section className="space-y-2">
           <h2 className="font-display text-3xl">Booked</h2>
@@ -92,7 +92,7 @@ export default function JoinCrewPage() {
               {booking.eventTitle} · {crewLabel(booking.role)} · {crewLabel(booking.shift)} · {zar(booking.rate)} · {booking.status}
             </div>
           ))}
-          {!mine.bookings.length && <p className="text-paper/55">No bookings yet. An organiser hires you, or picks your bid.</p>}
+          {!mine.bookings.length && <p className="text-paper/70">No bookings yet. An organiser hires you, or picks your bid.</p>}
         </section>
         <Link href="/jobs" className="text-sm text-gold">
           Back to open calls
@@ -104,7 +104,7 @@ export default function JoinCrewPage() {
   return (
     <div className="mx-auto max-w-lg space-y-5">
       <h1 className="font-display text-4xl">Join the Azantix roster</h1>
-      <p className="text-paper/65">
+      <p className="text-paper/70">
         You register as yourself and belong to Azantix. Organisers hire you onto a show, or you answer a call for sound, security, bar, lighting, or doors.
       </p>
       <form
@@ -148,7 +148,7 @@ export default function JoinCrewPage() {
           <Input value={city} onChange={(e) => setCity(e.target.value)} required />
         </Field>
         <fieldset className="space-y-2">
-          <legend className="text-xs uppercase tracking-[0.18em] text-paper/55">Roles</legend>
+          <legend className="text-xs uppercase tracking-[0.18em] text-paper/70">Roles</legend>
           <div className="flex flex-wrap gap-3">
             {CREW_ROLES.map((role) => (
               <label key={role.id} className="flex items-center gap-2 text-sm">

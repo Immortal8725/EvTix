@@ -30,7 +30,7 @@ export default function SettingsPage() {
           <div key={k} className="card flex items-center justify-between gap-3 p-4">
             <div>
               <p className="font-semibold">{LABELS[k] ?? k}</p>
-              <p className="text-sm text-paper/60">{typeof v === "object" ? JSON.stringify(v) : String(v)}</p>
+              <p className="text-sm text-paper/70">{typeof v === "object" ? JSON.stringify(v) : String(v)}</p>
             </div>
             <Button
               variant="ghost"
@@ -43,7 +43,7 @@ export default function SettingsPage() {
             </Button>
           </div>
         ))}
-        <h3 className="pt-2 text-sm font-semibold uppercase tracking-wide text-paper/55">Payment providers live</h3>
+        <h3 className="pt-2 text-sm font-semibold uppercase tracking-wide text-paper/70">Payment providers live</h3>
         <ul className="text-sm">
           {Object.entries(data?.providersLive ?? {}).map(([k, on]) => (
             <li key={k}>
@@ -62,7 +62,7 @@ export default function SettingsPage() {
             ["Refunded", zar(t?.refunded)],
           ].map(([l, v]) => (
             <div key={l} className="card p-4">
-              <p className="text-xs uppercase tracking-wide text-paper/55">{l}</p>
+              <p className="text-xs uppercase tracking-wide text-paper/70">{l}</p>
               <p className="mt-1 font-display text-2xl">{v}</p>
             </div>
           ))}

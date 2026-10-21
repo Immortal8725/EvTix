@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { isOnSale, percentOff, saleEndsLabel } from "@/lib/sale";
 import { api, getSource, getToken, money, safeNext } from "@/lib/api";
 import type { Event } from "@/lib/server";
+import { consentWording } from "@/lib/consent";
 import { Button } from "@/components/ui";
 
 export function TicketPicker({ event, embedded = false }: { event: Event; embedded?: boolean }) {
@@ -16,6 +17,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
   const [drinkQty, setDrinkQty] = useState<Record<string, number>>({});
   const [splitFor, setSplitFor] = useState<{ id: string; name: string; price: number } | null>(null);
   const [splitCount, setSplitCount] = useState(4);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const cur = event.currency || "ZAR";
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
     try {
       const order = await api<{ id: string }>("/api/v1/orders", {
         method: "POST",
-        body: JSON.stringify({ eventId: event.id, items, trackingCode: getSource() }),
+        body: JSON.stringify({ eventId: event.id, items, trackingCode: getSource(), marketingOptIn }),
       });
       if (drinkLines.length) {
         await api(`/api/v1/orders/${order.id}/drinks`, {
@@ -132,16 +134,16 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="font-semibold">{t.name}</p>
-              <p className="text-sm text-paper/55">{t.description}</p>
+              <p className="text-sm text-paper/70">{t.description}</p>
               {t.studentOnly && <p className="text-xs text-gold">Verified university email</p>}
               {isOnSale(t) ? (
                 <div className="mt-1" data-testid="sale-price">
                   <p>
-                    <span className="mr-2 text-paper/45 line-through">{money(t.wasPrice, cur)}</span>
+                    <span className="mr-2 text-paper/70 line-through">{money(t.wasPrice, cur)}</span>
                     <span className="font-semibold text-gold">{money(t.price, cur)}</span>
                     <span className="ml-2 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold">{percentOff(t)}% off</span>
                   </p>
-                  <p className="text-xs text-paper/60">
+                  <p className="text-xs text-paper/70">
                     {saleEndsLabel(t.saleEndsAt)}
                     {t.saleLeft != null ? ` · ${t.saleLeft} left at this price` : ""}
                   </p>
@@ -149,7 +151,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
               ) : (
                 <p className="mt-1 text-gold">{Number(t.price) === 0 ? "Free" : money(t.price, cur)}</p>
               )}
-              <p className="text-xs text-paper/45">{t.quantityAvailable} left</p>
+              <p className="text-xs text-paper/70">{t.quantityAvailable} left</p>
             </div>
             {t.soldOut ? (
               <Button variant="ghost" onClick={() => waitlist(t.id)}>
@@ -204,21 +206,30 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
         <span>{money(subtotal, cur)}</span>
       </div>
       {levy > 0 && (
-        <div className="flex justify-between text-sm text-paper/60">
+        <div className="flex justify-between text-sm text-paper/70">
           <span>SAMRO / SAMPRA</span>
           <span>{money(levy, cur)}</span>
         </div>
       )}
       {drinkTotal > 0 && (
-        <div className="flex justify-between text-sm text-paper/60">
+        <div className="flex justify-between text-sm text-paper/70">
           <span>Bar tab</span>
           <span>{money(drinkTotal, cur)}</span>
         </div>
       )}
-      <div className="flex justify-between text-sm text-paper/60">
+      <div className="flex justify-between text-sm text-paper/70">
         <span>Platform fee</span>
         <span>{event.feeAbsorbed ? "Absorbed" : money(fee, cur)}</span>
       </div>
+      <label className="flex items-start gap-3 text-sm text-paper/80">
+        <input
+          type="checkbox"
+          className="mt-1 h-5 w-5"
+          checked={marketingOptIn}
+          onChange={(e) => setMarketingOptIn(e.target.checked)}
+        />
+        <span>{consentWording(event.organizer?.businessName)}</span>
+      </label>
       <Button className="w-full" disabled={busy} onClick={buy}>
         Hold tickets · 10 min
       </Button>

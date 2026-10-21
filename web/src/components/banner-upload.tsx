@@ -31,7 +31,7 @@ export function BannerUpload({ value, onChange, eventId }: { value: string; onCh
 
   return (
     <div className="space-y-2 md:col-span-2" data-testid="banner-upload">
-      <span className="text-xs uppercase tracking-[0.18em] text-paper/55">Event banner</span>
+      <span className="text-xs uppercase tracking-[0.18em] text-paper/70">Event banner</span>
       {value ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={value} alt="Banner preview" className="h-40 w-full rounded-2xl border border-[var(--line)] object-cover" />

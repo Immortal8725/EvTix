@@ -38,14 +38,14 @@ export default function Lookup() {
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Booking reference, order number or phone" />
         <Button type="submit">Look up</Button>
       </form>
-      {note && <p className="text-paper/60">{note}</p>}
+      {note && <p className="text-paper/70">{note}</p>}
       {orders.map((o) => (
         <div key={o.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
             <p className="font-semibold">
               {o.eventTitle} · {zar(o.total)}
             </p>
-            <p className="text-sm text-paper/60">
+            <p className="text-sm text-paper/70">
               {o.status} · {o.buyerFirstName} {o.buyerPhone} · Tickets: {o.tickets ?? "none"}
             </p>
           </div>

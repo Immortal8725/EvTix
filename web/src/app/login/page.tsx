@@ -126,7 +126,7 @@ export default function LoginPage() {
           <Field label="SA ID or passport number (optional)">
             <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
           </Field>
-          <p className="text-sm text-paper/60">
+          <p className="text-sm text-paper/70">
             Stored encrypted under POPIA. Only used to verify age-restricted tickets and disputes. We only ever show the last 3 characters.
           </p>
           <Button disabled={busy} onClick={register} className="w-full">
@@ -204,9 +204,9 @@ export default function LoginPage() {
         <Button disabled={busy} onClick={!sms ? withPasscode : step === "phone" ? requestOtp : verify} className="w-full">
           {!sms ? "Sign in" : step === "phone" ? "Send code" : "Verify and continue"}
         </Button>
-        {!sms && <p className="text-sm text-paper/60">Five wrong tries locks the passcode for 30 minutes. The SMS code always works.</p>}
+        {!sms && <p className="text-sm text-paper/70">Five wrong tries locks the passcode for 30 minutes. The SMS code always works.</p>}
       </div>
-      <p className="text-sm text-paper/55">
+      <p className="text-sm text-paper/70">
         <Link href="/privacy" className="text-gold hover:underline">
           Privacy notice
         </Link>

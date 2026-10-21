@@ -49,7 +49,7 @@ export default function VendorPortal() {
     load();
   }, []);
 
-  if (state === "loading") return <p className="text-paper/60">Loading your vendor desk…</p>;
+  if (state === "loading") return <p className="text-paper/70">Loading your vendor desk…</p>;
   if (state === "login")
     return (
       <p>
@@ -75,7 +75,7 @@ export default function VendorPortal() {
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-gold">Vendor portal · {me.profile.tradeLabel}</p>
           <h1 className="font-display text-5xl">{me.profile.businessName}</h1>
-          <p className="mt-1 text-paper/60">
+          <p className="mt-1 text-paper/70">
             {[me.profile.area, me.profile.city].filter(Boolean).join(", ") || "Add your area on the profile tab"}
             {me.profile.verified ? " · Verified" : ""}
           </p>
@@ -114,7 +114,7 @@ export default function VendorPortal() {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="card p-4">
-      <p className="text-xs uppercase tracking-wide text-paper/55">{label}</p>
+      <p className="text-xs uppercase tracking-wide text-paper/70">{label}</p>
       <p className="mt-1 font-display text-2xl">{value}</p>
     </div>
   );
@@ -193,17 +193,17 @@ function Briefs({ myTrade, onChange }: { myTrade: string; onChange: () => void }
             ))}
           </Select>
         </Field>
-        <p className="pb-2 text-sm text-paper/55">You see how many quotes a brief has, never other vendors&apos; names or prices.</p>
+        <p className="pb-2 text-sm text-paper/70">You see how many quotes a brief has, never other vendors&apos; names or prices.</p>
       </div>
-      {rows === null && <p className="text-paper/55">Loading briefs…</p>}
-      {rows?.length === 0 && <p className="text-paper/55">No open briefs for this trade right now.</p>}
+      {rows === null && <p className="text-paper/70">Loading briefs…</p>}
+      {rows?.length === 0 && <p className="text-paper/70">No open briefs for this trade right now.</p>}
       {rows?.map((b) => (
         <div key={b.id} className="card space-y-2 p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="text-xs uppercase text-gold">{b.tradeLabel}</p>
               <h2 className="font-display text-2xl">{b.title}</h2>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {b.organiser}
                 {b.eventTitle ? ` · ${b.eventTitle}` : ""}
                 {b.eventStart ? ` · ${when(b.eventStart)}` : ""}
@@ -212,14 +212,14 @@ function Briefs({ myTrade, onChange }: { myTrade: string; onChange: () => void }
             </div>
             <div className="text-right">
               <p className="font-semibold">Budget {zar(b.budget)}</p>
-              <p className="text-xs text-paper/55">{quotesLabel(b.bidCount)}</p>
+              <p className="text-xs text-paper/70">{quotesLabel(b.bidCount)}</p>
             </div>
           </div>
           {b.description && <p className="text-paper/75">{b.description}</p>}
           {b.myBid ? (
             <p className="text-sm">
               <Badge tone={bidTone(b.myBid.status)}>Your quote {zar(b.myBid.amount)}</Badge>{" "}
-              <span className="text-paper/55">Change it on the My bids tab.</span>
+              <span className="text-paper/70">Change it on the My bids tab.</span>
             </p>
           ) : quoting === b.id ? (
             <QuoteForm
@@ -299,8 +299,8 @@ function Bids({ onChange }: { onChange: () => void }) {
   useEffect(() => {
     load().catch((e) => toast.error(e.message));
   }, []);
-  if (rows === null) return <p className="text-paper/55">Loading your quotes…</p>;
-  if (!rows.length) return <p className="text-paper/55">No quotes yet. Start on the Open briefs tab.</p>;
+  if (rows === null) return <p className="text-paper/70">Loading your quotes…</p>;
+  if (!rows.length) return <p className="text-paper/70">No quotes yet. Start on the Open briefs tab.</p>;
   return (
     <div className="space-y-3">
       {rows.map((b) => (
@@ -308,7 +308,7 @@ function Bids({ onChange }: { onChange: () => void }) {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <Link href={`/vendors/${b.jobId}`} className="font-display text-xl hover:text-gold">{b.title}</Link>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {tradeLabel(b.trade)}
                 {b.eventTitle ? ` · ${b.eventTitle}` : ""}
                 {b.eventStart ? ` · ${when(b.eventStart)}` : ""} · {quotesLabel(b.bidCount)}
@@ -316,7 +316,7 @@ function Bids({ onChange }: { onChange: () => void }) {
             </div>
             <div className="text-right">
               <p className="font-semibold">{zar(b.amount)}</p>
-              <p className="text-xs text-paper/55">Budget {zar(b.budget)}</p>
+              <p className="text-xs text-paper/70">Budget {zar(b.budget)}</p>
             </div>
           </div>
           {b.note && <p className="text-sm text-paper/70">{b.note}</p>}
@@ -377,8 +377,8 @@ function Work() {
   useEffect(() => {
     api<{ jobs: WorkJob[] }>("/api/v1/vendor/work").then((d) => setRows(d.jobs)).catch((e) => toast.error(e.message));
   }, []);
-  if (rows === null) return <p className="text-paper/55">Loading your jobs…</p>;
-  if (!rows.length) return <p className="text-paper/55">No jobs won yet. When an organiser accepts your quote it shows here.</p>;
+  if (rows === null) return <p className="text-paper/70">Loading your jobs…</p>;
+  if (!rows.length) return <p className="text-paper/70">No jobs won yet. When an organiser accepts your quote it shows here.</p>;
   return (
     <div className="space-y-4">
       {rows.map((j) => {
@@ -389,7 +389,7 @@ function Work() {
               <div>
                 <p className="text-xs uppercase text-gold">{tradeLabel(j.trade)}</p>
                 <h2 className="font-display text-2xl">{j.title}</h2>
-                <p className="text-sm text-paper/60">
+                <p className="text-sm text-paper/70">
                   {j.eventTitle}
                   {j.eventStart ? ` · ${when(j.eventStart)}` : ""}
                   {j.venue ? ` · ${j.venue}` : ""}
@@ -402,7 +402,7 @@ function Work() {
               </div>
               <div className="text-right">
                 <p className="font-semibold">{zar(j.amount)}</p>
-                <p className="text-xs text-paper/55">
+                <p className="text-xs text-paper/70">
                   {zar(paid)} paid · {zar(Number(j.amount) - paid)} to come
                 </p>
               </div>
@@ -418,7 +418,7 @@ function Work() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-paper/50">The organiser releases each milestone when it&apos;s done. Payouts follow the normal Azantix payout run.</p>
+            <p className="text-xs text-paper/70">The organiser releases each milestone when it&apos;s done. Payouts follow the normal Azantix payout run.</p>
           </div>
         );
       })}

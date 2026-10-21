@@ -78,7 +78,7 @@ export default function FindCrew() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-4xl">Find crew</h1>
-          <p className="text-paper/65">Search by skill and distance from your venue. You&apos;ll get their number once they accept.</p>
+          <p className="text-paper/70">Search by skill and distance from your venue. You&apos;ll get their number once they accept.</p>
         </div>
         <Link href="/organizer/crew" className="text-sm text-gold hover:underline">
           ← Crew desk
@@ -118,7 +118,7 @@ export default function FindCrew() {
       </div>
 
       {res && (
-        <p className="text-sm text-paper/60">
+        <p className="text-sm text-paper/70">
           {res.crew.length} crew found{res.outOfRange ? ` · ${res.outOfRange} more are outside this distance or their travel range` : ""}
           {!res.event.hasLocation ? " · this event has no map pin, so distance can't be used" : ""}
         </p>
@@ -183,14 +183,14 @@ export default function FindCrew() {
 
       <section className="space-y-3">
         <h2 className="font-display text-2xl">Your hire requests</h2>
-        {!requests.length && <p className="text-paper/60">No requests yet.</p>}
+        {!requests.length && <p className="text-paper/70">No requests yet.</p>}
         {requests.map((r) => (
           <div key={r.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p className="font-semibold">
                 {r.crewName} · {crewLabel(r.role)} · {crewLabel(r.shift)} · {zar(r.rate)}
               </p>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {r.eventTitle} · sent {when(r.createdAt)}
                 {r.declineReason ? ` · ${r.declineReason}` : ""}
               </p>

@@ -101,7 +101,7 @@ export default function AffiliatePage() {
             <Button variant="whatsapp">Share on WhatsApp</Button>
           </a>
         </div>
-        <p className="text-sm text-paper/60">Add <code>?ref={d.code}</code> to any Azantix event link to earn on that event.</p>
+        <p className="text-sm text-paper/70">Add <code>?ref={d.code}</code> to any Azantix event link to earn on that event.</p>
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -114,7 +114,7 @@ export default function AffiliatePage() {
           ["Available", rand(d.available)],
         ].map(([k, v]) => (
           <div key={k} className="card p-4">
-            <p className="text-xs uppercase tracking-widest text-paper/60">{k}</p>
+            <p className="text-xs uppercase tracking-widest text-paper/70">{k}</p>
             <p className="mt-1 font-display text-2xl">{v}</p>
           </div>
         ))}
@@ -131,14 +131,14 @@ export default function AffiliatePage() {
           </div>
           <Button disabled={!!blocker} onClick={requestPayout}>Request {rand(Math.max(0, Number(d.available)))}</Button>
         </div>
-        {blocker && <p className="text-sm text-paper/60">{blocker}</p>}
+        {blocker && <p className="text-sm text-paper/70">{blocker}</p>}
         {d.payouts.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-sm">
             <span>{new Date(p.requestedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })}</span>
             <span className="font-semibold">{rand(p.amount)}</span>
             <Badge tone={p.status === "paid" ? "moss" : p.status === "held" || p.status === "rejected" ? "danger" : "gold"}>{PAYOUT_TEXT[p.status] ?? p.status}</Badge>
-            {p.reason && <span className="w-full text-paper/60">{p.reason}</span>}
-            {p.bankReference && <span className="w-full text-paper/60">Bank reference {p.bankReference}</span>}
+            {p.reason && <span className="w-full text-paper/70">{p.reason}</span>}
+            {p.bankReference && <span className="w-full text-paper/70">Bank reference {p.bankReference}</span>}
           </div>
         ))}
       </section>
@@ -179,18 +179,18 @@ export default function AffiliatePage() {
               <Button onClick={saveBank}>Save bank account</Button>
               {editBank && <Button variant="ghost" onClick={() => setEditBank(false)}>Cancel</Button>}
             </div>
-            <p className="sm:col-span-2 text-xs text-paper/60">We store the full number encrypted and only ever show the last four digits.</p>
+            <p className="sm:col-span-2 text-xs text-paper/70">We store the full number encrypted and only ever show the last four digits.</p>
           </div>
         )}
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xs font-bold uppercase tracking-widest text-gold">By event</h2>
-        {!d.events.length && <p className="text-paper/60">No orders through your link yet. Share it in your groups to get started.</p>}
+        {!d.events.length && <p className="text-paper/70">No orders through your link yet. Share it in your groups to get started.</p>}
         {d.events.length > 0 && (
           <div className="card overflow-x-auto p-0">
             <table className="w-full text-sm">
-              <thead className="text-left text-paper/60">
+              <thead className="text-left text-paper/70">
                 <tr><th className="p-3">Event</th><th className="p-3">Orders</th><th className="p-3">Tickets</th><th className="p-3">Earned</th><th className="p-3">Link</th></tr>
               </thead>
               <tbody>

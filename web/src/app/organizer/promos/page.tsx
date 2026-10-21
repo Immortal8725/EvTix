@@ -42,7 +42,7 @@ export default function PromosPage() {
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Growth</p>
         <h1 className="font-display text-5xl">Promo codes</h1>
-        <p className="mt-2 text-paper/65">Percent off one event, or a rand amount across your catalogue.</p>
+        <p className="mt-2 text-paper/70">Percent off one event, or a rand amount across your catalogue.</p>
       </div>
       <form
         className="card grid gap-3 p-5 md:grid-cols-2"
@@ -97,12 +97,12 @@ export default function PromosPage() {
           <div key={p.id} className="card flex items-center justify-between p-4">
             <div>
               <p className="font-display text-2xl">{p.code}</p>
-              <p className="text-sm text-paper/55">
+              <p className="text-sm text-paper/70">
                 {p.discountType === "percent" ? `${p.value}% off` : `R${p.value} off`} · {p.redemptionCount}
                 {p.maxRedemptions ? `/${p.maxRedemptions}` : ""} used
               </p>
             </div>
-            <span className="flex items-center gap-3 text-xs text-paper/55">
+            <span className="flex items-center gap-3 text-xs text-paper/70">
               {p.active ? "live" : "paused"}
               <Button
                 variant="ghost"

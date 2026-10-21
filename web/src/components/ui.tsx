@@ -31,7 +31,7 @@ export function Button({
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-xs uppercase tracking-[0.18em] text-paper/55">{label}</span>
+      <span className="text-xs uppercase tracking-[0.18em] text-paper/70">{label}</span>
       {children}
     </label>
   );

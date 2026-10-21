@@ -66,7 +66,7 @@ export function EventBrowse({ events }: { events: Event[] }) {
         </div>
       </div>
       {filtered.length === 0 && (
-        <p className="text-paper/60">No events in this filter. Try another city, campus, or country.</p>
+        <p className="text-paper/70">No events in this filter. Try another city, campus, or country.</p>
       )}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.map((e) => {
@@ -89,7 +89,7 @@ export function EventBrowse({ events }: { events: Event[] }) {
               <div className="space-y-1 p-4">
                 <p className="text-xs text-gold">{when(e.startDateTime)}</p>
                 <h2 className="font-display text-2xl leading-tight">{e.title}</h2>
-                <p className="text-sm text-paper/60">
+                <p className="text-sm text-paper/70">
                   {e.venueName} · {e.city}
                 </p>
                 <p className="pt-2 text-sm font-semibold">

@@ -105,12 +105,21 @@ public class SaleService {
 		return view(tt, OffsetDateTime.now());
 	}
 
+	private za.vula.api.privacy.ConsentService consentService;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	void setConsentService(za.vula.api.privacy.ConsentService c) {
+		this.consentService = c;
+	}
+
 	/** Opted-in followers and past buyers of this organiser. Only counts ever leave this class. */
 	private List<User> audience(Event e) {
 		Set<UUID> ids = new LinkedHashSet<>();
 		follows.findByOrganizerId(e.getOrganizerId()).forEach(f -> ids.add(f.getUserId()));
 		ids.addAll(orders.pastBuyerIds(e.getOrganizerId()));
-		return users.findAllById(ids).stream().filter(u -> u.isActive() && NotifyService.deliverOnWhatsApp(u)).toList();
+		List<User> reachable = users.findAllById(ids).stream().filter(u -> u.isActive() && NotifyService.deliverOnWhatsApp(u)).toList();
+		// POPIA s69: past customers unless they opted out; followers only with an explicit opt-in for this organiser.
+		return consentService == null ? reachable : consentService.allowed(e.getOrganizerId(), reachable);
 	}
 
 	public Map<String, Object> audienceView(User user, UUID eventId) {

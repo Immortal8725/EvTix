@@ -70,16 +70,16 @@ export default function RolesAdminPage() {
   return (
     <div className="space-y-8">
       <h2 className="font-display text-2xl">Roles</h2>
-      <p className="text-paper/60">Everyone has buyer. Every other role is granted or revoked here, by a super admin only.</p>
+      <p className="text-paper/70">Everyone has buyer. Every other role is granted or revoked here, by a super admin only.</p>
 
       <section className="space-y-3">
         <h2 className="text-xs font-bold uppercase tracking-widest text-gold">Requests</h2>
-        {!requests.length && <p className="text-paper/60">No role requests waiting.</p>}
+        {!requests.length && <p className="text-paper/70">No role requests waiting.</p>}
         {requests.map((r) => (
           <div key={r.id} className="card flex flex-wrap items-center justify-between gap-4 p-4">
             <div>
               <p className="font-semibold">{`${r.firstName ?? ""} ${r.lastName ?? ""}`.trim() || r.phone}</p>
-              <p className="text-sm text-paper/60">
+              <p className="text-sm text-paper/70">
                 {r.phone} · asks for {roleLabel(r.role)}
                 {r.note ? ` · “${r.note}”` : ""}
               </p>
@@ -117,7 +117,7 @@ export default function RolesAdminPage() {
             <p className="font-semibold">
               {person.name} · {person.phone}
             </p>
-            <p className="text-sm text-paper/60">Currently using {roleLabel(person.activeRole)}</p>
+            <p className="text-sm text-paper/70">Currently using {roleLabel(person.activeRole)}</p>
             <div className="flex flex-wrap gap-2">
               <span className="rounded-full border border-line px-3 py-1 text-sm">Buyer · always</span>
               {person.grantable.map((r) => {

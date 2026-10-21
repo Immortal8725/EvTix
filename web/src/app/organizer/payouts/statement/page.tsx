@@ -40,7 +40,7 @@ export default function PayoutStatement() {
         <table className="w-full text-left text-sm">
           <caption className="sr-only">Money per event</caption>
           <thead>
-            <tr className="text-paper/60">
+            <tr className="text-paper/70">
               <th scope="col">Event</th><th scope="col">Sold</th><th scope="col">Net sales</th><th scope="col">Refunds</th>
               <th scope="col">Paid out</th><th scope="col">Coming</th><th scope="col">Reserve</th><th scope="col">Next payout</th>
             </tr>

@@ -109,7 +109,7 @@ export default function TicketView() {
     <div className="mx-auto max-w-md space-y-4 text-center">
       <p className="text-xs uppercase tracking-[0.2em] text-gold">{ticket.bookingReference}</p>
       <h1 className="font-display text-4xl">{ticket.event.title}</h1>
-      <p className="text-paper/65">
+      <p className="text-paper/70">
         {when(ticket.event.startDateTime)} · {ticket.event.venueName}, {ticket.event.city}
       </p>
       <Badge tone={ticket.status === "valid" ? "moss" : "mute"}>{ticket.ticketType} · {ticket.status}</Badge>
@@ -137,7 +137,7 @@ export default function TicketView() {
           <p>QR unavailable for this status</p>
         )}
       </div>
-      <p className="text-sm text-paper/55">
+      <p className="text-sm text-paper/70">
         {live
           ? `Live code · new one in ${live.secondsLeft}s. Screenshots stop working within a minute.${offline ? " Offline: saved on this device." : ""}`
           : "Brightness up. Screenshots of old codes will fail."}
@@ -220,7 +220,7 @@ export default function TicketView() {
       {ticket.status === "valid" && (
         <div className="card space-y-3 p-5 text-left">
           <h2 className="font-display text-2xl">Official resale</h2>
-          <p className="text-sm text-paper/60">
+          <p className="text-sm text-paper/70">
             Capped at {zar(ticket.resaleCap)} (10% above face). Your QR dies the second it sells. Buyer gets a new one.
           </p>
           <Field label="Asking price (ZAR)">
