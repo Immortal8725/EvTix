@@ -22,6 +22,11 @@ import za.vula.api.service.HouseService;
 @RestController
 @RequestMapping("/api/v1")
 public class HouseController {
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.onsale.BotGuard botGuard;
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.repo.EventRepo eventRepo;
+
 	private final HouseService house;
 	private final AuthService auth;
 
@@ -62,8 +67,10 @@ public class HouseController {
 	}
 
 	@PostMapping("/events/{id}/queue/join")
-	public Map<String, Object> joinQueue(@PathVariable UUID id) {
-		return house.joinQueue(auth.require(AuthUser.current().id()), id);
+	public Map<String, Object> joinQueue(@PathVariable UUID id, jakarta.servlet.http.HttpServletRequest req) {
+		var user = auth.require(AuthUser.current().id());
+		botGuard.check(eventRepo.findById(id).orElse(null), user.getId(), req, true);
+		return house.joinQueue(user, id);
 	}
 
 	@GetMapping("/events/{id}/queue")

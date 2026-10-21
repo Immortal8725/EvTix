@@ -57,6 +57,18 @@ public class Event {
 	private OffsetDateTime queueStartsAt;
 	private int queueBatchSize = 25;
 	private int queueBatchSeconds = 60;
+	/** Scheduled "big on-sale": a waiting room opens roomOpensMinutes before onsaleAt and admits admitPerMinute people. */
+	@jakarta.persistence.Column(name = "big_onsale")
+	private boolean bigOnsale;
+	private OffsetDateTime onsaleAt;
+	private int roomOpensMinutes = 20;
+	private int admitPerMinute = 300;
+	private java.math.BigDecimal hotScore;
+	private OffsetDateTime hotFlaggedAt;
+	private OffsetDateTime prewarmedAt;
+	private OffsetDateTime scaledUpAt;
+	private OffsetDateTime scaledDownAt;
+	private long pageViews;
 	private Integer sealHoursBefore;
 	private OffsetDateTime cancelledAt;
 	private String cancelReason;

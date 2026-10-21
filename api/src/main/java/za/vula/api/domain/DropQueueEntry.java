@@ -23,6 +23,8 @@ public class DropQueueEntry {
 	private OffsetDateTime joinedAt;
 	private OffsetDateTime admittedAt;
 	private OffsetDateTime admitExpiresAt;
+	/** Joined before the release: placed in random (lottery) order, not first-come. */
+	private boolean early;
 
 	@PrePersist
 	void persist() {
