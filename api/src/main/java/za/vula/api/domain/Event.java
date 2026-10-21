@@ -58,6 +58,12 @@ public class Event {
 	private int queueBatchSize = 25;
 	private int queueBatchSeconds = 60;
 	private Integer sealHoursBefore;
+	private OffsetDateTime cancelledAt;
+	private String cancelReason;
+	/** Original start when the organiser moved the date; buyers may then take a full refund until refundWindowUntil. */
+	private OffsetDateTime postponedFrom;
+	private OffsetDateTime postponedAt;
+	private OffsetDateTime refundWindowUntil;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

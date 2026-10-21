@@ -123,6 +123,9 @@ export default function OrganizerHome() {
               <Link href={`/organizer/events/${e.id}/live`} className="text-sm text-gold">
                 Live gate
               </Link>
+              <Link href={`/organizer/events/${e.id}/change`} className="text-sm text-gold">
+                Move or cancel
+              </Link>
             </div>
           </div>
         ))}
