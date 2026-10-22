@@ -58,4 +58,7 @@ abstract class EvtixApi {
 
   /// Multipart photo upload (field "file"), for banners, the event gallery and crew portfolios.
   Future<Map<String, dynamic>> uploadPhoto(String path, List<int> bytes, {String filename = 'photo.jpg', Map<String, String> fields = const {}});
+
+  /// Binary download (the printable ticket PDF). Signed in, /api/v1/ paths only.
+  Future<List<int>> downloadBytes(String path);
 }

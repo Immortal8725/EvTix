@@ -34,6 +34,9 @@ import za.vula.api.service.ScanService;
 @RequestMapping("/api/v1")
 public class ApiController {
 	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.phoneless.PhonelessService phoneless;
+
+	@org.springframework.beans.factory.annotation.Autowired
 	private za.vula.api.ops.OpsMetrics opsMetrics;
 	@org.springframework.beans.factory.annotation.Autowired
 	private za.vula.api.ops.SurgeGuard surgeGuard;
@@ -362,14 +365,18 @@ public class ApiController {
 	}
 
 	@PostMapping("/scan/validate")
-	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR','BOX_OFFICE')")
 	public Map<String, Object> validate(@RequestBody Map<String, Object> body) {
+		String qr = String.valueOf(body.get("qrData"));
+		if (za.vula.api.phoneless.PhonelessRules.isPrintToken(qr)) {
+			return phoneless.validatePrint(AuthUser.current(), qr, str(body, "gate"));
+		}
 		return scan.validate(AuthUser.current(), String.valueOf(body.get("qrData")), str(body, "gate"),
 				body.getOrDefault("scanMethod", "qr").toString());
 	}
 
 	@PostMapping("/scan/manual-lookup")
-	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR','BOX_OFFICE')")
 	public Map<String, Object> lookup(@RequestBody Map<String, Object> body) {
 		String q = body.get("query") != null ? body.get("query").toString()
 				: body.getOrDefault("phone", body.getOrDefault("bookingReference", "")).toString();
@@ -377,13 +384,13 @@ public class ApiController {
 	}
 
 	@GetMapping("/scan/cache/{eventId}")
-	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR','BOX_OFFICE')")
 	public Map<String, Object> cache(@PathVariable UUID eventId) {
 		return scan.cache(AuthUser.current(), eventId);
 	}
 
 	@PostMapping("/scan/sync")
-	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR')")
+	@PreAuthorize("hasAnyRole('STAFF','SCANNER','SUPERVISOR','BOX_OFFICE')")
 	@SuppressWarnings("unchecked")
 	public Map<String, Object> sync(@RequestBody Map<String, Object> body) {
 		return scan.sync(AuthUser.current(), (List<Map<String, Object>>) body.get("scans"));

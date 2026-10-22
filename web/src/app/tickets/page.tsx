@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, getToken, when } from "@/lib/api";
 import { Badge } from "@/components/ui";
+import { PhonelessTicket } from "@/components/phoneless-ticket";
 
 type Ticket = {
   id: string;
@@ -34,7 +35,7 @@ export default function TicketsPage() {
   }
 
   if (!tickets.length) {
-    return <p className="text-paper/70">No tickets yet. Buy one — it lands on WhatsApp and here.</p>;
+    return <p className="text-paper/70">No tickets yet. Buy one and it lands here. You can also print it or send it by SMS.</p>;
   }
 
   return (
@@ -42,7 +43,8 @@ export default function TicketsPage() {
       <h1 className="font-display text-4xl">My tickets</h1>
       <div className="grid gap-4 md:grid-cols-2">
         {tickets.map((t) => (
-          <Link key={t.id} href={`/tickets/${t.id}`} className="card overflow-hidden hover:border-gold/40">
+          <div key={t.id} className="card overflow-hidden hover:border-gold/40">
+          <Link href={`/tickets/${t.id}`} className="block">
             {t.event.bannerImageUrl && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={t.event.bannerImageUrl} alt="" className="h-28 w-full object-cover" />
@@ -56,6 +58,8 @@ export default function TicketsPage() {
               <p className="mt-2 font-mono text-xs text-gold">{t.bookingReference}</p>
             </div>
           </Link>
+          {t.status === "valid" && <PhonelessTicket ticketId={t.id} />}
+          </div>
         ))}
       </div>
     </div>

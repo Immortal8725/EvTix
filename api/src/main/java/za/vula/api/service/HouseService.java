@@ -52,6 +52,10 @@ import za.vula.api.security.AuthUser;
 
 @Service
 public class HouseService {
+	@org.springframework.beans.factory.annotation.Autowired
+	@org.springframework.context.annotation.Lazy
+	private za.vula.api.phoneless.PhonelessService phoneless;
+
 	static final String SEATED = "seated-section";
 
 	private final CatalogService catalog;
@@ -633,6 +637,9 @@ public class HouseService {
 			slip.put("bookingReference", t.getBookingReference());
 			slip.put("holderName", buyerName);
 			slip.put("seatLabel", t.getSeatLabel() == null ? "" : t.getSeatLabel());
+			// Wristband or slip code for guests with no phone: single-use, typed at the gate.
+			tickets.flush(); // the code is written with JDBC, so the new ticket row must exist first
+			slip.put("doorCode", phoneless.slipCode(t.getId()));
 			slip.put("sealed", !show);
 			slip.put("unsealsAt", unseals);
 			if (show) {

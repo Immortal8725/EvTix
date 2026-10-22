@@ -243,7 +243,11 @@ public class CatalogService {
 		s.setOrganizerId(o.getId());
 		s.setPhone(phone);
 		s.setPinHash(encoder.encode(str(body, "pin")));
-		s.setRole(body.getOrDefault("role", "scanner").toString());
+		try {
+			s.setRole(za.vula.api.phoneless.PhonelessRules.staffRole(body.get("role")));
+		} catch (IllegalArgumentException ex) {
+			throw ApiException.bad(ex.getMessage());
+		}
 		s.setGate(body.getOrDefault("gate", "Main").toString());
 		s.setValidFrom(e.getStartDateTime().minusHours(4));
 		s.setValidUntil(e.getEndDateTime().plusHours(2));

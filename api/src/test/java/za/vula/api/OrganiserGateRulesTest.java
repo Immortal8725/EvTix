@@ -141,7 +141,8 @@ class OrganiserGateRulesTest {
 
 	private static void assertSupervisorOnly(Method method) {
 		PreAuthorize pre = method.getAnnotation(PreAuthorize.class);
-		assertTrue(pre != null && pre.value().equals("hasRole('SUPERVISOR')"), method.getName());
+		assertTrue(pre != null && pre.value().equals("hasAnyRole('SUPERVISOR','BOX_OFFICE')"), method.getName());
+		assertFalse(pre.value().contains("SCANNER"), method.getName());
 	}
 
 	private static void assertGuarded(Method method, String role) {

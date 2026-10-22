@@ -14,12 +14,15 @@ public final class DoorTill {
 	private DoorTill() {}
 
 	public static boolean allowed(String role) {
-		return role != null && "supervisor".equals(role.trim().toLowerCase(Locale.ROOT));
+		if (role == null) return false;
+		String r = role.trim().toLowerCase(Locale.ROOT);
+		// Box office is granted by the organiser per event; it sells at the door but does not run the gate.
+		return "supervisor".equals(r) || "box_office".equals(r);
 	}
 
 	public static void require(String role) {
 		if (!allowed(role)) {
-			throw ApiException.forbidden("The door till is for supervisors only");
+			throw ApiException.forbidden("The door till is for supervisors and box office staff only");
 		}
 	}
 

@@ -55,7 +55,7 @@ public final class AccessPolicy {
 			return false;
 		}
 		return switch (role.toLowerCase(Locale.ROOT)) {
-			case "staff", "scanner", "supervisor" -> true;
+			case "staff", "scanner", "supervisor", "box_office" -> true;
 			default -> false;
 		};
 	}

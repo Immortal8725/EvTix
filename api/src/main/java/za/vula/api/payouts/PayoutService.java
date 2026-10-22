@@ -104,6 +104,8 @@ public class PayoutService {
 				+ "COALESCE((SELECT SUM(y.amount) FROM payouts y WHERE y.event_id = e.id AND y.status IN ('pending','approved','scheduled') AND y.kind <> 'reserve'),0) AS upcoming, "
 				+ "COALESCE((SELECT SUM(y.amount) FROM payouts y WHERE y.event_id = e.id AND y.kind = 'reserve' AND y.status <> 'paid'),0) AS reserve, "
 				+ "COALESCE((SELECT SUM(y.amount) FROM payouts y WHERE y.event_id = e.id AND y.status = 'held'),0) AS held, "
+				+ "COALESCE((SELECT SUM(x.total) FROM orders x WHERE x.event_id = e.id AND x.channel = 'door' AND x.status = 'door_cash'),0) AS \"boxOfficeCash\", "
+				+ "COALESCE((SELECT SUM(x.total) FROM orders x WHERE x.event_id = e.id AND x.channel = 'door' AND x.door_tender = 'card' AND x.status = 'paid'),0) AS \"boxOfficeCard\", "
 				+ "(SELECT MIN(y.scheduled_for) FROM payouts y WHERE y.event_id = e.id AND y.status IN ('pending','approved','scheduled')) AS \"nextPayoutAt\" "
 				+ "FROM events e WHERE e.organizer_id = :o" + only + " ORDER BY e.start_date_time DESC LIMIT 100", p);
 		for (Map<String, Object> r : rows) {
@@ -118,6 +120,7 @@ public class PayoutService {
 				"80% of ticket revenue is paid " + props.payout().rollingHours() + " hours after each sale, once your bank account is verified.",
 				"The 20% reserve is paid 48 hours after the event ends, after refunds and chargebacks.",
 				"If an event is cancelled, payouts pause and buyers are refunded in full first.",
+				"Box office cash is collected by your team at the door. It is listed for reconciliation but is not paid out by Azantix.",
 				"Azantix fees are paid by the buyer and are not taken from your ticket price unless you chose to absorb them."));
 		out.put("bankVerified", "verified".equals(o.get("bank_status")));
 		out.put("generatedAt", java.time.OffsetDateTime.now());
@@ -125,7 +128,7 @@ public class PayoutService {
 	}
 
 	public static String statementCsv(Map<String, Object> s) {
-		StringBuilder b = new StringBuilder("event,start,status,tickets_sold,gross,refunds,net,fees_paid_by_buyers,paid_out,upcoming,reserve,held,next_payout\n");
+		StringBuilder b = new StringBuilder("event,start,status,tickets_sold,gross,refunds,net,fees_paid_by_buyers,paid_out,upcoming,reserve,held,next_payout,box_office_cash,box_office_card\n");
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> rows = (List<Map<String, Object>>) s.get("events");
 		for (Map<String, Object> r : rows) {
@@ -134,6 +137,7 @@ public class PayoutService {
 					.append(csv(r.get("refunds"))).append(',').append(csv(r.get("net"))).append(',').append(csv(r.get("fees")))
 					.append(',').append(csv(r.get("paid"))).append(',').append(csv(r.get("upcoming"))).append(',')
 					.append(csv(r.get("reserve"))).append(',').append(csv(r.get("held"))).append(',').append(csv(r.get("nextPayoutAt")))
+					.append(',').append(csv(r.get("boxOfficeCash"))).append(',').append(csv(r.get("boxOfficeCard")))
 					.append('\n');
 		}
 		return b.toString();

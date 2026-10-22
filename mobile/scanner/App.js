@@ -10,6 +10,7 @@ import { admittedFromCache, canUseTill, meshConfigured, nextMode, offlineCheck, 
 import { modeLabel, palette } from "./src/theme";
 import EventPicker from "./src/EventPicker";
 import Till from "./src/Till";
+import Phoneless from "./src/Phoneless";
 import { Btn, Chip, Kicker } from "./src/ui";
 
 const DEVICE = "gate-" + Math.random().toString(36).slice(2, 7);
@@ -258,14 +259,20 @@ export default function App() {
         <Text style={{ color: t.text, fontWeight: "700", fontSize: 15 * t.scale }} numberOfLines={1}>
           {session.event.title} · gate {session.gate} · {session.role}
         </Text>
-        {till && (
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Chip t={t} label="Scan" on={tab === "scan"} onPress={() => setTab("scan")} />
-            <Chip t={t} label="Door till" on={tab === "till"} onPress={() => setTab("till")} />
-          </View>
-        )}
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Chip t={t} label="Scan" on={tab === "scan"} onPress={() => setTab("scan")} />
+          <Chip t={t} label="No phone" on={tab === "nophone"} onPress={() => setTab("nophone")} />
+          {till && <Chip t={t} label="Box office" on={tab === "till"} onPress={() => setTab("till")} />}
+        </View>
         {tab === "till" && till ? (
           <Till t={t} token={session.token} event={session.event} />
+        ) : tab === "nophone" ? (
+          <ScrollView contentContainerStyle={{ gap: 10 }}>
+            <View accessibilityLiveRegion="assertive" style={{ backgroundColor: { ok: t.ok, warn: t.warn, bad: t.bad, info: t.card }[banner.tone], borderRadius: 16, padding: 14 }}>
+              <Text style={{ color: banner.tone === "info" ? t.text : t.onTone, fontSize: 20 * t.scale, fontWeight: "800" }}>{banner.text}</Text>
+            </View>
+            <Phoneless t={t} session={session} onResult={setBanner} />
+          </ScrollView>
         ) : (
           <ScrollView contentContainerStyle={{ gap: 10 }}>
             <View
