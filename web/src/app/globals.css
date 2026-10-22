@@ -265,3 +265,33 @@ select {
     scroll-behavior: auto !important;
   }
 }
+
+/* Filter chips: one scrolling row, no visible scrollbar, soft fade at the right edge. */
+.chip-row {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 1.5rem 2px 2px;
+  margin-right: -1rem;
+  mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+}
+.chip-row::-webkit-scrollbar {
+  display: none;
+}
+.chip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border-radius: 9999px;
+  border: 1px solid var(--line);
+  padding: 0.45rem 0.9rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+html,
+body {
+  overflow-x: clip;
+}

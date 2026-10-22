@@ -48,11 +48,11 @@ function PayInner() {
     <div className="mx-auto max-w-md space-y-5">
       <div className="card p-6 text-center">
         <p className="text-xs uppercase tracking-[0.28em] text-gold">{label}</p>
-        <h1 className="mt-3 font-display text-4xl">{pendingStk ? "Check your phone" : "Payment is not configured"}</h1>
+        <h1 className="mt-3 font-display text-4xl">{pendingStk ? "Check your phone" : "Online payment is not switched on yet"}</h1>
         <p className="mt-3 text-sm text-paper/70">
           {pendingStk
-            ? "Enter your M-Pesa PIN on the STK prompt. This page only waits for the signed Daraja webhook. It cannot mark the order paid."
-            : "Peach, Paystack, or M-Pesa keys are not set for this checkout. The order stays unpaid until a signed webhook says it is paid. Nothing on this page can mark it paid."}
+            ? "Enter your M-Pesa PIN on the STK prompt. We will confirm here as soon as the payment goes through."
+            : "Online payment is not switched on for this event yet. Your order stays unpaid until the payment provider confirms it."}
         </p>
         {!pendingStk && (
           <Link

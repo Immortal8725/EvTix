@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { api, getToken, when } from "@/lib/api";
-import { cityCenter, heatWeight, pins, type MapEvent } from "@/lib/nearby";
+import { cityCenter, distanceLabel, heatWeight, pins, RADII, showEvent, radiusCentre, radiusLabel, radiusQuery, withinRadius, type MapEvent } from "@/lib/nearby";
 import { OsmMap } from "@/components/osm-map";
 
 type ApiEvent = {
@@ -50,6 +50,8 @@ export default function NearbyPage() {
   const [note, setNote] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [heat, setHeat] = useState(true);
+  const [radius, setRadius] = useState<number | null>(null);
+  const [nearIds, setNearIds] = useState<Record<string, number> | null>(null);
 
   useEffect(() => {
     api<{ events: ApiEvent[] }>("/api/v1/events")
@@ -136,7 +138,31 @@ export default function NearbyPage() {
     }
   }
 
-  const shown = pins(
+  const centre = radiusCentre(mode === "here" ? here : null, city);
+  const centreKey = `${centre[0]},${centre[1]},${radius}`;
+  useEffect(() => {
+    if (radius == null) {
+      setNearIds(null);
+      return;
+    }
+    // Server does the radius search; if it fails we fall back to the same maths on this phone.
+    api<{ events: { slug: string; distanceKm?: number }[]; radiusKm?: number }>(`/api/v1/events?${radiusQuery(centre, radius)}`)
+      // An older API ignores the radius; only trust a reply that says it applied one.
+      .then((d) => setNearIds(d.radiusKm == null ? null : Object.fromEntries(d.events.map((e) => [e.slug, e.distanceKm ?? 0]))))
+      .catch(() => setNearIds(null));
+    // centreKey covers centre and radius
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [centreKey]);
+
+  const byRadius =
+    radius == null
+      ? null
+      : nearIds
+        ? mapped.filter((e) => e.slug in nearIds).map((e) => ({ ...e, distanceKm: nearIds[e.slug] }))
+        : withinRadius(mapped, centre, radius);
+  const shown: (MapEvent & { distanceKm?: number })[] = byRadius
+    ? byRadius.filter((e) => showEvent(e, !!profile.campusVerified, profile.campus || "", profile.affiliations || ""))
+    : pins(
     mode === "here" ? here?.lat ?? null : null,
     mode === "here" ? here?.lng ?? null : null,
     city,
@@ -154,8 +180,7 @@ export default function NearbyPage() {
       interested: !!raw?.interested,
     };
   });
-  const [centerLat, centerLng] =
-    mode === "here" && here ? [here.lat, here.lng] : cityCenter(city);
+  const [centerLat, centerLng] = radius != null ? centre : mode === "here" && here ? [here.lat, here.lng] : cityCenter(city);
 
   return (
     <div className="day mx-auto max-w-3xl space-y-5 p-6">
@@ -190,8 +215,17 @@ export default function NearbyPage() {
           className="w-full rounded-2xl border border-ink/20 bg-white px-4 py-3 text-ink outline-none"
         />
       </label>
+      <div className="chip-row" role="group" aria-label="Distance">
+        {RADII.map((r) => (
+          <button key={String(r)} type="button" aria-pressed={radius === r} onClick={() => setRadius(r)}
+            className={`chip ${radius === r ? "bg-gold text-ink border-gold" : ""}`}>
+            {radiusLabel(r)}
+          </button>
+        ))}
+      </div>
       {note && <p className="text-sm">{note}</p>}
       <OsmMap
+        radiusKm={radius}
         centerLat={centerLat}
         centerLng={centerLng}
         pins={listed.map((event) => ({
@@ -216,7 +250,16 @@ export default function NearbyPage() {
         Map tiles © OpenStreetMap. Heat uses these pins and the interest count. Your position is not kept, and it does not send a notice.
       </p>
       {!loaded && <p>Loading events…</p>}
-      {loaded && listed.length === 0 && <p>No pinned events in this view. An organiser pin is what places an event on the map.</p>}
+      {loaded && listed.length === 0 && (
+        <div className="card space-y-2 p-4 text-center">
+          <p>{radius != null ? `No pinned events within ${radius} km.` : "No pinned events in this view. An organiser pin is what places an event on the map."}</p>
+          {radius != null && (
+            <button type="button" className="rounded-full bg-gold px-4 py-2 text-sm font-semibold text-ink" onClick={() => setRadius(null)}>
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
       <div className="space-y-3">
         {listed.map((event) => {
           const raw = events.find((item) => item.slug === event.slug);
@@ -228,6 +271,7 @@ export default function NearbyPage() {
                 <p className="text-sm">
                   {event.venueName} · {event.city}
                   {raw?.startDateTime ? ` · ${when(raw.startDateTime)}` : ""}
+                  {event.distanceKm != null ? ` · ${distanceLabel(event.distanceKm)}` : ""}
                 </p>
                 <p className="mt-2 text-sm font-semibold">
                   {event.admission === "free" ? "Free" : event.admission === "free-and-paid" ? "Free and paid" : "Paid"}

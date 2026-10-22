@@ -43,6 +43,8 @@ export type Event = {
   holdersCount?: number;
   lat?: number;
   lng?: number;
+  /** Set by the radius filter (API or client fallback). */
+  distanceKm?: number;
   ageRestriction: string;
   soldOut: boolean;
   feeAbsorbed: boolean;

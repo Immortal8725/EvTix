@@ -40,7 +40,7 @@ export default function ResalePayPage() {
     <div className="mx-auto max-w-md">
       <div className="card space-y-4 p-6 text-center">
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Resale</p>
-        <h1 className="font-display text-4xl">{result && result.configured === false ? "Payment is not configured" : "Pay on the event rails"}</h1>
+        <h1 className="font-display text-4xl">{result && result.configured === false ? "Online payment is not switched on yet" : "Pay for your resale ticket"}</h1>
         <p className="text-sm text-paper/75">
           {result?.message ||
             "A cleared payment retires the seller’s code and issues a new one. This page cannot mark the sale paid."}

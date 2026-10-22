@@ -21,17 +21,18 @@ export default async function HomePage() {
             Get in. Even when the tower goes down.
           </h1>
           <p className="mt-5 max-w-xl text-paper/70">
-            Sell across South Africa, Lagos and Nairobi. Card, EFT, SnapScan, 1Voucher, Paystack, M-Pesa, PayJustNow.
-            Tickets on WhatsApp. Scan QR or tap NFC when the tower dies. Pay organisers in 24 hours, hold 20% until 48h after the show.
+            Gigs, church events, campus nights and sport across South Africa. Pay by card, EFT, Capitec Pay or SnapScan.
+            Your ticket works even when the signal drops, and you can print it or get it by SMS.
           </p>
         </div>
         <div className="card p-5 text-sm text-paper/75">
-          <p className="font-display text-xl text-paper">Phase 1–4 on one stack</p>
+          <p className="font-display text-xl text-paper">Why people use Azantix</p>
           <ul className="mt-3 space-y-1.5">
-            <li>Holds, waitlist, split pay, resale cap</li>
-            <li>Campus .ac.za gate + stokvel pools</li>
-            <li>Azantix crew roster — hire, bid, or show interest</li>
-            <li>Live heat map + NFC wristband tap</li>
+            <li>Join the waiting list when a show sells out</li>
+            <li>Split the cost with friends or your stokvel</li>
+            <li>Resell at face value if you can&apos;t make it</li>
+            <li>Student prices with your campus email</li>
+            <li>No smartphone? Print your ticket or get it by SMS</li>
           </ul>
         </div>
       </section>

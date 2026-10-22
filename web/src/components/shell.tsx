@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { captureReferral, captureSource, clearSession, getUser, type User } from "@/lib/api";
-import { supportEmail, supportEmailIsPlaceholder } from "@/lib/site";
+import { supportEmail } from "@/lib/site";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -112,17 +112,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </header>
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
       <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-muted">
-        Azantix · South Africa first · 3% + R3.50 per ticket · Fast 24h payouts · WhatsApp delivery
-        <div className="mt-2">
-          <a href={`mailto:${supportEmail}`} className="hover:text-gold">{supportEmail}</a>
-          {supportEmailIsPlaceholder ? " · placeholder until the mailbox is live" : ""}
-          {" · "}
+        <p className="mx-auto max-w-md break-words">Azantix · Event tickets made in South Africa</p>
+        <nav aria-label="Footer" className="mx-auto mt-3 flex max-w-md flex-wrap justify-center gap-x-4 gap-y-2">
+          <a href={`mailto:${supportEmail}`} className="break-all hover:text-gold">{supportEmail}</a>
           <Link href="/privacy" className="hover:text-gold">Privacy notice</Link>
-          {" · "}
           <Link href="/terms" className="hover:text-gold">Terms of use</Link>
-          {" · "}
           <Link href="/account/delete" className="hover:text-gold">Delete my data</Link>
-        </div>
+        </nav>
       </footer>
     </>
   );
