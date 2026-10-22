@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { supportEmail, supportEmailIsPlaceholder } from "@/lib/site";
+import { supportEmail } from "@/lib/site";
 import { LegalDraftNotice } from "@/components/legal-draft";
 
 export default function PrivacyPage() {
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
         <p className="text-sm text-paper/75">
           We use this information to sell and deliver tickets, to limit fraud, and so gate staff can check a ticket at the door.
           You see your own tickets. The organiser of an event sees sales and gate totals for that event, not a map of your movements.
-          A bank or card provider sees a payment only when you pay them. If Peach, Paystack, or M-Pesa is not configured, the order stays unpaid. This app cannot mark an order paid on its own. A free ticket is a claim, not a payment.
+          A bank or card provider sees a payment only when you pay them. If the payment provider has not confirmed it, the order stays unpaid. This app cannot mark an order paid on its own. A free ticket is a claim, not a payment.
         </p>
       </section>
 
@@ -73,7 +73,7 @@ export default function PrivacyPage() {
 
       <p className="text-sm text-paper/75">
         Questions: <a className="text-gold hover:underline" href={`mailto:${supportEmail}`}>{supportEmail}</a>
-        {supportEmailIsPlaceholder ? ". That address is a placeholder until the mailbox is live." : "."}
+        .
       </p>
 
       <p className="text-sm">

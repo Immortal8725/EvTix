@@ -95,7 +95,7 @@ export default function CheckoutPage() {
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Tickets held</p>
         {order.channel === "door" && (
           <p className="mt-2 text-sm text-paper/75">
-            Door card sale. This uses the event rails and does not record cash. It stays unpaid until the provider webhook.
+            Door card sale. This uses the event rails and does not record cash. It stays unpaid until the card is approved.
           </p>
         )}
         <h1 className="mt-2 font-display text-3xl">{order.event.title}</h1>
@@ -258,7 +258,7 @@ export default function CheckoutPage() {
                     },
                   );
                   if (r.configured === false) {
-                    toast.error(r.message || "Payment is not configured");
+                    toast.error(r.message || "Online payment is not switched on for this event yet");
                     router.push(r.checkoutUrl || `/pay/${orderId}?unconfigured=1`);
                     return;
                   }

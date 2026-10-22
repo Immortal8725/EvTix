@@ -114,7 +114,7 @@ export default function DoorPage() {
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Box office</p>
         <h1 className="font-display text-5xl">Door till</h1>
         <p className="mt-2 max-w-xl text-paper/75">
-          Only supervisors run the till. Cash is written into the audit and stays separate from online payment. Card uses the same Peach, Paystack, or M-Pesa checkout and stays unpaid until the provider confirms it.
+          Only supervisors run the till. Cash is written into the audit and stays separate from online payment. Card uses the normal online checkout and stays unpaid until the provider confirms it.
         </p>
       </div>
 

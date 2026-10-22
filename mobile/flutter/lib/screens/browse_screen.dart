@@ -6,13 +6,9 @@ import '../routes.dart';
 import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
+import '../logic/browse.dart';
 
-const _places = [
-  ('all', 'Everywhere'),
-  ('ZA', 'South Africa'),
-  ('NG', 'Nigeria'),
-  ('KE', 'Kenya'),
-];
+final _places = [for (final p in browsePlaces) (p.$1, p.$2)];
 
 const _categories = ['all', 'nightlife', 'music', 'religious', 'community', 'sports'];
 
@@ -83,7 +79,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final q = _query.text.trim().toLowerCase();
     return _events.where((event) {
       if (_category != 'all' && event.category != _category) return false;
-      if (_place != 'all' && event.country != _place) return false;
+      if (!shownInSa(event.country)) return false;
+      if (!placeMatches(_place, event.city)) return false;
       if (q.isNotEmpty && !event.title.toLowerCase().contains(q) && !event.city.toLowerCase().contains(q)) return false;
       return true;
     }).toList();
@@ -108,7 +105,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          const Kicker('South Africa · Lagos · Nairobi'),
+          const Kicker('Events across South Africa'),
           const SizedBox(height: 8),
           const Display('Get in.', size: 40),
           const SizedBox(height: 8),
@@ -118,7 +115,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
             controller: _query,
             onChanged: (_) => setState(() {}),
             style: TextStyle(color: EvtixColors.paper),
-            decoration: const InputDecoration(hintText: 'Search Amapiano, Lagos, Nairobi…'),
+            decoration: const InputDecoration(hintText: 'Search amapiano, Pretoria, TUT…'),
           ),
           const SizedBox(height: 10),
           Wrap(
