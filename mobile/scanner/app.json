@@ -2,7 +2,7 @@
   "expo": {
     "name": "Azantix Scanner",
     "slug": "vula-scanner",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "scheme": "vulascanner",
     "ios": {
@@ -18,7 +18,8 @@
         "android.permission.CAMERA",
         "android.permission.ACCESS_WIFI_STATE"
       ],
-      "package": "za.co.azantix.scanner"
+      "package": "za.co.azantix.scanner",
+      "versionCode": 3
     },
     "plugins": [
       "expo-camera",
