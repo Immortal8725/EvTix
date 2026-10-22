@@ -180,10 +180,16 @@ public class CatalogService {
 		e = events.save(e);
 		cityNotices.onChange(e);
 		if (fresh) {
-			growth.onEventPublished(e);
+			// Followers of the organiser, tagged artists and venue hear once each (deduped, rate limited).
+			if (followAlerts != null) followAlerts.announce(e);
+			else growth.onEventPublished(e);
 		}
 		return e;
 	}
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	@org.springframework.context.annotation.Lazy
+	private za.vula.api.follow.FollowService followAlerts;
 
 	public Event owned(User user, UUID id) {
 		Event e = events.findById(id).orElseThrow(() -> ApiException.notFound("Event not found"));

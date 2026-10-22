@@ -117,6 +117,10 @@ public class CommerceService {
 		this.users = users;
 	}
 
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	@org.springframework.context.annotation.Lazy
+	private za.vula.api.follow.FollowService followerPresale;
+
 	@Transactional
 	public Map<String, Object> createOrder(User user, UUID eventId, List<Map<String, Object>> cart, UUID groupMemberId) {
 		return createOrder(user, eventId, cart, groupMemberId, null);
@@ -133,6 +137,7 @@ public class CommerceService {
 			throw ApiException.notFound("Event not found");
 		}
 		queue.requireAdmitted(user, event);
+		if (followerPresale != null) followerPresale.requireMayBuy(user, event);
 		if (cart == null || cart.isEmpty()) {
 			throw ApiException.bad("Select tickets first");
 		}
