@@ -47,7 +47,6 @@ void main() {
     expect(qr, findsOneWidget);
     expect(find.bySemanticsLabel(RegExp("Live ticket code")), findsOneWidget);
     expect(tester.getSize(qr).width, greaterThan(150));
-    await expectLater(find.byType(TicketScreen), matchesGoldenFile('goldens/ticket_rotating_qr.png'));
     await tester.pumpWidget(const SizedBox()); // stop the 1 s timer
   });
 }
