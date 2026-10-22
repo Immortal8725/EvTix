@@ -6,13 +6,10 @@ import '../routes.dart';
 import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
+import '../logic/browse.dart';
+import '../location/geo_fix.dart';
 
-const _places = [
-  ('all', 'Everywhere'),
-  ('ZA', 'South Africa'),
-  ('NG', 'Nigeria'),
-  ('KE', 'Kenya'),
-];
+final _places = [for (final p in browsePlaces) (p.$1, p.$2)];
 
 const _categories = ['all', 'nightlife', 'music', 'religious', 'community', 'sports'];
 
@@ -30,6 +27,10 @@ class _BrowseScreenState extends State<BrowseScreen> {
   List<EvtixEvent> _events = [];
   String _place = 'all';
   String _category = 'all';
+  int? _radius;
+  // Live position stays in memory for this visit only. It is never saved or sent.
+  GeoFix? _here;
+  var _geoNote = '';
   var _loading = true;
   var _error = '';
   var _started = false;
@@ -79,14 +80,40 @@ class _BrowseScreenState extends State<BrowseScreen> {
     }
   }
 
+  bool get _filtersOn => _place != 'all' || _category != 'all' || _radius != null || _query.text.trim().isNotEmpty;
+
+  void _clear() => setState(() {
+        _place = 'all';
+        _category = 'all';
+        _radius = null;
+        _query.clear();
+      });
+
+  Future<void> _nearMe() async {
+    final fix = await EvtixScope.of(context).readLocation();
+    if (!mounted) return;
+    setState(() {
+      _here = fix;
+      _geoNote = fix == null ? 'Location is off. Distances use the city you picked.' : 'Using your location for this visit only. It is not saved.';
+      if (fix != null) _radius ??= 25;
+    });
+  }
+
+  double? _distance(EvtixEvent event) =>
+      _radius == null ? null : distanceWithin(radiusCentre(_here, _place), event.lat, event.lng, _radius);
+
   List<EvtixEvent> get _shown {
     final q = _query.text.trim().toLowerCase();
-    return _events.where((event) {
+    final list = _events.where((event) {
+      if (_radius != null && _distance(event) == null) return false;
       if (_category != 'all' && event.category != _category) return false;
-      if (_place != 'all' && event.country != _place) return false;
+      if (!shownInSa(event.country)) return false;
+      if (!placeMatches(_place, event.city)) return false;
       if (q.isNotEmpty && !event.title.toLowerCase().contains(q) && !event.city.toLowerCase().contains(q)) return false;
       return true;
     }).toList();
+    if (_radius != null) list.sort((a, b) => _distance(a)!.compareTo(_distance(b)!));
+    return list;
   }
 
   String _price(EvtixEvent event) {
@@ -108,7 +135,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          const Kicker('South Africa · Lagos · Nairobi'),
+          const Kicker('Events across South Africa'),
           const SizedBox(height: 8),
           const Display('Get in.', size: 40),
           const SizedBox(height: 8),
@@ -118,7 +145,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
             controller: _query,
             onChanged: (_) => setState(() {}),
             style: TextStyle(color: EvtixColors.paper),
-            decoration: const InputDecoration(hintText: 'Search Amapiano, Lagos, Nairobi…'),
+            decoration: const InputDecoration(hintText: 'Search amapiano, Pretoria, TUT…'),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -134,6 +161,23 @@ class _BrowseScreenState extends State<BrowseScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              for (final r in browseRadii)
+                _Chip(label: radiusLabel(r), selected: _radius == r, onTap: () => setState(() => _radius = r)),
+              _Chip(label: 'Near me', selected: _here != null, onTap: _nearMe, paper: true),
+            ],
+          ),
+          if (_radius != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Within $_radius km of ${_here != null ? 'you' : _place == 'all' ? 'Pretoria' : _place}. $_geoNote',
+              style: TextStyle(color: EvtixColors.paperMuted),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
               for (final category in _categories)
                 _Chip(label: category, selected: _category == category, onTap: () => setState(() => _category = category), paper: true),
             ],
@@ -141,7 +185,22 @@ class _BrowseScreenState extends State<BrowseScreen> {
           const SizedBox(height: 14),
           if (_loading) LinearProgressIndicator(color: EvtixColors.gold, backgroundColor: EvtixColors.line),
           if (_error.isNotEmpty) NoteText(_error),
-          if (!_loading && shown.isEmpty) const Text('No events in this filter. Try another country.'),
+          if (!_loading && shown.isEmpty)
+            EvtixCard(
+              child: Column(
+                children: [
+                  Text(_radius != null
+                      ? 'No events within $_radius km. Try a wider distance.'
+                      : _filtersOn
+                          ? 'No events match these filters. Try another city or category.'
+                          : 'New events are on the way. Check back soon.'),
+                  if (_filtersOn) ...[
+                    const SizedBox(height: 10),
+                    EvtixButton(label: 'Clear filters', onPressed: _clear),
+                  ],
+                ],
+              ),
+            ),
           for (final event in shown) ...[
             EvtixCard(
               onTap: () => Navigator.of(context).pushNamed(Routes.event, arguments: event.slug),
@@ -149,13 +208,15 @@ class _BrowseScreenState extends State<BrowseScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   EventBanner(event.bannerImageUrl),
-                  Text('${event.city} · ${event.country}', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600)),
+                  Text(event.city, style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 4),
                   Display(event.title, size: 24),
                   const SizedBox(height: 4),
                   Text('${event.venueName} · ${whenLabel(event.startDateTime)}'),
                   const SizedBox(height: 6),
                   Text(_price(event), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (_distance(event) != null)
+                    Text(distanceLabel(_distance(event)!), style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w600)),
                   if (event.interestedCount > 0)
                     Text('${event.interestedCount} interested', style: TextStyle(color: EvtixColors.paperMuted)),
                 ],

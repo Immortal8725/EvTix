@@ -135,3 +135,45 @@ export function fromPlace(text?: string | null): [number, number] | null {
   if (query) return placePin(Number(query[1]), Number(query[2]));
   return null;
 }
+
+// ---- Radius filter (5/10/25/50 km or any) ----
+
+export const RADII: (number | null)[] = [5, 10, 25, 50, null];
+export const PRETORIA: [number, number] = [-25.7479, 28.2293];
+const KNOWN = ["cape town", "durban", "soweto", "pretoria", "alexandra", "johannesburg", "joburg"];
+
+export function radiusLabel(r: number | null) {
+  return r == null ? "Any distance" : `${r} km`;
+}
+
+/** Centre: live position (this visit only), else the chosen SA city, else Pretoria. */
+export function radiusCentre(here: { lat: number; lng: number } | null, city?: string | null): [number, number] {
+  if (here) return [here.lat, here.lng];
+  const c = (city || "").trim().toLowerCase();
+  if (c === "johannesburg" || c === "joburg") return cityCenter("johannesburg");
+  if (KNOWN.includes(c)) return cityCenter(c);
+  return PRETORIA;
+}
+
+/** Keeps events with coordinates inside the radius, nearest first, with distanceKm rounded to 0.1. */
+export function withinRadius<T extends { lat?: number | null; lng?: number | null }>(
+  events: T[],
+  centre: [number, number],
+  radiusKm: number | null,
+): (T & { distanceKm?: number })[] {
+  if (radiusKm == null) return events;
+  return events
+    .filter((e) => e.lat != null && e.lng != null)
+    .map((e) => ({ ...e, distanceKm: Math.round(km(centre[0], centre[1], Number(e.lat), Number(e.lng)) * 10) / 10 }))
+    .filter((e) => e.distanceKm <= radiusKm)
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+}
+
+export function distanceLabel(d?: number | null) {
+  if (d == null) return "";
+  return d < 1 ? "Under 1 km away" : `${d.toFixed(1)} km away`;
+}
+
+export function radiusQuery(centre: [number, number], radiusKm: number) {
+  return `lat=${centre[0].toFixed(4)}&lng=${centre[1].toFixed(4)}&radiusKm=${radiusKm}`;
+}

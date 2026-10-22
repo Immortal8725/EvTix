@@ -154,11 +154,27 @@ public class ApiController {
 	public Map<String, Object> events(@RequestParam(required = false) String city,
 			@RequestParam(required = false) String category, @RequestParam(required = false) String q,
 			@RequestParam(required = false) String country, @RequestParam(required = false) String campus,
-			@RequestParam(required = false) String community) {
+			@RequestParam(required = false) String community, @RequestParam(required = false) Double lat,
+			@RequestParam(required = false) Double lng, @RequestParam(required = false) Double radiusKm) {
 		User viewer = viewer();
 		UUID viewerId = viewer == null ? null : viewer.getId();
-		var list = catalog.published(city, category, q, country, campus, community, viewer).stream()
-				.map(e -> catalog.eventView(e, false, viewerId)).toList();
+		var events = catalog.published(city, category, q, country, campus, community, viewer);
+		if (radiusKm != null) {
+			if (!za.vula.api.common.GeoRadius.validPoint(lat, lng)) throw ApiException.bad("Send lat and lng with radiusKm");
+			double km = za.vula.api.common.GeoRadius.clampKm(radiusKm);
+			var box = za.vula.api.common.GeoRadius.box(lat, lng, km);
+			List<Map<String, Object>> near = new java.util.ArrayList<>();
+			for (var e : events) {
+				Double d = za.vula.api.common.GeoRadius.within(e.getLat(), e.getLng(), lat, lng, km, box);
+				if (d == null) continue;
+				Map<String, Object> view = new java.util.LinkedHashMap<>(catalog.eventView(e, false, viewerId));
+				view.put("distanceKm", d);
+				near.add(view);
+			}
+			near.sort(java.util.Comparator.comparingDouble(m -> (Double) m.get("distanceKm")));
+			return Map.of("events", near, "total", near.size(), "radiusKm", km);
+		}
+		var list = events.stream().map(e -> catalog.eventView(e, false, viewerId)).toList();
 		return Map.of("events", list, "total", list.size());
 	}
 

@@ -59,6 +59,10 @@ function drawHeat(L: LeafletNS, map: import("leaflet").Map, canvas: HTMLCanvasEl
   }
 }
 
+function moved0(prev: string, next: string) {
+  return prev !== next;
+}
+
 export function OsmMap({
   centerLat,
   centerLng,
@@ -67,6 +71,7 @@ export function OsmMap({
   draft,
   onPick,
   onOpen,
+  radiusKm,
 }: {
   centerLat: number;
   centerLng: number;
@@ -75,6 +80,8 @@ export function OsmMap({
   draft?: { lat: number; lng: number } | null;
   onPick?: (lat: number, lng: number) => void;
   onOpen?: (slug: string) => void;
+  /** Draws the search radius around the centre. */
+  radiusKm?: number | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<import("leaflet").Map | null>(null);
@@ -126,7 +133,7 @@ export function OsmMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const placeKey = `${centerLat},${centerLng}|${draft ? `${draft.lat},${draft.lng}` : ""}|${pins
+  const placeKey = `${centerLat},${centerLng}|${radiusKm ?? ""}|${draft ? `${draft.lat},${draft.lng}` : ""}|${pins
     .map((pin) => `${pin.slug}:${pin.lat}:${pin.lng}`)
     .join(";")}`;
   const markerKey = pins.map((pin) => `${pin.slug}:${pin.interested ?? 0}:${pin.title}`).join(";");
@@ -155,6 +162,22 @@ export function OsmMap({
         onOpenRef.current?.(pin.slug);
       });
       marker.addTo(group);
+    }
+    if (radiusKm) {
+      const ring = L.circle([centerLat, centerLng], {
+        radius: radiusKm * 1000,
+        color: "#e4b93b",
+        weight: 2,
+        fillColor: "#e4b93b",
+        fillOpacity: 0.08,
+        interactive: false,
+      }).addTo(group);
+      L.circleMarker([centerLat, centerLng], { radius: 5, color: "#0c0906", weight: 2, fillColor: "#ffffff", fillOpacity: 1, interactive: false }).addTo(group);
+      if (moved0(placeKeyRef.current, placeKey)) {
+        map.fitBounds(ring.getBounds(), { maxZoom: 14 });
+        placeKeyRef.current = placeKey;
+        return;
+      }
     }
     if (draft) {
       points.push([draft.lat, draft.lng]);
