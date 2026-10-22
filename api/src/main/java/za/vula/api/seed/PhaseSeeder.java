@@ -2,14 +2,12 @@ package za.vula.api.seed;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.PhaseMath;
-import za.vula.api.common.Util;
 import za.vula.api.domain.DrinkItem;
 import za.vula.api.domain.Event;
 import za.vula.api.domain.ServiceBid;
@@ -150,22 +148,7 @@ public class PhaseSeeder implements CommandLineRunner {
 			}
 		}
 
-		OffsetDateTime t0 = OffsetDateTime.now(ZoneOffset.ofHours(1)).plusDays(12).withHour(21).withMinute(0).withSecond(0).withNano(0);
-		Event lagos = event(org.getId(), "Afrobeats Rooftop — Lagos",
-				"Wizkid-adjacent energy, generators on standby, and a view of the lagoon. Paystack and card at checkout.",
-				"nightlife", t0, "Terra Kulture roof", "Tiamiyu Savage St, Victoria Island", "Lagos",
-				"NG", "NGN", new BigDecimal("6.428100"), new BigDecimal("3.421900"),
-				"https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1600&q=80");
-		type(lagos, "General", "12000", 400);
-		type(lagos, "VIP Table", "45000", 40);
-
-		Event nairobi = event(org.getId(), "Karura Sundowner",
-				"Acoustic sets under the trees. Lipa Na M-Pesa at the gate if the card machine dies.",
-				"music", t0.plusDays(5).withHour(16), "Karura Forest", "Limuru Rd, Nairobi", "Nairobi",
-				"KE", "KES", new BigDecimal("-1.234100"), new BigDecimal("36.818500"),
-				"https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?auto=format&fit=crop&w=1600&q=80");
-		type(nairobi, "Forest GA", "1500", 600);
-		type(nairobi, "Picnic Deck", "3500", 80);
+		// Demo events are South Africa only. The API still supports other countries.
 
 		ServiceVendor vendor = new ServiceVendor();
 		vendor.setUserId(vendorUser.getId());
@@ -225,48 +208,6 @@ public class PhaseSeeder implements CommandLineRunner {
 		v.setTagline(tagline);
 		v.setBrandColor("#e4b93b");
 		return venues.save(v);
-	}
-
-	private Event event(java.util.UUID orgId, String title, String desc, String cat, OffsetDateTime start,
-			String venue, String address, String city, String country, String currency, BigDecimal lat, BigDecimal lng,
-			String banner) {
-		Event e = new Event();
-		e.setOrganizerId(orgId);
-		e.setTitle(title);
-		e.setSlug(Util.slugify(title));
-		e.setDescription(desc);
-		e.setCategory(cat);
-		e.setBannerImageUrl(banner);
-		e.setStartDateTime(start);
-		e.setEndDateTime(start.plusHours(6));
-		e.setVenueName(venue);
-		e.setVenueAddress(address);
-		e.setCity(city);
-		e.setCountry(country);
-		e.setCurrency(currency);
-		e.setLat(lat);
-		e.setLng(lng);
-		e.setAgeRestriction("18+");
-		e.setStatus("published");
-		e.setPublishedAt(OffsetDateTime.now().minusDays(2));
-		e.setMusicRights(true);
-		e.setCommunity(cat);
-		return events.save(e);
-	}
-
-	private TicketType type(Event e, String name, String price, int qty) {
-		TicketType t = new TicketType();
-		t.setEventId(e.getId());
-		t.setName(name);
-		t.setPrice(new BigDecimal(price));
-		t.setQuantityTotal(qty);
-		t.setQuantityAvailable(qty);
-		t.setActive(true);
-		t.setMaxPerOrder(8);
-		t = types.save(t);
-		e.setTotalCapacity(e.getTotalCapacity() + qty);
-		events.save(e);
-		return t;
 	}
 
 	private void drink(Event e, String name, String price) {
