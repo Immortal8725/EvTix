@@ -372,6 +372,12 @@ public class FollowService {
 		return lineup(event.getId());
 	}
 
+	public Map<String, Object> publicLineup(UUID eventId) {
+		Long n = db.queryForObject("SELECT count(*) FROM events WHERE id = :e AND status = 'published'", p().addValue("e", eventId), Long.class);
+		if (n == null || n == 0) throw ApiException.notFound("Event not found");
+		return lineup(eventId);
+	}
+
 	public Map<String, Object> lineup(UUID eventId) {
 		List<Map<String, Object>> artists = db.queryForList("SELECT a.id, a.name, a.slug, a.photo_url AS \"photoUrl\", a.verified FROM event_artists ea"
 				+ " JOIN artists a ON a.id = ea.artist_id WHERE ea.event_id = :e ORDER BY ea.sort_order", p().addValue("e", eventId));

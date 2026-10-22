@@ -97,6 +97,12 @@ public class FollowController {
 		return follows.following(current());
 	}
 
+	/** Public line-up on the event page (covered by /api/v1/events/** in PUBLIC_GET). */
+	@GetMapping("/events/{id}/lineup")
+	public Map<String, Object> publicLineup(@PathVariable UUID id) {
+		return follows.publicLineup(id);
+	}
+
 	// Artists
 	@PostMapping("/artists")
 	public Map<String, Object> createArtist(@RequestBody Map<String, Object> body) {
@@ -143,6 +149,11 @@ public class FollowController {
 	public Map<String, Object> setLineup(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
 		Event e = catalog.owned(current(), id);
 		return follows.setLineup(e, (List<?>) body.get("artistIds"), (String) body.get("venueSlug"));
+	}
+
+	@GetMapping("/organizer/events/{id}/follower-presale")
+	public Map<String, Object> getPresale(@PathVariable UUID id) {
+		return follows.presaleView(catalog.owned(current(), id).getId());
 	}
 
 	@PutMapping("/organizer/events/{id}/follower-presale")

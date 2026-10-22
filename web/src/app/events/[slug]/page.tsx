@@ -10,6 +10,7 @@ import { EventShare } from "@/components/event-share";
 import { StickyTickets } from "@/components/sticky-tickets";
 import { FollowOrganiser } from "@/components/follow-organiser";
 import { money, when } from "@/lib/api";
+import { EventLineup } from "@/components/event-lineup";
 import { fetchEvent } from "@/lib/server";
 
 // Static at the edge: rebuilt at most every 30 s, so a rush of visitors is served by the CDN, not the API.
@@ -80,6 +81,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           {event.musicRights && <Badge tone="mute">SAMRO / SAMPRA on checkout</Badge>}
           {event.soldOut && <Badge tone="danger">Sold out</Badge>}
         </div>
+        <EventLineup eventId={event.id} />
         <InterestCount eventId={event.id} slug={event.slug} count={event.interestedCount ?? 0} holders={event.holdersCount} />
         {event.organizer && (
           <FollowOrganiser
