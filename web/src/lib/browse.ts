@@ -1,6 +1,8 @@
+import { radiusCentre, withinRadius } from "./nearby";
+
 // Home page filters. Public pages are South Africa only; the API still supports other countries.
 
-export type Browsable = { title: string; city?: string; country?: string; category?: string; campus?: string; venueName?: string };
+export type Browsable = { title: string; lat?: number | null; lng?: number | null; distanceKm?: number; city?: string; country?: string; category?: string; campus?: string; venueName?: string };
 
 export const PLACES = [
   { id: "all", label: "All of SA" },
@@ -24,7 +26,25 @@ export function isSouthAfrican(e: Browsable) {
   return (e.country || "ZA") === "ZA";
 }
 
-export function browse<T extends Browsable>(events: T[], place: string, cat: string, q: string): T[] {
+export type Near = { radiusKm: number | null; here?: { lat: number; lng: number } | null };
+
+/** Radius centre for the home page: live position, else the chosen city, else Pretoria. */
+export function centreFor(place: string, here?: { lat: number; lng: number } | null): [number, number] {
+  return radiusCentre(here || null, PLACES.some((p) => p.id === place && "match" in p) ? place : "");
+}
+
+export function browse<T extends Browsable>(events: T[], place: string, cat: string, q: string, near?: Near): T[] {
+  const base = browseText(events, place, cat, q);
+  if (!near || near.radiusKm == null) return base;
+  const centre = centreFor(place, near.here);
+  return withinRadius(
+    base.map((e) => ({ ...e, lat: e.lat == null ? e.lat : Number(e.lat), lng: e.lng == null ? e.lng : Number(e.lng) })),
+    centre,
+    near.radiusKm,
+  ) as T[];
+}
+
+function browseText<T extends Browsable>(events: T[], place: string, cat: string, q: string): T[] {
   const needle = q.trim().toLowerCase();
   const spot = PLACES.find((p) => p.id === place);
   return events.filter((e) => {
@@ -40,6 +60,6 @@ export function browse<T extends Browsable>(events: T[], place: string, cat: str
   });
 }
 
-export function filtersOn(place: string, cat: string, q: string) {
-  return place !== "all" || cat !== "all" || q.trim() !== "";
+export function filtersOn(place: string, cat: string, q: string, radiusKm: number | null = null) {
+  return place !== "all" || cat !== "all" || q.trim() !== "" || radiusKm != null;
 }

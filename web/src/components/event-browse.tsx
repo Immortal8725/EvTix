@@ -6,13 +6,36 @@ import { money, when } from "@/lib/api";
 import type { Event } from "@/lib/server";
 import { Badge } from "@/components/ui";
 import { browse, CATS, filtersOn, PLACES } from "@/lib/browse";
+import { distanceLabel, RADII, radiusLabel } from "@/lib/nearby";
 
 export function EventBrowse({ events }: { events: Event[] }) {
   const [cat, setCat] = useState("all");
   const [place, setPlace] = useState("all");
   const [q, setQ] = useState("");
-  const filtered = useMemo(() => browse(events, place, cat, q), [events, cat, q, place]);
+  const [radius, setRadius] = useState<number | null>(null);
+  // Live position stays in memory for this visit only. It is never saved or sent.
+  const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
+  const [geoNote, setGeoNote] = useState("");
+  const filtered = useMemo(
+    () => browse(events, place, cat, q, { radiusKm: radius, here }),
+    [events, cat, q, place, radius, here],
+  );
+  const centreName = here ? "you" : PLACES.find((p) => p.id === place && "match" in p)?.label || "Pretoria";
+  const locate = () => {
+    const geo = typeof navigator !== "undefined" ? navigator.geolocation : undefined;
+    if (!geo) return setGeoNote("Location is off. Distances use the city you picked.");
+    geo.getCurrentPosition(
+      (pos) => {
+        setHere({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setGeoNote("Using your location for this visit only. It is not saved.");
+        setRadius((r) => r ?? 25);
+      },
+      () => setGeoNote("Location is off. Distances use the city you picked."),
+      { enableHighAccuracy: false, maximumAge: 0, timeout: 8000 },
+    );
+  };
   const clear = () => {
+    setRadius(null);
     setCat("all");
     setPlace("all");
     setQ("");
@@ -43,6 +66,26 @@ export function EventBrowse({ events }: { events: Event[] }) {
             </button>
           ))}
         </div>
+        <div className="chip-row" role="group" aria-label="Distance">
+          {RADII.map((r) => (
+            <button
+              key={String(r)}
+              onClick={() => setRadius(r)}
+              aria-pressed={radius === r}
+              className={`chip ${radius === r ? "bg-gold text-ink border-gold" : ""}`}
+            >
+              {radiusLabel(r)}
+            </button>
+          ))}
+          <button onClick={locate} aria-pressed={!!here} className={`chip ${here ? "bg-paper text-ink border-paper" : ""}`}>
+            Near me
+          </button>
+        </div>
+        {radius != null && (
+          <p className="text-sm text-paper/70">
+            Within {radius} km of {centreName}. {geoNote}
+          </p>
+        )}
         <div className="chip-row" role="group" aria-label="What">
           {CATS.map((c) => (
             <button
@@ -60,9 +103,9 @@ export function EventBrowse({ events }: { events: Event[] }) {
         <div className="card space-y-3 p-6 text-center">
           <p className="font-display text-2xl">Nothing here yet</p>
           <p className="text-paper/70">
-            {filtersOn(place, cat, q) ? "No events match these filters. Try another city or category." : "New events are on the way. Check back soon."}
+            {filtersOn(place, cat, q, radius) ? radius != null ? `No events within ${radius} km. Try a wider distance.` : "No events match these filters. Try another city or category." : "New events are on the way. Check back soon."}
           </p>
-          {filtersOn(place, cat, q) && (
+          {filtersOn(place, cat, q, radius) && (
             <button onClick={clear} className="rounded-full bg-gold px-5 py-2 font-semibold text-ink">Clear filters</button>
           )}
         </div>
@@ -91,6 +134,7 @@ export function EventBrowse({ events }: { events: Event[] }) {
                 <p className="text-sm text-paper/70">
                   {e.venueName} · {e.city}
                 </p>
+                {e.distanceKm != null && <p className="text-sm font-semibold text-gold">{distanceLabel(e.distanceKm)}</p>}
                 <p className="pt-2 text-sm font-semibold">
                   {from.length ? (Math.min(...from) === 0 ? "Free" : `From ${money(Math.min(...from), cur)}`) : "Waitlist"}
                 </p>
