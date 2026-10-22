@@ -115,6 +115,7 @@ export default function Till({ t, token, event }) {
             <Text key={s.bookingReference} style={{ color: t.text, fontSize: 18 * t.scale, fontWeight: "700", letterSpacing: 1 }}>
               {s.bookingReference}
               {s.seatLabel ? ` · ${s.seatLabel}` : ""}
+              {s.doorCode ? `\nSlip / wristband code: ${s.doorCode}` : ""}
             </Text>
           ))}
           <Text style={{ color: t.muted, fontSize: 12 * t.scale }}>Give the guest the reference; their ticket opens on azantix.co.za/tickets.</Text>

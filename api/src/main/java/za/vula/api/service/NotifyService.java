@@ -100,6 +100,55 @@ public class NotifyService {
 		repo.save(logRow);
 	}
 
+	/** Plain SMS sender for basic phones (TWILIO_SMS_FROM). Empty means SMS is not live and tickets are only logged. */
+	@org.springframework.beans.factory.annotation.Value("${TWILIO_SMS_FROM:}")
+	private String smsFrom = "";
+
+	public boolean ticketSmsLive() {
+		return smsFrom != null && !smsFrom.isBlank() && props.twilio() != null && props.twilio().live();
+	}
+
+	/**
+	 * Sends a ticket SMS to any phone. The stored log keeps only the notice (never the door code).
+	 * Without a live SMS sender (demo or before Twilio verification) nothing leaves the server and the row says "logged".
+	 */
+	public String deliverTicketSms(java.util.UUID userId, String phone, String body, String notice) {
+		String status = "logged";
+		if (ticketSmsLive()) {
+			try {
+				var tw = props.twilio();
+				LinkedMultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+				form.add("From", smsFrom);
+				form.add("To", Util.e164(phone));
+				form.add("Body", body);
+				String auth = Base64.getEncoder().encodeToString(
+						(tw.accountSid() + ":" + tw.authToken()).getBytes(StandardCharsets.UTF_8));
+				http.post()
+						.uri("https://api.twilio.com/2010-04-01/Accounts/" + tw.accountSid() + "/Messages.json")
+						.header("Authorization", "Basic " + auth)
+						.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+						.body(form)
+						.retrieve()
+						.body(String.class);
+				status = "sent";
+			} catch (Exception e) {
+				log.warn("Ticket SMS delivery failed");
+				status = "failed";
+			}
+		} else {
+			log.info("Ticket SMS not live; logged only: {}", notice);
+		}
+		NotificationLog logRow = new NotificationLog();
+		logRow.setUserId(userId);
+		logRow.setChannel("sms");
+		logRow.setTemplate("ticket_sms");
+		logRow.setRecipient(phone);
+		logRow.setBody(notice);
+		logRow.setStatus(status);
+		repo.save(logRow);
+		return status;
+	}
+
 	/**
 	 * Sends a campus code only when mail is configured.
 	 * The stored notice never includes the code.

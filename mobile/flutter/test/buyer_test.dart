@@ -77,6 +77,34 @@ void main() {
     expect(find.textContaining('rotates'), findsOneWidget);
   });
 
+  testWidgets('phoneless: SMS ticket and named guest call the API; bad ID is caught first', (tester) async {
+    final api = FakeApi(staffData: {
+      '/api/v1/tickets/t1/sms': {'message': 'SMS is not switched on yet, so we logged it instead.', 'sentTo': '••• ••• 4567', 'demoCode': 'K7QM-4XTB'},
+      '/api/v1/tickets/t1/guest': {'message': 'Done. Thandi M. can get in with an ID that matches this name.'},
+    });
+    await tester.pumpWidget(host(TicketScreen(ticketId: 't1', initial: sampleTicket(), rotate: false), api: api));
+    await tester.scrollUntilVisible(find.byKey(const Key('send-sms')), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.byKey(const Key('print-pdf')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('sms-phone')), '0821234567');
+    await tester.tap(find.byKey(const Key('send-sms')));
+    await tester.pumpAndSettle();
+    expect(api.calls, contains('staff:POST:/api/v1/tickets/t1/sms'));
+    expect(find.textContaining('test code K7QM-4XTB'), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('save-guest')), 200, scrollable: find.byType(Scrollable).first);
+    await tester.enterText(find.byKey(const Key('guest-name')), 'Thandi Mokoena');
+    await tester.enterText(find.byKey(const Key('guest-id')), '8001015009088');
+    await tester.tap(find.byKey(const Key('save-guest')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('does not look right'), findsOneWidget);
+    expect(api.calls.where((c) => c.contains('/guest')), isEmpty);
+    await tester.enterText(find.byKey(const Key('guest-id')), '8001015009087');
+    await tester.pump();
+    expect(find.textContaining('(9087)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('save-guest')));
+    await tester.pumpAndSettle();
+    expect(api.calls, contains('staff:PUT:/api/v1/tickets/t1/guest'));
+  });
+
   testWidgets('nearby uses the saved city until location is allowed, and heat can turn off', (tester) async {
     final store = MemorySessionStore();
     var reads = 0;

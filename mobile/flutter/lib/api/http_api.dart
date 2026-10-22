@@ -268,6 +268,21 @@ class HttpEvtixApi implements EvtixApi {
   }
 
   @override
+  Future<List<int>> downloadBytes(String path) async {
+    if (!path.startsWith('/api/v1/')) throw ArgumentError('Downloads must use /api/v1/ paths');
+    assertSafePath(path);
+    final root = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+    final headers = <String, String>{};
+    final tok = token?.call();
+    if (tok != null && tok.isNotEmpty) headers['Authorization'] = 'Bearer $tok';
+    final res = await _http.get(Uri.parse('$root$path'), headers: headers).timeout(timeout);
+    if (res.statusCode != 200) {
+      throw ApiException('Could not download the ticket (${res.statusCode}). Try again.', res.statusCode);
+    }
+    return res.bodyBytes;
+  }
+
+  @override
   Future<Map<String, dynamic>> uploadPhoto(String path, List<int> bytes, {String filename = 'photo.jpg', Map<String, String> fields = const {}}) async {
     if (!path.startsWith('/api/v1/')) throw ArgumentError('Uploads must use /api/v1/ paths');
     assertSafePath(path);

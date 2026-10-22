@@ -2,7 +2,7 @@
 // The API enforces every rule; these only shape the screens.
 
 /** Roles that may open the door till in this app. The API also checks the role on every sale. */
-export const TILL_ROLES = ["supervisor"];
+export const TILL_ROLES = ["supervisor", "box_office"];
 
 export function canUseTill(role) {
   return TILL_ROLES.includes(String(role || "").toLowerCase());
@@ -233,4 +233,64 @@ export function reentryLine(r, fmt = (iso) => (iso ? new Date(iso).toLocaleTimeS
   const first = [r.firstGate ? `gate ${r.firstGate}` : "another gate", fmt(r.firstAt)].filter(Boolean).join(" at ");
   const later = [r.laterGate ? `gate ${r.laterGate}` : "another gate", fmt(r.laterAt)].filter(Boolean).join(" at ");
   return `${who}${ref}: in at ${first}, again at ${later}`;
+}
+
+// ---- Phoneless access ----
+
+export const CODE_ALPHABET = "346789ABCDEFGHJKMNPQRTUVWXY";
+
+/** Shape what staff type into XXXX-XXXX as they go. Letters outside the alphabet are dropped. */
+export function formatDoorCode(raw) {
+  const clean = String(raw || "").toUpperCase().split("").filter((c) => CODE_ALPHABET.includes(c)).join("").slice(0, 8);
+  return clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean;
+}
+
+export function doorCodeProblem(code) {
+  const n = String(code || "").replace(/-/g, "");
+  return n.length === 8 ? "" : "Door codes have 8 letters and numbers, like K7QM-4XTB.";
+}
+
+export function guestSearchProblem(q) {
+  const s = String(q || "").trim();
+  const digits = s.replace(/\D/g, "");
+  if (digits && digits.length === s.replace(/[\s+]/g, "").length) {
+    return digits.length === 4 || digits.length >= 9 ? "" : "Use the last 4 ID digits or the full phone number.";
+  }
+  return s.length >= 3 ? "" : "Type at least 3 letters of the name.";
+}
+
+export function isPrintedQr(data) {
+  return String(data || "").startsWith("AZP1.");
+}
+
+export function luhnOk(digits) {
+  let sum = 0;
+  let dbl = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let d = digits.charCodeAt(i) - 48;
+    if (dbl) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+    dbl = !dbl;
+  }
+  return sum % 10 === 0;
+}
+
+/** Camera barcode types for SA IDs: smart ID card back (PDF417) and green ID book (Code 39 / Code 128). */
+export const ID_BARCODE_TYPES = ["pdf417", "code39", "code128"];
+
+/**
+ * Takes the 13-digit ID number from a scanned smart ID card or ID book barcode and throws the rest away.
+ * Returns "" unless the number passes the Luhn check. Driver's licence barcodes are encrypted: not supported.
+ */
+export function idFromBarcode(raw) {
+  const s = String(raw || "");
+  for (const part of s.split(/[|^;\n\r]/)) {
+    const d = part.trim();
+    if (/^\d{13}$/.test(d) && luhnOk(d)) return d;
+  }
+  const m = s.match(/(?<!\d)\d{13}(?!\d)/g) || [];
+  return m.find(luhnOk) || "";
 }

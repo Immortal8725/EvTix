@@ -198,6 +198,13 @@ class FakeApi implements EvtixApi {
   final uploads = <String>[];
 
   @override
+  Future<List<int>> downloadBytes(String path) async {
+    calls.add('download:$path');
+    if (staffError != null) throw staffError!;
+    return '%PDF-1.4 fake'.codeUnits;
+  }
+
+  @override
   Future<Map<String, dynamic>> uploadPhoto(String path, List<int> bytes, {String filename = 'photo.jpg', Map<String, String> fields = const {}}) async {
     calls.add('upload:$path');
     uploads.add(path);

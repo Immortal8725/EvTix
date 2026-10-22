@@ -120,6 +120,9 @@ export default function OrganizerHome() {
               <Link href={`/organizer/events/${e.id}/house`} className="text-sm text-gold">
                 Shop, queue, seats
               </Link>
+              <Link href={`/organizer/events/${e.id}/box-office`} className="text-sm text-gold">
+                Box office and printing
+              </Link>
               <Link href={`/organizer/crew?event=${e.id}`} className="text-sm text-gold">
                 Crew
               </Link>

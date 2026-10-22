@@ -7,6 +7,7 @@ const src = readFileSync(new URL("../src/logic.js", import.meta.url), "utf8");
 const L = await import("data:text/javascript," + encodeURIComponent(src));
 
 test("door till is for supervisors and staff, not scanners", () => {
+  assert.equal(L.canUseTill("box_office"), true);
   assert.equal(L.canUseTill("supervisor"), true);
   assert.equal(L.canUseTill("SUPERVISOR"), true);
   assert.equal(L.canUseTill("staff"), false);
@@ -106,4 +107,34 @@ test("offline gate verifies signatures: forged, edited, stale and transferred co
   assert.equal(L.offlineCheck([{ ...t, rotatingQr: false }], staticCode, new Set(), now, KEY).ok, true, "older tickets still scan");
   assert.equal(L.offlineCheck([t], `VULA2.t1|e1|s1|3.deadbeef`, new Set(), now, KEY).ok, false);
   assert.equal(L.offlineCheck([t], live, new Set(), now, "").ok, false, "no key, no offline admit");
+});
+
+test("door codes: typed into XXXX-XXXX, ambiguous characters dropped", () => {
+  assert.equal(L.formatDoorCode("k7qm4xtb"), "K7QM-4XTB");
+  assert.equal(L.formatDoorCode("k7q"), "K7Q");
+  assert.equal(L.formatDoorCode("O0I1K7QM 4XTB99"), "K7QM-4XTB");
+  assert.equal(L.doorCodeProblem("K7QM-4XTB"), "");
+  assert.match(L.doorCodeProblem("K7Q"), /8 letters/);
+});
+
+test("guest search needs a name, last 4 ID digits or a phone number", () => {
+  assert.equal(L.guestSearchProblem("Tha"), "");
+  assert.match(L.guestSearchProblem("Th"), /3 letters/);
+  assert.equal(L.guestSearchProblem("9087"), "");
+  assert.equal(L.guestSearchProblem("082 123 4567"), "");
+  assert.match(L.guestSearchProblem("123"), /last 4/);
+});
+
+test("printed tickets are told apart from the rotating QR", () => {
+  assert.equal(L.isPrintedQr("AZP1.abc.n.sig"), true);
+  assert.equal(L.isPrintedQr('{"t":"x"}'), false);
+});
+
+test("ID barcodes: smart ID PDF417 and green ID book yield only a Luhn-valid ID", () => {
+  assert.deepEqual(L.ID_BARCODE_TYPES, ["pdf417", "code39", "code128"]);
+  assert.equal(L.idFromBarcode("MOKOENA|THANDI|F|RSA|8001015009087|01 Jan 1980|RSA|Citizen"), "8001015009087");
+  assert.equal(L.idFromBarcode("8001015009087"), "8001015009087");
+  assert.equal(L.idFromBarcode("8001015009088"), "");
+  assert.equal(L.idFromBarcode("80010150090871"), "");
+  assert.equal(L.idFromBarcode(""), "");
 });

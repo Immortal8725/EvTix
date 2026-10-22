@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
+import 'dart:typed_data';
 
 import '../api/models.dart';
 import '../logic/money.dart';
+import '../logic/phoneless.dart';
 import '../logic/rotating_qr.dart';
 import '../logic/safety.dart';
 import '../scope.dart';
@@ -32,6 +35,9 @@ class _TicketScreenState extends State<TicketScreen> {
   Timer? _tick;
   final _phone = TextEditingController();
   final _name = TextEditingController();
+  final _smsPhone = TextEditingController();
+  final _guestName = TextEditingController();
+  final _guestId = TextEditingController();
 
   @override
   void initState() {
@@ -59,6 +65,9 @@ class _TicketScreenState extends State<TicketScreen> {
     _tick?.cancel();
     _phone.dispose();
     _name.dispose();
+    _smsPhone.dispose();
+    _guestName.dispose();
+    _guestId.dispose();
     super.dispose();
   }
 
@@ -113,6 +122,52 @@ class _TicketScreenState extends State<TicketScreen> {
       await TicketVault.forget(ticket.id).catchError((_) {});
       if (!mounted) return;
       setState(() => _note = 'Sent to $to. Your old QR is dead.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _note = scrubCode(error.toString()));
+    }
+  }
+
+  Future<void> _printPdf() async {
+    final ticket = _ticket;
+    if (ticket == null) return;
+    try {
+      final bytes = await EvtixScope.of(context).api.downloadBytes(ticketPdfPath(ticket.id));
+      await Share.shareXFiles([XFile.fromData(Uint8List.fromList(bytes), mimeType: 'application/pdf', name: 'azantix-ticket.pdf')],
+          text: 'Azantix ticket ${ticket.bookingReference}');
+      if (!mounted) return;
+      setState(() => _note = 'Ticket PDF ready. Print it or save it. The printed QR lets one person in once.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _note = scrubCode(error.toString()));
+    }
+  }
+
+  Future<void> _sms() async {
+    final ticket = _ticket;
+    if (ticket == null) return;
+    try {
+      final r = await EvtixScope.of(context).api.staffCall('POST', ticketSmsPath(ticket.id), body: {'phone': _smsPhone.text.trim()});
+      if (!mounted) return;
+      setState(() => _note = smsResultNote(r));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _note = scrubCode(error.toString()));
+    }
+  }
+
+  Future<void> _nameGuest() async {
+    final ticket = _ticket;
+    if (ticket == null) return;
+    final problem = guestProblem(_guestName.text, _guestId.text);
+    if (problem != null) return setState(() => _note = problem);
+    try {
+      final r = await EvtixScope.of(context).api.staffCall('PUT', ticketGuestPath(ticket.id), body: {
+        'fullName': _guestName.text.trim(),
+        if (_guestId.text.trim().isNotEmpty) 'idNumber': _guestId.text.trim(),
+      });
+      if (!mounted) return;
+      setState(() => _note = '${r['message'] ?? 'Guest saved.'}');
     } catch (error) {
       if (!mounted) return;
       setState(() => _note = scrubCode(error.toString()));
@@ -190,6 +245,26 @@ class _TicketScreenState extends State<TicketScreen> {
                   TextField(key: const Key('send-name'), controller: _name, decoration: const InputDecoration(labelText: 'Name on the ticket (optional)')),
                   const SizedBox(height: 8),
                   GhostButton(key: const Key('send-ticket'), label: 'Send ticket', onPressed: _send),
+                  const SizedBox(height: 20),
+                  const Display('No smartphone?', size: 22),
+                  const SizedBox(height: 6),
+                  Text('Print the ticket, or send it by SMS to any phone. Staff type the door code. One entry only.', style: TextStyle(color: EvtixColors.paperMuted)),
+                  const SizedBox(height: 8),
+                  GhostButton(key: const Key('print-pdf'), label: 'Print or save PDF', onPressed: _printPdf),
+                  TextField(key: const Key('sms-phone'), controller: _smsPhone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone for the SMS (empty for yours)')),
+                  const SizedBox(height: 8),
+                  GhostButton(key: const Key('send-sms'), label: 'Send as SMS', onPressed: _sms),
+                  const SizedBox(height: 20),
+                  const Display("It's for someone else", size: 22),
+                  const SizedBox(height: 6),
+                  Text('Name the guest. They show their ID at the door.', style: TextStyle(color: EvtixColors.paperMuted)),
+                  TextField(key: const Key('guest-name'), controller: _guestName, decoration: const InputDecoration(labelText: "Guest's full name, as on their ID")),
+                  TextField(key: const Key('guest-id'), controller: _guestId, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(labelText: 'ID number or last 4 digits (optional)')),
+                  const SizedBox(height: 4),
+                  Text(idPrivacyLine(_guestId.text), style: TextStyle(color: EvtixColors.paperMuted, fontSize: 12)),
+                  const SizedBox(height: 8),
+                  GhostButton(key: const Key('save-guest'), label: 'Save guest', onPressed: _nameGuest),
                 ],
                 if (_note.isNotEmpty) ...[const SizedBox(height: 12), NoteText(_note)],
               ],
