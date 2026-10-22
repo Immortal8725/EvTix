@@ -51,11 +51,13 @@ public class CatalogService {
 	private final GrowthService growth;
 	private final TicketRepo tickets;
 	private final OrganizerFollowRepo follows;
+	private final za.vula.api.seo.IndexNowPinger indexNow;
 
 	public CatalogService(OrganizerRepo organizers, EventRepo events, TicketTypeRepo types, UserRepo users,
 			StaffRepo staffRepo, PayoutRepo payouts, JwtService jwt,
 			org.springframework.security.crypto.password.PasswordEncoder encoder, GeoNoticeService cityNotices,
-			EventInterestRepo interests, GrowthService growth, TicketRepo tickets, OrganizerFollowRepo follows) {
+			EventInterestRepo interests, GrowthService growth, TicketRepo tickets, OrganizerFollowRepo follows,
+			za.vula.api.seo.IndexNowPinger indexNow) {
 		this.organizers = organizers;
 		this.events = events;
 		this.types = types;
@@ -69,6 +71,7 @@ public class CatalogService {
 		this.growth = growth;
 		this.tickets = tickets;
 		this.follows = follows;
+		this.indexNow = indexNow;
 	}
 
 	@Transactional
@@ -158,6 +161,7 @@ public class CatalogService {
 		e = events.save(e);
 		if ("published".equals(e.getStatus())) {
 			cityNotices.onChange(e);
+			indexNow.eventChanged(e);
 		}
 		return e;
 	}
@@ -179,6 +183,7 @@ public class CatalogService {
 		e.setPublishedAt(OffsetDateTime.now());
 		e = events.save(e);
 		cityNotices.onChange(e);
+		indexNow.eventChanged(e);
 		if (fresh) {
 			growth.onEventPublished(e);
 		}

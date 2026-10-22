@@ -40,9 +40,11 @@ public class EventChangeService {
 	private final AuthService auth;
 	private final NotifyService notify;
 	private final NamedParameterJdbcTemplate db;
+	private final za.vula.api.seo.IndexNowPinger indexNow;
 
 	public EventChangeService(EventRepo events, OrderRepo orders, RefundRepo refunds, TicketRepo tickets, TicketTypeRepo types,
-			CatalogService catalog, AuthService auth, NotifyService notify, NamedParameterJdbcTemplate db) {
+			CatalogService catalog, AuthService auth, NotifyService notify, NamedParameterJdbcTemplate db,
+			za.vula.api.seo.IndexNowPinger indexNow) {
 		this.events = events;
 		this.orders = orders;
 		this.refunds = refunds;
@@ -52,6 +54,7 @@ public class EventChangeService {
 		this.auth = auth;
 		this.notify = notify;
 		this.db = db;
+		this.indexNow = indexNow;
 	}
 
 	@Transactional
@@ -66,6 +69,7 @@ public class EventChangeService {
 		e.setCancelledAt(OffsetDateTime.now());
 		e.setCancelReason(why.length() > 500 ? why.substring(0, 500) : why);
 		events.save(e);
+		indexNow.eventChanged(e);
 		int refunded = 0;
 		BigDecimal cash = BigDecimal.ZERO;
 		for (Order o : orders.findByEventIdOrderByCreatedAtDesc(eventId)) {
