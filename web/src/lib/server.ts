@@ -31,6 +31,7 @@ export type Event = {
   venueAddress: string;
   city: string;
   country?: string;
+  status?: string;
   currency?: string;
   community?: string;
   campus?: string;

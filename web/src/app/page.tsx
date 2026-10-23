@@ -1,5 +1,20 @@
 import { EventBrowse } from "@/components/event-browse";
+import type { Metadata } from "next";
+import Link from "next/link";
 import { fetchEvents } from "@/lib/server";
+import { LANDINGS, WEEKLIES, jsonLdScript, organizationJsonLd } from "@/lib/seo";
+
+const homeTitle = "Azantix – event tickets in South Africa: gigs, church & campus events";
+const homeDescription =
+  "Find and buy tickets for events in Pretoria, Johannesburg, Cape Town and Durban. Pay by card, EFT or Capitec Pay; tickets scan even when the signal drops.";
+
+export const metadata: Metadata = {
+  title: { absolute: homeTitle },
+  description: homeDescription,
+  alternates: { canonical: "/" },
+  openGraph: { title: homeTitle, description: homeDescription, url: "/", type: "website", siteName: "Azantix", locale: "en_ZA" },
+  twitter: { card: "summary_large_image", title: homeTitle, description: homeDescription },
+};
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +52,19 @@ export default async function HomePage() {
         </div>
       </section>
       {loadError ? <p className="text-danger">{loadError}</p> : <EventBrowse events={events} />}
+      <nav aria-label="Browse by place and type" className="text-sm">
+        <h2 className="font-display text-2xl">Browse events</h2>
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+          {[...LANDINGS.map((l) => ({ path: l.path, name: l.name })), ...WEEKLIES.map((w) => ({ path: w.path, name: `${w.city} this weekend` }))].map((l) => (
+            <li key={l.path}>
+              <Link className="text-gold underline" href={l.path}>
+                {l.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(organizationJsonLd()) }} />
     </div>
   );
 }
