@@ -33,6 +33,13 @@
   --danger: #ff8a80;
   --glow-gold: rgba(231, 204, 255, 0.10);
   --glow-ember: rgba(218, 194, 240, 0.07);
+  --ph-s: 34%;
+  --ph-l1: 17%;
+  --ph-l2: 9%;
+  --ph-fg: #e7ccff;
+  --ph-mark: #c9b9d8;
+  --ph-ring: rgba(231, 204, 255, 0.16);
+  --ph-spark: #ff8c5a;
   color-scheme: dark;
 }
 
@@ -59,6 +66,13 @@
   --danger: #b42318;
   --glow-gold: transparent;
   --glow-ember: transparent;
+  --ph-s: 9%;
+  --ph-l1: 88%;
+  --ph-l2: 80%;
+  --ph-fg: #1f261d;
+  --ph-mark: #4a5247;
+  --ph-ring: rgba(31, 38, 29, 0.14);
+  --ph-spark: #d85a2a;
   color-scheme: light;
   }
 }
@@ -86,6 +100,13 @@
   --danger: #b42318;
   --glow-gold: transparent;
   --glow-ember: transparent;
+  --ph-s: 9%;
+  --ph-l1: 88%;
+  --ph-l2: 80%;
+  --ph-fg: #1f261d;
+  --ph-mark: #4a5247;
+  --ph-ring: rgba(31, 38, 29, 0.14);
+  --ph-spark: #d85a2a;
   color-scheme: light;
 }
 
@@ -302,3 +323,28 @@ body {
   outline-offset: 2px;
   border-radius: 0.5rem;
 }
+
+/* Branded placeholder for events and tickets with no photo (components/banner.tsx). */
+.az-ph {
+  background:
+    radial-gradient(120% 90% at 85% 10%, var(--ph-ring), transparent 55%),
+    linear-gradient(135deg, hsl(var(--ph-h) var(--ph-s) var(--ph-l1)), hsl(calc(var(--ph-h) + 18) var(--ph-s) var(--ph-l2)));
+}
+.az-ph-initials { color: var(--ph-fg); }
+.az-ph-mark { color: var(--ph-mark); }
+.az-ph-spark { color: var(--ph-spark); }
+.az-ph-ring {
+  position: absolute;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  border: 1px solid var(--ph-ring);
+  box-shadow: 0 0 0 18px var(--ph-ring) inset;
+  opacity: 0.55;
+}
+.ph-0 { --ph-h: 272; }
+.ph-1 { --ph-h: 258; }
+.ph-2 { --ph-h: 286; }
+.ph-3 { --ph-h: 300; }
+.ph-4 { --ph-h: 244; }
+.ph-5 { --ph-h: 316; }

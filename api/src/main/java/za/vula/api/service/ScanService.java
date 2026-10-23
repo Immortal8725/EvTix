@@ -427,7 +427,7 @@ public class ScanService {
 			int s = types.findByEventIdOrderBySortOrderAsc(e.getId()).stream().mapToInt(TicketType::getQuantitySold).sum();
 			eventCards.add(Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug(), "status", e.getStatus(),
 					"startDateTime", e.getStartDateTime(), "sold", s, "capacity", e.getTotalCapacity(),
-					"city", e.getCity()));
+					"city", e.getCity(), "bannerImageUrl", e.getBannerImageUrl() == null ? "" : e.getBannerImageUrl()));
 		}
 		return Map.of("organizer", Map.of("id", org.getId(), "businessName", org.getBusinessName(), "status", org.getStatus(),
 						"payoutPreference", org.getPayoutPreference()),

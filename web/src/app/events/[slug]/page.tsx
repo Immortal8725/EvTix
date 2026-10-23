@@ -85,7 +85,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </div>
         )}
         <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)]">
-          <Banner src={event.bannerImageUrl} title={event.title} />
+          <Banner src={event.bannerImageUrl} title={event.title} size="hero" />
         </div>
         <p className="mt-5 text-gold">{when(event.startDateTime)}</p>
         <h1 className="mt-1 font-display text-5xl">{event.title}</h1>

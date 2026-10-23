@@ -32,8 +32,8 @@ class FollowedProfile {
 }
 
 class ProfileEvent {
-  const ProfileEvent({required this.id, required this.slug, required this.title, required this.startDateTime, this.venueName = '', this.city = ''});
-  final String id, slug, title, startDateTime, venueName, city;
+  const ProfileEvent({required this.id, required this.slug, required this.title, required this.startDateTime, this.venueName = '', this.city = '', this.bannerImageUrl = ''});
+  final String id, slug, title, startDateTime, venueName, city, bannerImageUrl;
   factory ProfileEvent.fromJson(Map<String, dynamic> j) => ProfileEvent(
         id: _s(j['id']),
         slug: _s(j['slug']),
@@ -41,6 +41,7 @@ class ProfileEvent {
         startDateTime: _s(j['startDateTime']),
         venueName: _s(j['venueName']),
         city: _s(j['city']),
+        bannerImageUrl: _s(j['bannerImageUrl']),
       );
 }
 

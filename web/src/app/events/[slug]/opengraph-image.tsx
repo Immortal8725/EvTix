@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { fetchEvent } from "@/lib/server";
+import { placeholderInitials } from "@/lib/placeholder";
 
 export const runtime = "nodejs";
 export const size = { width: 1200, height: 630 };
@@ -30,11 +31,31 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ slu
           width: "100%",
           height: "100%",
           display: "flex",
-          background: "#0c0906",
-          color: "#f6efe3",
+          background: "#0e0a12",
+          color: "#f2eafb",
           position: "relative",
         }}
       >
+        <div
+          style={{
+            position: "absolute",
+            left: 56,
+            top: 200,
+            width: 200,
+            height: 200,
+            borderRadius: 999,
+            border: "2px solid rgba(231, 204, 255, 0.35)",
+            background: "#271d30",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontFamily: "Fraunces",
+            fontSize: 88,
+            color: "#e7ccff",
+          }}
+        >
+          {placeholderInitials(title)}
+        </div>
         <div
           style={{
             position: "absolute",
@@ -48,22 +69,22 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ slu
             padding: "48px",
           }}
         >
-          <div style={{ display: "flex", fontFamily: "Fraunces", fontSize: 64, lineHeight: 1.05, color: "#f6efe3" }}>
+          <div style={{ display: "flex", fontFamily: "Fraunces", fontSize: 64, lineHeight: 1.05, color: "#f2eafb" }}>
             {title}
           </div>
-          <div style={{ display: "flex", marginTop: 28, fontFamily: "Outfit", fontSize: 32, color: "#e4b93b" }}>
+          <div style={{ display: "flex", marginTop: 28, fontFamily: "Outfit", fontSize: 32, color: "#e7ccff" }}>
             {when}
           </div>
         </div>
         <div style={{ position: "absolute", left: 72, bottom: 56, display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", fontFamily: "Outfit", fontSize: 28, color: "#d9cbb6" }}>{place}</div>
+          <div style={{ display: "flex", fontFamily: "Outfit", fontSize: 28, color: "#c9b9d8" }}>{place}</div>
           {price ? (
             <div
               style={{
                 display: "flex",
                 marginTop: 18,
-                background: "#e4b93b",
-                color: "#0c0906",
+                background: "#e7ccff",
+                color: "#1a1020",
                 fontFamily: "Outfit",
                 fontSize: 28,
                 fontWeight: 700,
@@ -76,7 +97,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ slu
           ) : null}
         </div>
         <div style={{ position: "absolute", right: 72, bottom: 56, display: "flex", fontFamily: "Fraunces", fontSize: 36 }}>
-          Azantix.
+          Azantix<span style={{ color: "#ff8c5a" }}>.</span>
         </div>
       </div>
     ),

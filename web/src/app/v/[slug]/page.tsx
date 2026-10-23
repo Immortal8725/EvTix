@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Banner } from "@/components/banner";
 import { notFound } from "next/navigation";
 import { fetchVenue } from "@/lib/server";
 import { when } from "@/lib/api";
@@ -23,10 +24,7 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
       <div className="grid gap-4 md:grid-cols-2">
         {events.map((e) => (
           <Link key={e.id} href={`/events/${e.slug}`} className="card overflow-hidden hover:border-gold/40">
-            {e.bannerImageUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={e.bannerImageUrl} alt="" className="h-36 w-full object-cover" />
-            )}
+            <Banner src={e.bannerImageUrl} title={e.title} className="h-36" />
             <div className="p-4">
               <p className="text-xs text-gold">{when(e.startDateTime)}</p>
               <h2 className="font-display text-2xl">{e.title}</h2>

@@ -143,7 +143,7 @@ class _EventScreenState extends State<EventScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
               children: [
-                EventBanner(event.bannerImageUrl, height: 200),
+                EventBanner(event.bannerImageUrl, height: 200, title: event.title),
                 Text(whenLabel(event.startDateTime), style: TextStyle(color: EvtixColors.gold)),
                 const SizedBox(height: 6),
                 Display(event.title, size: 36),

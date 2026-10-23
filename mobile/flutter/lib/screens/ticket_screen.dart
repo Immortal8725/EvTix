@@ -201,6 +201,7 @@ class _TicketScreenState extends State<TicketScreen> {
               children: [
                 Center(child: Text(ticket.bookingReference, style: TextStyle(color: EvtixColors.gold, letterSpacing: 1.2))),
                 const SizedBox(height: 8),
+                EventBanner(ticket.bannerImageUrl, height: 88, title: ticket.eventTitle, radius: 14),
                 Center(child: Display(ticket.eventTitle, size: 34)),
                 const SizedBox(height: 8),
                 Center(child: Text('${whenLabel(ticket.startDateTime)} · ${ticket.venueName}${ticket.city.isEmpty ? '' : ', ${ticket.city}'}')),

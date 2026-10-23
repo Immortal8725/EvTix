@@ -443,6 +443,7 @@ class Ticket {
     this.eventTitle = '',
     this.venueName = '',
     this.city = '',
+    this.bannerImageUrl = '',
     this.startDateTime = '',
     this.windowHours = 4,
     this.eventId = '',
@@ -472,6 +473,7 @@ class Ticket {
   final String nfcUid;
   final String eventTitle;
   final String venueName;
+  final String bannerImageUrl;
   final String city;
   final String startDateTime;
   final int windowHours;
@@ -489,6 +491,7 @@ class Ticket {
       eventTitle: _s(eventMap['title']),
       venueName: _s(eventMap['venueName']),
       city: _s(eventMap['city']),
+      bannerImageUrl: _s(eventMap['bannerImageUrl']),
       startDateTime: _s(eventMap['startDateTime']),
       windowHours: _i(json['windowHours'], 4),
       eventId: _s(eventMap['id']),

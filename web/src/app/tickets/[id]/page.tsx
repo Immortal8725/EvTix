@@ -1,5 +1,6 @@
 "use client";
 
+import { Banner } from "@/components/banner";
 import { QRCodeSVG } from "qrcode.react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -26,7 +27,7 @@ type Ticket = {
   faceValue?: number;
   resaleCap?: number;
   nfcUid?: string;
-  event: { id: string; title: string; venueName: string; startDateTime: string; city: string };
+  event: { id: string; title: string; venueName: string; startDateTime: string; city: string; bannerImageUrl?: string };
 };
 
 type Wallet = {
@@ -121,6 +122,9 @@ export default function TicketView() {
   return (
     <div className="mx-auto max-w-md space-y-4 text-center">
       <p className="text-xs uppercase tracking-[0.2em] text-gold">{ticket.bookingReference}</p>
+      <div className="overflow-hidden rounded-2xl border border-line">
+        <Banner src={ticket.event.bannerImageUrl} title={ticket.event.title} className="h-36" />
+      </div>
       <h1 className="font-display text-4xl">{ticket.event.title}</h1>
       <p className="text-paper/70">
         {when(ticket.event.startDateTime)} · {ticket.event.venueName}, {ticket.event.city}
