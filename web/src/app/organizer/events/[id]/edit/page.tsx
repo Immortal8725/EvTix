@@ -8,12 +8,15 @@ import { api, getToken } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
 import { BannerUpload } from "@/components/banner-upload";
+import { TicketButton } from "@/components/ticket-button";
 import { TicketTypesEditor } from "@/components/ticket-types-editor";
 import { fromApi, ticketProblems, toPayload, type TicketDraft } from "@/lib/tickets";
 
 type OrgEvent = {
   id: string;
   title: string;
+  slug?: string;
+  status?: string;
   venueName?: string;
   venueAddress?: string;
   city?: string;
@@ -27,6 +30,8 @@ export default function EditPlace() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [title, setTitle] = useState("");
+  const [slug, setSlug] = useState("");
+  const [status, setStatus] = useState("");
   const [venueName, setVenueName] = useState("");
   const [venueAddress, setVenueAddress] = useState("");
   const [city, setCity] = useState("");
@@ -48,6 +53,8 @@ export default function EditPlace() {
           return;
         }
         setTitle(event.title);
+        setSlug(event.slug || "");
+        setStatus(event.status || "");
         setVenueName(event.venueName || "");
         setVenueAddress(event.venueAddress || "");
         setCity(event.city || "");
@@ -131,6 +138,7 @@ export default function EditPlace() {
         <TicketTypesEditor tickets={tickets} onChange={setTickets} />
         <Button onClick={saveTickets}>Save tickets</Button>
       </div>
+      {slug && status === "published" && <TicketButton slug={slug} title={title} />}
     </div>
   );
 }
