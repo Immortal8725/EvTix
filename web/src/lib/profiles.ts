@@ -56,8 +56,8 @@ export function profilePath(kind: ProfileKind, slug: string) {
 }
 
 /**
- * Sitemap helper: absolute URLs for every public profile. The SEO branch owns the sitemap file;
- * it can import this and call it with the rows from GET /api/v1/profiles/sitemap.
+ * Sitemap helper: absolute URLs for every public profile, used by app/sitemap.ts.
+ * Rows come from GET /api/v1/profiles/sitemap.
  */
 export function profileSitemapUrls(rows: Array<{ kind: string; slug: string | null }>, origin: string) {
   const base = origin.replace(/\/$/, "");

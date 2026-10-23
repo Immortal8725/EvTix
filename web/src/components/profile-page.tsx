@@ -4,6 +4,7 @@ import { fetchProfile } from "@/lib/server";
 import { siteUrl } from "@/lib/site";
 import { KIND_LABEL, profilePath, ProfileKind } from "@/lib/profiles";
 import { ProfileView } from "@/components/profile-view";
+import { ROBOTS_INDEX } from "@/lib/robots";
 
 export async function profileMetadata(kind: ProfileKind, slug: string): Promise<Metadata> {
   const p = await fetchProfile(kind, slug);
@@ -18,6 +19,7 @@ export async function profileMetadata(kind: ProfileKind, slug: string): Promise<
     title: `${p.name} · ${KIND_LABEL[kind]} · Azantix`,
     description,
     alternates: { canonical },
+    robots: ROBOTS_INDEX,
     openGraph: {
       title: p.name,
       description,
