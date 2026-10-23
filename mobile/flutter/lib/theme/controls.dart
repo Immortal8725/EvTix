@@ -162,3 +162,32 @@ class EventBanner extends StatelessWidget {
     );
   }
 }
+
+/// Shown when a screen could not load. Always offers Try again.
+class LoadFailed extends StatelessWidget {
+  const LoadFailed({super.key, required this.title, required this.message, required this.onRetry});
+
+  final String title;
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          key: const Key('load-failed'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title, textAlign: TextAlign.center, style: TextStyle(color: EvtixColors.paper, fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center, style: TextStyle(color: EvtixColors.paperMuted)),
+            const SizedBox(height: 16),
+            EvtixButton(label: 'Try again', onPressed: onRetry),
+          ],
+        ),
+      ),
+    );
+  }
+}

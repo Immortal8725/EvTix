@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Banner } from "@/components/banner";
 import { SaleDesk } from "@/components/sale-desk";
 import { MemoryWall } from "@/components/memory-wall";
 import { EventGallery } from "@/components/event-gallery";
@@ -55,7 +56,10 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const past = isPast(event);
   const cityLanding = LANDINGS.find((l) => l.path.startsWith("/events/") && l.match(event)) || landingFor("/events/johannesburg");
   const maps = event.lat && event.lng ? `${event.lat},${event.lng}` : encodeURIComponent(`${event.venueName}, ${event.city}`);
-  const uber = `https://m.uber.com/ul/?action=setPickup&dropoff[formatted_address]=${encodeURIComponent(event.venueName + ", " + event.city)}`;
+  const uber =
+    `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[formatted_address]=${encodeURIComponent(event.venueName + ", " + event.city)}` +
+    (event.lat && event.lng ? `&dropoff[latitude]=${event.lat}&dropoff[longitude]=${event.lng}` : "");
+  // Bolt has no documented drop-off link, so we open Bolt and show the address to paste in.
   const bolt = `https://bolt.eu/en/`;
   const prices = (event.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price));
   const from = prices.length ? Math.min(...prices) : null;
@@ -81,10 +85,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </div>
         )}
         <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)]">
-          {event.bannerImageUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={event.bannerImageUrl} alt="" className="h-72 w-full object-cover" />
-          )}
+          <Banner src={event.bannerImageUrl} title={event.title} />
         </div>
         <p className="mt-5 text-gold">{when(event.startDateTime)}</p>
         <h1 className="mt-1 font-display text-5xl">{event.title}</h1>
@@ -116,21 +117,30 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           />
         )}
         <p className="mt-6 max-w-2xl whitespace-pre-wrap text-paper/80">{event.description}</p>
-        <p className="mt-6 text-sm text-muted">CPA refunds: full cash 48h+ before doors, 50/50 inside 48h, credit inside 24h. {event.refundPolicy}</p>
+        <div className="mt-6 text-sm text-muted">
+          <p className="font-semibold text-paper">Refunds</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            <li>More than 2 days before the doors open: your money back in full.</li>
+            <li>Between 1 and 2 days before: half back in money, half as Azantix credit.</li>
+            <li>Less than 1 day before: Azantix credit for the full amount.</li>
+          </ul>
+          {event.refundPolicy && <p className="mt-1">{event.refundPolicy}</p>}
+        </div>
         <div className="mt-6 flex flex-wrap gap-3 text-sm">
           {event.venueSlug && (
             <Link href={`/v/${event.venueSlug}`} className="text-gold underline">
-              White-label venue page
+              More at this venue
             </Link>
           )}
           <a className="text-gold underline" href={uber} target="_blank" rel="noreferrer">
-            Uber to the door
+            Get an Uber there
           </a>
           <a className="text-gold underline" href={bolt} target="_blank" rel="noreferrer">
-            Bolt
+            Get a Bolt there
           </a>
+          <span className="w-full text-xs text-muted">For Bolt, set the drop-off to {event.venueName}, {event.venueAddress}.</span>
           <a className="text-gold underline" href={`https://maps.google.com/?q=${maps}`} target="_blank" rel="noreferrer">
-            Maps
+            Directions
           </a>
           <Link href={`/stokvels/new?event=${event.slug}`} className="text-gold underline">
             Save with a stokvel
@@ -142,7 +152,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       <div id="tickets">
         <SaleDesk event={event} />
       </div>
-      <StickyTickets from={from} currency={event.currency || "ZAR"} />
+      <StickyTickets
+        from={from}
+        currency={event.currency || "ZAR"}
+        status={event.status}
+        soldOut={event.soldOut}
+        startDateTime={event.startDateTime}
+        endDateTime={event.endDateTime}
+      />
     </div>
   );
 }

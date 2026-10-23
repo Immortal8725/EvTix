@@ -4,10 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isOnSale, percentOff, saleEndsLabel } from "@/lib/sale";
-import { api, getSource, getToken, money, safeNext } from "@/lib/api";
+import { api, getSource, getToken, money, safeNext, setSession } from "@/lib/api";
 import type { Event } from "@/lib/server";
 import { consentWording } from "@/lib/consent";
 import { Button } from "@/components/ui";
+import { guestAllowed } from "@/lib/guest";
 
 export function TicketPicker({ event, embedded = false }: { event: Event; embedded?: boolean }) {
   const router = useRouter();
@@ -18,6 +19,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
   const [splitFor, setSplitFor] = useState<{ id: string; name: string; price: number } | null>(null);
   const [splitCount, setSplitCount] = useState(4);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [guest, setGuest] = useState<null | { phone: string; otp: string; sent: boolean }>(null);
   const cur = event.currency || "ZAR";
 
   useEffect(() => {
@@ -55,13 +57,53 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
   const drinkTotal = drinkLines.reduce((s, i) => s + i.price * i.quantity, 0);
   const levy = event.musicRights && subtotal > 0 ? subtotal * 0.04 : 0;
 
-  async function buy() {
-    if (!getToken()) {
-      signIn();
-      return;
+  async function afterOrder(orderId: string) {
+    if (drinkLines.length) {
+      await api(`/api/v1/orders/${orderId}/drinks`, { method: "POST", body: JSON.stringify({ items: drinkLines }) });
     }
+    if (embedded && typeof window !== "undefined") window.top?.location.assign(`/checkout/${orderId}`);
+    else router.push(`/checkout/${orderId}`);
+  }
+
+  async function sendGuestCode() {
+    if (!guest?.phone.trim()) return toast.error("Enter your cellphone number");
+    setBusy(true);
+    try {
+      await api("/api/v1/auth/otp/request", { method: "POST", body: JSON.stringify({ phone: guest.phone }) });
+      setGuest({ ...guest, sent: true });
+      toast.success("If this number can take SMS, a code is on the way");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function guestBuy() {
+    if (!guest?.otp.trim()) return toast.error("Enter the code from the SMS");
+    setBusy(true);
+    try {
+      const r = await api<{ accessToken: string; user: Parameters<typeof setSession>[1]; order: { id: string } }>("/api/v1/auth/guest-order", {
+        method: "POST",
+        body: JSON.stringify({ phone: guest.phone, otp: guest.otp, eventId: event.id, items, trackingCode: getSource(), marketingOptIn }),
+      });
+      setSession(r.accessToken, r.user);
+      await afterOrder(r.order.id);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function buy() {
     if (!items.length) {
       toast.error("Pick a ticket type");
+      return;
+    }
+    if (!getToken()) {
+      if (guestAllowed(event)) setGuest({ phone: "", otp: "", sent: false });
+      else signIn();
       return;
     }
     setBusy(true);
@@ -70,14 +112,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
         method: "POST",
         body: JSON.stringify({ eventId: event.id, items, trackingCode: getSource(), marketingOptIn }),
       });
-      if (drinkLines.length) {
-        await api(`/api/v1/orders/${order.id}/drinks`, {
-          method: "POST",
-          body: JSON.stringify({ items: drinkLines }),
-        });
-      }
-      if (embedded && typeof window !== "undefined") window.top?.location.assign(`/checkout/${order.id}`);
-      else router.push(`/checkout/${order.id}`);
+      await afterOrder(order.id);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -230,9 +265,45 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
         />
         <span>{consentWording(event.organizer?.businessName)}</span>
       </label>
-      <Button className="w-full" disabled={busy} onClick={buy}>
-        Hold tickets · 10 min
-      </Button>
+      {guest ? (
+        <div className="card space-y-3 p-4" data-testid="guest-checkout">
+          <p className="font-semibold">Pay without making an account first</p>
+          <p className="text-sm text-paper/75">We send a code to your cellphone. Your tickets are saved to that number.</p>
+          <label className="block text-sm">
+            Cellphone number
+            <input
+              value={guest.phone}
+              onChange={(e) => setGuest({ ...guest, phone: e.target.value })}
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="082 123 4567"
+              className="mt-1 w-full rounded-xl border border-line bg-input px-4 py-2.5"
+            />
+          </label>
+          {guest.sent && (
+            <label className="block text-sm">
+              Code from the SMS
+              <input
+                value={guest.otp}
+                onChange={(e) => setGuest({ ...guest, otp: e.target.value })}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                className="mt-1 w-full rounded-xl border border-line bg-input px-4 py-2.5"
+              />
+            </label>
+          )}
+          <Button className="w-full" disabled={busy} onClick={guest.sent ? guestBuy : sendGuestCode}>
+            {guest.sent ? "Continue to payment" : "Send code"}
+          </Button>
+          <button type="button" className="w-full text-sm text-gold underline" onClick={signIn}>
+            I already have an account
+          </button>
+        </div>
+      ) : (
+        <Button className="w-full" disabled={busy} onClick={buy}>
+          Hold tickets · 10 min
+        </Button>
+      )}
       {splitFor && (
         <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border border-line bg-card p-5 shadow-2xl">
           <p className="text-xs uppercase tracking-[0.18em] text-gold">Split {splitFor.name}</p>

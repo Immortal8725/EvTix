@@ -186,7 +186,16 @@ class _TicketScreenState extends State<TicketScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Ticket')),
       body: ticket == null
-          ? Center(child: CircularProgressIndicator(color: EvtixColors.gold))
+          ? (_note.isNotEmpty
+              ? LoadFailed(
+                  title: "We couldn't open this ticket",
+                  message: _note,
+                  onRetry: () {
+                    setState(() => _note = '');
+                    _load();
+                  },
+                )
+              : Center(child: CircularProgressIndicator(color: EvtixColors.gold, semanticsLabel: 'Loading')))
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [

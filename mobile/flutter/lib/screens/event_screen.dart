@@ -6,6 +6,7 @@ import '../logic/links.dart';
 import '../logic/money.dart';
 import '../logic/safety.dart';
 import '../logic/share_actions.dart';
+import '../logic/ux.dart';
 import '../routes.dart';
 import '../scope.dart';
 import '../theme/brand.dart';
@@ -129,7 +130,16 @@ class _EventScreenState extends State<EventScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(event?.city ?? 'Event')),
       body: event == null
-          ? Center(child: CircularProgressIndicator(color: EvtixColors.gold))
+          ? (_note.isNotEmpty
+              ? LoadFailed(
+                  title: "We couldn't open this event",
+                  message: _note,
+                  onRetry: () {
+                    setState(() => _note = '');
+                    _load();
+                  },
+                )
+              : Center(child: CircularProgressIndicator(color: EvtixColors.gold, semanticsLabel: 'Loading')))
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
               children: [
@@ -216,11 +226,16 @@ class _EventScreenState extends State<EventScreen> {
                   const SizedBox(height: 10),
                 ],
                 if (_note.isNotEmpty) ...[NoteText(_note), const SizedBox(height: 10)],
-                EvtixButton(label: 'Hold tickets · 10 min', busy: _busy, onPressed: _hold),
+                Builder(builder: (context) {
+                  final sale = saleState(event);
+                  return EvtixButton(key: const Key('hold'), label: sale.label, busy: _busy, onPressed: sale.enabled ? _hold : null);
+                }),
+                const SizedBox(height: 8),
+                GhostButton(label: 'Get an Uber there', onPressed: () => EvtixScope.of(context).openUrl(uberLink(event))),
                 if (event.lat != null && event.lng != null) ...[
                   const SizedBox(height: 8),
                   GhostButton(
-                    label: 'Open the venue pin',
+                    label: 'Directions',
                     onPressed: () {
                       final uri = Uri.parse('https://www.openstreetmap.org/?mlat=${event.lat}&mlon=${event.lng}#map=16/${event.lat}/${event.lng}');
                       EvtixScope.of(context).openUrl(uri);

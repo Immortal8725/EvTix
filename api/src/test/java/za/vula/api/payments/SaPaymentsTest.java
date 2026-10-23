@@ -23,7 +23,7 @@ class SaPaymentsTest {
 		assertEquals("bank", d.get(0).get("kind"));
 		assertEquals("CAPITECPAY", PaymentRails.peachBrand("capitec"));
 		assertEquals("PAYSHAP", PaymentRails.peachBrand("payshap"));
-		assertFalse(PaymentRails.allows("payshap", "ZA"), "PayShap stays off until PAYSHAP_ENABLED=true");
+		assertTrue(PaymentRails.allows("payshap", "ZA"), "PayShap is on by default; PAYSHAP_ENABLED=false switches it off");
 	}
 
 	@Test

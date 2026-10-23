@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LoadError, Skeleton } from "@/components/states";
 import { toast } from "sonner";
 import { api, getReferral, zar, when } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
@@ -33,18 +34,15 @@ type Order = {
 const METHODS = [
   { id: "capitec", label: "Capitec Pay", note: "Approve in your Capitec app. No card needed." },
   { id: "payshap", label: "PayShap", note: "Instant from your bank app with your cellphone number" },
-  { id: "eft", label: "Instant EFT", note: "Pay from your bank app. Any SA bank." },
+  { id: "eft", label: "Instant EFT (Ozow)", note: "Pay from any SA bank app through Ozow. No card needed." },
   { id: "card", label: "Card", note: "Visa / Mastercard" },
   { id: "snapscan", label: "SnapScan", note: "Scan to pay · Peach" },
   { id: "voucher", label: "1Voucher", note: "Shoprite / Checkers / usave · Peach" },
-  { id: "paystack", label: "Paystack", note: "Nigeria card / transfer" },
-  { id: "mpesa", label: "M-Pesa", note: "Kenya STK push" },
 ];
 
+// Buyer checkout is South Africa only. The server still supports other rails, but they are not offered here.
 const RAILS: Record<string, string[]> = {
-  ZA: ["capitec", "eft", "card", "snapscan", "voucher"],
-  NG: ["paystack"],
-  KE: ["mpesa"],
+  ZA: ["capitec", "payshap", "eft", "card", "snapscan", "voucher"],
 };
 
 export default function CheckoutPage() {
@@ -56,6 +54,8 @@ export default function CheckoutPage() {
   const [promo, setPromo] = useState("");
   const [promoNote, setPromoNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     api<Order>(`/api/v1/orders/${orderId}`)
@@ -66,7 +66,7 @@ export default function CheckoutPage() {
         const offered = o.rails?.length ? o.rails : RAILS[country] || RAILS.ZA;
         setMethod(offered[0] || "");
       })
-      .catch((e) => toast.error(e.message));
+      .catch((e) => setLoadError((e as Error).message));
     const ref = getReferral();
     if (ref) {
       api(`/api/v1/orders/${orderId}/referral`, {
@@ -74,14 +74,25 @@ export default function CheckoutPage() {
         body: JSON.stringify({ code: ref }),
       }).catch(() => undefined);
     }
-  }, [orderId]);
+  }, [orderId, attempt]);
 
   useEffect(() => {
     const t = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
   }, []);
 
-  if (!order) return <p>Loading checkout…</p>;
+  if (!order && loadError)
+    return (
+      <LoadError
+        title="We couldn't open checkout"
+        message={`${loadError}. Your tickets stay held until the timer runs out.`}
+        onRetry={() => {
+          setLoadError("");
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  if (!order) return <Skeleton lines={5} label="Opening checkout" />;
 
   const mm = String(Math.floor(left / 60)).padStart(2, "0");
   const ss = String(left % 60).padStart(2, "0");

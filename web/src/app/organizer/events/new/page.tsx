@@ -1,13 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
 import { BannerUpload } from "@/components/banner-upload";
 import { TicketTypesEditor } from "@/components/ticket-types-editor";
+import { DRAFT_KEY, STEPS, stepProblems } from "@/lib/create-steps";
+import { money, when } from "@/lib/api";
+import { Banner } from "@/components/banner";
 import { blankTicket, ticketProblems, toPayload, type TicketDraft } from "@/lib/tickets";
 
 
@@ -26,16 +29,61 @@ export default function NewEvent() {
   const [audience, setAudience] = useState("everyone");
   const [campus, setCampus] = useState("Wits");
   const [activity, setActivity] = useState("");
-  const [country, setCountry] = useState("ZA");
+  const country = "ZA";
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [tiers, setTiers] = useState<TicketDraft[]>([blankTicket()]);
+  const [step, setStep] = useState(0);
+  const [saving, setSaving] = useState(false);
 
-  async function save(publish: boolean) {
-    const problems = ticketProblems(tiers);
+  // Keep the work on this device so a dropped signal or closed tab does not lose it.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      setTitle(d.title || "");
+      setDescription(d.description || "");
+      setCategory(d.category || "nightlife");
+      setVenueName(d.venueName || "");
+      setVenueAddress(d.venueAddress || "");
+      setCity(d.city || "Johannesburg");
+      setStart(d.startDateTime || "");
+      setEnd(d.endDateTime || "");
+      setAge(d.ageRestriction || "none");
+      setBanner(d.bannerImageUrl || "");
+      setAudience(d.audience || "everyone");
+      setCampus(d.campus || "Wits");
+      setActivity(d.activity || "");
+      if (d.pin) setPin(d.pin);
+      if (Array.isArray(d.tiers) && d.tiers.length) setTiers(d.tiers);
+    } catch {
+      localStorage.removeItem(DRAFT_KEY);
+    }
+  }, []);
+  useEffect(() => {
+    const d = { title, description, category, venueName, venueAddress, city, startDateTime, endDateTime, ageRestriction, bannerImageUrl, audience, campus, activity, pin, tiers };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+  }, [title, description, category, venueName, venueAddress, city, startDateTime, endDateTime, ageRestriction, bannerImageUrl, audience, campus, activity, pin, tiers]);
+
+  const draft = { title, description, venueName, city, startDateTime, endDateTime };
+  function next() {
+    const problems = step === 2 ? ticketProblems(tiers) : stepProblems(step, draft);
     if (problems.length) {
       toast.error(problems[0]);
       return;
     }
+    setStep((n) => Math.min(STEPS.length - 1, n + 1));
+  }
+  const prices = tiers.map((t) => Number(t.price)).filter((n) => !Number.isNaN(n));
+  const from = prices.length ? Math.min(...prices) : null;
+
+  async function save(publish: boolean) {
+    const problems = publish ? [...stepProblems(0, draft), ...stepProblems(1, draft), ...ticketProblems(tiers)] : ticketProblems(tiers);
+    if (problems.length) {
+      toast.error(problems[0]);
+      return;
+    }
+    setSaving(true);
     try {
       const created = await api<{ id: string; slug: string }>("/api/v1/events", {
         method: "POST",
@@ -61,92 +109,159 @@ export default function NewEvent() {
         await api(`/api/v1/events/${created.id}/publish`, { method: "PUT" });
       }
       toast.success(publish ? "Live on Azantix" : "Saved as draft");
+      localStorage.removeItem(DRAFT_KEY);
       router.push("/organizer");
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="font-display text-4xl">Create event</h1>
+      <nav aria-label="Progress">
+        <p className="text-sm text-muted" data-testid="step-label">
+          Step {step + 1} of {STEPS.length}: {STEPS[step]}
+        </p>
+        <ol className="mt-2 flex gap-1.5">
+          {STEPS.map((name, i) => (
+            <li key={name} className="flex-1">
+              <button
+                type="button"
+                onClick={() => i < step && setStep(i)}
+                aria-current={i === step ? "step" : undefined}
+                aria-label={`${name}${i < step ? ", done. Go back" : ""}`}
+                className={`block h-2 w-full rounded-full ${i <= step ? "bg-gold" : "bg-paper/15"}`}
+              />
+            </li>
+          ))}
+        </ol>
+      </nav>
       <div className="card space-y-4 p-5">
-        <Field label="Title">
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-        </Field>
-        <Field label="Description">
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
-        </Field>
-        <div className="grid gap-3 md:grid-cols-2">
-          <Field label="Category">
-            <Select value={category} onChange={(e) => setCategory(e.target.value)}>
-              {["nightlife", "music", "religious", "community", "sports", "comedy", "festival"].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="City">
-            <Input value={city} onChange={(e) => setCity(e.target.value)} />
-          </Field>
-          <Field label="Place">
-            <Input value={venueName} onChange={(e) => setVenueName(e.target.value)} />
-          </Field>
-          <Field label="Who can see it">
-            <Select value={audience} onChange={(e) => setAudience(e.target.value)}>
-              <option value="everyone">Everyone</option>
-              <option value="campus">Campus only</option>
-            </Select>
-          </Field>
-          {audience === "campus" && (
-            <Field label="University">
-              <Select value={campus} onChange={(e) => setCampus(e.target.value)}>
-                {["Wits", "UCT", "UJ", "UKZN", "Stellenbosch", "UP", "UWC", "Rhodes", "UFS", "NWU", "UNISA", "CPUT", "DUT", "TUT", "NMU", "UL"].map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </Select>
+        {step === 0 && (
+          <>
+            <Field label="Title">
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} />
             </Field>
-          )}
-          <Field label="Activity">
-            <Select value={activity} onChange={(e) => setActivity(e.target.value)}>
-              <option value="">None</option>
-              {["soccer", "drama", "singing", "dance", "debate", "choir"].map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Country">
-            <Select value={country} onChange={(e) => setCountry(e.target.value)}>
-              <option value="ZA">South Africa · ZAR</option>
-              <option value="NG">Nigeria · NGN</option>
-              <option value="KE">Kenya · KES</option>
-            </Select>
-          </Field>
-          <div className="md:col-span-2">
-            <PlacePin city={city} address={venueAddress} onAddress={setVenueAddress} pin={pin} onPin={setPin} />
+            <Field label="Description">
+              <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+            </Field>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Field label="Category">
+                <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+                  {["nightlife", "music", "religious", "community", "sports", "comedy", "festival"].map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Age">
+                <Select value={ageRestriction} onChange={(e) => setAge(e.target.value)}>
+                  <option value="none">All ages</option>
+                  <option value="18+">18+</option>
+                  <option value="21+">21+</option>
+                </Select>
+              </Field>
+              <Field label="Who can see it">
+                <Select value={audience} onChange={(e) => setAudience(e.target.value)}>
+                  <option value="everyone">Everyone</option>
+                  <option value="campus">Campus only</option>
+                </Select>
+              </Field>
+              {audience === "campus" && (
+                <Field label="University">
+                  <Select value={campus} onChange={(e) => setCampus(e.target.value)}>
+                    {["Wits", "UCT", "UJ", "UKZN", "Stellenbosch", "UP", "UWC", "Rhodes", "UFS", "NWU", "UNISA", "CPUT", "DUT", "TUT", "NMU", "UL"].map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              <Field label="Activity">
+                <Select value={activity} onChange={(e) => setActivity(e.target.value)}>
+                  <option value="">None</option>
+                  {["soccer", "drama", "singing", "dance", "debate", "choir"].map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </Select>
+              </Field>
+              <BannerUpload value={bannerImageUrl} onChange={setBanner} />
+            </div>
+          </>
+        )}
+        {step === 1 && (
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field label="Venue name">
+              <Input value={venueName} onChange={(e) => setVenueName(e.target.value)} />
+            </Field>
+            <Field label="City">
+              <Input value={city} onChange={(e) => setCity(e.target.value)} />
+            </Field>
+            <div className="md:col-span-2">
+              <PlacePin city={city} address={venueAddress} onAddress={setVenueAddress} pin={pin} onPin={setPin} />
+            </div>
+            <Field label="Starts">
+              <Input type="datetime-local" value={startDateTime} onChange={(e) => setStart(e.target.value)} />
+            </Field>
+            <Field label="Ends">
+              <Input type="datetime-local" value={endDateTime} onChange={(e) => setEnd(e.target.value)} />
+            </Field>
+            <p className="text-sm text-muted md:col-span-2">Events are listed in South Africa and priced in rand.</p>
           </div>
-          <Field label="Starts">
-            <Input type="datetime-local" value={startDateTime} onChange={(e) => setStart(e.target.value)} />
-          </Field>
-          <Field label="Ends">
-            <Input type="datetime-local" value={endDateTime} onChange={(e) => setEnd(e.target.value)} />
-          </Field>
-          <Field label="Age">
-            <Select value={ageRestriction} onChange={(e) => setAge(e.target.value)}>
-              <option value="none">All ages</option>
-              <option value="18+">18+</option>
-              <option value="21+">21+</option>
-            </Select>
-          </Field>
-          <BannerUpload value={bannerImageUrl} onChange={setBanner} />
-        </div>
-        <TicketTypesEditor tickets={tiers} onChange={setTiers} />
-        <div className="flex gap-3">
-          <Button variant="ghost" onClick={() => save(false)}>
+        )}
+        {step === 2 && <TicketTypesEditor tickets={tiers} onChange={setTiers} />}
+        {(step === 3 || step === 4) && (
+          <div className="overflow-hidden rounded-2xl border border-line" data-testid="event-preview">
+            <Banner src={bannerImageUrl} title={title || "Your event"} className="h-40" />
+            <div className="space-y-1 p-4">
+              <p className="text-sm text-gold">{startDateTime ? when(new Date(startDateTime).toISOString()) : "Date not set"}</p>
+              <p className="font-display text-3xl">{title || "Your event"}</p>
+              <p className="text-sm text-muted">{[venueName, venueAddress, city].filter(Boolean).join(" · ")}</p>
+              <p className="pt-2 text-sm text-paper/80 line-clamp-3">{description}</p>
+              <p className="pt-2 font-semibold">{from == null ? "" : from === 0 ? "Free" : `From ${money(from, "ZAR")}`}</p>
+              <ul className="pt-1 text-sm text-muted">
+                {tiers.map((t, i) => (
+                  <li key={i}>
+                    {t.name || "Ticket"} · {Number(t.price) === 0 ? "Free" : money(Number(t.price) || 0, "ZAR")}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+        {step === 3 && <p className="text-sm text-muted">This is how buyers will see your event. Go back to change anything.</p>}
+        {step === 4 && (
+          <p className="text-sm">
+            Publishing puts the event live on Azantix straight away. You can still edit it afterwards. Not ready? Save it as a draft.
+          </p>
+        )}
+        <div className="flex flex-wrap gap-3">
+          {step > 0 && (
+            <Button variant="ghost" onClick={() => setStep((n) => n - 1)}>
+              Back
+            </Button>
+          )}
+          <Button variant="ghost" disabled={saving} onClick={() => save(false)}>
             Save draft
           </Button>
-          <Button onClick={() => save(true)}>Publish</Button>
+          {step < STEPS.length - 1 ? (
+            <Button onClick={next}>Next: {STEPS[step + 1]}</Button>
+          ) : (
+            <Button disabled={saving} onClick={() => save(true)}>
+              Publish
+            </Button>
+          )}
         </div>
       </div>
+      {step < 3 && (
+        <aside aria-label="Live preview" className="text-sm text-muted">
+          Live preview: <span className="text-paper">{title || "Your event"}</span>
+          {venueName ? ` · ${venueName}` : ""}
+          {startDateTime ? ` · ${when(new Date(startDateTime).toISOString())}` : ""}
+          {from != null ? ` · ${from === 0 ? "Free" : `From ${money(from, "ZAR")}`}` : ""}
+        </aside>
+      )}
     </div>
   );
 }

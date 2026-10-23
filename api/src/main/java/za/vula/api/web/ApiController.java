@@ -237,6 +237,37 @@ public class ApiController {
 		return order;
 	}
 
+	/**
+	 * Guest checkout for small events: phone + one-time code at payment. The code is checked like a normal sign-in,
+	 * the account is created in the background if it is new, and the order is placed in one step. High-demand and
+	 * campus-only events refuse this and need a full sign-in (enforced here, not only in the web app).
+	 */
+	@PostMapping("/auth/guest-order")
+	@SuppressWarnings("unchecked")
+	public Map<String, Object> guestOrder(@RequestBody Map<String, Object> body, jakarta.servlet.http.HttpServletRequest req) {
+		Object rawEvent = body.get("eventId");
+		if (rawEvent == null || body.get("items") == null) {
+			throw ApiException.bad("Choose your tickets first");
+		}
+		UUID eventId = UUID.fromString(rawEvent.toString());
+		za.vula.api.domain.Event event = catalogEvents.findById(eventId).orElse(null);
+		String refusal = za.vula.api.service.GuestCheckoutPolicy.refusal(event);
+		if (refusal != null) {
+			throw ApiException.forbidden(refusal);
+		}
+		String phone = String.valueOf(body.get("phone"));
+		Map<String, Object> session = auth.verify(phone, String.valueOf(body.get("otp")), str(body, "firstName"), null, null, null, null);
+		User buyer = users.findByPhone(za.vula.api.common.Util.normalizePhone(phone))
+				.orElseThrow(() -> ApiException.unauthorized("Sign in to continue"));
+		List<Map<String, Object>> items = (List<Map<String, Object>>) body.get("items");
+		botGuard.check(event, buyer.getId(), req, false);
+		surgeGuard.guard(eventId);
+		Map<String, Object> order = opsMetrics.timeCheckout(() -> commerce.createOrder(buyer, eventId, items, null, str(body, "trackingCode")));
+		Map<String, Object> out = new java.util.LinkedHashMap<>(session);
+		out.put("order", order);
+		return out;
+	}
+
 	@GetMapping("/orders/my")
 	public Map<String, Object> myOrders() {
 		User u = current();
