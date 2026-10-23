@@ -43,6 +43,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/" className="hover:text-gold">Events</Link>
             <Link href="/campus/nearby" className="hover:text-gold">Map</Link>
             <Link href="/tickets" className="hover:text-gold">My tickets</Link>
+            <Link href="/following" className="hover:text-gold">Following</Link>
             <Link href="/refunds" className="hover:text-gold">Refunds</Link>
             <Link href="/account/marketing" className="hover:text-gold">Messages</Link>
             <Link href="/invite" className="hover:text-gold">Invite</Link>
@@ -100,6 +101,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/">Events</Link>
             <Link href="/campus/nearby">Map</Link>
             <Link href="/tickets">My tickets</Link>
+            <Link href="/following">Following</Link>
             <Link href="/refunds">Refunds</Link>
             <Link href="/account/marketing">Messages</Link>
             <Link href="/invite">Invite</Link>

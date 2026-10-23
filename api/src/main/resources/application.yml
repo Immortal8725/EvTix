@@ -21,8 +21,8 @@ spring:
           time_zone: Africa/Johannesburg
   servlet:
     multipart:
-      max-file-size: 10MB
-      max-request-size: 11MB
+      max-file-size: 52MB
+      max-request-size: 55MB
   flyway:
     enabled: true
     locations: classpath:db/migration

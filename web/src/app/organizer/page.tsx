@@ -69,6 +69,9 @@ export default function OrganizerHome() {
         <Link href="/organizer/promos">
           <Button variant="ghost">Promo codes</Button>
         </Link>
+        <Link href="/organizer/followers">
+          <Button variant="ghost">Followers</Button>
+        </Link>
         <Link href="/organizer/crew">
           <Button variant="ghost">Hire crew</Button>
         </Link>
