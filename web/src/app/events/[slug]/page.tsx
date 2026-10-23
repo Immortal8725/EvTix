@@ -10,7 +10,10 @@ import { EventShare } from "@/components/event-share";
 import { StickyTickets } from "@/components/sticky-tickets";
 import { FollowOrganiser } from "@/components/follow-organiser";
 import { money, when } from "@/lib/api";
+import { EventLineup } from "@/components/event-lineup";
 import { fetchEvent } from "@/lib/server";
+import { LANDINGS, eventJsonLd, eventTitle, isPast, jsonLdScript, landingFor, shouldNoindex } from "@/lib/seo";
+import { ROBOTS_INDEX, ROBOTS_NOINDEX } from "@/lib/robots";
 
 // Static at the edge: rebuilt at most every 30 s, so a rush of visitors is served by the CDN, not the API.
 export const revalidate = 30;
@@ -18,7 +21,7 @@ export const revalidate = 30;
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const event = await fetchEvent(slug);
-  if (!event) return { title: "Event" };
+  if (!event || event.status === "taken_down") return { title: "Event", robots: { index: false } };
   const date = when(event.startDateTime);
   const prices = (event.ticketTypes || []).map((t) => Number(t.price)).filter((n) => !Number.isNaN(n));
   const from = prices.length ? Math.min(...prices) : null;
@@ -26,11 +29,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const description = [date, `${event.venueName}, ${event.city}`, price].filter(Boolean).join(" · ");
   const canonical = `/events/${slug}`;
   return {
-    title: `${event.title} · Azantix`,
+    title: { absolute: eventTitle(event) },
     description,
     alternates: { canonical },
+    robots: shouldNoindex(event) ? ROBOTS_NOINDEX : ROBOTS_INDEX,
     openGraph: {
-      title: event.title,
+      title: eventTitle(event).replace(/ \| Azantix$/, ""),
       description,
       url: canonical,
       type: "website",
@@ -47,7 +51,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const event = await fetchEvent(slug);
-  if (!event) notFound();
+  if (!event || event.status === "taken_down") notFound();
+  const past = isPast(event);
+  const cityLanding = LANDINGS.find((l) => l.path.startsWith("/events/") && l.match(event)) || landingFor("/events/johannesburg");
   const maps = event.lat && event.lng ? `${event.lat},${event.lng}` : encodeURIComponent(`${event.venueName}, ${event.city}`);
   const uber = `https://m.uber.com/ul/?action=setPickup&dropoff[formatted_address]=${encodeURIComponent(event.venueName + ", " + event.city)}`;
   const bolt = `https://bolt.eu/en/`;
@@ -56,7 +62,24 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
   return (
     <div className="grid gap-8 pb-24 lg:grid-cols-[1.3fr_.7fr] md:pb-0">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(eventJsonLd(event)) }} />
       <div>
+        {(past || event.status === "cancelled") && (
+          <div className="mb-5 rounded-2xl border border-gold/40 bg-card p-4 text-sm">
+            <p className="font-semibold">{event.status === "cancelled" ? "This event was cancelled." : "This event has already happened."}</p>
+            <p className="mt-1 text-paper/75">
+              See what&apos;s coming up:{" "}
+              <Link className="text-gold underline" href={cityLanding?.path || "/"}>
+                upcoming events{cityLanding ? ` in ${cityLanding.name}` : ""}
+              </Link>{" "}
+              or{" "}
+              <Link className="text-gold underline" href="/">
+                all events
+              </Link>
+              .
+            </p>
+          </div>
+        )}
         <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)]">
           {event.bannerImageUrl && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -80,6 +103,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           {event.musicRights && <Badge tone="mute">SAMRO / SAMPRA on checkout</Badge>}
           {event.soldOut && <Badge tone="danger">Sold out</Badge>}
         </div>
+        <EventLineup eventId={event.id} />
         <InterestCount eventId={event.id} slug={event.slug} count={event.interestedCount ?? 0} holders={event.holdersCount} />
         {event.organizer && (
           <FollowOrganiser

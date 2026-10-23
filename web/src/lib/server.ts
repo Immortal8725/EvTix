@@ -31,6 +31,7 @@ export type Event = {
   venueAddress: string;
   city: string;
   country?: string;
+  status?: string;
   currency?: string;
   community?: string;
   campus?: string;
@@ -172,4 +173,10 @@ export async function fetchStokvels() {
   if (!res.ok) return [];
   const data = (await res.json()) as { stokvels: { id: string; name: string; pooled: number; targetAmount: number; status: string; event: { title: string } }[] };
   return data.stokvels || [];
+}
+
+export async function fetchProfile(kind: "artist" | "organiser" | "venue", slug: string) {
+  const res = await fetch(`${API}/api/v1/profiles/${kind}/${encodeURIComponent(slug)}`, { next: { revalidate: 30 } });
+  if (!res.ok) return null;
+  return (await res.json()) as import("./profiles").Profile;
 }

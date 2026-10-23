@@ -154,6 +154,10 @@ public class DeletionService {
 		for (String sql : List.of(
 				"DELETE FROM refresh_tokens WHERE user_id = :u",
 				"DELETE FROM organizer_follows WHERE user_id = :u",
+				"DELETE FROM profile_follows WHERE user_id = :u",
+				"DELETE FROM follow_settings WHERE user_id = :u",
+				"DELETE FROM follow_alerts WHERE user_id = :u",
+				"DELETE FROM wall_reports WHERE user_id = :u",
 				"DELETE FROM event_interests WHERE user_id = :u",
 				"DELETE FROM waitlist WHERE user_id = :u",
 				"DELETE FROM campus_codes WHERE user_id = :u",

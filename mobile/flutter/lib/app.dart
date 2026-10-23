@@ -15,6 +15,7 @@ import 'screens/browse_screen.dart';
 import 'screens/campus_screen.dart';
 import 'screens/checkout_screen.dart';
 import 'screens/event_screen.dart';
+import 'screens/following_screen.dart';
 import 'screens/nearby_screen.dart';
 import 'screens/order_screen.dart';
 import 'screens/pay_screen.dart';
@@ -226,6 +227,7 @@ class _ShellBodyState extends State<_ShellBody> {
           NearbyScreen(),
           TicketsScreen(),
           CampusScreen(),
+          FollowingScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -236,6 +238,7 @@ class _ShellBodyState extends State<_ShellBody> {
           NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Nearby'),
           NavigationDestination(icon: Icon(Icons.qr_code_2_outlined), selectedIcon: Icon(Icons.qr_code_2), label: 'Tickets'),
           NavigationDestination(icon: Icon(Icons.school_outlined), selectedIcon: Icon(Icons.school), label: 'Campus'),
+          NavigationDestination(icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite), label: 'Following'),
         ],
       ),
     );

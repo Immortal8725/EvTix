@@ -2,7 +2,10 @@
  * Public origin for canonical URLs. Override with NEXT_PUBLIC_SITE_URL.
  * Invites and tracking links are built on the API from PUBLIC_WEB_URL, which should match.
  */
-export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://azantix.co.za").replace(/\/$/, "");
+import { canonicalOrigin } from "./seo";
+
+/** Always www: the apex redirects there, so canonicals and shares never point at a redirect. */
+export const siteUrl = canonicalOrigin();
 
 /**
  * support@azantix.co.za is a placeholder until the mailbox exists.
