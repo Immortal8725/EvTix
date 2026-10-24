@@ -276,6 +276,11 @@ public class AuthService {
 		return id == null ? java.util.Optional.empty() : users.findById(id);
 	}
 
+	/** Batch load for list views; missing ids are simply absent (callers fall back to require). */
+	public java.util.List<User> findAllById(java.util.Collection<java.util.UUID> ids) {
+		return ids.isEmpty() ? java.util.List.of() : users.findAllById(ids);
+	}
+
 	public User require(java.util.UUID id) {
 		return users.findById(id).orElseThrow(() -> ApiException.unauthorized("Account not found"));
 	}

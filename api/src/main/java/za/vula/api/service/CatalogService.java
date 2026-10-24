@@ -308,6 +308,58 @@ public class CatalogService {
 	}
 
 	public Map<String, Object> eventView(Event e, boolean includeInternal, UUID viewerId) {
+		return eventViews(List.of(e), includeInternal, viewerId).get(0);
+	}
+
+	public List<Map<String, Object>> eventViews(List<Event> list, boolean includeInternal) {
+		return eventViews(list, includeInternal, null);
+	}
+
+	/**
+	 * Builds views for a whole list with a fixed number of queries (7 at most), however many events there are.
+	 * Before this, every event cost its own 5 to 7 queries (N+1 on /events, /organizer/events and the campus feed).
+	 */
+	public List<Map<String, Object>> eventViews(List<Event> list, boolean includeInternal, UUID viewerId) {
+		if (list.isEmpty()) return List.of();
+		EventLookups lk = new EventLookups();
+		java.util.Set<UUID> ids = new java.util.LinkedHashSet<>();
+		java.util.Set<UUID> orgIds = new java.util.LinkedHashSet<>();
+		for (Event e : list) {
+			if (e.getId() != null) ids.add(e.getId());
+			if (e.getOrganizerId() != null) orgIds.add(e.getOrganizerId());
+		}
+		if (!ids.isEmpty()) {
+			for (Object[] r : interests.countByEventIds(ids)) lk.interestCounts.put((UUID) r[0], (Long) r[1]);
+			for (Object[] r : tickets.countByEventIdsAndStatus(ids, "valid")) lk.holderCounts.put((UUID) r[0], (Long) r[1]);
+			if (viewerId != null) lk.viewerInterested.addAll(interests.eventIdsForUser(viewerId, ids));
+			for (TicketType t : types.findByEventIdInAndActiveTrueOrderBySortOrderAsc(ids)) {
+				lk.types.computeIfAbsent(t.getEventId(), k -> new ArrayList<>()).add(t);
+			}
+		}
+		if (!orgIds.isEmpty()) {
+			for (Organizer o : organizers.findAllById(orgIds)) lk.organizers.put(o.getId(), o);
+			if (!lk.organizers.isEmpty()) {
+				for (Object[] r : follows.countByOrganizerIds(lk.organizers.keySet())) lk.followerCounts.put((UUID) r[0], (Long) r[1]);
+				if (viewerId != null) lk.following.addAll(follows.organizerIdsFollowedBy(viewerId, lk.organizers.keySet()));
+			}
+		}
+		List<Map<String, Object>> out = new ArrayList<>(list.size());
+		for (Event e : list) out.add(buildEventView(e, includeInternal, viewerId, lk));
+		return out;
+	}
+
+	/** Everything eventView needs from other tables, loaded once per list. */
+	private static final class EventLookups {
+		final Map<UUID, Long> interestCounts = new HashMap<>();
+		final Map<UUID, Long> holderCounts = new HashMap<>();
+		final java.util.Set<UUID> viewerInterested = new java.util.HashSet<>();
+		final Map<UUID, List<TicketType>> types = new HashMap<>();
+		final Map<UUID, Organizer> organizers = new HashMap<>();
+		final Map<UUID, Long> followerCounts = new HashMap<>();
+		final java.util.Set<UUID> following = new java.util.HashSet<>();
+	}
+
+	private Map<String, Object> buildEventView(Event e, boolean includeInternal, UUID viewerId, EventLookups lk) {
 		Map<String, Object> m = new HashMap<>();
 		m.put("id", e.getId());
 		m.put("title", e.getTitle());
@@ -345,14 +397,14 @@ public class CatalogService {
 		m.put("queueBatchSize", e.getQueueBatchSize());
 		m.put("queueBatchSeconds", e.getQueueBatchSeconds());
 		m.put("sealHoursBefore", e.getSealHoursBefore());
-		int interestedCount = e.getId() == null ? 0 : (int) interests.countByEventId(e.getId());
+		int interestedCount = e.getId() == null ? 0 : lk.interestCounts.getOrDefault(e.getId(), 0L).intValue();
 		m.put("interestedCount", interestedCount);
-		m.put("holdersCount", e.getId() == null ? 0 : tickets.countByEventIdAndStatus(e.getId(), "valid"));
+		m.put("holdersCount", e.getId() == null ? 0 : lk.holderCounts.getOrDefault(e.getId(), 0L));
 		if (viewerId != null) {
-			m.put("interested", interests.existsByEventIdAndUserId(e.getId(), viewerId));
+			m.put("interested", lk.viewerInterested.contains(e.getId()));
 		}
 		List<Map<String, Object>> tix = new ArrayList<>();
-		for (TicketType t : types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId())) {
+		for (TicketType t : lk.types.getOrDefault(e.getId(), List.of())) {
 			Map<String, Object> tv = new HashMap<>();
 			tv.put("id", t.getId());
 			tv.put("name", t.getName());
@@ -380,14 +432,14 @@ public class CatalogService {
 			tix.add(tv);
 		}
 		m.put("ticketTypes", tix);
-		organizers.findById(e.getOrganizerId()).ifPresent(o -> {
+		java.util.Optional.ofNullable(e.getOrganizerId() == null ? null : lk.organizers.get(e.getOrganizerId())).ifPresent(o -> {
 			Map<String, Object> org = new HashMap<>();
 			org.put("id", o.getId());
 			org.put("businessName", o.getBusinessName());
 			org.put("slug", o.getSlug() == null ? "" : o.getSlug());
-			org.put("followerCount", follows.countByOrganizerId(o.getId()));
+			org.put("followerCount", lk.followerCounts.getOrDefault(o.getId(), 0L));
 			if (viewerId != null) {
-				org.put("following", follows.existsByUserIdAndOrganizerId(viewerId, o.getId()));
+				org.put("following", lk.following.contains(o.getId()));
 			}
 			m.put("organizer", org);
 		});
