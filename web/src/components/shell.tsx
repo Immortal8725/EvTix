@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { captureReferral, captureSource, clearSession, getUser, type User } from "@/lib/api";
+import { api, captureReferral, captureSource, clearSession, getToken, getUser, saveUser, SESSION_EVENT, type User } from "@/lib/api";
+import { needsUserRefresh } from "@/lib/session";
 import { supportEmail } from "@/lib/site";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { RoleSwitcher } from "@/components/role-switcher";
@@ -15,6 +16,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [more, setMore] = useState(false);
   const scan = path.startsWith("/scanner") || path.startsWith("/embed");
+
+  // Re-read the stored session whenever it changes (role switch, sign in, sign out), on any page.
+  useEffect(() => {
+    const sync = () => setUser(getUser());
+    window.addEventListener(SESSION_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(SESSION_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  // Older door unlocks saved a placeholder "Gate" user with no granted roles. Fetch the real account
+  // so the switcher lists every role this number holds and switching gets a full token back.
+  useEffect(() => {
+    const stored = getUser();
+    if (!getToken() || !needsUserRefresh(stored)) return;
+    api<User>("/api/v1/users/me")
+      .then((me) => saveUser({ ...me, role: stored?.role || me.role }))
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     setUser(getUser());
