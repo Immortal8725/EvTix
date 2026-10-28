@@ -40,7 +40,7 @@ async function prepare(file: File, preview: string): Promise<Loaded> {
  * in the 16:9 banner shape, and upload with progress. Pasting a link stays available as a secondary option.
  * eventId attaches the poster to an existing event straight away.
  */
-export function BannerUpload({ value, onChange, eventId }: { value: string; onChange: (url: string) => void; eventId?: string }) {
+export function BannerUpload({ value, onChange, eventId, uploadPath, hideLink }: { value: string; onChange: (url: string) => void; eventId?: string; uploadPath?: string; hideLink?: boolean }) {
   const [progress, setProgress] = useState<number | null>(null);
   const [local, setLocal] = useState<string | null>(null);
   const [dims, setDims] = useState<{ width: number; height: number } | null>(null);
@@ -66,11 +66,11 @@ export function BannerUpload({ value, onChange, eventId }: { value: string; onCh
       setDims({ width: ready.width, height: ready.height });
       const late = posterProblem({ type: ready.blob.type || file.type, size: ready.blob.size }, { afterShrink: true });
       if (late) throw new Error(late);
-      const path = eventId ? `/api/v1/organizer/events/${eventId}/banner` : "/api/v1/organizer/media/banner";
+      const path = uploadPath || (eventId ? `/api/v1/organizer/events/${eventId}/banner` : "/api/v1/organizer/media/banner");
       const r = await uploadWithProgress<{ url: string }>(path, ready.blob, ready.name, setProgress);
       onChange(r.url);
       setLocal(null);
-      toast.success(eventId ? "Poster updated" : "Poster uploaded");
+      toast.success(eventId || uploadPath ? "Poster replaced" : "Poster uploaded");
     } catch (e) {
       setLocal(null);
       setError((e as Error).message);
@@ -133,7 +133,7 @@ export function BannerUpload({ value, onChange, eventId }: { value: string; onCh
         )}
         <span className="text-xs text-muted">JPG, PNG or WebP, up to 5 MB. We remove location data and resize it for fast loading. No poster? We show a branded Azantix cover.</span>
       </div>
-      <details className="rounded-xl border border-[var(--line)] px-3 py-2 text-sm" open={!!value && !value.includes("/media/") && /^https?:/.test(value) && !value.includes("supabase")}>
+      {!hideLink && (<details className="rounded-xl border border-[var(--line)] px-3 py-2 text-sm" open={!!value && !value.includes("/media/") && /^https?:/.test(value) && !value.includes("supabase")}>
         <summary className="cursor-pointer text-muted">Or paste an image link instead</summary>
         <div className="pt-2">
           <Field label="Poster link">
@@ -141,7 +141,7 @@ export function BannerUpload({ value, onChange, eventId }: { value: string; onCh
           </Field>
           {!bannerLinkOk(value) && <p className="text-xs text-red-500">Use a full https:// link</p>}
         </div>
-      </details>
+      </details>)}
     </div>
   );
 }

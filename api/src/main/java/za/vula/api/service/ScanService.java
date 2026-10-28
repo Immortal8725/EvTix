@@ -48,6 +48,13 @@ public class ScanService {
 	private final AuthService auth;
 	private final DomainEvents domainEvents;
 	private final RevokedQrRepo revokedSeeds;
+	private za.vula.api.attendance.AttendanceService attendance;
+
+	/** Optional so unit tests that build ScanService by hand keep working. */
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	void setAttendance(za.vula.api.attendance.AttendanceService attendance) {
+		this.attendance = attendance;
+	}
 
 	public ScanService(TicketRepo tickets, TicketTypeRepo types, EventRepo events, ScanLogRepo logs,
 			StaffRepo staffRepo, OrderRepo orders, OrganizerRepo organizers, PayoutRepo payouts,
@@ -117,6 +124,12 @@ public class ScanService {
 		ticket.setLastScannedGate(gate == null ? staff.gate() : gate);
 		ticket.setStatus("used");
 		tickets.save(ticket);
+		if (attendance != null && event.isAttendanceRegister()) {
+			var mark = attendance.fromTicketScan(ticket, event, staff.staffId(), ticket.getLastScannedAt(), null);
+			// A series pass is scanned every session: "already scanned" means already in THIS session.
+			if (mark != null && za.vula.api.attendance.SeriesService.isSeries(event))
+				duplicate = za.vula.api.attendance.AttendanceRules.gateDuplicate(mark.marked(), mark.row().getMethod());
+		}
 		log(ticket, staff, gate, method, duplicate ? "duplicate" : "valid", duplicate ? "Already scanned" : null);
 		if (staff.staffId() != null) {
 			staffRepo.findById(staff.staffId()).ifPresent(s -> {
@@ -255,6 +268,7 @@ public class ScanService {
 		List<Map<String, Object>> ordered = new ArrayList<>(scans);
 		ordered.removeIf(java.util.Objects::isNull);
 		ordered.sort(java.util.Comparator.comparing(s -> GateSyncRules.effectiveTime(scanTime(s), received)));
+		Map<UUID, Event> eventCache = new HashMap<>();
 		for (Map<String, Object> s : ordered) {
 			String raw = String.valueOf(s.get("ticketId"));
 			UUID tid;
@@ -286,10 +300,27 @@ public class ScanService {
 				t.setLastScannedGate(gate);
 				tickets.save(t);
 				logAt(t, staff, gate, method, "valid", null, at, s.get("deviceId"));
+				if (attendance != null) {
+					// Offline scans keep their device time on the register; the unique (event, student) row dedupes replays.
+					Event ev = eventCache.computeIfAbsent(t.getEventId(), id -> events.findById(id).orElse(null));
+					attendance.fromTicketScan(t, ev, staff.staffId(), at, s.get("clientId") == null ? null : s.get("clientId").toString());
+				}
 				domainEvents.emit(DomainEvents.GATE_SCANNED, Map.of("eventId", t.getEventId().toString(),
 						"ticketId", t.getId().toString(), "gate", gate == null ? "Main" : gate, "result", "valid", "method", method));
 				out.admitted++;
 				continue;
+			}
+			if (attendance != null) {
+				Event ev = eventCache.computeIfAbsent(t.getEventId(), id -> events.findById(id).orElse(null));
+				if (za.vula.api.attendance.SeriesService.isSeries(ev) && ev.isAttendanceRegister()) {
+					// Series pass: a later session's scan is a fresh admit, not a re-entry alert.
+					var mark = attendance.fromTicketScan(t, ev, staff.staffId(), at, s.get("clientId") == null ? null : s.get("clientId").toString());
+					if (mark != null && !za.vula.api.attendance.AttendanceRules.gateDuplicate(mark.marked(), mark.row().getMethod())) {
+						logAt(t, staff, gate, method, "valid", null, at, s.get("deviceId"));
+						out.admitted++;
+						continue;
+					}
+				}
 			}
 			ScanLog first = logs.findFirstByTicketIdAndResultOrderByScannedAtAsc(t.getId(), "valid").orElse(null);
 			String firstGate = first != null ? first.getGate() : t.getLastScannedGate();

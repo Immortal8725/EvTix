@@ -115,7 +115,7 @@ export function eventJsonLd(e: SeoEvent, origin = canonicalOrigin()) {
         addressCountry: (e.country || "ZA").toUpperCase(),
       },
     },
-    image: [e.bannerImageUrl ? absUrl(e.bannerImageUrl, origin) : `${url}/opengraph-image`],
+    image: [e.bannerImageUrl ? absUrl(e.bannerImageUrl, origin) : `${url}/og`],
     url,
     offers: offers.length ? offers : undefined,
     organizer: e.organizer

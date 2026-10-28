@@ -10,6 +10,7 @@ import za.vula.api.domain.Ticket;
 public interface TicketRepo extends JpaRepository<Ticket, UUID> {
 	List<Ticket> findByUserIdOrderByCreatedAtDesc(UUID userId);
 	List<Ticket> findByEventId(UUID eventId);
+	List<Ticket> findByEventIdAndUserId(UUID eventId, UUID userId);
 	List<Ticket> findByOrderId(UUID orderId);
 	Optional<Ticket> findByBookingReference(String bookingReference);
 	List<Ticket> findByEventIdAndStatus(UUID eventId, String status);

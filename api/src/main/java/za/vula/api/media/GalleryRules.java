@@ -53,4 +53,18 @@ public final class GalleryRules {
 		if (u.matches("(?i)https://[^\\s@<>\"]{4,690}") || u.matches("(?i)(https://[^\\s@/]+|http://(localhost|127\\.0\\.0\\.1|10\\.0\\.2\\.2)(:\\d+)?)?/api/v1/media/[\\w/.-]{10,200}")) return u;
 		throw ApiException.bad("Use a full https:// link for the banner");
 	}
+
+	private static final java.util.regex.Pattern BANNER_KEY =
+			java.util.regex.Pattern.compile("(banner/[0-9a-fA-F-]{36})\\.jpg(?:\\?.*)?$");
+
+	/** The storage key of a poster we host, or null for an outside link (never deleted by us). */
+	public static String bannerKey(String url) {
+		if (url == null) return null;
+		var m = BANNER_KEY.matcher(url.trim());
+		return m.find() ? m.group(1) + ".jpg" : null;
+	}
+
+	public static String bannerThumbKey(String key) {
+		return key == null ? null : key.replaceFirst("\\.jpg$", "_t.jpg");
+	}
 }

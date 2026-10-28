@@ -83,6 +83,9 @@ export default function LivePage() {
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Live ops</p>
         <h1 className="font-display text-4xl">{live.title}</h1>
+        <a href={`/organizer/events/${id}/attendance`} className="mt-2 inline-block text-sm text-gold underline">
+          Attendance register →
+        </a>
         <p className="mt-1 text-xs text-paper/70">Event ID for scanner: {id} · heat map from ClickHouse when the live-gate consumer is up, otherwise Postgres.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-3">

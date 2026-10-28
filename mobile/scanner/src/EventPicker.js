@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, Text, TextInput, View } from "react-native";
 import { api, wake } from "./api";
-import { pickableEvents, whenLabel } from "./logic";
+import { pickableEvents, pickerWhen } from "./logic";
 
 /** Choose the event you are working instead of typing its id. Uses the public event list. */
 export default function EventPicker({ t, selected, onPick }) {
@@ -71,7 +71,7 @@ export default function EventPicker({ t, selected, onPick }) {
             >
               <Text style={{ color: t.text, fontWeight: "700", fontSize: 16 * t.scale }}>{item.title}</Text>
               <Text style={{ color: t.muted, fontSize: 13 * t.scale }}>
-                {[whenLabel(item.startDateTime), item.venueName, item.city].filter(Boolean).join(" · ")}
+                {[pickerWhen(item), item.venueName, item.city].filter(Boolean).join(" · ")}
               </Text>
             </Pressable>
           );

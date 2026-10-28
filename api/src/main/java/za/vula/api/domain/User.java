@@ -49,6 +49,13 @@ public class User {
 	private UUID referredBy;
 	private String campus;
 	private String campusEmail;
+	/** Lost-phone entry: "sa_id" or "passport". Only an HMAC of the number and its last 4 are kept. */
+	private String idDocKind;
+	private String idDocHash;
+	private String idDocLast4;
+	private java.time.OffsetDateTime idDocConsentAt;
+	private String backupCodeHash;
+	private java.time.OffsetDateTime backupCodeSetAt;
 	private boolean campusVerified;
 	private String country = "ZA";
 	private String preferredCurrency = "ZAR";
