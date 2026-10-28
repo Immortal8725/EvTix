@@ -51,6 +51,13 @@ public class Event {
 	private String venueSlug;
 	private boolean musicRights;
 	private boolean studentGated;
+	/** Campus register: a claimed free ticket is the RSVP and a check-in marks attendance. */
+	private boolean attendanceRegister;
+	private int attendanceRadiusM = 300;
+	/** none | daily | weekly | dates */
+	private String repeatRule = "none";
+	private java.time.LocalDate repeatUntil;
+	private String repeatDates;
 	private boolean whiteLabel;
 	private String activity;
 	private boolean queueEnabled;

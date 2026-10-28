@@ -16,12 +16,54 @@ export function pickableEvents(events, query = "", now = new Date()) {
     .filter((e) => e && e.id && e.title)
     // Keep an event until 12 hours after it ENDS, so multi-day and late-running events stay pickable.
     .filter((e) => {
+      if (isOngoingSeries(e, now)) return true;
       const last = e.endDateTime || e.startDateTime;
       return !last || new Date(last).getTime() >= cutoff;
     })
     .filter((e) => !q || [e.title, e.venueName, e.city].filter(Boolean).join(" ").toLowerCase().includes(q))
-    .sort((a, b) => new Date(a.startDateTime || 0) - new Date(b.startDateTime || 0));
+    .sort((a, b) => new Date(pickTime(a)) - new Date(pickTime(b)));
 }
+
+/** A recurring event with no end, or an end date not yet passed, stays pickable. */
+export function isOngoingSeries(e, now = new Date()) {
+  if (!e || !e.repeatRule || e.repeatRule === "none") return false;
+  if (!e.repeatUntil) return true;
+  return new Date(`${e.repeatUntil}T23:59:59+02:00`).getTime() >= now.getTime();
+}
+
+function pickTime(e) {
+  return e.todaySession?.startsAt || e.startDateTime || 0;
+}
+
+/** Picker subtitle: today's session for a series, otherwise the event's own start. */
+export function pickerWhen(e, fmt = whenLabel) {
+  if (e?.todaySession) return `Today's session ${fmt(e.todaySession.startsAt)}`;
+  if (isOngoingSeries(e)) return `Repeats ${e.repeatRule === "dates" ? "on set dates" : e.repeatRule} · no session today`;
+  return fmt(e?.startDateTime);
+}
+
+// ---------- Attendance register (card, manual, offline queue) ----------
+
+/** Card barcode or NFC UID → trimmed upper-case string; null if too short to be a card. */
+export function cardValue(raw) {
+  const v = String(raw || "").replace(/\s+/g, "").toUpperCase();
+  return v.length >= 4 && v.length <= 64 ? v : null;
+}
+
+/** One offline register item. clientId lets the server and this phone dedupe replays. */
+export function attendanceItem(kind, fields, at = new Date()) {
+  const clientId = `${kind}-${at.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  return { kind, clientId, at: at.toISOString(), ...fields };
+}
+
+/** Add to the queue unless the same card or student is already waiting (double taps while offline). */
+export function enqueueAttendance(queue, item) {
+  const key = (x) => (x.kind === "card" ? `c:${x.card}` : `m:${x.studentNumber || x.ticketId}`);
+  if ((queue || []).some((x) => key(x) === key(item))) return queue;
+  return [...(queue || []), item];
+}
+
+
 
 /** "Sat 24 Oct, 21:00" in the phone's locale and time zone. */
 export function whenLabel(iso) {

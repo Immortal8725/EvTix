@@ -29,6 +29,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const price = from == null ? "" : from === 0 ? "Free" : `From ${money(from, event.currency || "ZAR")}`;
   const description = [date, `${event.venueName}, ${event.city}`, price].filter(Boolean).join(" · ");
   const canonical = `/events/${slug}`;
+  // The poster is the share image. Every upload gets a new URL; ?v= also busts caches when it changes in place.
+  const v = event.posterVersion ? `v=${event.posterVersion}` : "";
+  const image = event.bannerImageUrl
+    ? `${event.bannerImageUrl}${v ? (event.bannerImageUrl.includes("?") ? "&" : "?") + v : ""}`
+    : `/events/${encodeURIComponent(slug)}/og${v ? "?" + v : ""}`;
   return {
     title: { absolute: eventTitle(event) },
     description,
@@ -40,11 +45,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       url: canonical,
       type: "website",
       siteName: "Azantix",
+      images: [{ url: image, width: 1200, height: 630, alt: event.title }],
     },
     twitter: {
       card: "summary_large_image",
       title: event.title,
       description,
+      images: [image],
     },
   };
 }

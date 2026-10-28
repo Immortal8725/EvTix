@@ -28,6 +28,7 @@ export default function NewEvent() {
   const [bannerImageUrl, setBanner] = useState("");
   const [audience, setAudience] = useState("everyone");
   const [campus, setCampus] = useState("Wits");
+  const [attendanceRegister, setAttendanceRegister] = useState(false);
   const [activity, setActivity] = useState("");
   const country = "ZA";
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
@@ -101,6 +102,7 @@ export default function NewEvent() {
           bannerImageUrl,
           audience,
           campus: audience === "campus" ? campus : "",
+          attendanceRegister,
           activity,
           country,
           ticketTypes: toPayload(tiers),        }),
@@ -178,6 +180,21 @@ export default function NewEvent() {
                   </Select>
                 </Field>
               )}
+              <label className="flex items-start gap-2 rounded-xl border p-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={attendanceRegister}
+                  onChange={(e) => setAttendanceRegister(e.target.checked)}
+                />
+                <span>
+                  <span className="font-medium">Keep an attendance register</span>
+                  <span className="block text-neutral-500">
+                    For free campus events. Claiming a free ticket is the RSVP, and students are marked present when they
+                    scan in at the door, scan the code on your screen or tap the NFC sticker.
+                  </span>
+                </span>
+              </label>
               <Field label="Activity">
                 <Select value={activity} onChange={(e) => setActivity(e.target.value)}>
                   <option value="">None</option>

@@ -30,3 +30,14 @@ export async function writeWristband(uid) {
     NfcManager.cancelTechnologyRequest();
   }
 }
+
+/** Student card: read the chip's UID (no NDEF needed). Hashed on the server, never stored raw. */
+export async function readCardUid() {
+  await NfcManager.requestTechnology([NfcTech.NfcA, NfcTech.IsoDep, NfcTech.MifareClassic]);
+  try {
+    const tag = await NfcManager.getTag();
+    return String(tag?.id || "").toUpperCase();
+  } finally {
+    NfcManager.cancelTechnologyRequest();
+  }
+}

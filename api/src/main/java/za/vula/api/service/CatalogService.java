@@ -149,6 +149,7 @@ public class CatalogService {
 	@Transactional
 	public Event updateEvent(User user, UUID id, Map<String, Object> body) {
 		Event e = owned(user, id);
+		String oldBanner = e.getBannerImageUrl();
 		if ("published".equals(e.getStatus()) && body.containsKey("title")) {
 			applyEvent(e, body);
 		} else {
@@ -159,6 +160,10 @@ public class CatalogService {
 		}
 		refreshCapacity(e);
 		e = events.save(e);
+		if (media != null && body.containsKey("bannerImageUrl")) {
+			events.flush();
+			media.releaseBanner(oldBanner, e.getBannerImageUrl());
+		}
 		if ("published".equals(e.getStatus())) {
 			cityNotices.onChange(e);
 			indexNow.eventChanged(e);
@@ -355,6 +360,12 @@ public class CatalogService {
 				if (viewerId != null) lk.following.addAll(follows.organizerIdsFollowedBy(viewerId, lk.organizers.keySet()));
 			}
 		}
+		if (series != null) {
+			// One query for today's session of every recurring event in the list (Gate picker, feeds).
+			java.util.Set<UUID> seriesIds = new java.util.HashSet<>();
+			for (Event e : list) if (za.vula.api.attendance.SeriesService.isSeries(e) && e.getId() != null) seriesIds.add(e.getId());
+			lk.todaySession.putAll(series.todayFor(seriesIds));
+		}
 		List<Map<String, Object>> out = new ArrayList<>(list.size());
 		for (Event e : list) out.add(buildEventView(e, includeInternal, viewerId, lk));
 		return out;
@@ -369,6 +380,20 @@ public class CatalogService {
 		final Map<UUID, Organizer> organizers = new HashMap<>();
 		final Map<UUID, Long> followerCounts = new HashMap<>();
 		final java.util.Set<UUID> following = new java.util.HashSet<>();
+		final Map<UUID, za.vula.api.domain.EventSession> todaySession = new HashMap<>();
+	}
+
+	private za.vula.api.attendance.SeriesService series;
+	private za.vula.api.media.MediaService media;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	void setMedia(za.vula.api.media.MediaService media) {
+		this.media = media;
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	void setSeries(za.vula.api.attendance.SeriesService series) {
+		this.series = series;
 	}
 
 	private Map<String, Object> buildEventView(Event e, boolean includeInternal, UUID viewerId, EventLookups lk) {
@@ -379,6 +404,8 @@ public class CatalogService {
 		m.put("description", e.getDescription());
 		m.put("category", e.getCategory());
 		m.put("bannerImageUrl", e.getBannerImageUrl());
+		// Share previews: bumps whenever the poster (or anything else) changes, so crawlers re-fetch.
+		m.put("posterVersion", e.getUpdatedAt() == null ? null : e.getUpdatedAt().toEpochSecond());
 		m.put("startDateTime", e.getStartDateTime());
 		m.put("endDateTime", e.getEndDateTime());
 		m.put("venueName", e.getVenueName());
@@ -399,6 +426,11 @@ public class CatalogService {
 		m.put("venueSlug", e.getVenueSlug() == null ? "" : e.getVenueSlug());
 		m.put("musicRights", e.isMusicRights());
 		m.put("studentGated", e.isStudentGated());
+		m.put("attendanceRegister", e.isAttendanceRegister());
+		m.put("repeatRule", e.getRepeatRule());
+		var today = lk == null ? null : lk.todaySession.get(e.getId());
+		m.put("todaySession", today == null ? null : za.vula.api.attendance.SeriesService.sessionView(today));
+		m.put("repeatUntil", e.getRepeatUntil() == null ? null : e.getRepeatUntil().toString());
 		m.put("activity", e.getActivity() == null ? "" : e.getActivity());
 		m.put("audience", e.isStudentGated() ? "campus" : "everyone");
 		m.put("queueEnabled", e.isQueueEnabled());
@@ -491,6 +523,10 @@ public class CatalogService {
 		if (body.containsKey("venueSlug")) e.setVenueSlug(str(body, "venueSlug"));
 		if (body.containsKey("musicRights")) e.setMusicRights(Boolean.parseBoolean(body.get("musicRights").toString()));
 		if (body.containsKey("studentGated")) e.setStudentGated(Boolean.parseBoolean(body.get("studentGated").toString()));
+		if (body.containsKey("attendanceRegister")) e.setAttendanceRegister(Boolean.parseBoolean(body.get("attendanceRegister").toString()));
+		if (body.containsKey("attendanceRadiusM") && body.get("attendanceRadiusM") != null) {
+			e.setAttendanceRadiusM(za.vula.api.attendance.AttendanceRules.clampRadius(Integer.parseInt(body.get("attendanceRadiusM").toString())));
+		}
 		if (body.containsKey("audience")) {
 			String audience = str(body, "audience");
 			e.setStudentGated(audience != null && (audience.equalsIgnoreCase("campus") || audience.equalsIgnoreCase("campus-only")));

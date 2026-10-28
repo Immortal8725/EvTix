@@ -26,6 +26,9 @@ export type Event = {
   description: string;
   category: string;
   bannerImageUrl?: string;
+  posterVersion?: number | null;
+  repeatRule?: string;
+  repeatUntil?: string | null;
   startDateTime: string;
   endDateTime: string;
   venueName: string;

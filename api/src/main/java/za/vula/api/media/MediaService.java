@@ -73,15 +73,72 @@ public class MediaService {
 		return Map.of("url", s.url(), "thumbUrl", s.thumbUrl(), "width", s.width(), "height", s.height());
 	}
 
-	/** Upload and attach a banner to an existing event (owner or admin only). */
+	/**
+	 * Replace the poster on an existing event at any time, draft or published (owner or admin only).
+	 * A series shares this poster across every session unless a session has its own. The old file is removed
+	 * once nothing points at it. Each upload gets a new URL, so share previews and CDNs pick it up straight away.
+	 */
 	@Transactional
 	public Map<String, Object> uploadEventBanner(UUID eventId, byte[] raw) {
 		AuthUser au = me();
 		if (!organiserOrAdmin(au, eventId)) throw ApiException.forbidden("Not your event");
+		String old = db.queryForList("SELECT banner_image_url FROM events WHERE id = :e", p("e", eventId), String.class).stream()
+				.findFirst().orElse(null);
 		Stored s = save(au.id(), "banner", null, ImageProcessor.processPoster(raw));
 		db.update("UPDATE events SET banner_image_url = :u, updated_at = NOW() WHERE id = :e",
 				new MapSqlParameterSource().addValue("u", s.url()).addValue("e", eventId));
+		releaseBanner(old, s.url());
 		return Map.of("url", s.url(), "thumbUrl", s.thumbUrl(), "width", s.width(), "height", s.height());
+	}
+
+	/** Optional poster for one session of a series (e.g. a guest speaker week). */
+	@Transactional
+	public Map<String, Object> uploadSessionBanner(UUID eventId, UUID sessionId, byte[] raw) {
+		AuthUser au = me();
+		if (!organiserOrAdmin(au, eventId)) throw ApiException.forbidden("Not your event");
+		String old = sessionPoster(eventId, sessionId);
+		Stored s = save(au.id(), "banner", null, ImageProcessor.processPoster(raw));
+		db.update("UPDATE event_sessions SET poster_url = :u WHERE id = :s AND event_id = :e",
+				new MapSqlParameterSource().addValue("u", s.url()).addValue("s", sessionId).addValue("e", eventId));
+		db.update("UPDATE events SET updated_at = NOW() WHERE id = :e", p("e", eventId));
+		releaseBanner(old, s.url());
+		return Map.of("url", s.url(), "thumbUrl", s.thumbUrl(), "width", s.width(), "height", s.height());
+	}
+
+	/** Back to the series poster for this session. */
+	@Transactional
+	public Map<String, Object> clearSessionBanner(UUID eventId, UUID sessionId) {
+		AuthUser au = me();
+		if (!organiserOrAdmin(au, eventId)) throw ApiException.forbidden("Not your event");
+		String old = sessionPoster(eventId, sessionId);
+		db.update("UPDATE event_sessions SET poster_url = NULL WHERE id = :s AND event_id = :e",
+				new MapSqlParameterSource().addValue("s", sessionId).addValue("e", eventId));
+		releaseBanner(old, null);
+		return Map.of("cleared", true);
+	}
+
+	private String sessionPoster(UUID eventId, UUID sessionId) {
+		List<Map<String, Object>> r = db.queryForList("SELECT poster_url FROM event_sessions WHERE id = :s AND event_id = :e",
+				new MapSqlParameterSource().addValue("s", sessionId).addValue("e", eventId));
+		if (r.isEmpty()) throw ApiException.notFound("Session not found");
+		return (String) r.get(0).get("poster_url");
+	}
+
+	/** Delete a poster we host once no event or session uses it any more. Outside links are left alone. */
+	public void releaseBanner(String oldUrl, String newUrl) {
+		if (oldUrl == null || oldUrl.equals(newUrl)) return;
+		String key = GalleryRules.bannerKey(oldUrl);
+		if (key == null) return;
+		Long refs = db.queryForObject("SELECT (SELECT COUNT(*) FROM events WHERE banner_image_url = :u)"
+				+ " + (SELECT COUNT(*) FROM event_sessions WHERE poster_url = :u)", p("u", oldUrl), Long.class);
+		if (refs != null && refs > 0) return;
+		db.update("DELETE FROM media_objects WHERE storage_key = :k AND purpose = 'banner'", p("k", key));
+		try {
+			store.delete(key);
+			store.delete(GalleryRules.bannerThumbKey(key));
+		} catch (RuntimeException ignored) {
+			// The row is gone; a stray object in storage is harmless and never served from our pages.
+		}
 	}
 
 	boolean organiserOrAdmin(AuthUser au, UUID eventId) {

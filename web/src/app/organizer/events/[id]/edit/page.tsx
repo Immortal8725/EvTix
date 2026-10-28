@@ -8,6 +8,7 @@ import { api, getToken } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
 import { BannerUpload } from "@/components/banner-upload";
+import { SeriesEditor } from "@/components/series-editor";
 import { TicketButton } from "@/components/ticket-button";
 import { TicketTypesEditor } from "@/components/ticket-types-editor";
 import { fromApi, ticketProblems, toPayload, type TicketDraft } from "@/lib/tickets";
@@ -131,8 +132,15 @@ export default function EditPlace() {
         <Button onClick={save}>Save place</Button>
       </div>
       <div className="card space-y-4 p-5">
+        <div>
+          <h2 className="font-display text-2xl">Poster</h2>
+          <p className="text-sm text-muted">Change it whenever you like, even after publishing. For a series it shows on every session. Shared links pick up the new poster.</p>
+        </div>
         <BannerUpload value={banner} onChange={setBanner} eventId={params.id} />
         <Button variant="ghost" onClick={saveBannerLink}>Save poster link</Button>
+      </div>
+      <div className="card space-y-4 p-5">
+        <SeriesEditor eventId={params.id} />
       </div>
       <div className="card space-y-4 p-5">
         <TicketTypesEditor tickets={tickets} onChange={setTickets} />
