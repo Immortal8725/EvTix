@@ -28,7 +28,9 @@ public class AdminController {
 	@GetMapping("/admin/applications")
 	@PreAuthorize("hasRole('ADMIN')")
 	public Map<String, Object> applications() {
-		return Map.of("organisers", admin.pendingOrganisers());
+		List<Map<String, Object>> rows = admin.pendingOrganisers();
+		// "applications" is what the web page reads; "organisers" kept for older clients.
+		return Map.of("applications", rows, "organisers", rows);
 	}
 
 	@PutMapping("/admin/applications/{id}/approve")
