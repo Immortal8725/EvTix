@@ -249,11 +249,22 @@ public class CatalogService {
 		Event e = owned(user, eventId);
 		Organizer o = organizers.findByUserId(user.getId()).orElseThrow();
 		String phone = Util.normalizePhone(str(body, "phone"));
-		Staff s = new Staff();
+		String pin = str(body, "pin");
+		if (!StaffPin.valid(pin)) {
+			throw ApiException.bad("PIN must be 4 to 8 digits");
+		}
+		// Adding the same phone again updates that scanner (new PIN, gate or role) instead of
+		// creating a second row, which used to break staff login for that phone.
+		var existing = staffRepo.findAllByEventIdAndPhoneAndActiveTrue(e.getId(), phone);
+		Staff s = existing.isEmpty() ? new Staff() : existing.get(0);
+		for (int i = 1; i < existing.size(); i++) {
+			existing.get(i).setActive(false);
+			staffRepo.save(existing.get(i));
+		}
 		s.setEventId(e.getId());
 		s.setOrganizerId(o.getId());
 		s.setPhone(phone);
-		s.setPinHash(encoder.encode(str(body, "pin")));
+		s.setPinHash(encoder.encode(pin));
 		try {
 			s.setRole(za.vula.api.phoneless.PhonelessRules.staffRole(body.get("role")));
 		} catch (IllegalArgumentException ex) {
@@ -269,11 +280,12 @@ public class CatalogService {
 
 	public Map<String, Object> staffLogin(String rawPhone, String pin, UUID eventId) {
 		String phone = Util.normalizePhone(rawPhone);
-		Staff s = staffRepo.findByEventIdAndPhoneAndActiveTrue(eventId, phone)
-				.orElseThrow(() -> ApiException.unauthorized("Staff login failed"));
-		if (!encoder.matches(pin, s.getPinHash())) {
-			throw ApiException.unauthorized("Wrong PIN");
+		var rows = staffRepo.findAllByEventIdAndPhoneAndActiveTrue(eventId, phone);
+		if (rows.isEmpty()) {
+			throw ApiException.unauthorized("Staff login failed");
 		}
+		Staff s = rows.stream().filter(r -> pin != null && encoder.matches(pin, r.getPinHash()))
+				.reduce((a, b) -> b).orElseThrow(() -> ApiException.unauthorized("Wrong PIN"));
 		Event e = events.findById(eventId).orElseThrow();
 		User u = s.getUserId() != null ? users.findById(s.getUserId()).orElse(null) : users.findByPhone(phone).orElse(null);
 		UUID uid = u != null ? u.getId() : s.getId();
