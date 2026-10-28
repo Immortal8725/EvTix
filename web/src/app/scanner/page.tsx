@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Html5Qrcode } from "html5-qrcode";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { api, setSession } from "@/lib/api";
+import { api, setStaffToken } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 import { signatureCheck } from "@/lib/qrsig";
 
@@ -28,6 +28,7 @@ export default function ScannerPage() {
   const cam = useRef<Html5Qrcode | null>(null);
 
   useEffect(() => {
+    setStaffToken(null); // each visit unlocks afresh, as before
     api<{ events: { id: string; title: string }[] }>("/api/v1/events")
       .then((d) => setEvents(d.events))
       .catch(() => {});
@@ -47,7 +48,8 @@ export default function ScannerPage() {
       body: JSON.stringify({ phone, pin, eventId }),
     });
     setToken(res.staffToken);
-    setSession(res.staffToken, { id: "gate", phone: "", name: "Gate", role: res.role || "scanner" });
+    // Kept apart from the signed-in account, so unlocking the scanner never changes your role.
+    setStaffToken(res.staffToken);
     const cache = await api<{ tickets: CacheTicket[]; eventKey?: string }>(`/api/v1/scan/cache/${eventId}`);
     localStorage.setItem(CACHE_KEY, JSON.stringify(cache.tickets));
     localStorage.setItem(CACHE_KEY + ".key", cache.eventKey || "");

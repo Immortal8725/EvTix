@@ -1,3 +1,5 @@
+import { tokenFor } from "./session";
+
 export type User = {
   id: string;
   phone: string;
@@ -137,20 +139,49 @@ export function getUser(): User | null {
   return raw ? (JSON.parse(raw) as User) : null;
 }
 
+/** Fired on window whenever the signed-in session changes, so the header and open pages update. */
+export const SESSION_EVENT = "vula:session";
+
+function announce() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_EVENT));
+}
+
 export function setSession(token: string, user: User) {
   localStorage.setItem(TOKEN, token);
   localStorage.setItem(USER, JSON.stringify(user));
+  announce();
+}
+
+/** Updates the stored user (e.g. after /users/me) without touching the token. */
+export function saveUser(user: User) {
+  localStorage.setItem(USER, JSON.stringify(user));
+  announce();
 }
 
 export function clearSession() {
   localStorage.removeItem(TOKEN);
   localStorage.removeItem(USER);
+  localStorage.removeItem(STAFF_TOKEN);
+  announce();
+}
+
+const STAFF_TOKEN = "vula.staff.token";
+
+/** Door-staff (event PIN) token. Kept apart from the person's own session; only sent to gate endpoints. */
+export function setStaffToken(token: string | null) {
+  if (token) localStorage.setItem(STAFF_TOKEN, token);
+  else localStorage.removeItem(STAFF_TOKEN);
+}
+
+export function getStaffToken() {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(STAFF_TOKEN);
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json");
-  const token = getToken();
+  const token = tokenFor(path, getToken(), getStaffToken());
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const device = typeof window === "undefined" ? null : localStorage.getItem(DEVICE);
   if (device) headers.set("X-Device-Token", device);

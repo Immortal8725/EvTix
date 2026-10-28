@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
+import { api, SESSION_EVENT } from "@/lib/api";
 
 /** Loads one admin API path. The API enforces ADMIN / SUPER_ADMIN on every call; the UI only mirrors it. */
 export function useAdmin<T>(path: string) {
@@ -18,6 +18,9 @@ export function useAdmin<T>(path: string) {
   }, [path]);
   useEffect(() => {
     load();
+    // After a role switch the token changes; fetch again instead of keeping "Admins only".
+    window.addEventListener(SESSION_EVENT, load);
+    return () => window.removeEventListener(SESSION_EVENT, load);
   }, [load]);
   return { data, error, reload: load };
 }
