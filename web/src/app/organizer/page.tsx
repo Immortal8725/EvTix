@@ -6,6 +6,11 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, getToken, zar } from "@/lib/api";
 import { Badge, Button } from "@/components/ui";
+import { ActionGrid, ActionLink } from "@/components/action-link";
+import {
+  Banknote, CalendarClock, ClipboardList, HandCoins, Heart, MapPin, Pencil,
+  Plus, Printer, Rocket, ScanLine, Store, Tag, UserPlus, Users,
+} from "lucide-react";
 
 type Dash = {
   organizer?: { businessName: string; status: string };
@@ -58,29 +63,18 @@ export default function OrganizerHome() {
           <p className="text-xs uppercase tracking-[0.2em] text-gold">{dash.organizer?.businessName}</p>
           <h1 className="font-display text-5xl">Sales, scans, payouts</h1>
         </div>
-        <Link href="/organizer/events/new">
-          <Button>Create event</Button>
-        </Link>
-        <Link href="/organizer/launch-kit">
-          <Button variant="ghost">Launch kit</Button>
-        </Link>
-        <Link href="/organizer/payouts">
-          <Button variant="ghost">Payouts</Button>
-        </Link>
-        <Link href="/organizer/promos">
-          <Button variant="ghost">Promo codes</Button>
-        </Link>
-        <Link href="/organizer/followers">
-          <Button variant="ghost">Followers</Button>
-        </Link>
-        <Link href="/organizer/crew">
-          <Button variant="ghost">Hire crew</Button>
-        </Link>
-        <Link href="/organizer/jobs">
-          <Button variant="ghost">Vendor briefs</Button>
-        </Link>
-        <Button
-          variant="ghost"
+      </div>
+      <ActionGrid>
+        <ActionLink href="/organizer/events/new" primary icon={<Plus size={18} />}>Create event</ActionLink>
+        <ActionLink href="/organizer/launch-kit" icon={<Rocket size={18} />}>Launch kit</ActionLink>
+        <ActionLink href="/organizer/payouts" icon={<Banknote size={18} />}>Payouts</ActionLink>
+        <ActionLink href="/organizer/promos" icon={<Tag size={18} />}>Promo codes</ActionLink>
+        <ActionLink href="/organizer/followers" icon={<Heart size={18} />}>Followers</ActionLink>
+        <ActionLink href="/organizer/crew" icon={<Users size={18} />}>Hire crew</ActionLink>
+        <ActionLink href="/organizer/jobs" icon={<ClipboardList size={18} />}>Vendor briefs</ActionLink>
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-input px-4 py-2 text-sm font-semibold text-paper transition hover:border-gold"
           onClick={async () => {
             try {
               await api("/api/v1/organizer/advance", { method: "POST" });
@@ -90,9 +84,10 @@ export default function OrganizerHome() {
             }
           }}
         >
+          <HandCoins size={18} aria-hidden="true" />
           Ticket factoring
-        </Button>
-      </div>
+        </button>
+      </ActionGrid>
       <div className="grid gap-4 md:grid-cols-3">
         <div className="card p-5">
           <p className="text-xs uppercase text-paper/70">Tickets sold</p>
@@ -109,39 +104,47 @@ export default function OrganizerHome() {
       </div>
       <div className="space-y-3">
         {dash.events.map((e) => (
-          <div key={e.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div className="flex items-center gap-3">
-              <span className="block h-14 w-14 shrink-0 overflow-hidden rounded-xl">
-                <Banner src={e.bannerImageUrl} title={e.title} className="h-14" size="thumb" />
-              </span>
-              <div>
-              <p className="font-display text-2xl">{e.title}</p>
-              <p className="text-sm text-paper/70">
-                {e.city} · {e.sold}/{e.capacity} sold
-              </p>
+          <div key={e.id} className="card space-y-4 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="block h-14 w-14 shrink-0 overflow-hidden rounded-xl">
+                  <Banner src={e.bannerImageUrl} title={e.title} className="h-14" size="thumb" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-display text-2xl">{e.title}</p>
+                  <p className="text-sm text-paper/70">
+                    {e.city} · {e.sold}/{e.capacity} sold
+                  </p>
+                </div>
               </div>
-            </div>
-            <div className="flex gap-2">
               <Badge>{e.status}</Badge>
-              <Link href={`/organizer/events/${e.id}/edit`} className="text-sm text-gold">
-                Pin the place
-              </Link>
-              <Link href={`/organizer/events/${e.id}/house`} className="text-sm text-gold">
-                Shop, queue, seats
-              </Link>
-              <Link href={`/organizer/events/${e.id}/box-office`} className="text-sm text-gold">
-                Box office and printing
-              </Link>
-              <Link href={`/organizer/crew?event=${e.id}`} className="text-sm text-gold">
-                Crew
-              </Link>
-              <Link href={`/organizer/events/${e.id}/live`} className="text-sm text-gold">
-                Live gate
-              </Link>
-              <Link href={`/organizer/events/${e.id}/change`} className="text-sm text-gold">
-                Move or cancel
-              </Link>
             </div>
+            <ActionGrid>
+              <ActionLink href={`/organizer/events/${e.id}/live`} primary icon={<ScanLine size={18} />}>
+                Live gate (add scanners)
+              </ActionLink>
+              <ActionLink href={`/organizer/events/${e.id}/edit`} primary icon={<Pencil size={18} />}>
+                Edit
+              </ActionLink>
+              <ActionLink href={`/organizer/events/${e.id}/live#add-scanner`} icon={<UserPlus size={18} />}>
+                Add door staff
+              </ActionLink>
+              <ActionLink href={`/organizer/events/${e.id}/edit#place`} icon={<MapPin size={18} />}>
+                Pin the place
+              </ActionLink>
+              <ActionLink href={`/organizer/events/${e.id}/house`} icon={<Store size={18} />}>
+                Shop, queue, seats
+              </ActionLink>
+              <ActionLink href={`/organizer/events/${e.id}/box-office`} icon={<Printer size={18} />}>
+                Box office and printing
+              </ActionLink>
+              <ActionLink href={`/organizer/crew?event=${e.id}`} icon={<Users size={18} />}>
+                Crew
+              </ActionLink>
+              <ActionLink href={`/organizer/events/${e.id}/change`} icon={<CalendarClock size={18} />}>
+                Move or cancel
+              </ActionLink>
+            </ActionGrid>
           </div>
         ))}
       </div>

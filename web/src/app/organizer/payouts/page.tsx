@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionLink } from "@/components/action-link";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -63,7 +64,7 @@ export default function OrganiserPayouts() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-4xl">Payouts</h1>
-      <Link href="/organizer/payouts/statement" className="text-gold text-sm">Statement per event (CSV)</Link>
+      <ActionLink href="/organizer/payouts/statement">Statement per event (CSV)</ActionLink>
         <Link href="/organizer" className="text-sm text-gold hover:underline">
           ← Dashboard
         </Link>

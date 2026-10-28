@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { api, getToken } from "@/lib/api";
 import { Button, Field, Input, Select } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
+import { ActionGrid, ActionLink } from "@/components/action-link";
+import { ArrowLeft, CalendarClock, Printer, ScanLine, Store, Users } from "lucide-react";
 import { BannerUpload } from "@/components/banner-upload";
 import { SeriesEditor } from "@/components/series-editor";
 import { TicketButton } from "@/components/ticket-button";
@@ -145,7 +147,17 @@ export default function EditPlace() {
     <div className="mx-auto max-w-2xl space-y-5">
       <p className="text-xs uppercase tracking-[0.2em] text-gold">One pin</p>
       <h1 className="font-display text-4xl">Pin {title}</h1>
-      <div className="card space-y-4 p-5">
+      <nav aria-label="Event sections">
+        <ActionGrid>
+          <ActionLink href={`/organizer/events/${params.id}/live`} primary icon={<ScanLine size={18} />}>Live gate (add scanners)</ActionLink>
+          <ActionLink href={`/organizer/events/${params.id}/house`} icon={<Store size={18} />}>Shop, queue, seats</ActionLink>
+          <ActionLink href={`/organizer/events/${params.id}/box-office`} icon={<Printer size={18} />}>Box office and printing</ActionLink>
+          <ActionLink href={`/organizer/crew?event=${params.id}`} icon={<Users size={18} />}>Crew</ActionLink>
+          <ActionLink href={`/organizer/events/${params.id}/change`} icon={<CalendarClock size={18} />}>Move or cancel</ActionLink>
+          <ActionLink href="/organizer" icon={<ArrowLeft size={18} />}>Organiser dashboard</ActionLink>
+        </ActionGrid>
+      </nav>
+      <div id="place" className="card scroll-mt-24 space-y-4 p-5">
         <Field label="Place">
           <Input value={venueName} onChange={(e) => setVenueName(e.target.value)} />
         </Field>
