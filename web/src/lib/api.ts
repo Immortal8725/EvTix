@@ -35,6 +35,7 @@ export const roleLabel = (r: string) => ROLE_LABELS[r] ?? r;
 
 /** Where each role lands on the website after picking it. */
 export function homeForRole(role: string) {
+  if (role === "scanner" || role === "staff" || role === "supervisor") return "/scanner";
   if (role === "admin" || role === "super_admin") return "/admin";
   if (role === "organizer") return "/organizer";
   if (role === "crew") return "/jobs/profile";
