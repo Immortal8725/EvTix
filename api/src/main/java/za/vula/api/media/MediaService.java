@@ -48,7 +48,10 @@ public class MediaService {
 	record Stored(UUID id, String url, String thumbUrl, int width, int height) {}
 
 	private Stored save(UUID owner, String purpose, String folder, byte[] raw) {
-		ImageProcessor.Processed img = ImageProcessor.process(raw);
+		return save(owner, purpose, folder, ImageProcessor.process(raw));
+	}
+
+	private Stored save(UUID owner, String purpose, String folder, ImageProcessor.Processed img) {
 		UUID id = UUID.randomUUID();
 		String key = purpose + "/" + (folder == null ? "" : folder + "/") + id + ".jpg";
 		String thumb = purpose + "/" + (folder == null ? "" : folder + "/") + id + "_t.jpg";
@@ -65,7 +68,8 @@ public class MediaService {
 	@Transactional
 	public Map<String, Object> uploadBanner(byte[] raw) {
 		AuthUser au = me();
-		Stored s = save(au.id(), "banner", null, raw);
+		if (!AccessPolicy.isOrganiser(au.role())) throw ApiException.forbidden("Only organisers can upload event posters");
+		Stored s = save(au.id(), "banner", null, ImageProcessor.processPoster(raw));
 		return Map.of("url", s.url(), "thumbUrl", s.thumbUrl(), "width", s.width(), "height", s.height());
 	}
 
@@ -74,10 +78,10 @@ public class MediaService {
 	public Map<String, Object> uploadEventBanner(UUID eventId, byte[] raw) {
 		AuthUser au = me();
 		if (!organiserOrAdmin(au, eventId)) throw ApiException.forbidden("Not your event");
-		Stored s = save(au.id(), "banner", null, raw);
+		Stored s = save(au.id(), "banner", null, ImageProcessor.processPoster(raw));
 		db.update("UPDATE events SET banner_image_url = :u, updated_at = NOW() WHERE id = :e",
 				new MapSqlParameterSource().addValue("u", s.url()).addValue("e", eventId));
-		return Map.of("url", s.url(), "thumbUrl", s.thumbUrl());
+		return Map.of("url", s.url(), "thumbUrl", s.thumbUrl(), "width", s.width(), "height", s.height());
 	}
 
 	boolean organiserOrAdmin(AuthUser au, UUID eventId) {

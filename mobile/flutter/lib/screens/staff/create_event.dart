@@ -48,7 +48,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
     final api = EvtixScope.of(context).api;
     final photo = await pickPhoto(camera: camera);
     if (photo == null || !mounted) return;
-    final problem = photoProblem(photo);
+    final problem = posterProblem(photo);
     if (problem != null) return _showProblems([problem]);
     setState(() => _uploading = true);
     try {
@@ -298,7 +298,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
         ];
       case CreateStep.banner:
         return [
-          const Display('Add a banner', size: 26),
+          const Display('Add a poster', size: 26),
           const SizedBox(height: 14),
           if (EventBanner.usable(d.bannerUrl))
             ClipRRect(key: const Key('banner-preview'), borderRadius: BorderRadius.circular(14), child: EventBanner(d.bannerUrl, height: 170))
@@ -308,13 +308,13 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
               alignment: Alignment.center,
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: EvtixColors.line)),
-              child: Text('No banner yet', style: TextStyle(color: EvtixColors.paperMuted)),
+              child: Text('No poster yet. We show a branded Azantix cover.', style: TextStyle(color: EvtixColors.paperMuted)),
             ),
           Row(children: [
             Expanded(
               child: EvtixButton(
                 key: const Key('banner-upload'),
-                label: _uploading ? 'Uploading…' : (d.bannerUrl.isEmpty ? 'Upload from phone' : 'Change photo'),
+                label: _uploading ? 'Uploading…' : (d.bannerUrl.isEmpty ? 'Upload from phone' : 'Change poster'),
                 busy: _uploading,
                 onPressed: _uploading ? null : () => _uploadBanner(camera: false),
               ),
@@ -323,14 +323,14 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
             GhostButton(label: 'Camera', onPressed: _uploading ? null : () => _uploadBanner(camera: true)),
           ]),
           const SizedBox(height: 6),
-          const NoteText('JPG or PNG up to 10 MB. A wide photo (about 1600 × 900) works best. We remove location data from photos.'),
+          const NoteText('JPG, PNG or WebP up to 5 MB. Wide 16:9 (about 1600 × 900) works best; keep the title near the centre. We remove location data and resize it.'),
           const SizedBox(height: 14),
           _field('Or paste an image link (https://…)', d.bannerUrl, (v) => d.bannerUrl = v.trim(), type: TextInputType.url, key: ValueKey('f-banner-$_bannerRev')),
           if (d.bannerUrl.isNotEmpty)
             TextButton(onPressed: () => setState(() {
                   d.bannerUrl = '';
                   _bannerRev++;
-                }), child: Text('Remove banner', style: TextStyle(color: EvtixColors.ember))),
+                }), child: Text('Remove poster', style: TextStyle(color: EvtixColors.ember))),
         ];
       case CreateStep.tickets:
         return [

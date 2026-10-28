@@ -132,7 +132,7 @@ export default function EditPlace() {
       </div>
       <div className="card space-y-4 p-5">
         <BannerUpload value={banner} onChange={setBanner} eventId={params.id} />
-        <Button variant="ghost" onClick={saveBannerLink}>Save banner link</Button>
+        <Button variant="ghost" onClick={saveBannerLink}>Save poster link</Button>
       </div>
       <div className="card space-y-4 p-5">
         <TicketTypesEditor tickets={tickets} onChange={setTickets} />
