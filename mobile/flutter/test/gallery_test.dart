@@ -52,6 +52,15 @@ void main() {
     expect(photoProblem(PickedPhoto(Uint8List(maxPhotoBytes + 1)..[0] = 0xFF, 'big.jpg')), contains('10 MB'));
   });
 
+  test('poster checks allow WebP and cap at 5 MB', () {
+    final webp = Uint8List.fromList('RIFF\x00\x00\x00\x00WEBPVP8 '.codeUnits);
+    expect(posterProblem(PickedPhoto(webp, 'p.webp')), isNull);
+    expect(posterProblem(PickedPhoto(photo(1), 'p.jpg')), isNull);
+    expect(posterProblem(PickedPhoto(Uint8List.fromList('<svg>'.codeUnits), 'a.svg')), contains('JPG, PNG or WebP'));
+    expect(posterProblem(PickedPhoto(Uint8List(maxPosterBytes + 1)..[0] = 0xFF, 'big.jpg')), contains('5 MB'));
+    expect(posterProblem(null), 'Choose a poster to upload');
+  });
+
   group('screens', () {
     late PhotoPicker original;
     late ImageProvider Function(String) originalNet;
@@ -93,7 +102,7 @@ void main() {
       await tester.pump();
       expect(api.uploads, ['/api/v1/organizer/media/banner']);
       expect(draft.bannerUrl, startsWith('https://media.example/banner/'));
-      expect(find.text('Change photo'), findsOneWidget);
+      expect(find.text('Change poster'), findsOneWidget);
     });
 
     testWidgets('buyers see the gallery but cannot add or remove', (tester) async {

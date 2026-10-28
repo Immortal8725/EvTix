@@ -24,6 +24,9 @@ public final class ImageProcessor {
 	public static final int MIN_EDGE = 200;
 	public static final int FULL_EDGE = 2048;
 	public static final int THUMB_EDGE = 480;
+	/** Event posters/banners: smaller limit and a web-sized long edge (1600 px covers retina hero banners). */
+	public static final int POSTER_MAX_BYTES = 5 * 1024 * 1024;
+	public static final int POSTER_EDGE = 1600;
 
 	public record Processed(byte[] full, byte[] thumb, int width, int height) {}
 
@@ -39,13 +42,23 @@ public final class ImageProcessor {
 	}
 
 	public static Processed process(byte[] raw) {
+		return process(raw, MAX_BYTES, FULL_EDGE, false);
+	}
+
+	/** Event posters: JPG, PNG or WebP, up to 5 MB, resized to a 1600 px long edge. */
+	public static Processed processPoster(byte[] raw) {
+		return process(raw, POSTER_MAX_BYTES, POSTER_EDGE, true);
+	}
+
+	static Processed process(byte[] raw, int maxBytes, int fullEdge, boolean allowWebp) {
+		String kinds = allowWebp ? "JPG, PNG or WebP" : "JPG or PNG";
 		if (raw == null || raw.length == 0) throw ApiException.bad("Choose a photo to upload");
-		if (raw.length > MAX_BYTES) throw ApiException.bad("Photos must be 10 MB or smaller");
+		if (raw.length > maxBytes) throw ApiException.bad("Photos must be " + (maxBytes / (1024 * 1024)) + " MB or smaller");
 		String type = sniff(raw);
-		if ("webp".equals(type) || "heic".equals(type)) {
-			throw ApiException.bad("Please upload a JPG or PNG photo");
+		if ("heic".equals(type) || ("webp".equals(type) && !allowWebp)) {
+			throw ApiException.bad("Please upload a " + kinds + " photo");
 		}
-		if (type == null) throw ApiException.bad("That file is not a JPG or PNG photo");
+		if (type == null) throw ApiException.bad("That file is not a " + kinds + " photo");
 		BufferedImage src;
 		try {
 			src = ImageIO.read(new ByteArrayInputStream(raw));
@@ -56,7 +69,7 @@ public final class ImageProcessor {
 		if ((long) src.getWidth() * src.getHeight() > MAX_PIXELS) throw ApiException.bad("That photo is too large");
 		if (Math.max(src.getWidth(), src.getHeight()) < MIN_EDGE) throw ApiException.bad("That photo is too small. Use one at least 200 pixels wide.");
 		BufferedImage upright = "jpeg".equals(type) ? rotate(src, orientation(raw)) : src;
-		BufferedImage full = scale(upright, FULL_EDGE);
+		BufferedImage full = scale(upright, fullEdge);
 		BufferedImage thumb = scale(upright, THUMB_EDGE);
 		return new Processed(jpeg(full, 0.85f), jpeg(thumb, 0.8f), full.getWidth(), full.getHeight());
 	}

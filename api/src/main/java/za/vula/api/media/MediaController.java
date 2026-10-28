@@ -25,8 +25,12 @@ public class MediaController {
 	}
 
 	private static byte[] bytes(MultipartFile file) {
+		return bytes(file, ImageProcessor.MAX_BYTES);
+	}
+
+	private static byte[] bytes(MultipartFile file, int max) {
 		if (file == null || file.isEmpty()) throw ApiException.bad("Choose a photo to upload");
-		if (file.getSize() > ImageProcessor.MAX_BYTES) throw ApiException.bad("Photos must be 10 MB or smaller");
+		if (file.getSize() > max) throw ApiException.bad("Photos must be " + (max / (1024 * 1024)) + " MB or smaller");
 		try {
 			return file.getBytes();
 		} catch (IOException ex) {
@@ -37,13 +41,13 @@ public class MediaController {
 	@PostMapping(value = "/organizer/media/banner", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> banner(@RequestParam("file") MultipartFile file) {
-		return media.uploadBanner(bytes(file));
+		return media.uploadBanner(bytes(file, ImageProcessor.POSTER_MAX_BYTES));
 	}
 
 	@PostMapping(value = "/organizer/events/{id}/banner", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> eventBanner(@PathVariable UUID id, @RequestParam("file") MultipartFile file) {
-		return media.uploadEventBanner(id, bytes(file));
+		return media.uploadEventBanner(id, bytes(file, ImageProcessor.POSTER_MAX_BYTES));
 	}
 
 	@GetMapping("/events/{id}/gallery")

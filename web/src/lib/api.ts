@@ -177,6 +177,34 @@ export async function upload<T>(path: string, file: File, fields: Record<string,
   return data as T;
 }
 
+/** Multipart upload with progress (0-1), for posters on slow mobile data. */
+export function uploadWithProgress<T>(path: string, file: Blob, filename: string, onProgress: (fraction: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    form.append("file", file, filename);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", path);
+    const token = getToken();
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      let data: unknown = {};
+      try {
+        data = JSON.parse(xhr.responseText || "{}");
+      } catch {
+        data = {};
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data as T);
+      else if (xhr.status === 413) reject(new Error("That image is too big to upload. Posters must be 5 MB or smaller."));
+      else reject(new Error((data as { error?: string }).error || `Upload failed (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error("Upload failed. Check your connection and try again."));
+    xhr.send(form);
+  });
+}
+
 export function zar(n: number | string | undefined) {
   return money(n, "ZAR");
 }
