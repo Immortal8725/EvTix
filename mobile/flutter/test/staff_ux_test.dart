@@ -205,6 +205,7 @@ void main() {
       expect(EvtixColors.palette.brightness, Brightness.dark);
       await tester.tap(find.text('Account'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Light'), 200, scrollable: find.byType(Scrollable).last);
       await tester.tap(find.text('Light'));
       await tester.pumpAndSettle();
       expect(theme.value, ThemeMode.light);

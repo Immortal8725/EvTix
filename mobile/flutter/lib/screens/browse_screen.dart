@@ -8,6 +8,7 @@ import '../theme/brand.dart';
 import '../theme/controls.dart';
 import '../logic/browse.dart';
 import '../location/geo_fix.dart';
+import '../widgets/hero_carousel.dart';
 
 final _places = [for (final p in browsePlaces) (p.$1, p.$2)];
 
@@ -59,8 +60,11 @@ class _BrowseScreenState extends State<BrowseScreen> {
     super.dispose();
   }
 
+  var _heroKey = 0;
+
   Future<void> _load() async {
     setState(() {
+      _heroKey++; // pull to refresh reloads the carousel too
       _loading = true;
       _error = '';
     });
@@ -135,6 +139,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          HeroCarousel(key: ValueKey(_heroKey), preview: widget.preview == null ? null : const []),
           const Kicker('Events across South Africa'),
           const SizedBox(height: 8),
           const Display('Get in.', size: 40),

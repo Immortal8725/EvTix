@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'attendance_models.dart';
 import '../logic/pay.dart';
 import '../logic/waiting_room.dart';
 
@@ -61,4 +62,27 @@ abstract class EvtixApi {
 
   /// Binary download (the printable ticket PDF). Signed in, /api/v1/ paths only.
   Future<List<int>> downloadBytes(String path);
+
+  /// Home carousel: up to 5 events, featured first, then upcoming events with posters.
+  Future<List<EvtixEvent>> heroEvents();
+
+  /// Upcoming sessions of an ongoing series (empty for one-off events).
+  Future<List<EventSession>> eventSessions(String eventId);
+
+  /// Save-once student profile for Students-only events.
+  Future<StudentProfile> studentProfile();
+  Future<StudentProfile> saveStudentProfile({required String institution, required String studentNumber, required String uniEmail, required bool consent});
+  Future<void> deleteStudentProfile();
+
+  /// Self check-in from the venue's rotating QR (code) or NFC sticker (tag).
+  Future<CheckInResult> selfCheckIn(String eventId, {String? code, String? tag, double? lat, double? lng, double? accuracy});
+
+  /// Lost-phone entry: ID or passport + backup code.
+  Future<IdEntryStatus> idEntry();
+  Future<IdEntryStatus> saveIdEntry({required String kind, required String number, required bool consent});
+  Future<IdEntryStatus> newBackupCode();
+  Future<IdEntryStatus> removeIdEntry();
+
+  /// My register marks for one event (one per session for a series).
+  Future<List<AttendanceMark>> myAttendance(String eventId);
 }

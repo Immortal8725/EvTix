@@ -1,3 +1,4 @@
+import 'package:evtix_buyer/api/attendance_models.dart';
 import 'package:evtix_buyer/logic/waiting_room.dart';
 import 'package:evtix_buyer/api/evtix_api.dart';
 import 'package:evtix_buyer/api/models.dart';
@@ -214,4 +215,44 @@ class FakeApi implements EvtixApi {
     if (canned != null) return canned;
     return {'url': 'https://media.example/banner/${uploads.length}.jpg', 'thumbUrl': 'https://media.example/banner/${uploads.length}_t.jpg'};
   }
+
+  // ---- Attendance, series, audience, lost phone, hero ----
+  List<EvtixEvent> hero = [];
+  List<EventSession> sessions = [];
+  StudentProfile student = StudentProfile.fromJson(const {'saved': false});
+  Map<String, dynamic> idJson = {'consentText': 'I agree to ID entry.', 'idSaved': false, 'hasBackupCode': false};
+  Object? checkInError;
+  List<AttendanceMark> marks = [];
+  final checkIns = <Map<String, Object?>>[];
+
+  @override
+  Future<List<EvtixEvent>> heroEvents() async => hero;
+  @override
+  Future<List<EventSession>> eventSessions(String eventId) async => sessions;
+  @override
+  Future<StudentProfile> studentProfile() async => student;
+  @override
+  Future<StudentProfile> saveStudentProfile({required String institution, required String studentNumber, required String uniEmail, required bool consent}) async =>
+      student = StudentProfile.fromJson({'saved': true, 'institution': institution, 'studentNumber': studentNumber, 'uniEmail': uniEmail, 'emailVerified': false});
+  @override
+  Future<void> deleteStudentProfile() async => student = StudentProfile.fromJson(const {'saved': false});
+  @override
+  Future<CheckInResult> selfCheckIn(String eventId, {String? code, String? tag, double? lat, double? lng, double? accuracy}) async {
+    checkIns.add({'eventId': eventId, 'code': code, 'tag': tag, 'lat': lat});
+    if (checkInError != null) throw checkInError!;
+    return CheckInResult.fromJson({'marked': true, 'alreadyIn': false, 'event': 'Maths 101', 'at': '2026-10-28T08:00:00Z', 'flagged': false});
+  }
+  @override
+  Future<IdEntryStatus> idEntry() async => IdEntryStatus.fromJson(idJson);
+  @override
+  Future<IdEntryStatus> saveIdEntry({required String kind, required String number, required bool consent}) async {
+    idJson = {...idJson, 'idSaved': true, 'idKind': kind, 'idLast4': number.substring(number.length - 4), 'hasBackupCode': true};
+    return IdEntryStatus.fromJson({...idJson, 'backupCode': 'K7P2QX'});
+  }
+  @override
+  Future<IdEntryStatus> newBackupCode() async => IdEntryStatus.fromJson({...idJson, 'backupCode': 'M4R8TZ'});
+  @override
+  Future<IdEntryStatus> removeIdEntry() async => IdEntryStatus.fromJson(idJson = {'consentText': 'I agree to ID entry.', 'idSaved': false, 'hasBackupCode': false});
+  @override
+  Future<List<AttendanceMark>> myAttendance(String eventId) async => marks;
 }

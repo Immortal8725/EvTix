@@ -55,6 +55,24 @@ public class AttendanceController {
 	@DeleteMapping("/me/student-profile")
 	public Map<String, Object> delete() { return service.deleteProfile(me()); }
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.repo.AttendanceRepo attendance;
+
+	/** Buyer app "My tickets": which sessions (or the one-off event) I was marked present for. Own rows only. */
+	@GetMapping("/me/attendance")
+	public Map<String, Object> myAttendance(@RequestParam UUID eventId) {
+		User u = me();
+		var rows = attendance.findByEventIdAndUserIdOrderByCheckedInAtAsc(eventId, u.getId()).stream().map(a -> {
+			Map<String, Object> m = new java.util.LinkedHashMap<>();
+			m.put("sessionId", a.getSessionId());
+			m.put("checkedInAt", a.getCheckedInAt() == null ? null : a.getCheckedInAt().toString());
+			m.put("method", a.getMethod());
+			m.put("flagged", a.isFlagged());
+			return m;
+		}).toList();
+		return Map.of("eventId", eventId, "marks", rows);
+	}
+
 	@PostMapping("/events/{id}/checkin")
 	public Map<String, Object> selfCheckIn(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
 		return service.selfCheckIn(me(), id, body);
