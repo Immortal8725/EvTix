@@ -17,7 +17,8 @@ public enum StaffPermission {
 	FINANCE_REPORTS(true),
 	ORGANISER_SUSPEND(true),
 	AUDIT_LOG(true),
-	DATA_DELETION(true);
+	DATA_DELETION(true),
+	FEATURE_EVENTS(true);
 
 	private final boolean superAdminOnly;
 

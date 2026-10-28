@@ -128,7 +128,8 @@ public class AdminService {
 		actor(StaffPermission.EVENT_REVIEW);
 		String where = status == null || status.isBlank() ? "" : " WHERE e.status = :s";
 		return db.queryForList("SELECT e.id, e.title, e.slug, e.status, e.city, e.country, e.start_date_time AS \"startDateTime\", "
-				+ "e.takedown_reason AS \"takedownReason\", o.business_name AS \"organiser\", "
+				+ "e.takedown_reason AS \"takedownReason\", e.featured, e.featured_until AS \"featuredUntil\", "
+				+ "e.featured_rank AS \"featuredRank\", o.business_name AS \"organiser\", "
 				+ "(SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id) AS \"ticketsIssued\" "
 				+ "FROM events e JOIN organizers o ON o.id = e.organizer_id" + where
 				+ " ORDER BY e.start_date_time DESC LIMIT 100", new MapSqlParameterSource("s", status));
@@ -145,6 +146,42 @@ public class AdminService {
 		if (n == 0) throw ApiException.notFound("Event not found");
 		audit(me, "event.takedown", "event", eventId, Map.of("reason", reason));
 		return Map.of("id", eventId, "status", "taken_down");
+	}
+
+	@Transactional
+	public Map<String, Object> setFeatured(UUID eventId, Map<String, Object> body) {
+		User me = actor(StaffPermission.FEATURE_EVENTS);
+		boolean on = body.get("featured") == null || Boolean.parseBoolean(body.get("featured").toString());
+		java.time.OffsetDateTime until = null;
+		Object u = body.get("featuredUntil");
+		if (on && u != null && !u.toString().isBlank()) {
+			try {
+				until = java.time.OffsetDateTime.parse(u.toString());
+			} catch (java.time.format.DateTimeParseException ex) {
+				throw ApiException.bad("featuredUntil must be an ISO date-time");
+			}
+		}
+		int rank = 0;
+		Object r = body.get("featuredRank");
+		if (on && r != null && !r.toString().isBlank()) {
+			try {
+				rank = Integer.parseInt(r.toString().trim());
+			} catch (NumberFormatException ex) {
+				throw ApiException.bad("featuredRank must be a whole number");
+			}
+			if (rank < 0 || rank > 1000) throw ApiException.bad("featuredRank must be between 0 and 1000");
+		}
+		int n = db.update("UPDATE events SET featured = :f, featured_until = :u, featured_rank = :r, updated_at = NOW() WHERE id = :id",
+				new MapSqlParameterSource().addValue("f", on).addValue("u", until).addValue("r", rank).addValue("id", eventId));
+		if (n == 0) throw ApiException.notFound("Event not found");
+		Map<String, Object> detail = new LinkedHashMap<>();
+		detail.put("featured", on);
+		detail.put("featuredUntil", until == null ? "" : until.toString());
+		detail.put("featuredRank", rank);
+		audit(me, on ? "event.feature" : "event.unfeature", "event", eventId, detail);
+		Map<String, Object> out = new LinkedHashMap<>(detail);
+		out.put("id", eventId);
+		return out;
 	}
 
 	@Transactional

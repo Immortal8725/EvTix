@@ -74,6 +74,18 @@ export async function fetchEvents(query = "") {
   return publicEvents(data.events || []);
 }
 
+/** Home-page hero slides (featured first, then soonest upcoming with a poster). Never throws: no slides hides the carousel. */
+export async function fetchHero() {
+  try {
+    const res = await fetch(new URL("/api/v1/events/hero", API), { next: { revalidate: 60 } });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { events?: (Event & { featured?: boolean })[] };
+    return publicEvents(data.events || []).filter((e) => !!e.bannerImageUrl).slice(0, 5);
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchEvent(slug: string) {
   const res = await fetch(`${API}/api/v1/events/${encodeURIComponent(slug)}`, { next: { revalidate: 30 } });
   if (!res.ok) return null;

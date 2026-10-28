@@ -85,6 +85,13 @@ public class AdminController {
 		return admin.refund(id, str(body, "reason"));
 	}
 
+	/** Feature an event in the home-page hero. Super admin only (annotation here, permission re-checked in the service). */
+	@PutMapping("/super/events/{id}/featured")
+	@PreAuthorize("hasRole('SUPER_ADMIN')")
+	public Map<String, Object> feature(@PathVariable UUID id, @RequestBody(required = false) Map<String, Object> body) {
+		return admin.setFeatured(id, body == null ? Map.of() : body);
+	}
+
 	@GetMapping("/super/admins")
 	@PreAuthorize("hasRole('SUPER_ADMIN')")
 	public Map<String, Object> admins() {
