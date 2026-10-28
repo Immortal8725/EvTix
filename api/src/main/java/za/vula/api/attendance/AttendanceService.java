@@ -45,10 +45,12 @@ public class AttendanceService {
 	private final UserRepo users;
 	private final VulaProperties props;
 	private final SeriesService series;
+	private final za.vula.api.repo.TicketTypeRepo types;
 
 	public AttendanceService(AttendanceRepo attendance, StudentProfileRepo profiles, StudentCardRepo cards, TicketRepo tickets,
-			EventRepo events, UserRepo users, VulaProperties props, SeriesService series) {
+			EventRepo events, UserRepo users, VulaProperties props, SeriesService series, za.vula.api.repo.TicketTypeRepo types) {
 		this.series = series;
+		this.types = types;
 		this.attendance = attendance;
 		this.profiles = profiles;
 		this.cards = cards;
@@ -140,6 +142,13 @@ public class AttendanceService {
 			sessionId = s.getId();
 		}
 		Attendance existing = find(event.getId(), userId, sessionId);
+		if (existing != null && AttendanceRules.SELF_METHODS.contains(existing.getMethod()) && !AttendanceRules.SELF_METHODS.contains(method)) {
+			// Self-checked in earlier; now seen at the door. Record the gate admit once so later gate scans are duplicates.
+			existing.setMethod(method);
+			existing.setStaffId(staffId);
+			attendance.save(existing);
+			return new Mark(true, false, existing, "You're on the register");
+		}
 		if (existing != null) return new Mark(false, true, existing, "Already on the register");
 		Attendance a = new Attendance();
 		a.setEventId(event.getId());
@@ -181,6 +190,12 @@ public class AttendanceService {
 		return e;
 	}
 
+	/** Server rule for screen QR / NFC check-in. Paid events default to off. */
+	public boolean selfCheckInAllowed(Event e) {
+		boolean paid = AttendanceRules.paid(types.findByEventIdOrderBySortOrderAsc(e.getId()).stream().map(za.vula.api.domain.TicketType::getPrice).toList());
+		return AttendanceRules.selfCheckInAllowed(e.getSelfCheckin(), paid);
+	}
+
 	private String eventKey(UUID eventId) {
 		return QrKeys.eventKey(props.qr().hmacSecret(), eventId);
 	}
@@ -203,6 +218,7 @@ public class AttendanceService {
 	/** Organiser screen: the current rotating code plus the static NFC link. Owner checks happen in the controller. */
 	public Map<String, Object> venueDisplay(Event event, String webBase) {
 		if (!event.isAttendanceRegister()) throw ApiException.bad("Turn on the attendance register for this event first");
+		if (!selfCheckInAllowed(event)) throw ApiException.bad("Self check-in is off for this event. Turn it on in the event settings, or mark people present at the door.");
 		Instant now = Instant.now();
 		long step = AttendanceRules.venueStep(now);
 		String key = eventKey(event.getId());
@@ -221,6 +237,7 @@ public class AttendanceService {
 	@Transactional
 	public Map<String, Object> selfCheckIn(User user, UUID eventId, Map<String, Object> body) {
 		Event event = register(eventId);
+		if (!selfCheckInAllowed(event)) throw ApiException.forbidden("Self check-in is off for this event. Show your ticket at the door.");
 		String key = eventKey(eventId);
 		String code = str(body.get("code"));
 		String tag = str(body.get("tag"));
@@ -236,7 +253,7 @@ public class AttendanceService {
 			throw ApiException.bad("Scan the code on the screen or tap the sticker at the venue");
 		}
 		Ticket t = heldTicket(eventId, user.getId());
-		if (t == null) throw ApiException.forbidden("Claim your free ticket for this event first, then scan again");
+		if (t == null) throw ApiException.forbidden("Get a ticket for this event first, then scan again");
 		AttendanceRules.Flag flag = AttendanceRules.locationFlag(
 				event.getLat() == null ? null : event.getLat().doubleValue(),
 				event.getLng() == null ? null : event.getLng().doubleValue(),
@@ -250,7 +267,7 @@ public class AttendanceService {
 				a.setLng(BigDecimal.valueOf(dbl(body.get("lng"))).setScale(6, java.math.RoundingMode.HALF_UP));
 				attendance.save(a);
 			}
-			admitTicket(t, "Self check-in", a.getCheckedInAt());
+			// Register only: the ticket stays valid, so it can still be scanned at the door, refunded or transferred.
 		}
 		return markView(m, event);
 	}
@@ -313,7 +330,7 @@ public class AttendanceService {
 			StudentProfile p = findStudent(studentNumber, event);
 			if (p != null) userId = p.getUserId();
 		}
-		if (userId == null) return Map.of("marked", false, "message", "Not on the RSVP list for this event", "severity", "red");
+		if (userId == null) return Map.of("marked", false, "message", "No ticket for this event", "severity", "red");
 		return tickFor(staff, event, userId, "manual", at, clientId);
 	}
 
@@ -346,7 +363,7 @@ public class AttendanceService {
 
 	private Map<String, Object> tickFor(AuthUser staff, Event event, UUID userId, String method, OffsetDateTime at, String clientId) {
 		Ticket t = heldTicket(event.getId(), userId);
-		if (t == null) return Map.of("marked", false, "message", "No free ticket claimed for this event", "severity", "red");
+		if (t == null) return Map.of("marked", false, "message", "No ticket for this event", "severity", "red");
 		Mark m = mark(event, userId, t.getId(), method, staff.staffId(), at, null, clientId);
 		if (m.row() == null) return Map.of("marked", false, "message", m.message(), "severity", "red");
 		if (m.marked()) admitTicket(t, staff.gate(), m.row().getCheckedInAt());

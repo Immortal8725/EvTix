@@ -71,3 +71,6 @@ ALTER TABLE attendance ADD COLUMN session_id UUID REFERENCES event_sessions(id) 
 CREATE UNIQUE INDEX uq_attendance_event_user_session
   ON attendance(event_id, user_id, COALESCE(session_id, '00000000-0000-0000-0000-000000000000'::uuid));
 CREATE INDEX idx_attendance_session ON attendance(session_id);
+
+-- Self check-in (screen QR / NFC). NULL = default: on for free events, off for paid events.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS self_checkin BOOLEAN;

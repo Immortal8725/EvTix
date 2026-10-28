@@ -54,6 +54,9 @@ public class Event {
 	/** Campus register: a claimed free ticket is the RSVP and a check-in marks attendance. */
 	private boolean attendanceRegister;
 	private int attendanceRadiusM = 300;
+	/** Self check-in (screen QR, NFC sticker). Null = default: on for free events, off for paid events. */
+	@jakarta.persistence.Column(name = "self_checkin")
+	private Boolean selfCheckin;
 	/** none | daily | weekly | dates */
 	private String repeatRule = "none";
 	private java.time.LocalDate repeatUntil;

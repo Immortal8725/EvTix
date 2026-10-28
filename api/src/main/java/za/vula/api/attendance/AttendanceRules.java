@@ -36,6 +36,27 @@ public final class AttendanceRules {
 
 	private AttendanceRules() {}
 
+	/** Remote methods: they put a student on the register but never admit (use) the ticket. */
+	public static final List<String> SELF_METHODS = List.of("venue_qr", "nfc_tag");
+
+	/** Explicit organiser setting wins; otherwise free events allow self check-in and paid events don't. */
+	public static boolean selfCheckInAllowed(Boolean setting, boolean paidEvent) {
+		return setting != null ? setting : !paidEvent;
+	}
+
+	/** Any ticket type with a price above zero makes the event paid. */
+	public static boolean paid(java.util.Collection<java.math.BigDecimal> prices) {
+		return prices.stream().anyMatch(p -> p != null && p.signum() > 0);
+	}
+
+	/**
+	 * Series gate scan: a duplicate only when this session already has a GATE mark. A student who
+	 * self-checked in still gets admitted at the door (their ticket was never used by it).
+	 */
+	public static boolean gateDuplicate(boolean marked, String existingMethod) {
+		return !marked && !SELF_METHODS.contains(existingMethod);
+	}
+
 	public static long venueStep(Instant now) {
 		return now.getEpochSecond() / VENUE_STEP_SECONDS;
 	}

@@ -427,6 +427,9 @@ public class CatalogService {
 		m.put("musicRights", e.isMusicRights());
 		m.put("studentGated", e.isStudentGated());
 		m.put("attendanceRegister", e.isAttendanceRegister());
+		m.put("selfCheckin", e.getSelfCheckin());
+		m.put("selfCheckinAllowed", za.vula.api.attendance.AttendanceRules.selfCheckInAllowed(e.getSelfCheckin(),
+				za.vula.api.attendance.AttendanceRules.paid(lk == null ? List.of() : lk.types.getOrDefault(e.getId(), List.of()).stream().map(TicketType::getPrice).toList())));
 		m.put("repeatRule", e.getRepeatRule());
 		var today = lk == null ? null : lk.todaySession.get(e.getId());
 		m.put("todaySession", today == null ? null : za.vula.api.attendance.SeriesService.sessionView(today));
@@ -523,6 +526,7 @@ public class CatalogService {
 		if (body.containsKey("venueSlug")) e.setVenueSlug(str(body, "venueSlug"));
 		if (body.containsKey("musicRights")) e.setMusicRights(Boolean.parseBoolean(body.get("musicRights").toString()));
 		if (body.containsKey("studentGated")) e.setStudentGated(Boolean.parseBoolean(body.get("studentGated").toString()));
+		if (body.containsKey("selfCheckin")) e.setSelfCheckin(body.get("selfCheckin") == null ? null : Boolean.parseBoolean(body.get("selfCheckin").toString()));
 		if (body.containsKey("attendanceRegister")) e.setAttendanceRegister(Boolean.parseBoolean(body.get("attendanceRegister").toString()));
 		if (body.containsKey("attendanceRadiusM") && body.get("attendanceRadiusM") != null) {
 			e.setAttendanceRadiusM(za.vula.api.attendance.AttendanceRules.clampRadius(Integer.parseInt(body.get("attendanceRadiusM").toString())));

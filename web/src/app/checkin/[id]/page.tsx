@@ -84,7 +84,7 @@ function CheckIn() {
         <div className="card space-y-3 p-6">
           <p>{error}</p>
           {error.includes("Claim") ? (
-            <a href={`/events/${id}`}><Button>Get your free ticket</Button></a>
+            <a href={`/events/${id}`}><Button>Get a ticket for this event first</Button></a>
           ) : (
             <p className="text-xs text-paper/70">Scan the code on the screen again.</p>
           )}

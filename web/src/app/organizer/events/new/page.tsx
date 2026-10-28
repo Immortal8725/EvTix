@@ -29,6 +29,7 @@ export default function NewEvent() {
   const [audience, setAudience] = useState("everyone");
   const [campus, setCampus] = useState("Wits");
   const [attendanceRegister, setAttendanceRegister] = useState(false);
+  const [selfCheckin, setSelfCheckin] = useState<"default" | "on" | "off">("default");
   const [activity, setActivity] = useState("");
   const country = "ZA";
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
@@ -103,6 +104,7 @@ export default function NewEvent() {
           audience,
           campus: audience === "campus" ? campus : "",
           attendanceRegister,
+          selfCheckin: selfCheckin === "default" ? null : selfCheckin === "on",
           activity,
           country,
           ticketTypes: toPayload(tiers),        }),
@@ -190,11 +192,20 @@ export default function NewEvent() {
                 <span>
                   <span className="font-medium">Keep an attendance register</span>
                   <span className="block text-neutral-500">
-                    For free campus events. Claiming a free ticket is the RSVP, and students are marked present when they
-                    scan in at the door, scan the code on your screen or tap the NFC sticker.
+                    For free or paid events. Holding a ticket is the RSVP, and people are marked present when they scan in
+                    at the door or, if self check-in is on, scan the code on your screen or tap the NFC sticker.
                   </span>
                 </span>
               </label>
+              {attendanceRegister && (
+                <Field label="Self check-in (screen code and NFC sticker)">
+                  <Select value={selfCheckin} onChange={(e) => setSelfCheckin(e.target.value as "default" | "on" | "off")}>
+                    <option value="default">Default: on for free events, off for paid events</option>
+                    <option value="on">On</option>
+                    <option value="off">Off, scan tickets at the door only</option>
+                  </Select>
+                </Field>
+              )}
               <Field label="Activity">
                 <Select value={activity} onChange={(e) => setActivity(e.target.value)}>
                   <option value="">None</option>

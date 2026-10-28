@@ -120,7 +120,7 @@ export default function AttendancePage() {
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className="card p-5">
-          <p className="text-xs text-paper/70">{reg.series ? "Claimed a series pass" : "Claimed a free ticket"}</p>
+          <p className="text-xs text-paper/70">{reg.series ? "Claimed a series pass" : "Hold a ticket"}</p>
           <p className="font-display text-5xl">{reg.claimed}</p>
         </div>
         <div className="card p-5">

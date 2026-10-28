@@ -127,7 +127,8 @@ public class ScanService {
 		if (attendance != null && event.isAttendanceRegister()) {
 			var mark = attendance.fromTicketScan(ticket, event, staff.staffId(), ticket.getLastScannedAt(), null);
 			// A series pass is scanned every session: "already scanned" means already in THIS session.
-			if (mark != null && za.vula.api.attendance.SeriesService.isSeries(event)) duplicate = !mark.marked();
+			if (mark != null && za.vula.api.attendance.SeriesService.isSeries(event))
+				duplicate = za.vula.api.attendance.AttendanceRules.gateDuplicate(mark.marked(), mark.row().getMethod());
 		}
 		log(ticket, staff, gate, method, duplicate ? "duplicate" : "valid", duplicate ? "Already scanned" : null);
 		if (staff.staffId() != null) {
@@ -314,7 +315,7 @@ public class ScanService {
 				if (za.vula.api.attendance.SeriesService.isSeries(ev) && ev.isAttendanceRegister()) {
 					// Series pass: a later session's scan is a fresh admit, not a re-entry alert.
 					var mark = attendance.fromTicketScan(t, ev, staff.staffId(), at, s.get("clientId") == null ? null : s.get("clientId").toString());
-					if (mark != null && mark.marked()) {
+					if (mark != null && !za.vula.api.attendance.AttendanceRules.gateDuplicate(mark.marked(), mark.row().getMethod())) {
 						logAt(t, staff, gate, method, "valid", null, at, s.get("deviceId"));
 						out.admitted++;
 						continue;
