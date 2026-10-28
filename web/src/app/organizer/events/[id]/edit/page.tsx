@@ -5,9 +5,10 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, getToken } from "@/lib/api";
-import { Button, Field, Input } from "@/components/ui";
+import { Button, Field, Input, Select } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
 import { BannerUpload } from "@/components/banner-upload";
+import { SeriesEditor } from "@/components/series-editor";
 import { TicketButton } from "@/components/ticket-button";
 import { TicketTypesEditor } from "@/components/ticket-types-editor";
 import { fromApi, ticketProblems, toPayload, type TicketDraft } from "@/lib/tickets";
@@ -16,6 +17,9 @@ type OrgEvent = {
   id: string;
   title: string;
   slug?: string;
+  attendanceRegister?: boolean;
+  selfCheckin?: boolean | null;
+  selfCheckinAllowed?: boolean;
   status?: string;
   venueName?: string;
   venueAddress?: string;
@@ -39,6 +43,9 @@ export default function EditPlace() {
   const [missing, setMissing] = useState("");
   const [banner, setBanner] = useState("");
   const [tickets, setTickets] = useState<TicketDraft[]>([]);
+  const [register, setRegister] = useState(false);
+  const [selfCheckin, setSelfCheckin] = useState<"default" | "on" | "off">("default");
+  
 
   useEffect(() => {
     if (!getToken()) {
@@ -60,6 +67,9 @@ export default function EditPlace() {
         setCity(event.city || "");
         setBanner(event.bannerImageUrl || "");
         setTickets((event.ticketTypes || []).map(fromApi));
+        setRegister(!!event.attendanceRegister);
+        setSelfCheckin(event.selfCheckin == null ? "default" : event.selfCheckin ? "on" : "off");
+
         if (event.lat != null && event.lng != null) {
           setPin({ lat: Number(event.lat), lng: Number(event.lng) });
         }
@@ -80,6 +90,21 @@ export default function EditPlace() {
       });
       toast.success("Place saved");
       router.push("/organizer");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function saveRegister() {
+    try {
+      await api(`/api/v1/events/${params.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          attendanceRegister: register,
+          selfCheckin: selfCheckin === "default" ? null : selfCheckin === "on",
+        }),
+      });
+      toast.success("Attendance settings saved");
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -131,8 +156,36 @@ export default function EditPlace() {
         <Button onClick={save}>Save place</Button>
       </div>
       <div className="card space-y-4 p-5">
+        <div>
+          <h2 className="font-display text-2xl">Poster</h2>
+          <p className="text-sm text-muted">Change it whenever you like, even after publishing. For a series it shows on every session. Shared links pick up the new poster.</p>
+        </div>
         <BannerUpload value={banner} onChange={setBanner} eventId={params.id} />
         <Button variant="ghost" onClick={saveBannerLink}>Save poster link</Button>
+      </div>
+      <div className="card space-y-4 p-5">
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" checked={register} onChange={(e) => setRegister(e.target.checked)} />
+          <span>
+            <span className="font-medium">Keep an attendance register</span>
+            <span className="block text-neutral-500">For free or paid events. Holding a ticket is the RSVP.</span>
+          </span>
+        </label>
+        <Field label="Self check-in (screen code and NFC sticker)">
+          <Select value={selfCheckin} onChange={(e) => setSelfCheckin(e.target.value as "default" | "on" | "off")}>
+            <option value="default">Default: on for free events, off for paid events</option>
+            <option value="on">On</option>
+            <option value="off">Off, scan tickets at the door only</option>
+          </Select>
+        </Field>
+        <p className="text-xs text-neutral-500">
+          Self check-in only marks the register. It never uses up a ticket, so ticket holders are still scanned in at the
+          door.
+        </p>
+        <Button onClick={saveRegister}>Save attendance settings</Button>
+      </div>
+      <div className="card space-y-4 p-5">
+        <SeriesEditor eventId={params.id} />
       </div>
       <div className="card space-y-4 p-5">
         <TicketTypesEditor tickets={tickets} onChange={setTickets} />

@@ -121,6 +121,20 @@ public class CommerceService {
 	@org.springframework.context.annotation.Lazy
 	private za.vula.api.follow.FollowService followerPresale;
 
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private za.vula.api.repo.StudentProfileRepo studentProfiles;
+
+	/** Students-only events: a verified student profile is required (server-side) before claiming or buying. */
+	void requireStudentProfile(User user, Event event) {
+		if (!event.isStudentGated()) return;
+		var p = studentProfiles == null ? null : studentProfiles.findById(user.getId()).orElse(null);
+		boolean emailOk = p != null && p.getUniEmail() != null && user.isCampusVerified()
+				&& p.getUniEmail().equalsIgnoreCase(user.getCampusEmail());
+		String block = za.vula.api.attendance.AttendanceRules.studentBlock(true, user.isCampusVerified(),
+				p == null ? null : p.getStudentNumber(), emailOk);
+		if (block != null) throw ApiException.forbidden(block);
+	}
+
 	@Transactional
 	public Map<String, Object> createOrder(User user, UUID eventId, List<Map<String, Object>> cart, UUID groupMemberId) {
 		return createOrder(user, eventId, cart, groupMemberId, null);
@@ -136,6 +150,7 @@ public class CommerceService {
 		if (!CampusAccess.visible(event.isStudentGated(), event.getCampus(), user.isCampusVerified(), user.getCampus())) {
 			throw ApiException.notFound("Event not found");
 		}
+		requireStudentProfile(user, event);
 		queue.requireAdmitted(user, event);
 		if (followerPresale != null) followerPresale.requireMayBuy(user, event);
 		if (cart == null || cart.isEmpty()) {
@@ -376,7 +391,9 @@ public class CommerceService {
 				+ event.getTitle() + "\n"
 				+ event.getStartDateTime().format(HUMAN) + "\n"
 				+ event.getVenueName() + ", " + event.getCity() + "\n"
-				+ issued.size() + " ticket(s)\nRef: " + refs + "\n\nShow your QR at the gate. See you there.";
+				+ issued.size() + " ticket(s)\nRef: " + refs + "\n\nShow your QR at the gate. See you there."
+				+ (user.getBackupCodeHash() != null ? "\nLost phone? Show your ID and say your backup code at the gate."
+						: "\nLost phone cover: add your ID and get a backup code under Account > Lost phone entry.");
 		notify.whatsapp(user, "ticket_confirmation", msg, Map.of(
 				"1", user.displayName(),
 				"2", event.getTitle(),

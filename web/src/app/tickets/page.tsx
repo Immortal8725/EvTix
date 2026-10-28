@@ -50,6 +50,7 @@ export default function TicketsPage() {
   return (
     <div className="space-y-5">
       <h1 className="font-display text-4xl">My tickets</h1>
+      <a className="text-xs text-gold underline" href="/account/lost-phone">Lost phone? Set up ID + backup code entry</a>
       <div className="grid gap-4 md:grid-cols-2">
         {tickets.map((t) => (
           <div key={t.id} className="card overflow-hidden hover:border-gold/40">

@@ -8,10 +8,16 @@ public final class CampusAccess {
 		if (!campusOnly) {
 			return true;
 		}
-		if (!viewerVerified || eventCampus == null || eventCampus.isBlank() || viewerCampus == null || viewerCampus.isBlank()) {
+		if (!viewerVerified || viewerCampus == null || viewerCampus.isBlank()) {
 			return false;
 		}
-		return eventCampus.equalsIgnoreCase(viewerCampus.trim());
+		// Students only, any institution.
+		if (eventCampus == null || eventCampus.isBlank()) return true;
+		// Optionally limited to specific institutions (comma-separated).
+		for (String c : eventCampus.split(",")) {
+			if (c.trim().equalsIgnoreCase(viewerCampus.trim())) return true;
+		}
+		return false;
 	}
 
 	/** Verification never turns a buyer into another role. */

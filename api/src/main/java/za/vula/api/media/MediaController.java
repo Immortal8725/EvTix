@@ -50,6 +50,18 @@ public class MediaController {
 		return media.uploadEventBanner(id, bytes(file, ImageProcessor.POSTER_MAX_BYTES));
 	}
 
+	@PostMapping(value = "/organizer/events/{id}/sessions/{sessionId}/banner", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> sessionBanner(@PathVariable UUID id, @PathVariable UUID sessionId, @RequestParam("file") MultipartFile file) {
+		return media.uploadSessionBanner(id, sessionId, bytes(file, ImageProcessor.POSTER_MAX_BYTES));
+	}
+
+	@DeleteMapping("/organizer/events/{id}/sessions/{sessionId}/banner")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> clearSessionBanner(@PathVariable UUID id, @PathVariable UUID sessionId) {
+		return media.clearSessionBanner(id, sessionId);
+	}
+
 	@GetMapping("/events/{id}/gallery")
 	public Map<String, Object> gallery(@PathVariable UUID id) {
 		return media.gallery(id);

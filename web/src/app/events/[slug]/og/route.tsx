@@ -5,10 +5,10 @@ import { fetchEvent } from "@/lib/server";
 import { placeholderInitials } from "@/lib/placeholder";
 
 export const runtime = "nodejs";
-export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
+const size = { width: 1200, height: 630 };
 
-export default async function OpenGraphImage({ params }: { params: Promise<{ slug: string }> }) {
+/** Fallback share card when an event has no poster. Linked with ?v=<posterVersion> so edits bust crawler caches. */
+export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const event = await fetchEvent(slug);
   const title = event?.title || "Azantix";

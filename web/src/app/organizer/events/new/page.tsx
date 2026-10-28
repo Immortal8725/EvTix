@@ -27,7 +27,9 @@ export default function NewEvent() {
   const [ageRestriction, setAge] = useState("none");
   const [bannerImageUrl, setBanner] = useState("");
   const [audience, setAudience] = useState("everyone");
-  const [campus, setCampus] = useState("Wits");
+  const [campus, setCampus] = useState("");
+  const [attendanceRegister, setAttendanceRegister] = useState(false);
+  const [selfCheckin, setSelfCheckin] = useState<"default" | "on" | "off">("default");
   const [activity, setActivity] = useState("");
   const country = "ZA";
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
@@ -52,7 +54,7 @@ export default function NewEvent() {
       setAge(d.ageRestriction || "none");
       setBanner(d.bannerImageUrl || "");
       setAudience(d.audience || "everyone");
-      setCampus(d.campus || "Wits");
+      setCampus(d.campus || "");
       setActivity(d.activity || "");
       if (d.pin) setPin(d.pin);
       if (Array.isArray(d.tiers) && d.tiers.length) setTiers(d.tiers);
@@ -101,6 +103,8 @@ export default function NewEvent() {
           bannerImageUrl,
           audience,
           campus: audience === "campus" ? campus : "",
+          attendanceRegister,
+          selfCheckin: selfCheckin === "default" ? null : selfCheckin === "on",
           activity,
           country,
           ticketTypes: toPayload(tiers),        }),
@@ -163,18 +167,55 @@ export default function NewEvent() {
                   <option value="21+">21+</option>
                 </Select>
               </Field>
-              <Field label="Who can see it">
+              <Field label="Audience">
                 <Select value={audience} onChange={(e) => setAudience(e.target.value)}>
-                  <option value="everyone">Everyone</option>
-                  <option value="campus">Campus only</option>
+                  <option value="everyone">Everyone (no student details asked)</option>
+                  <option value="campus">Students only (verified student profile needed)</option>
                 </Select>
               </Field>
               {audience === "campus" && (
-                <Field label="University">
-                  <Select value={campus} onChange={(e) => setCampus(e.target.value)}>
-                    {["Wits", "UCT", "UJ", "UKZN", "Stellenbosch", "UP", "UWC", "Rhodes", "UFS", "NWU", "UNISA", "CPUT", "DUT", "TUT", "NMU", "UL"].map((name) => (
-                      <option key={name}>{name}</option>
-                    ))}
+                <fieldset className="rounded-xl border p-3 text-sm">
+                  <legend className="px-1 font-medium">Institutions (leave all unticked for any student)</legend>
+                  <div className="flex flex-wrap gap-3">
+                    {["Wits", "UCT", "UJ", "UKZN", "Stellenbosch", "UP", "UWC", "Rhodes", "UFS", "NWU", "UNISA", "CPUT", "DUT", "TUT", "NMU", "UL"].map((name) => {
+                      const picked = campus.split(",").map((c) => c.trim()).filter(Boolean);
+                      return (
+                        <label key={name} className="flex items-center gap-1">
+                          <input
+                            type="checkbox"
+                            checked={picked.includes(name)}
+                            onChange={(e) =>
+                              setCampus((e.target.checked ? [...picked, name] : picked.filter((p) => p !== name)).join(","))
+                            }
+                          />
+                          {name}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
+              <label className="flex items-start gap-2 rounded-xl border p-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={attendanceRegister}
+                  onChange={(e) => setAttendanceRegister(e.target.checked)}
+                />
+                <span>
+                  <span className="font-medium">Keep an attendance register</span>
+                  <span className="block text-neutral-500">
+                    For free or paid events. Holding a ticket is the RSVP, and people are marked present when they scan in
+                    at the door or, if self check-in is on, scan the code on your screen or tap the NFC sticker.
+                  </span>
+                </span>
+              </label>
+              {attendanceRegister && (
+                <Field label="Self check-in (screen code and NFC sticker)">
+                  <Select value={selfCheckin} onChange={(e) => setSelfCheckin(e.target.value as "default" | "on" | "off")}>
+                    <option value="default">Default: on for free events, off for paid events</option>
+                    <option value="on">On</option>
+                    <option value="off">Off, scan tickets at the door only</option>
                   </Select>
                 </Field>
               )}

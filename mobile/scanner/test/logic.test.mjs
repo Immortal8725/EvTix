@@ -148,3 +148,26 @@ test("event picker keeps an event that is still running or ended under 12 hours 
   ];
   assert.deepEqual(L.pickableEvents(events, "", now).map((e) => e.id), ["festival", "today"]);
 });
+
+import { cardValue, attendanceItem, enqueueAttendance, isOngoingSeries, pickerWhen, pickableEvents as pick2 } from "../src/logic.js";
+
+test("card values are trimmed and upper-cased", () => {
+  assert.equal(cardValue(" 04 a1 b2 c3 "), "04A1B2C3");
+  assert.equal(cardValue("12"), null);
+});
+
+test("offline register queue drops double taps", () => {
+  const a = attendanceItem("card", { card: "ABCD1234" });
+  const q = enqueueAttendance(enqueueAttendance([], a), attendanceItem("card", { card: "ABCD1234" }));
+  assert.equal(q.length, 1);
+  assert.equal(enqueueAttendance(q, attendanceItem("manual", { studentNumber: "2024001" })).length, 2);
+});
+
+test("ongoing series stay pickable and show today's session", () => {
+  const now = new Date("2026-11-04T08:00:00+02:00");
+  const old = { id: "s", title: "Choir", startDateTime: "2026-01-01T18:00:00+02:00", repeatRule: "weekly", repeatUntil: null, todaySession: { startsAt: "2026-11-04T18:00:00+02:00" } };
+  assert.ok(isOngoingSeries(old, now));
+  assert.equal(pick2([old], "", now).length, 1);
+  assert.match(pickerWhen(old, () => "18:00"), /Today's session 18:00/);
+  assert.equal(isOngoingSeries({ ...old, repeatUntil: "2026-10-01" }, now), false);
+});
