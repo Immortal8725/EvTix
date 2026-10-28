@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/models.dart';
 import '../logic/money.dart';
 import '../logic/safety.dart';
+import '../logic/ux.dart';
 import '../routes.dart';
 import '../scope.dart';
 import '../theme/brand.dart';
@@ -20,7 +21,6 @@ class OrderScreen extends StatefulWidget {
 
 class _OrderScreenState extends State<OrderScreen> {
   Order? _order;
-  final _reason = TextEditingController();
   var _note = '';
   var _started = false;
 
@@ -38,12 +38,6 @@ class _OrderScreenState extends State<OrderScreen> {
     _load();
   }
 
-  @override
-  void dispose() {
-    _reason.dispose();
-    super.dispose();
-  }
-
   Future<void> _load() async {
     try {
       final order = await EvtixScope.of(context).api.order(widget.orderId);
@@ -55,16 +49,55 @@ class _OrderScreenState extends State<OrderScreen> {
     }
   }
 
+  /// Confirm sheet: shows what comes back, asks why, then sends the refund.
   Future<void> _refund() async {
-    final reason = _reason.text.trim();
-    if (reason.isEmpty) {
-      setState(() => _note = 'Add a short reason.');
-      return;
-    }
+    final order = _order;
+    if (order == null) return;
+    final summary = refundSummary(order);
+    var reason = refundReasons.first;
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: EvtixColors.ink,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              key: const Key('refund-sheet'),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Display('Refund this order?', size: 26),
+                const SizedBox(height: 8),
+                Text(summary.text, key: const Key('refund-amount'), style: TextStyle(color: EvtixColors.paper)),
+                const SizedBox(height: 12),
+                Text('Why are you asking for a refund?', style: TextStyle(color: EvtixColors.paperMuted)),
+                RadioGroup<String>(
+                  groupValue: reason,
+                  onChanged: (v) => setSheet(() => reason = v ?? reason),
+                  child: Column(
+                    children: [
+                      for (final r in refundReasons)
+                        RadioListTile<String>(value: r, title: Text(r, style: TextStyle(color: EvtixColors.paper)), contentPadding: EdgeInsets.zero),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                EvtixButton(label: 'Confirm refund', onPressed: summary.allowed ? () => Navigator.of(context).pop(true) : null),
+                const SizedBox(height: 8),
+                GhostButton(label: 'Keep my tickets', onPressed: () => Navigator.of(context).pop(false)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     try {
       await EvtixScope.of(context).api.refund(widget.orderId, reason);
       if (!mounted) return;
-      setState(() => _note = 'Refund requested. The QR is voided if the organiser accepts it.');
+      setState(() => _note = 'Refund requested. Your tickets stop working once it goes through.');
       await _load();
     } catch (error) {
       if (!mounted) return;
@@ -78,7 +111,16 @@ class _OrderScreenState extends State<OrderScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Order')),
       body: order == null
-          ? Center(child: CircularProgressIndicator(color: EvtixColors.gold))
+          ? (_note.isNotEmpty
+              ? LoadFailed(
+                  title: "We couldn't open this order",
+                  message: _note,
+                  onRetry: () {
+                    setState(() => _note = '');
+                    _load();
+                  },
+                )
+              : Center(child: CircularProgressIndicator(color: EvtixColors.gold, semanticsLabel: 'Loading')))
           : ListView(
               padding: const EdgeInsets.all(20),
               children: [
@@ -113,12 +155,6 @@ class _OrderScreenState extends State<OrderScreen> {
                 ],
                 if (order.status == 'paid') ...[
                   const SizedBox(height: 12),
-                  TextField(
-                    controller: _reason,
-                    style: TextStyle(color: EvtixColors.paper),
-                    decoration: const InputDecoration(labelText: 'Refund reason'),
-                  ),
-                  const SizedBox(height: 8),
                   GhostButton(label: 'Request refund', onPressed: _refund),
                 ],
                 if (_note.isNotEmpty) ...[const SizedBox(height: 12), NoteText(_note)],

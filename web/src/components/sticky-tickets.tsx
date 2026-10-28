@@ -1,17 +1,33 @@
 "use client";
 
 import { money } from "@/lib/api";
+import { ticketBar } from "@/lib/listing";
 
-export function StickyTickets({ from, currency }: { from: number | null; currency: string }) {
+type Props = {
+  from: number | null;
+  currency: string;
+  status?: string;
+  soldOut?: boolean;
+  startDateTime: string;
+  endDateTime?: string;
+};
+
+/** Phone-only bar. It never offers tickets for an event that is over, cancelled or sold out. */
+export function StickyTickets({ from, currency, ...e }: Props) {
+  const bar = ticketBar(e, from == null ? null : money(from, currency));
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-page/95 px-4 py-3 backdrop-blur md:hidden">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-        <p className="text-sm font-medium text-muted">
-          {from == null ? "Tickets" : `From ${money(from, currency)}`}
-        </p>
-        <a href="#tickets" className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink">
-          Get tickets
-        </a>
+        <p className="text-sm font-medium text-muted">{bar.label}</p>
+        {bar.disabled ? (
+          <span aria-disabled="true" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-muted">
+            {bar.cta}
+          </span>
+        ) : (
+          <a href={bar.href} className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink">
+            {bar.cta}
+          </a>
+        )}
       </div>
     </div>
   );

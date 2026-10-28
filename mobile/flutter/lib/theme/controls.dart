@@ -1,3 +1,4 @@
+import '../logic/placeholder.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/photos.dart';
@@ -130,12 +131,17 @@ class MossBadge extends StatelessWidget {
   }
 }
 
-/// Event banner from `bannerImageUrl`. Shows nothing when the URL is empty, not http(s), or fails to load.
+/// Event banner from `bannerImageUrl`. With no usable photo (empty, not http(s), or fails to load)
+/// it shows the branded Azantix placeholder for [title]; with no title either, nothing.
 class EventBanner extends StatelessWidget {
-  const EventBanner(this.url, {super.key, this.height = 160});
+  const EventBanner(this.url, {super.key, this.height = 160, this.title = '', this.radius = 12, this.gap = 10, this.width});
 
   final String url;
   final double height;
+  final String title;
+  final double radius;
+  final double gap;
+  final double? width;
 
   static bool usable(String url) {
     final uri = Uri.tryParse(url.trim());
@@ -144,19 +150,107 @@ class EventBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!usable(url)) return const SizedBox.shrink();
+    Widget fallback() => title.trim().isEmpty
+        ? const SizedBox.shrink()
+        : EventPlaceholder(title, height: height, width: width ?? double.infinity);
+    if (!usable(url) && title.trim().isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.only(bottom: gap),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image(
+        borderRadius: BorderRadius.circular(radius),
+        child: !usable(url) ? fallback() : Image(
           image: netImage(url.trim()),
           height: height,
-          width: double.infinity,
+          width: width ?? double.infinity,
           fit: BoxFit.cover,
           loadingBuilder: (context, child, progress) =>
               progress == null ? child : Container(height: height, color: EvtixColors.line),
-          errorBuilder: (context, error, stack) => const SizedBox.shrink(),
+          errorBuilder: (context, error, stack) => fallback(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Branded stand-in for an event or ticket photo: on-brand tint and initials from the title,
+/// Azantix wordmark with an ember spark. Follows light and dark mode.
+class EventPlaceholder extends StatelessWidget {
+  const EventPlaceholder(this.title, {super.key, this.height = 160, this.width = double.infinity});
+
+  final String title;
+  final double height;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = EvtixColors.palette.brightness == Brightness.dark;
+    final hue = placeholderHues[placeholderTint(title)];
+    final a = HSLColor.fromAHSL(1, hue, dark ? .34 : .09, dark ? .17 : .88).toColor();
+    final b = HSLColor.fromAHSL(1, (hue + 18) % 360, dark ? .34 : .09, dark ? .09 : .80).toColor();
+    final fg = dark ? const Color(0xFFE7CCFF) : const Color(0xFF1F261D);
+    final mark = dark ? const Color(0xFFC9B9D8) : const Color(0xFF4A5247);
+    final spark = dark ? EvtixColors.emberHover : EvtixColors.emberDeep;
+    final ring = dark ? const Color(0x29E7CCFF) : const Color(0x241F261D);
+    final small = height < 70;
+    return Semantics(
+      key: const Key('event-placeholder'),
+      image: true,
+      label: placeholderAlt(title),
+      child: ExcludeSemantics(
+        child: Container(
+          height: height,
+          width: width,
+          decoration: BoxDecoration(gradient: LinearGradient(colors: [a, b], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
+                width: height * .8,
+                height: height * .8,
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ring, width: 1), color: ring.withValues(alpha: ring.a * .5)),
+              ),
+              Text(placeholderInitials(title),
+                  style: TextStyle(fontFamily: 'Fraunces', fontSize: small ? height * .34 : height * .3, fontWeight: FontWeight.w600, color: fg)),
+              if (!small)
+                Positioned(
+                  right: 14,
+                  bottom: 10,
+                  child: Text.rich(TextSpan(children: [
+                    TextSpan(text: 'Azantix', style: TextStyle(color: mark)),
+                    TextSpan(text: '.', style: TextStyle(color: spark)),
+                  ]), style: const TextStyle(fontFamily: 'Fraunces', fontSize: 15, fontWeight: FontWeight.w600)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown when a screen could not load. Always offers Try again.
+class LoadFailed extends StatelessWidget {
+  const LoadFailed({super.key, required this.title, required this.message, required this.onRetry});
+
+  final String title;
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          key: const Key('load-failed'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(title, textAlign: TextAlign.center, style: TextStyle(color: EvtixColors.paper, fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center, style: TextStyle(color: EvtixColors.paperMuted)),
+            const SizedBox(height: 16),
+            EvtixButton(label: 'Try again', onPressed: onRetry),
+          ],
         ),
       ),
     );

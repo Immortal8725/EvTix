@@ -69,9 +69,9 @@ class _PayScreenState extends State<PayScreen> {
     final stk = widget.next == PayNext.pendingStk;
     final title = unconfigured ? 'Payment is not configured' : (stk ? 'Check your phone' : 'Waiting for payment');
     final body = unconfigured
-        ? 'Peach, Paystack, or M-Pesa keys are not set for this checkout. The order stays unpaid until a signed webhook says it is paid. This page cannot mark the order paid.'
+        ? 'Payment keys are not set for this checkout. The order stays unpaid until a signed webhook says it is paid. This page cannot mark the order paid.'
         : stk
-            ? 'Enter your M-Pesa PIN on the STK prompt. This page only waits for the signed Daraja webhook. It cannot mark the order paid.'
+            ? 'Approve the payment on your phone. This page only waits for a signed webhook. It cannot mark the order paid.'
             : 'Finish checkout with ${widget.methodLabel}. This page only waits for a signed webhook. It cannot mark the order paid.';
     return Scaffold(
       appBar: AppBar(title: const Text('Payment')),

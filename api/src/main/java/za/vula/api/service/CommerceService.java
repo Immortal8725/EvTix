@@ -626,6 +626,12 @@ public class CommerceService {
 		members.findByGroupBookingId(order.getGroupBookingId() == null ? UUID.fromString("00000000-0000-0000-0000-000000000000") : order.getGroupBookingId());
 	}
 
+	/** A buyer can't refund an order once a ticket on it went to someone else or was scanned. */
+	static boolean blocksBuyerRefund(UUID buyer, Ticket t) {
+		boolean givenAway = "valid".equals(t.getStatus()) && !buyer.equals(t.getUserId());
+		return givenAway || "used".equals(t.getStatus());
+	}
+
 	@Transactional
 	public Map<String, Object> refundOrder(User actor, UUID orderId, String reason) {
 		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
@@ -638,6 +644,13 @@ public class CommerceService {
 		}
 		if (!"paid".equals(order.getStatus())) {
 			throw ApiException.bad("Only paid orders can be refunded");
+		}
+		if (!organiser && !AccessPolicy.isAdmin(actor.getRole())) {
+			for (Ticket t : tickets.findByOrderId(order.getId())) {
+				if (blocksBuyerRefund(order.getUserId(), t)) {
+					throw ApiException.bad("A ticket on this order was sent, sold or already scanned, so we can't refund it here. Ask the organiser for help.");
+				}
+			}
 		}
 		Map<String, Object> quote = PhaseMath.cpaRefund(order.getTotal(), event.getStartDateTime(), OffsetDateTime.now());
 		if ("too_late".equals(quote.get("band"))) {

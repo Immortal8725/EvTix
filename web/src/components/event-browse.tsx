@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { money, when } from "@/lib/api";
 import type { Event } from "@/lib/server";
+import { Banner } from "@/components/banner";
 import { Badge } from "@/components/ui";
 import { browse, CATS, filtersOn, PLACES } from "@/lib/browse";
 import { distanceLabel, RADII, radiusLabel } from "@/lib/nearby";
@@ -44,17 +45,19 @@ export function EventBrowse({ events }: { events: Event[] }) {
   return (
     <>
       <div className="flex flex-col gap-3">
-        <Link href="/campus/nearby" className="text-sm font-semibold text-gold">
-          Nearby map
-        </Link>
+        <div className="flex items-center gap-2">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search amapiano, Pretoria, TUT…"
           aria-label="Search events"
-          className="w-full rounded-full border border-[var(--line)] bg-input px-5 py-3 outline-none focus:border-gold/70"
+          className="w-full rounded-full border border-[var(--line)] bg-input px-5 py-2.5 outline-none focus:border-gold/70"
         />
-        <div className="chip-row" role="group" aria-label="Where">
+          <Link href="/campus/nearby" className="shrink-0 rounded-full border border-line px-3 py-2.5 text-sm font-semibold text-gold">
+            Map
+          </Link>
+        </div>
+        <div className="chip-row" role="group" aria-label="Filters: where, distance and what">
           {PLACES.map((p) => (
             <button
               key={p.id}
@@ -65,8 +68,10 @@ export function EventBrowse({ events }: { events: Event[] }) {
               {p.label}
             </button>
           ))}
-        </div>
-        <div className="chip-row" role="group" aria-label="Distance">
+          <span aria-hidden="true" className="self-center text-muted">|</span>
+          <button onClick={locate} aria-pressed={!!here} className={`chip ${here ? "bg-paper text-ink border-paper" : ""}`}>
+            Near me
+          </button>
           {RADII.map((r) => (
             <button
               key={String(r)}
@@ -77,16 +82,7 @@ export function EventBrowse({ events }: { events: Event[] }) {
               {radiusLabel(r)}
             </button>
           ))}
-          <button onClick={locate} aria-pressed={!!here} className={`chip ${here ? "bg-paper text-ink border-paper" : ""}`}>
-            Near me
-          </button>
-        </div>
-        {radius != null && (
-          <p className="text-sm text-paper/70">
-            Within {radius} km of {centreName}. {geoNote}
-          </p>
-        )}
-        <div className="chip-row" role="group" aria-label="What">
+          <span aria-hidden="true" className="self-center text-muted">|</span>
           {CATS.map((c) => (
             <button
               key={c.id}
@@ -98,6 +94,11 @@ export function EventBrowse({ events }: { events: Event[] }) {
             </button>
           ))}
         </div>
+        {radius != null && (
+          <p className="text-sm text-paper/70">
+            Within {radius} km of {centreName}. {geoNote}
+          </p>
+        )}
       </div>
       {filtered.length === 0 && (
         <div className="card space-y-3 p-6 text-center">
@@ -116,11 +117,8 @@ export function EventBrowse({ events }: { events: Event[] }) {
           const cur = e.currency || "ZAR";
           return (
             <Link key={e.id} href={`/events/${e.slug}`} className="card overflow-hidden hover:border-gold/40">
-              <div className="relative h-44 bg-black/40">
-                {e.bannerImageUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={e.bannerImageUrl} alt="" className="h-full w-full object-cover" />
-                )}
+              <div className="relative h-36 bg-black/40 sm:h-44">
+                <Banner src={e.bannerImageUrl} title={e.title} className="h-full" />
                 <div className="absolute left-3 top-3 flex flex-wrap gap-2">
                   <Badge>{e.category}</Badge>
                   {e.country && e.country !== "ZA" && <Badge tone="moss">{e.country}</Badge>}

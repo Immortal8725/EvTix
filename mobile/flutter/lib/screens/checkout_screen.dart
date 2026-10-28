@@ -166,7 +166,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
       body: order == null
-          ? Center(child: CircularProgressIndicator(color: EvtixColors.gold))
+          ? (_note.isNotEmpty
+              ? LoadFailed(
+                  title: "We couldn't open checkout",
+                  message: _note,
+                  onRetry: () {
+                    setState(() => _note = '');
+                    _load();
+                  },
+                )
+              : Center(child: CircularProgressIndicator(color: EvtixColors.gold, semanticsLabel: 'Loading')))
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
               children: [

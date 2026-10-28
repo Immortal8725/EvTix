@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { api, getToken, zar } from "@/lib/api";
 import { eventBlurb, whatsAppHref } from "@/lib/share";
 import { Badge, Button } from "@/components/ui";
+import { LoadError, Skeleton } from "@/components/states";
+import { REFUND_REASONS, refundSummary, type CpaQuote } from "@/lib/refunds";
 
 type Order = {
   id: string;
@@ -14,6 +16,7 @@ type Order = {
   total: number;
   event: { title: string; slug: string };
   tickets: { id: string; bookingReference: string; ticketType: string; status: string }[];
+  cpaQuote?: CpaQuote;
 };
 
 export default function OrderPage() {
@@ -21,16 +24,24 @@ export default function OrderPage() {
   const [order, setOrder] = useState<Order | null>(null);
   const [share, setShare] = useState("");
   const [origin, setOrigin] = useState("");
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [refundOpen, setRefundOpen] = useState(false);
+  const [reason, setReason] = useState(REFUND_REASONS[0]);
+  const [refunding, setRefunding] = useState(false);
 
   useEffect(() => {
-    api<Order>(`/api/v1/orders/${id}`).then(setOrder).catch((e) => toast.error(e.message));
+    setError("");
+    api<Order>(`/api/v1/orders/${id}`).then(setOrder).catch((e) => setError((e as Error).message));
     setOrigin(window.location.origin);
     if (getToken()) {
       api<{ code: string }>("/api/v1/invite").then((invite) => setShare(invite.code)).catch(() => {});
     }
-  }, [id]);
+  }, [id, attempt]);
 
-  if (!order) return <p>Loading…</p>;
+  if (error && !order) return <LoadError message={error} onRetry={() => setAttempt((n) => n + 1)} title="We couldn't load your order" />;
+  if (!order) return <Skeleton lines={4} label="Loading your order" />;
+  const quote = refundSummary(order.cpaQuote, zar);
 
   return (
     <div className="mx-auto max-w-xl space-y-5">
@@ -61,17 +72,49 @@ export default function OrderPage() {
         ))}
       </div>
       {order.status === "paid" && (
-        <Button variant="ghost" onClick={async () => {
-          try {
-            await api(`/api/v1/orders/${id}/refund`, { method: "POST", body: JSON.stringify({ reason: "Changed plans" }) });
-            toast.success("Refund approved. QR voided.");
-            location.reload();
-          } catch (e) {
-            toast.error((e as Error).message);
-          }
-        }}>
+        <Button variant="ghost" onClick={() => setRefundOpen(true)}>
           Request refund
         </Button>
+      )}
+      {refundOpen && (
+        <div role="dialog" aria-modal="true" aria-labelledby="refund-title" className="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border border-line bg-card p-5 shadow-2xl">
+          <h2 id="refund-title" className="font-display text-3xl">Refund this order?</h2>
+          <p className="mt-2 text-sm" data-testid="refund-amount">{quote.text}</p>
+          <p className="mt-1 text-sm text-muted">Your QR codes stop working as soon as the refund goes through.</p>
+          <fieldset className="mt-4 space-y-2">
+            <legend className="text-sm font-semibold">Why are you asking for a refund?</legend>
+            {REFUND_REASONS.map((r) => (
+              <label key={r} className="flex items-center gap-2 text-sm">
+                <input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} />
+                {r}
+              </label>
+            ))}
+          </fieldset>
+          <div className="mt-4 flex gap-3">
+            <Button variant="ghost" className="flex-1" onClick={() => setRefundOpen(false)}>
+              Keep my tickets
+            </Button>
+            <Button
+              className="flex-1"
+              disabled={!quote.allowed || refunding}
+              onClick={async () => {
+                setRefunding(true);
+                try {
+                  await api(`/api/v1/orders/${id}/refund`, { method: "POST", body: JSON.stringify({ reason }) });
+                  toast.success("Refund approved. Your QR codes no longer work.");
+                  setRefundOpen(false);
+                  setAttempt((n) => n + 1);
+                } catch (e) {
+                  toast.error((e as Error).message);
+                } finally {
+                  setRefunding(false);
+                }
+              }}
+            >
+              Confirm refund
+            </Button>
+          </div>
+        </div>
       )}
     </div>
   );

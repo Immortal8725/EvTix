@@ -48,12 +48,13 @@ void main() {
   });
 
   test('country rails stay on the event country', () {
-    expect(railsForCountry('ZA').toList(), ['capitec', 'eft', 'card', 'snapscan', 'voucher'], reason: 'bank payments first');
-    expect(railsForCountry('NG'), ['paystack']);
-    expect(railsForCountry('KE'), ['mpesa']);
-    expect(railsForCountry(null), ['capitec', 'eft', 'card', 'snapscan', 'voucher']);
-    expect(payHeading('NG'), 'Pay in naira');
-    expect(payHeading('KE'), 'Pay with M-Pesa');
+    const za = ['capitec', 'payshap', 'eft', 'card', 'snapscan', 'voucher'];
+    expect(railsForCountry('ZA').toList(), za, reason: 'bank payments first, PayShap on');
+    expect(railsForCountry('NG'), za, reason: 'South Africa only in the app');
+    expect(railsForCountry(null), za);
+    expect(railCatalog.containsKey('paystack'), isFalse);
+    expect(railCatalog.containsKey('mpesa'), isFalse);
+    expect(railCatalog['eft']!.label, 'Instant EFT (Ozow)');
     expect(payHeading('ZA'), 'Pay in rand');
   });
 

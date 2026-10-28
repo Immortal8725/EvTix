@@ -10,44 +10,21 @@ class Rail {
 const railCatalog = <String, Rail>{
   'capitec': Rail('capitec', 'Capitec Pay', 'Approve in your Capitec app. No card needed.'),
   'payshap': Rail('payshap', 'PayShap', 'Instant from your bank app with your cellphone number'),
-  'eft': Rail('eft', 'Instant EFT', 'Pay from your bank app. Any SA bank.'),
+  'eft': Rail('eft', 'Instant EFT (Ozow)', 'Pay from your bank app through Ozow. Any SA bank.'),
   'card': Rail('card', 'Card', 'Visa / Mastercard'),
   'snapscan': Rail('snapscan', 'SnapScan', 'Scan to pay · Peach'),
   'voucher': Rail('voucher', '1Voucher', 'Shoprite / Checkers / usave · Peach'),
-  'paystack': Rail('paystack', 'Paystack', 'Nigeria card / transfer'),
-  'mpesa': Rail('mpesa', 'M-Pesa', 'Kenya STK push'),
 };
 
-List<String> railsForCountry(String? country) {
-  switch ((country ?? '').trim().toUpperCase()) {
-    case 'NG':
-    case 'NIGERIA':
-    case 'NGN':
-      return const ['paystack'];
-    case 'KE':
-    case 'KENYA':
-    case 'KES':
-      return const ['mpesa'];
-    default:
-      return const ['capitec', 'eft', 'card', 'snapscan', 'voucher'];
-  }
-}
+/// Azantix sells in South Africa only, so every order gets the rand rails.
+List<String> railsForCountry(String? country) => const ['capitec', 'payshap', 'eft', 'card', 'snapscan', 'voucher'];
 
 List<Rail> railsForOrder({required String country, List<String>? rails}) {
   final ids = (rails != null && rails.isNotEmpty) ? rails : railsForCountry(country);
   return [for (final id in ids) if (railCatalog.containsKey(id)) railCatalog[id]!];
 }
 
-String payHeading(String? country) {
-  switch ((country ?? 'ZA').trim().toUpperCase()) {
-    case 'NG':
-      return 'Pay in naira';
-    case 'KE':
-      return 'Pay with M-Pesa';
-    default:
-      return 'Pay in rand';
-  }
-}
+String payHeading(String? country) => 'Pay in rand';
 
 class PayResult {
   const PayResult({

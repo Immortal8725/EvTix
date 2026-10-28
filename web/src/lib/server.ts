@@ -1,3 +1,4 @@
+import { publicEvents } from "./listing";
 const API = process.env.API_INTERNAL_URL || "http://127.0.0.1:18080";
 
 export type TicketType = {
@@ -69,7 +70,8 @@ export async function fetchEvents(query = "") {
     throw new Error("Could not load events");
   }
   const data = (await res.json()) as { events: Event[] };
-  return data.events || [];
+  // Public lists never show past, cancelled or test events (the event page itself still opens).
+  return publicEvents(data.events || []);
 }
 
 export async function fetchEvent(slug: string) {

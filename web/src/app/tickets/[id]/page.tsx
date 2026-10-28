@@ -1,8 +1,10 @@
 "use client";
 
+import { Banner } from "@/components/banner";
 import { QRCodeSVG } from "qrcode.react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LoadError, Skeleton } from "@/components/states";
 import { toast } from "sonner";
 import { api, zar, when } from "@/lib/api";
 import { whatsAppHref } from "@/lib/share";
@@ -25,7 +27,7 @@ type Ticket = {
   faceValue?: number;
   resaleCap?: number;
   nfcUid?: string;
-  event: { id: string; title: string; venueName: string; startDateTime: string; city: string };
+  event: { id: string; title: string; venueName: string; startDateTime: string; city: string; bannerImageUrl?: string };
 };
 
 type Wallet = {
@@ -51,6 +53,7 @@ export default function TicketView() {
   const [now, setNow] = useState(() => Date.now());
   const [offset, setOffset] = useState(0);
   const [offline, setOffline] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const store = `azantix.ticket.${id}`;
 
   async function load() {
@@ -79,14 +82,25 @@ export default function TicketView() {
   }, []);
 
   useEffect(() => {
-    load().catch(() => undefined);
+    load().catch((e) => setLoadError((e as Error).message));
     api<Wallet>(`/api/v1/tickets/${id}/wallet`).then(setWallet).catch(() => undefined);
     const i = setInterval(() => load().catch(() => undefined), 60_000);
     return () => clearInterval(i);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per id; load/send only read state
   }, [id]);
 
-  if (!ticket) return <p>Opening ticket…</p>;
+  if (!ticket && loadError)
+    return (
+      <LoadError
+        title="We couldn't open this ticket"
+        message={`${loadError}. Once a ticket has opened on this phone it also works with no signal.`}
+        onRetry={() => {
+          setLoadError("");
+          load().catch((e) => setLoadError((e as Error).message));
+        }}
+      />
+    );
+  if (!ticket) return <Skeleton lines={5} label="Opening your ticket" />;
   const booking = ticket.bookingReference;
   const live = ticket.rotatingKey && ticket.status === "valid" ? liveCode(ticket.rotatingKey, ticket.id, ticket.event.id, now + offset) : null;
 
@@ -108,6 +122,9 @@ export default function TicketView() {
   return (
     <div className="mx-auto max-w-md space-y-4 text-center">
       <p className="text-xs uppercase tracking-[0.2em] text-gold">{ticket.bookingReference}</p>
+      <div className="overflow-hidden rounded-2xl border border-line">
+        <Banner src={ticket.event.bannerImageUrl} title={ticket.event.title} className="h-36" />
+      </div>
       <h1 className="font-display text-4xl">{ticket.event.title}</h1>
       <p className="text-paper/70">
         {when(ticket.event.startDateTime)} · {ticket.event.venueName}, {ticket.event.city}

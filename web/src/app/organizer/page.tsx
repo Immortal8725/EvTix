@@ -1,5 +1,6 @@
 "use client";
 
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -11,7 +12,7 @@ type Dash = {
   totalSold: number;
   pendingPayout: number;
   paidOut: number;
-  events: { id: string; title: string; status: string; sold: number; capacity: number; city: string; startDateTime: string }[];
+  events: { id: string; title: string; status: string; sold: number; capacity: number; city: string; startDateTime: string; bannerImageUrl?: string }[];
   payouts: { id: string; amount: number; status: string; scheduledFor: string }[];
 };
 
@@ -109,11 +110,16 @@ export default function OrganizerHome() {
       <div className="space-y-3">
         {dash.events.map((e) => (
           <div key={e.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
-            <div>
+            <div className="flex items-center gap-3">
+              <span className="block h-14 w-14 shrink-0 overflow-hidden rounded-xl">
+                <Banner src={e.bannerImageUrl} title={e.title} className="h-14" size="thumb" />
+              </span>
+              <div>
               <p className="font-display text-2xl">{e.title}</p>
               <p className="text-sm text-paper/70">
                 {e.city} · {e.sold}/{e.capacity} sold
               </p>
+              </div>
             </div>
             <div className="flex gap-2">
               <Badge>{e.status}</Badge>

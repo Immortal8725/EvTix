@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, getToken, when } from "@/lib/api";
 import { Badge } from "@/components/ui";
+import { LoadError, Skeleton } from "@/components/states";
+import { Banner } from "@/components/banner";
 import { PhonelessTicket } from "@/components/phoneless-ticket";
 
 type Ticket = {
@@ -15,16 +17,21 @@ type Ticket = {
 };
 
 export default function TicketsPage() {
-  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [needLogin, setNeedLogin] = useState(false);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!getToken()) {
       setNeedLogin(true);
       return;
     }
-    api<{ tickets: Ticket[] }>("/api/v1/tickets/my").then((d) => setTickets(d.tickets));
-  }, []);
+    setError("");
+    api<{ tickets: Ticket[] }>("/api/v1/tickets/my")
+      .then((d) => setTickets(d.tickets || []))
+      .catch((e) => setError((e as Error).message));
+  }, [attempt]);
 
   if (needLogin) {
     return (
@@ -34,6 +41,8 @@ export default function TicketsPage() {
     );
   }
 
+  if (error && !tickets) return <LoadError title="We couldn't load your tickets" message={error} onRetry={() => setAttempt((n) => n + 1)} />;
+  if (!tickets) return <Skeleton lines={3} label="Loading your tickets" />;
   if (!tickets.length) {
     return <p className="text-paper/70">No tickets yet. Buy one and it lands here. You can also print it or send it by SMS.</p>;
   }
@@ -45,10 +54,7 @@ export default function TicketsPage() {
         {tickets.map((t) => (
           <div key={t.id} className="card overflow-hidden hover:border-gold/40">
           <Link href={`/tickets/${t.id}`} className="block">
-            {t.event.bannerImageUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={t.event.bannerImageUrl} alt="" className="h-28 w-full object-cover" />
-            )}
+            <Banner src={t.event.bannerImageUrl} title={t.event.title} className="h-28" />
             <div className="p-4">
               <Badge tone={t.status === "valid" ? "moss" : "mute"}>{t.status}</Badge>
               <h2 className="mt-2 font-display text-2xl">{t.event.title}</h2>

@@ -71,3 +71,20 @@ export function statementCsv(rows: StatementRow[]): string {
   );
   return [head, ...lines].join("\n") + "\n";
 }
+
+/** Plain-words summary of the server's CPA refund quote (bands from PhaseMath.cpaRefund). */
+export type CpaQuote = { band: string; cash: number; credit: number };
+export const REFUND_REASONS = ["I can't make it any more", "The date or venue changed", "I bought by mistake", "Something else"];
+export function refundSummary(q: CpaQuote | undefined, fmt: (n: number) => string): { allowed: boolean; text: string } {
+  if (!q) return { allowed: true, text: "We'll work out your refund under the refund rules." };
+  switch (q.band) {
+    case "full_cash":
+      return { allowed: true, text: `More than 2 days before doors: ${fmt(Number(q.cash))} back to you in full.` };
+    case "half_credit":
+      return { allowed: true, text: `1 to 2 days before doors: ${fmt(Number(q.cash))} back in money and ${fmt(Number(q.credit))} as Azantix credit.` };
+    case "credit_only":
+      return { allowed: true, text: `Less than 1 day before doors: ${fmt(Number(q.credit))} as Azantix credit, no money back.` };
+    default:
+      return { allowed: false, text: "Doors have opened, so this order can no longer be refunded. You can still resell at face value." };
+  }
+}

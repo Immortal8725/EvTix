@@ -190,6 +190,8 @@ class EvtixEvent {
     this.ageRestriction = '',
     this.refundPolicy = '',
     this.organizerName = '',
+    this.status = 'published',
+    this.endDateTime = '',
     this.ticketTypes = const [],
   });
 
@@ -218,6 +220,10 @@ class EvtixEvent {
   final String ageRestriction;
   final String refundPolicy;
   final String organizerName;
+
+  /// published, cancelled, draft… Used to stop sales on cancelled events.
+  final String status;
+  final String endDateTime;
   final List<TicketType> ticketTypes;
 
   EvtixEvent copyWith({int? interestedCount, bool? interested}) {
@@ -247,6 +253,8 @@ class EvtixEvent {
       ageRestriction: ageRestriction,
       refundPolicy: refundPolicy,
       organizerName: organizerName,
+      status: status,
+      endDateTime: endDateTime,
       ticketTypes: ticketTypes,
     );
   }
@@ -280,6 +288,8 @@ class EvtixEvent {
       ageRestriction: _s(json['ageRestriction']),
       refundPolicy: _s(json['refundPolicy']),
       organizerName: organizer is Map ? _s(organizer['businessName']) : '',
+      status: _s(json['status'], 'published'),
+      endDateTime: _s(json['endDateTime']),
       ticketTypes: types is List
           ? types.whereType<Map>().map((row) => TicketType.fromJson(_map(row))).toList()
           : const [],
@@ -340,6 +350,9 @@ class Order {
     this.startDateTime = '',
     this.country = 'ZA',
     this.cpaPolicy = '',
+    this.cpaBand = '',
+    this.cpaCash = 0,
+    this.cpaCredit = 0,
     this.items = const [],
     this.tickets = const [],
   });
@@ -371,6 +384,11 @@ class Order {
   final String startDateTime;
   final String country;
   final String cpaPolicy;
+
+  /// The server's refund quote: full_cash, half_credit, credit_only or too_late.
+  final String cpaBand;
+  final num cpaCash;
+  final num cpaCredit;
   final List<OrderLine> items;
   final List<OrderTicket> tickets;
 
@@ -405,6 +423,9 @@ class Order {
       startDateTime: _s(eventMap['startDateTime']),
       country: _s(eventMap['country'], 'ZA'),
       cpaPolicy: cpa is Map ? _s(cpa['policy']) : '',
+      cpaBand: cpa is Map ? _s(cpa['band']) : '',
+      cpaCash: cpa is Map ? _n(cpa['cash']) : 0,
+      cpaCredit: cpa is Map ? _n(cpa['credit']) : 0,
       items: items is List ? items.whereType<Map>().map((row) => OrderLine.fromJson(_map(row))).toList() : const [],
       tickets: tickets is List ? tickets.whereType<Map>().map((row) => OrderTicket.fromJson(_map(row))).toList() : const [],
     );
@@ -422,6 +443,7 @@ class Ticket {
     this.eventTitle = '',
     this.venueName = '',
     this.city = '',
+    this.bannerImageUrl = '',
     this.startDateTime = '',
     this.windowHours = 4,
     this.eventId = '',
@@ -451,6 +473,7 @@ class Ticket {
   final String nfcUid;
   final String eventTitle;
   final String venueName;
+  final String bannerImageUrl;
   final String city;
   final String startDateTime;
   final int windowHours;
@@ -468,6 +491,7 @@ class Ticket {
       eventTitle: _s(eventMap['title']),
       venueName: _s(eventMap['venueName']),
       city: _s(eventMap['city']),
+      bannerImageUrl: _s(eventMap['bannerImageUrl']),
       startDateTime: _s(eventMap['startDateTime']),
       windowHours: _i(json['windowHours'], 4),
       eventId: _s(eventMap['id']),

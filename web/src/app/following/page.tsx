@@ -1,5 +1,6 @@
 "use client";
 
+import { Banner } from "@/components/banner";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, getToken, when } from "@/lib/api";
@@ -38,10 +39,15 @@ export default function FollowingPage() {
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
             {data.events.map((e) => (
               <li key={e.id}>
-                <Link href={`/events/${e.slug}`} className="block rounded-2xl border border-line bg-card p-4 hover:border-gold">
-                  <span className="text-sm text-gold">{when(e.startDateTime)}</span>
-                  <span className="block font-semibold">{e.title}</span>
-                  <span className="text-sm text-muted">{[e.venueName, e.city].filter(Boolean).join(" · ")}</span>
+                <Link href={`/events/${e.slug}`} className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3 hover:border-gold">
+                  <span className="block h-16 w-16 shrink-0 overflow-hidden rounded-xl">
+                    <Banner src={e.bannerImageUrl} title={e.title} className="h-16" size="thumb" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="text-sm text-gold">{when(e.startDateTime)}</span>
+                    <span className="block font-semibold">{e.title}</span>
+                    <span className="text-sm text-muted">{[e.venueName, e.city].filter(Boolean).join(" · ")}</span>
+                  </span>
                 </Link>
               </li>
             ))}

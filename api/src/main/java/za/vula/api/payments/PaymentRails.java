@@ -7,11 +7,12 @@ import java.util.Locale;
 public final class PaymentRails {
 	/** Bank-first: no card fees for the buyer's bank, no chargebacks, and most South Africans bank on their phone. */
 	public static final List<String> SOUTH_AFRICA = List.of("capitec", "eft", "card", "snapscan", "voucher");
-	/** PayShap (instant bank-to-bank by cellphone ShapID) is offered once PAYSHAP_ENABLED=true on a Peach account that has it. */
+	/** PayShap (instant bank-to-bank by cellphone ShapID). Offered unless PAYSHAP_ENABLED=false. */
 	public static final List<String> SOUTH_AFRICA_WITH_PAYSHAP = List.of("capitec", "payshap", "eft", "card", "snapscan", "voucher");
 
 	public static boolean payShapEnabled() {
-		return "true".equalsIgnoreCase(System.getenv("PAYSHAP_ENABLED"));
+		// On by default for South Africa; set PAYSHAP_ENABLED=false to switch it off if the Peach account lacks PayShap.
+		return !"false".equalsIgnoreCase(System.getenv("PAYSHAP_ENABLED"));
 	}
 
 	/** What the checkout shows for each method, bank options first; {@code recommended} marks the default choice. */
@@ -33,7 +34,7 @@ public final class PaymentRails {
 		return switch (m) {
 			case "capitec" -> "Capitec Pay";
 			case "payshap" -> "PayShap";
-			case "eft" -> "Instant EFT";
+			case "eft" -> OzowPay.configured() ? "Instant EFT (Ozow)" : "Instant EFT";
 			case "card" -> "Card";
 			case "snapscan" -> "SnapScan";
 			case "voucher" -> "1Voucher (cash)";

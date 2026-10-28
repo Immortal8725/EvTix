@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 type Choice = "system" | "light" | "dark";
 const order: Choice[] = ["system", "light", "dark"];
-const label: Record<Choice, string> = { system: "System", light: "Light", dark: "Dark" };
+const label: Record<Choice, string> = { system: "Theme", light: "Light", dark: "Dark" };
 
 /** Applies a saved choice. "system" removes data-theme so prefers-color-scheme decides. */
 export function applyTheme(choice: Choice) {
@@ -38,8 +38,8 @@ export function ThemeToggle() {
       type="button"
       onClick={next}
       className="rounded-full border border-line px-3 py-1.5 text-sm text-muted hover:border-gold"
-      aria-label={`Theme: ${label[choice]}. Change theme`}
-      title="System, light or dark"
+      aria-label={`Theme: ${choice === "system" ? "same as device" : label[choice]}. Change theme`}
+      title="Theme: device, light or dark"
     >
       {label[choice]}
     </button>

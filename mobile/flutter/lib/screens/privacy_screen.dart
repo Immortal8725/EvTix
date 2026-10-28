@@ -54,7 +54,7 @@ class PrivacyScreen extends StatelessWidget {
           SizedBox(height: 16),
           Display('Payments', size: 24),
           SizedBox(height: 8),
-          Text('If Peach, Paystack, or M-Pesa is not configured, the order stays unpaid. This app cannot mark an order paid. A free ticket is a claim, not a payment.'),
+          Text('If payments are not configured, the order stays unpaid. This app cannot mark an order paid. A free ticket is a claim, not a payment.'),
           SizedBox(height: 16),
           Text(supportEmailIsPlaceholder
               ? 'Questions: $supportEmail. That address is a placeholder until the mailbox is live.'

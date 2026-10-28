@@ -82,6 +82,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                EventBanner(ticket.bannerImageUrl, height: 110, title: ticket.eventTitle),
                 MossBadge(ticket.status),
                 const SizedBox(height: 6),
                 Display(ticket.eventTitle, size: 24),

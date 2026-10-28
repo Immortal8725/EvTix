@@ -1,3 +1,4 @@
+import '../theme/controls.dart';
 import 'package:flutter/material.dart';
 
 import '../logic/follow.dart';
@@ -63,6 +64,7 @@ class _FollowingScreenState extends State<FollowingScreen> {
               for (final e in f.events)
                 Card(
                   child: ListTile(
+                    leading: EventBanner(e.bannerImageUrl, height: 52, width: 52, title: e.title, gap: 0),
                     title: Text(e.title),
                     subtitle: Text([e.venueName, e.city].where((s) => s.isNotEmpty).join(' · ')),
                     onTap: () => Navigator.of(context).pushNamed(Routes.event, arguments: e.slug),

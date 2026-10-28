@@ -29,7 +29,7 @@ import za.vula.api.payments.PaymentRails;
 class ProductRulesTest {
 	@Test
 	void railsFollowTheEventCountry() {
-		assertEquals(PaymentRails.SOUTH_AFRICA, PaymentRails.forCountry("ZA"));
+		assertEquals(PaymentRails.SOUTH_AFRICA_WITH_PAYSHAP, PaymentRails.forCountry("ZA"), "PayShap is on unless PAYSHAP_ENABLED=false");
 		assertTrue(PaymentRails.allows("card", "ZA"));
 		assertTrue(PaymentRails.allows("capitec", "ZA"));
 		assertTrue(PaymentRails.allows("eft", "ZA"));
