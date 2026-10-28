@@ -104,17 +104,17 @@ class _RolesAdminState extends State<RolesAdmin> {
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
                       return;
                     }
-                    if (await staffAction(context, 'PUT', '/api/v1/super/roles/requests/${r['id']}/decline',
-                        body: {'note': reason}, done: 'Declined. They can see your reason.')) {
-                      await reload();
-                    }
+                    await staffAction(context, 'PUT', '/api/v1/super/roles/requests/${r['id']}/decline',
+                        body: {'note': reason}, done: 'Declined. They can see your reason.');
+                    await reload();
                   },
                 ),
                 IconButton(
                   tooltip: 'Approve',
                   icon: Icon(Icons.check, color: EvtixColors.success),
                   onPressed: () async {
-                    if (await staffAction(context, 'PUT', '/api/v1/super/roles/requests/${r['id']}/approve', body: {}, done: 'Role granted')) await reload();
+                    await staffAction(context, 'PUT', '/api/v1/super/roles/requests/${r['id']}/approve', body: {}, done: 'Role granted');
+                    await reload();
                   },
                 ),
               ]),

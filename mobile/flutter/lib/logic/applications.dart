@@ -11,8 +11,16 @@ String applicationStatusText(String status) => switch (status) {
 
 enum AppAction { none, switchRole, resendOrganiser, askAgain }
 
-AppAction applicationAction(Map<String, dynamic> a) {
+/// Status to show: a role already held on this number counts as approved even if
+/// a stale record still says pending (one approval now grants role and business).
+String effectiveStatus(Map<String, dynamic> a, [List<String> held = const []]) {
   final status = '${a['status']}';
+  if (status != 'declined' && held.contains('${a['role']}')) return 'approved';
+  return status == 'approved' || status == 'declined' ? status : 'pending';
+}
+
+AppAction applicationAction(Map<String, dynamic> a, [List<String> held = const []]) {
+  final status = effectiveStatus(a, held);
   if (status == 'approved') return AppAction.switchRole;
   if (status == 'declined' && a['canReapply'] == true) {
     return a['role'] == 'organizer' ? AppAction.resendOrganiser : AppAction.askAgain;

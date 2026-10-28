@@ -37,6 +37,14 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
         _apps = [for (final a in (d['applications'] as List? ?? const [])) Map<String, dynamic>.from(a as Map)];
         _held = [for (final r in (d['roles'] as List? ?? const [])) '$r'];
       });
+      // A newly approved role must show in the role switcher: refresh the profile when roles differ.
+      final scope = EvtixScope.of(context);
+      final mine = scope.session.user?.roles ?? const <String>[];
+      if (_held.isNotEmpty && _held.any((r) => !mine.contains(r))) {
+        try {
+          await scope.session.refreshUser(await scope.api.me());
+        } catch (_) {}
+      }
     } catch (e) {
       if (mounted) setState(() => _note = scrubCode(e.toString()));
     }
@@ -57,7 +65,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
   }
 
   void _act(Map<String, dynamic> a) {
-    switch (applicationAction(a)) {
+    switch (applicationAction(a, _held)) {
       case AppAction.switchRole:
         Navigator.of(context).pushNamed(Routes.roles);
       case AppAction.resendOrganiser:
@@ -89,7 +97,7 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
                     const SizedBox(height: 16),
                     if (apps.isEmpty)
                       Text('You haven’t applied for anything yet.', style: TextStyle(color: EvtixColors.paperMuted)),
-                    for (final a in apps) _AppCard(a: a, onAct: () => _act(a)),
+                    for (final a in apps) _AppCard(a: a, held: _held, onAct: () => _act(a)),
                     if (stillAskable(apps, _held).isNotEmpty) ...[
                       const SizedBox(height: 12),
                       const Kicker('Apply for a role'),
@@ -115,19 +123,20 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
 }
 
 class _AppCard extends StatelessWidget {
-  const _AppCard({required this.a, required this.onAct});
+  const _AppCard({required this.a, required this.onAct, this.held = const []});
   final Map<String, dynamic> a;
+  final List<String> held;
   final VoidCallback onAct;
 
   @override
   Widget build(BuildContext context) {
-    final status = '${a['status']}';
+    final status = effectiveStatus(a, held);
     final tone = switch (status) {
       'approved' => EvtixColors.success,
       'declined' => EvtixColors.error,
       _ => EvtixColors.gold,
     };
-    final action = applicationAction(a);
+    final action = applicationAction(a, held);
     final reason = (a['reason'] ?? '').toString();
     return Container(
       key: Key('app-${a['role']}'),

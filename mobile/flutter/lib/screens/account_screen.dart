@@ -8,6 +8,7 @@ import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
 import '../theme/theme_mode.dart';
+import '../widgets/role_switch_bar.dart';
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
@@ -21,6 +22,8 @@ class AccountScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          const RoleSwitchBar(),
+          const SizedBox(height: 16),
           Display(user?.name ?? 'Buyer', size: 34),
           const SizedBox(height: 8),
           if (user != null) Text(user.phone),
