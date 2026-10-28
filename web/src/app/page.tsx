@@ -2,7 +2,8 @@ import { EventBrowse } from "@/components/event-browse";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LoadError } from "@/components/states";
-import { fetchEvents } from "@/lib/server";
+import { fetchEvents, fetchHero } from "@/lib/server";
+import { HeroCarousel } from "@/components/hero-carousel";
 import { LANDINGS, WEEKLIES, jsonLdScript, organizationJsonLd } from "@/lib/seo";
 
 const homeTitle = "Azantix – event tickets in South Africa: gigs, church & campus events";
@@ -22,14 +23,30 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   let events: Awaited<ReturnType<typeof fetchEvents>> = [];
   let loadError = "";
+  const heroPromise = fetchHero();
   try {
     events = await fetchEvents();
   } catch (e) {
     loadError = e instanceof Error ? e.message : "Could not load events";
   }
+  const hero = await heroPromise;
 
   return (
     <div className="space-y-6 md:space-y-10">
+      {hero.length > 0 && (
+        <HeroCarousel
+          slides={hero.map((e) => ({
+            id: e.id,
+            slug: e.slug,
+            title: e.title,
+            bannerImageUrl: e.bannerImageUrl as string,
+            startDateTime: e.startDateTime,
+            venueName: e.venueName,
+            city: e.city,
+            featured: !!e.featured,
+          }))}
+        />
+      )}
       <section>
         <p className="text-xs uppercase tracking-[0.28em] text-gold">South African event tickets</p>
         <h1 className="mt-2 max-w-3xl font-display text-3xl leading-tight md:text-6xl">Get in. Even when the tower goes down.</h1>

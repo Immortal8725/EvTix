@@ -50,6 +50,10 @@ public class Event {
 	private String campus;
 	private String venueSlug;
 	private boolean musicRights;
+	/** Shown in the home-page hero. Only a super admin can set these. */
+	private boolean featured;
+	private OffsetDateTime featuredUntil;
+	private int featuredRank;
 	private boolean studentGated;
 	/** Campus register: a claimed free ticket is the RSVP and a check-in marks attendance. */
 	private boolean attendanceRegister;

@@ -4,7 +4,10 @@ const nextConfig: NextConfig = {
   htmlLimitedBots: /WhatsApp|facebookexternalhit|Facebot|Twitterbot|Slackbot|LinkedInBot|Discordbot|TelegramBot|Googlebot/i,
   allowedDevOrigins: ["127.0.0.1", "localhost", "::1"],
   images: {
-    remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" }],
+    remotePatterns: [
+      { protocol: "https", hostname: "images.unsplash.com" },
+      { protocol: "https", hostname: "*.supabase.co" },
+    ],
   },
   // /embed is left out so the checkout widget can still be framed on organisers' own sites.
   async headers() {

@@ -185,6 +185,22 @@ public class ApiController {
 		return Map.of("events", list, "total", list.size());
 	}
 
+	/** Home-page hero carousel: up to 5 slides, featured first. Same batched views as /events (no N+1). */
+	@GetMapping("/events/hero")
+	public Map<String, Object> hero() {
+		User viewer = viewer();
+		var now = java.time.OffsetDateTime.now();
+		var picked = za.vula.api.hero.HeroPicker.pick(catalog.published(null, null, null, "ZA", null, null, viewer), now);
+		List<Map<String, Object>> views = new java.util.ArrayList<>();
+		var raw = catalog.eventViews(picked, false, viewer == null ? null : viewer.getId());
+		for (int i = 0; i < raw.size(); i++) {
+			Map<String, Object> v = new java.util.LinkedHashMap<>(raw.get(i));
+			v.put("featured", za.vula.api.hero.HeroPicker.isFeaturedNow(picked.get(i), now));
+			views.add(v);
+		}
+		return Map.of("events", views);
+	}
+
 	@GetMapping("/events/{slug}")
 	public Map<String, Object> event(@PathVariable String slug) {
 		User viewer = viewer();
