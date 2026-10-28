@@ -19,6 +19,8 @@ public interface AttendanceRepo extends JpaRepository<Attendance, UUID> {
 
 	List<Attendance> findByEventId(UUID eventId);
 
+	List<Attendance> findByEventIdAndUserIdOrderByCheckedInAtAsc(UUID eventId, UUID userId);
+
 	/** POPIA: raw coordinates are kept for 30 days at most; the flag and distance stay. */
 	@Modifying
 	@Query("update Attendance a set a.lat = null, a.lng = null where a.lat is not null and a.checkedInAt < :before")

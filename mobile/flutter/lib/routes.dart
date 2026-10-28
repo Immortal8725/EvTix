@@ -13,4 +13,7 @@ abstract final class Routes {
   static const roles = '/roles';
   static const applications = '/applications';
   static const societies = '/societies';
+  static const checkIn = '/scan-register';
+  static const studentProfile = '/student-details';
+  static const lostPhone = '/lost-phone';
 }

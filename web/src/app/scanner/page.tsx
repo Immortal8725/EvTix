@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { api, setStaffToken } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 import { signatureCheck } from "@/lib/qrsig";
+import { ActionButton } from "@/components/action-button";
 
 type Result = { valid: boolean; duplicate?: boolean; severity: string; message: string; firstName?: string; ticketType?: string };
 type Reentry = { ticketId: string; bookingReference?: string; firstName?: string; firstGate?: string; firstAt?: string; laterGate?: string; laterAt?: string; message: string };
@@ -204,42 +205,45 @@ export default function ScannerPage() {
             )}
             <div className="flex gap-2">
               <Input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Ref or phone" />
-              <Button
+              <ActionButton
                 variant="paper"
-                onClick={async () => {
+                label="Lookup"
+                resetKey={lookup}
+                run={async () => {
                   const r = await api<{ found: boolean; firstName?: string; ticketType?: string; status?: string }>("/api/v1/scan/manual-lookup", {
                     method: "POST",
                     body: JSON.stringify({ query: lookup }),
                   });
-                  if (!r.found) toast.error("No match");
-                  else toast.message(`${r.firstName} · ${r.ticketType} · ${r.status}`);
+                  if (!r.found) return { tone: "bad", label: "✗ No match" };
+                  toast.message(`${r.firstName} · ${r.ticketType} · ${r.status}`);
+                  if (r.status && r.status !== "valid") return { tone: "warn", label: `⚠ ${r.firstName || "Found"} · ${r.status === "used" ? "already in" : r.status}` };
+                  return { tone: "ok", label: `Found ✓ ${[r.firstName, r.ticketType].filter(Boolean).join(" · ")}` };
                 }}
-              >
-                Lookup
-              </Button>
+              />
             </div>
             <Button variant="ghost" className="w-full" onClick={() => sync().catch((e) => toast.error(e.message))}>
               Sync offline queue
             </Button>
-            <Button
+            <ActionButton
               variant="ghost"
               className="w-full"
-              onClick={async () => {
+              label="Simulate NFC tap"
+              run={async () => {
                 const uid = prompt("Wristband UID", "NFC-VLATHABO1") || "";
-                if (!uid) return;
+                if (!uid) return null;
                 try {
                   const r = await api<Result>("/api/v1/gate/nfc", {
                     method: "POST",
                     body: JSON.stringify({ nfcUid: uid, gate: "Main" }),
                   });
                   setResult(r);
+                  return r;
                 } catch (e) {
                   setResult({ valid: false, severity: "red", message: (e as Error).message });
+                  throw e;
                 }
               }}
-            >
-              Simulate NFC tap
-            </Button>
+            />
           </>
         )}
       </div>

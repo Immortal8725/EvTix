@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../widgets/attendance_list.dart';
+import '../routes.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:typed_data';
@@ -244,6 +246,12 @@ class _TicketScreenState extends State<TicketScreen> {
                 ],
                 const SizedBox(height: 12),
                 GhostButton(label: 'Refresh code', onPressed: _load),
+                TextButton(
+                  key: const Key('lost-phone-link'),
+                  onPressed: () => Navigator.of(context).pushNamed(Routes.lostPhone),
+                  child: Text('Lost your phone? Set up ID entry', style: TextStyle(color: EvtixColors.gold)),
+                ),
+                AttendanceList(eventId: ticket.eventId),
                 if (ticket.holderName.isNotEmpty) ...[const SizedBox(height: 8), Center(child: Text('Named to ${ticket.holderName}'))],
                 if (ticket.status == 'valid' && !_offline) ...[
                   const SizedBox(height: 20),

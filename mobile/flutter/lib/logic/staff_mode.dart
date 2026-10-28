@@ -44,3 +44,9 @@ List<Map<String, dynamic>> rowsOf(Map<String, dynamic> data, String key) {
   if (rows is! List) return const [];
   return rows.whereType<Map>().map((r) => r.map((k, v) => MapEntry('$k', v))).toList();
 }
+
+/// Admin applications list. The API sends it under 'applications' (and 'organisers' for older clients).
+List<Map<String, dynamic>> applicationRows(Map<String, dynamic> data) {
+  final a = rowsOf(data, 'applications');
+  return a.isNotEmpty ? a : rowsOf(data, 'organisers');
+}

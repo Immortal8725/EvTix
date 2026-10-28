@@ -8,6 +8,7 @@ import '../logic/safety.dart';
 import 'evtix_api.dart';
 import '../logic/waiting_room.dart';
 import 'models.dart';
+import 'attendance_models.dart';
 
 class HttpEvtixApi implements EvtixApi {
   HttpEvtixApi({
@@ -317,6 +318,73 @@ class HttpEvtixApi implements EvtixApi {
     return b.startsWith('<!doctype html') || b.startsWith('<html');
   }
 
+  // Home carousel, series, student profile, self check-in, lost-phone entry.
+  @override
+  Future<List<EvtixEvent>> heroEvents() async {
+    final rows = (await _send('GET', '/api/v1/events/hero'))['events'];
+    if (rows is! List) return const [];
+    return rows.whereType<Map>().map((r) => EvtixEvent.fromJson(asJsonMap(r))).where((e) => e.id.isNotEmpty).toList();
+  }
+
+  @override
+  Future<List<EventSession>> eventSessions(String eventId) async {
+    final rows = (await _send('GET', '/api/v1/events/$eventId/sessions'))['items'];
+    if (rows is! List) return const [];
+    return rows.whereType<Map>().map((r) => EventSession.fromJson(asJsonMap(r))).toList();
+  }
+
+  @override
+  Future<StudentProfile> studentProfile() async => StudentProfile.fromJson(await _send('GET', '/api/v1/me/student-profile'));
+
+  @override
+  Future<StudentProfile> saveStudentProfile({
+    required String institution,
+    required String studentNumber,
+    required String uniEmail,
+    required bool consent,
+  }) async =>
+      StudentProfile.fromJson(await _send('PUT', '/api/v1/me/student-profile', body: {
+        'institution': institution,
+        'studentNumber': studentNumber.trim(),
+        'uniEmail': uniEmail.trim(),
+        'consent': consent,
+      }));
+
+  @override
+  Future<void> deleteStudentProfile() async {
+    await _send('DELETE', '/api/v1/me/student-profile');
+  }
+
+  @override
+  Future<CheckInResult> selfCheckIn(String eventId, {String? code, String? tag, double? lat, double? lng, double? accuracy}) async =>
+      CheckInResult.fromJson(await _send('POST', '/api/v1/events/$eventId/checkin', body: {
+        'code': ?code,
+        'tag': ?tag,
+        'lat': ?lat,
+        'lng': ?lng,
+        'accuracy': ?accuracy,
+      }));
+
+  @override
+  Future<IdEntryStatus> idEntry() async => IdEntryStatus.fromJson(await _send('GET', '/api/v1/me/id-entry'));
+
+  @override
+  Future<IdEntryStatus> saveIdEntry({required String kind, required String number, required bool consent}) async =>
+      IdEntryStatus.fromJson(await _send('PUT', '/api/v1/me/id-entry', body: {'kind': kind, 'number': number.trim(), 'consent': consent}));
+
+  @override
+  Future<IdEntryStatus> newBackupCode() async => IdEntryStatus.fromJson(await _send('POST', '/api/v1/me/id-entry/backup-code'));
+
+  @override
+  Future<IdEntryStatus> removeIdEntry() async => IdEntryStatus.fromJson(await _send('DELETE', '/api/v1/me/id-entry'));
+
+  @override
+  Future<List<AttendanceMark>> myAttendance(String eventId) async {
+    final rows = (await _send('GET', '/api/v1/me/attendance?eventId=${Uri.encodeQueryComponent(eventId)}'))['marks'];
+    if (rows is! List) return const [];
+    return rows.whereType<Map>().map((r) => AttendanceMark.fromJson(asJsonMap(r))).toList();
+  }
+
   Future<Map<String, dynamic>> _send(String method, String path, {Object? body}) async {
     assertSafePath(path);
     final root = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
@@ -365,6 +433,7 @@ class HttpEvtixApi implements EvtixApi {
         try {
           final decoded = jsonDecode(text);
           if (decoded is Map) data = asJsonMap(decoded);
+          if (decoded is List) data = {'items': decoded};
         } on FormatException {
           data = {};
         }

@@ -273,7 +273,7 @@ class _Applications extends StatelessWidget {
       path: '/api/v1/admin/applications',
       initial: preview,
       builder: (context, d, reload) {
-        final rows = rowsOf(d, 'organisers');
+        final rows = applicationRows(d);
         return staffList([
           if (rows.isEmpty) emptyNote('No applications waiting.'),
           for (final o in rows)
@@ -290,9 +290,8 @@ class _Applications extends StatelessWidget {
                       child: EvtixButton(
                         label: 'Approve',
                         onPressed: () async {
-                          if (await staffAction(context, 'PUT', '/api/v1/admin/applications/${o['id']}/approve', done: 'Organiser approved')) {
-                            await reload();
-                          }
+                          await staffAction(context, 'PUT', '/api/v1/admin/applications/${o['id']}/approve', done: 'Organiser approved');
+                          await reload();
                         },
                       ),
                     ),
@@ -308,10 +307,9 @@ class _Applications extends StatelessWidget {
                             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
                             return;
                           }
-                          if (await staffAction(context, 'PUT', '/api/v1/admin/applications/${o['id']}/reject',
-                              body: {'reason': reason}, done: 'Application rejected')) {
-                            await reload();
-                          }
+                          await staffAction(context, 'PUT', '/api/v1/admin/applications/${o['id']}/reject',
+                              body: {'reason': reason}, done: 'Application rejected');
+                          await reload();
                         },
                       ),
                     ),

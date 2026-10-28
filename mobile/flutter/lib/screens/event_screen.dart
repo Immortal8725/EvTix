@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../api/attendance_models.dart';
 import '../api/models.dart';
+import '../logic/attendance.dart';
+import 'checkin_screen.dart';
+import 'student_profile_screen.dart';
 import '../logic/sale.dart';
 import '../logic/links.dart';
 import '../logic/money.dart';
@@ -30,11 +34,34 @@ class _EventScreenState extends State<EventScreen> {
   var _busy = false;
   var _note = '';
   var _started = false;
+  List<EventSession> _sessions = const [];
+  var _sessionsFor = '';
 
   @override
   void initState() {
     super.initState();
     _event = widget.initial;
+  }
+
+  Future<void> _loadSessions(EvtixEvent event) async {
+    if (!event.isSeries || _sessionsFor == event.id) return;
+    _sessionsFor = event.id;
+    try {
+      final rows = await EvtixScope.of(context).api.eventSessions(event.id);
+      if (mounted) setState(() => _sessions = rows);
+    } catch (_) {}
+  }
+
+  /// Students-only events need the save-once student profile first (the server checks again).
+  Future<bool> _studentReady(EvtixEvent event) async {
+    if (!event.studentGated) return true;
+    final api = EvtixScope.of(context).api;
+    try {
+      if ((await api.studentProfile()).readyForStudentsOnly) return true;
+    } catch (_) {}
+    if (!mounted) return false;
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const StudentProfileScreen()));
+    return ok == true;
   }
 
   @override
@@ -96,6 +123,11 @@ class _EventScreenState extends State<EventScreen> {
       setState(() => _note = 'Pick a ticket type');
       return;
     }
+    if (!await _studentReady(event)) {
+      if (mounted) setState(() => _note = 'This event is for students only. Add and verify your student details first.');
+      return;
+    }
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       final order = await EvtixScope.of(context).api.createOrder(event.id, items);
@@ -156,7 +188,9 @@ class _EventScreenState extends State<EventScreen> {
                   children: [
                     if (event.category.isNotEmpty) MossBadge(event.category),
                     if (event.campus.isNotEmpty) MossBadge(event.campus),
-                    if (event.studentGated) const MossBadge('Campus only'),
+                    MossBadge(event.studentGated ? 'Students only' : 'Everyone'),
+                    if (event.isSeries) const MossBadge('Ongoing series'),
+                    if (event.attendanceRegister) const MossBadge('Register'),
                     if (event.activity.isNotEmpty) MossBadge(event.activity),
                   ],
                 ),
@@ -177,8 +211,43 @@ class _EventScreenState extends State<EventScreen> {
                   Text(event.description),
                 ],
                 EventGallery(eventId: event.id),
+                if (event.isSeries) ...[
+                  Builder(builder: (context) {
+                    _loadSessions(event);
+                    return const SizedBox.shrink();
+                  }),
+                  const SizedBox(height: 18),
+                  const Display('Upcoming sessions', size: 22),
+                  const SizedBox(height: 4),
+                  Text('One series pass covers every session. The register is marked for each one.',
+                      style: TextStyle(color: EvtixColors.paperMuted)),
+                  const SizedBox(height: 8),
+                  for (final s in _sessions.take(8))
+                    Padding(
+                      key: Key('session-${s.id}'),
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        '${whenLabel(s.startsAt)}${s.cancelled ? ' · Cancelled' : ''}${s.note.isNotEmpty ? ' · ${s.note}' : ''}',
+                        style: TextStyle(
+                            decoration: s.cancelled ? TextDecoration.lineThrough : null,
+                            color: s.cancelled ? EvtixColors.paperMuted : EvtixColors.paper),
+                      ),
+                    ),
+                  if (_sessions.isEmpty) Text('Sessions will show here soon.', style: TextStyle(color: EvtixColors.paperMuted)),
+                ],
+                if (event.attendanceRegister) ...[
+                  const SizedBox(height: 12),
+                  if (event.selfCheckinAllowed)
+                    GhostButton(
+                      key: const Key('self-checkin'),
+                      label: 'At the venue? Scan to sign the register',
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CheckInScreen())),
+                    )
+                  else
+                    Text(selfCheckInOff, key: const Key('self-checkin-off'), style: TextStyle(color: EvtixColors.paperMuted)),
+                ],
                 const SizedBox(height: 18),
-                const Display('Tickets', size: 26),
+                Display(event.isSeries ? 'Series pass' : 'Tickets', size: 26),
                 const SizedBox(height: 8),
                 WaitingRoomCard(eventId: event.id),
                 for (final type in event.ticketTypes) ...[
@@ -228,7 +297,8 @@ class _EventScreenState extends State<EventScreen> {
                 if (_note.isNotEmpty) ...[NoteText(_note), const SizedBox(height: 10)],
                 Builder(builder: (context) {
                   final sale = saleState(event);
-                  return EvtixButton(key: const Key('hold'), label: sale.label, busy: _busy, onPressed: sale.enabled ? _hold : null);
+                  final label = sale.enabled && event.isFree ? (event.isSeries ? 'Claim my free series pass' : 'Claim free ticket') : sale.label;
+                  return EvtixButton(key: const Key('hold'), label: label, busy: _busy, onPressed: sale.enabled ? _hold : null);
                 }),
                 const SizedBox(height: 8),
                 GhostButton(label: 'Get an Uber there', onPressed: () => EvtixScope.of(context).openUrl(uberLink(event))),

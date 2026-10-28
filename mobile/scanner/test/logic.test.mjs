@@ -171,3 +171,25 @@ test("ongoing series stay pickable and show today's session", () => {
   assert.match(pickerWhen(old, () => "18:00"), /Today's session 18:00/);
   assert.equal(isOngoingSeries({ ...old, repeatUntil: "2026-10-01" }, now), false);
 });
+
+test("action button: success shows green let in with name and ticket type", () => {
+  assert.deepEqual(L.buttonOutcome({ severity: "green", firstName: "Thabo", ticketType: "VIP" }), { tone: "ok", label: "Let in ✓ Thabo · VIP" });
+  assert.deepEqual(L.buttonOutcome({ tone: "ok" }), { tone: "ok", label: "Let in ✓" });
+});
+
+test("action button: refusals are red with a short reason", () => {
+  assert.deepEqual(L.buttonOutcome({ severity: "red", message: "Ticket already used at 19:02" }), { tone: "bad", label: "✗ Already in" });
+  assert.deepEqual(L.buttonOutcome({ severity: "red", message: "Invalid code" }), { tone: "bad", label: "✗ Wrong code" });
+  assert.deepEqual(L.buttonOutcome({ severity: "red", message: "Too many tries, locked for 15 minutes" }), { tone: "bad", label: "✗ Locked, try later" });
+  assert.equal(L.buttonOutcome(null).tone, "bad");
+});
+
+test("action button: offline is amber 'Saved offline, will sync'", () => {
+  assert.deepEqual(L.buttonOutcome({ offline: true }), { tone: "warn", label: "Saved offline, will sync" });
+});
+
+test("vibration: success one short buzz, failure double", () => {
+  assert.deepEqual(L.vibrationPattern("ok"), [0, 60]);
+  assert.equal(L.vibrationPattern("bad").length, 4);
+  assert.equal(L.OUTCOME_HOLD_MS, 3000);
+});

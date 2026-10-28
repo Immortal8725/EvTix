@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import 'api/evtix_api.dart';
 import 'location/geo_fix.dart';
 import 'logic/links.dart';
+import 'logic/attendance.dart';
+import 'screens/checkin_screen.dart';
+import 'screens/lost_phone_screen.dart';
+import 'screens/student_profile_screen.dart';
 import 'logic/pay.dart';
 import 'routes.dart';
 import 'screens/campus_portal_screen.dart';
@@ -87,6 +91,10 @@ class EvtixApp extends StatelessWidget {
 }
 
 Route<dynamic> evtixRoute(RouteSettings settings) {
+  final checkIn = parseCheckInLink(settings.name ?? '');
+  if (checkIn != null) {
+    return MaterialPageRoute<void>(settings: settings, builder: (_) => CheckInScreen(link: checkIn));
+  }
   final link = parseAppLink(settings.name ?? '');
   if (link?.kind == 'event') {
     return MaterialPageRoute<void>(settings: settings, builder: (_) => EventScreen(slug: link!.id));
@@ -106,6 +114,9 @@ Route<dynamic> evtixRoute(RouteSettings settings) {
     Routes.roles => const RolePickerScreen(),
     Routes.applications => const ApplicationsScreen(),
     Routes.societies => const SocietiesScreen(),
+    Routes.checkIn => const CheckInScreen(),
+    Routes.studentProfile => const StudentProfileScreen(),
+    Routes.lostPhone => const LostPhoneScreen(),
     _ => const HomeShell(),
   };
   return MaterialPageRoute<void>(settings: settings, builder: (_) => page);

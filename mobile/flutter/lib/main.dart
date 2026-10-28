@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +10,7 @@ import 'location/device_location.dart';
 import 'session/device_unlock.dart';
 import 'session/session.dart';
 import 'theme/theme_mode.dart';
+import 'widgets/photos.dart';
 
 /// Error tracking is off unless the build passes --dart-define=SENTRY_DSN=... .
 const sentryDsn = String.fromEnvironment('SENTRY_DSN');
@@ -41,6 +43,7 @@ Future<void> _start() async {
     ThemeController.parse(prefs.getString('themeMode')),
     (name) => prefs.setString('themeMode', name),
   );
+  netImage = (url) => CachedNetworkImageProvider(url);
   runApp(EvtixApp(
     theme: theme,
     api: api,

@@ -8,6 +8,7 @@ import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
 import '../theme/theme_mode.dart';
+import '../widgets/role_switch_bar.dart';
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
@@ -21,6 +22,8 @@ class AccountScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          const RoleSwitchBar(),
+          const SizedBox(height: 16),
           Display(user?.name ?? 'Buyer', size: 34),
           const SizedBox(height: 8),
           if (user != null) Text(user.phone),
@@ -54,6 +57,26 @@ class AccountScreen extends StatelessWidget {
           GhostButton(
             label: 'Fingerprint or face unlock',
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BiometricScreen(onboarding: false))),
+          ),
+          const SizedBox(height: 20),
+          const Kicker('Registers and entry'),
+          const SizedBox(height: 8),
+          GhostButton(
+            key: const Key('account-student'),
+            label: 'My student details',
+            onPressed: () => Navigator.of(context).pushNamed(Routes.studentProfile),
+          ),
+          const SizedBox(height: 8),
+          GhostButton(
+            key: const Key('account-lost-phone'),
+            label: 'Lost phone entry (ID + backup code)',
+            onPressed: () => Navigator.of(context).pushNamed(Routes.lostPhone),
+          ),
+          const SizedBox(height: 8),
+          GhostButton(
+            key: const Key('account-scan-register'),
+            label: 'Scan to sign a register',
+            onPressed: () => Navigator.of(context).pushNamed(Routes.checkIn),
           ),
           const SizedBox(height: 20),
           const Kicker('Appearance'),

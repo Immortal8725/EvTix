@@ -22,11 +22,13 @@ export default function Register({ t, session, nfcReady, onResult }) {
   const [pendingCard, setPendingCard] = useState(null);
   const [note, setNote] = useState("");
   const last = useRef({ v: "", at: 0 });
+  const queueRef = useRef([]); // latest queue, so rapid offline scans and a sync in flight never drop items
   const eventId = session.event.id;
   const input = { borderColor: t.line, borderWidth: t.borderWidth, color: t.text, backgroundColor: t.input, padding: 12, borderRadius: 12, fontSize: 18 * t.scale };
   const post = (path, body) => api(path, { token: session.token, method: "POST", body });
 
   const save = useCallback(async (q) => {
+    queueRef.current = q;
     setQueue(q);
     await AsyncStorage.setItem(QKEY(eventId), JSON.stringify(q)).catch(() => {});
   }, [eventId]);
@@ -35,7 +37,8 @@ export default function Register({ t, session, nfcReady, onResult }) {
     if (!q.length) return;
     try {
       const r = await post("/api/v1/gate/attendance/sync", { items: q });
-      await save([]);
+      const sent = new Set(q.map((x) => x.clientId));
+      await save(queueRef.current.filter((x) => !sent.has(x.clientId))); // keep anything queued while syncing
       setNote(`Synced ${r.accepted ?? q.length} offline check-ins`);
     } catch {
       /* still offline; try again later */
@@ -47,6 +50,7 @@ export default function Register({ t, session, nfcReady, onResult }) {
     api("/api/v1/gate/attendance/session", { token: session.token }).then(setInfo).catch(() => {});
     AsyncStorage.getItem(QKEY(eventId)).then((s) => {
       const q = JSON.parse(s || "[]");
+      queueRef.current = q;
       setQueue(q);
       sync(q);
     }).catch(() => {});
@@ -55,7 +59,7 @@ export default function Register({ t, session, nfcReady, onResult }) {
   }, [eventId, session.token, sync]);
 
   async function offline(item, label) {
-    await save(enqueueAttendance(queue, item));
+    await save(enqueueAttendance(queueRef.current, item));
     onResult({ tone: "warn", text: `Offline: ${label} saved, will sync` });
   }
 

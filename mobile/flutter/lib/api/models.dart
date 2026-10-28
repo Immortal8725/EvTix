@@ -193,7 +193,38 @@ class EvtixEvent {
     this.status = 'published',
     this.endDateTime = '',
     this.ticketTypes = const [],
+    this.attendanceRegister = false,
+    this.selfCheckinAllowed = false,
+    this.repeatRule = '',
+    this.featured = false,
+    this.posterVersion,
   });
+
+  /// The organiser keeps a register (free RSVP, class, society meeting, service…).
+  final bool attendanceRegister;
+
+  /// Server rule: self check-in (venue QR / NFC sticker) is on. Off by default for paid events.
+  final bool selfCheckinAllowed;
+
+  /// Non-empty for an ongoing series (weekly classes, Sunday services…). One pass covers every session.
+  final String repeatRule;
+
+  /// Pinned by a super admin for the home carousel.
+  final bool featured;
+
+  /// Bumps when the poster changes, so cached images refresh.
+  final int? posterVersion;
+
+  bool get isSeries => repeatRule.isNotEmpty;
+
+  /// Free when every ticket type costs nothing.
+  bool get isFree => ticketTypes.isNotEmpty && ticketTypes.every((t) => t.price == 0);
+
+  /// Poster URL with a cache-busting version, so a replaced poster shows straight away.
+  String get posterUrl {
+    if (bannerImageUrl.isEmpty || posterVersion == null) return bannerImageUrl;
+    return '$bannerImageUrl${bannerImageUrl.contains('?') ? '&' : '?'}v=$posterVersion';
+  }
 
   final String id;
   final String slug;
@@ -256,6 +287,11 @@ class EvtixEvent {
       status: status,
       endDateTime: endDateTime,
       ticketTypes: ticketTypes,
+      attendanceRegister: attendanceRegister,
+      selfCheckinAllowed: selfCheckinAllowed,
+      repeatRule: repeatRule,
+      featured: featured,
+      posterVersion: posterVersion,
     );
   }
 
@@ -293,6 +329,11 @@ class EvtixEvent {
       ticketTypes: types is List
           ? types.whereType<Map>().map((row) => TicketType.fromJson(_map(row))).toList()
           : const [],
+      attendanceRegister: _b(json['attendanceRegister']),
+      selfCheckinAllowed: _b(json['selfCheckinAllowed']),
+      repeatRule: _s(json['repeatRule']),
+      featured: _b(json['featured']),
+      posterVersion: json['posterVersion'] == null ? null : _i(json['posterVersion']),
     );
   }
 }
@@ -585,3 +626,6 @@ Map<String, dynamic> _map(Object? value) {
 }
 
 Map<String, dynamic> asJsonMap(Object? value) => _map(value);
+String jsonStr(Object? value, [String fallback = '']) => _s(value, fallback);
+bool jsonBool(Object? value) => _b(value);
+int jsonInt(Object? value, [int fallback = 0]) => _i(value, fallback);

@@ -4,6 +4,7 @@ import '../../logic/staff_mode.dart';
 import '../../routes.dart';
 import '../../scope.dart';
 import '../../theme/brand.dart';
+import '../../widgets/role_switch_bar.dart';
 import 'admin_mode.dart';
 import 'affiliate_mode.dart';
 import 'ambassador_mode.dart';
@@ -48,7 +49,10 @@ class StaffShell extends StatelessWidget {
           ),
         ],
       ),
-      body: body ??
+      body: Column(children: [
+        const Padding(padding: EdgeInsets.fromLTRB(12, 8, 12, 4), child: RoleSwitchBar()),
+        Expanded(
+          child: body ??
           switch (mode) {
             StaffMode.organiser => const OrganiserHome(),
             StaffMode.admin => const AdminHome(key: ValueKey('admin'), superAdmin: false),
@@ -59,6 +63,8 @@ class StaffShell extends StatelessWidget {
             StaffMode.ambassador => const AmbassadorHome(),
             StaffMode.buyer => const SizedBox.shrink(),
           },
+        ),
+      ]),
     );
   }
 }

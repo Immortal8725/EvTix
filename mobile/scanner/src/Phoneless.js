@@ -3,7 +3,7 @@ import { Alert, Text, TextInput, View } from "react-native";
 import { CameraView } from "expo-camera";
 import { api } from "./api";
 import { doorCodeProblem, formatDoorCode, guestSearchProblem, ID_BARCODE_TYPES, idFromBarcode, tone } from "./logic";
-import { Btn, Card, Kicker } from "./ui";
+import { ActionBtn, Btn, Card, Kicker } from "./ui";
 
 /**
  * Guests with no phone: type the SMS or slip code, or find a named guest and check their ID.
@@ -23,14 +23,16 @@ export default function Phoneless({ t, session, onResult }) {
 
   async function checkCode() {
     const p = doorCodeProblem(code);
-    if (p) return setNote(p);
+    if (p) { setNote(p); return null; }
     try {
       const r = await api("/api/v1/scan/code", opts({ code }));
       onResult({ tone: tone(r.severity), text: [r.firstName, r.message].filter(Boolean).join(" · ") });
       setCode("");
       setNote("");
+      return r;
     } catch (e) {
       setNote(e.message);
+      throw e;
     }
   }
 
@@ -67,14 +69,14 @@ export default function Phoneless({ t, session, onResult }) {
         { text: "ID matches, let in", onPress: () => resolve(true) },
       ]),
     );
-    if (!go) return;
+    if (!go) return null;
     try {
       const r = await api("/api/v1/scan/id-checkin", opts({ ticketId: g.ticketId, idSeen: true }));
       onResult({ tone: tone(r.severity), text: [r.firstName, r.message].filter(Boolean).join(" · ") });
-      setResults([]);
-      setQuery("");
+      return { ...r, ticketType: r.ticketType || g.ticketType };
     } catch (e) {
       setNote(e.message);
+      throw e;
     }
   }
 
@@ -83,7 +85,7 @@ export default function Phoneless({ t, session, onResult }) {
       <Kicker t={t}>Door code (SMS, slip or wristband)</Kicker>
       <TextInput testID="door-code" style={{ ...input, letterSpacing: 3, fontWeight: "800" }} value={code}
         onChangeText={(v) => setCode(formatDoorCode(v))} placeholder="K7QM-4XTB" placeholderTextColor={t.muted} autoCapitalize="characters" autoCorrect={false} />
-      <Btn t={t} label="Check code" onPress={checkCode} testID="check-code" />
+      <ActionBtn t={t} label="Check code" run={checkCode} resetKey={code} testID="check-code" />
 
       <Kicker t={t}>Find a named guest</Kicker>
       <TextInput testID="guest-query" style={input} value={query} onChangeText={setQuery}
@@ -112,7 +114,10 @@ export default function Phoneless({ t, session, onResult }) {
           ) : (
             g.idLast4 && <Btn t={t} ghost label="Scan ID" onPress={() => setScanFor(g.ticketId)} />
           )}
-          {g.status !== "used" && <Btn t={t} label="ID checked, let in" onPress={() => admit(g)} testID={`admit-${g.ticketId}`} />}
+          {g.status !== "used" && (
+            <ActionBtn t={t} label="ID checked, let in" run={() => admit(g)} testID={`admit-${g.ticketId}`}
+              onDone={(o) => { if (o.tone === "ok") setTimeout(() => { setResults([]); setQuery(""); }, 3000); }} />
+          )}
         </Card>
       ))}
     </View>
