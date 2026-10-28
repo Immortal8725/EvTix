@@ -1,5 +1,6 @@
 package za.vula.api.domain;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
@@ -26,6 +27,7 @@ public class Attendance {
 	private OffsetDateTime checkedInAt;
 	private BigDecimal lat;
 	private BigDecimal lng;
+	@Column(name = "distance_m")
 	private Integer distanceM;
 	private boolean flagged;
 	private String flagReason;
