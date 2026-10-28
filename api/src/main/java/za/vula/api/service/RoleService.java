@@ -78,9 +78,13 @@ public class RoleService {
 		Map<String, Object> row = db.queryForList("SELECT user_id, role, status FROM role_requests WHERE id = :id",
 				new MapSqlParameterSource("id", requestId)).stream().findFirst()
 				.orElseThrow(() -> ApiException.notFound("Request not found"));
-		if (!"pending".equals(row.get("status"))) throw ApiException.conflict("That request was already decided");
 		UUID userId = (UUID) row.get("user_id");
 		String role = row.get("role").toString();
+		if (za.vula.api.applications.ApplicationRules.roleRequest(String.valueOf(row.get("status")), approve)
+				== za.vula.api.applications.ApplicationRules.Decision.ALREADY_DONE) {
+			// Double click or retry: make sure the outcome holds, then report success.
+			return approve ? grant(me, userId, role, "request " + requestId) : view(users.findById(userId).orElseThrow());
+		}
 		if (!approve) {
 			note = za.vula.api.applications.ApplicationRules.declineReason(note);
 		}
@@ -128,6 +132,11 @@ public class RoleService {
 		db.update("UPDATE role_requests SET status = 'approved', decided_by = :me, decided_at = NOW() "
 				+ "WHERE user_id = :u AND role = :r AND status = 'pending'",
 				new MapSqlParameterSource().addValue("me", me.getId()).addValue("u", userId).addValue("r", r));
+		if ("organizer".equals(r)) {
+			// One approval is enough: the business review moves with the role.
+			db.update("UPDATE organizers SET status = 'approved', rejection_reason = NULL, approved_at = COALESCE(approved_at, NOW()), "
+					+ "updated_at = NOW() WHERE user_id = :u AND status = 'pending_review'", new MapSqlParameterSource("u", userId));
+		}
 		audit(me, "role.grant", u.getId(), Map.of("role", r, "before", before, "after", u.getRoles(), "source", source));
 		return view(u);
 	}

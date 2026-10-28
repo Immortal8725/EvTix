@@ -39,7 +39,8 @@ export default function RolesAdminPage() {
       toast.success(decision === "approve" ? "Role granted" : "Request declined");
       load();
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error(`Could not ${decision} request: ${(e as Error).message}`);
+      load();
     }
   }
 
