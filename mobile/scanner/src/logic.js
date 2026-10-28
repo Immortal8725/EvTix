@@ -14,7 +14,11 @@ export function pickableEvents(events, query = "", now = new Date()) {
   const cutoff = now.getTime() - 12 * 3600 * 1000;
   return (events || [])
     .filter((e) => e && e.id && e.title)
-    .filter((e) => !e.startDateTime || new Date(e.startDateTime).getTime() >= cutoff)
+    // Keep an event until 12 hours after it ENDS, so multi-day and late-running events stay pickable.
+    .filter((e) => {
+      const last = e.endDateTime || e.startDateTime;
+      return !last || new Date(last).getTime() >= cutoff;
+    })
     .filter((e) => !q || [e.title, e.venueName, e.city].filter(Boolean).join(" ").toLowerCase().includes(q))
     .sort((a, b) => new Date(a.startDateTime || 0) - new Date(b.startDateTime || 0));
 }

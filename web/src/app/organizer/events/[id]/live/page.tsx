@@ -153,12 +153,16 @@ export default function LivePage() {
       </div>
       <div className="card space-y-3 p-5">
         <h2 className="font-display text-2xl">Add scanner</h2>
+        <p className="text-sm text-paper/70">
+          Door crew sign in to the Azantix Gate app with this phone number and PIN (no SMS needed). To scan yourself, add your own
+          number. Adding a number again changes its PIN or gate.
+        </p>
         <div className="grid gap-3 md:grid-cols-4">
           <Field label="Phone">
             <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
           </Field>
-          <Field label="PIN">
-            <Input value={pin} onChange={(e) => setPin(e.target.value)} />
+          <Field label="PIN (4 to 8 digits)">
+            <Input value={pin} inputMode="numeric" maxLength={8} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
           </Field>
           <Field label="Gate">
             <Input value={gate} onChange={(e) => setGate(e.target.value)} />

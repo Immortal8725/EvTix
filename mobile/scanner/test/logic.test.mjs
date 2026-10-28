@@ -138,3 +138,13 @@ test("ID barcodes: smart ID PDF417 and green ID book yield only a Luhn-valid ID"
   assert.equal(L.idFromBarcode("80010150090871"), "");
   assert.equal(L.idFromBarcode(""), "");
 });
+
+test("event picker keeps an event that is still running or ended under 12 hours ago", () => {
+  const now = new Date("2026-10-26T20:00:00+02:00");
+  const events = [
+    { id: "festival", title: "Two-day fest", startDateTime: "2026-10-25T10:00:00+02:00", endDateTime: "2026-10-27T02:00:00+02:00" },
+    { id: "today", title: "Day show", startDateTime: "2026-10-26T06:00:00+02:00", endDateTime: "2026-10-26T14:00:00+02:00" },
+    { id: "gone", title: "Last week", startDateTime: "2026-10-18T13:00:00+02:00", endDateTime: "2026-10-18T18:00:00+02:00" },
+  ];
+  assert.deepEqual(L.pickableEvents(events, "", now).map((e) => e.id), ["festival", "today"]);
+});

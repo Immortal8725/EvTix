@@ -93,7 +93,7 @@ export default function App() {
       setSession({ token: res.staffToken, role: res.role, gate: res.gate || "Main", event: res.event || event });
       setBanner({ tone: "info", text: `Ready at gate ${res.gate || "Main"}. ${nfcReady ? "NFC on." : "NFC not available on this phone."}` });
     } catch (e) {
-      setError(e.message === "Staff login failed" ? "Sign-in failed. Check the phone number and PIN, and that you picked the event you were assigned to." : e.message);
+      setError(e.message === "Staff login failed" || e.message === "Wrong PIN" ? "Sign-in failed. Check the phone number and PIN, and that you picked the event you were assigned to." : e.message);
     } finally {
       setBusy(false);
     }
