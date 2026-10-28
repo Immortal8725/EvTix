@@ -36,6 +36,28 @@ public final class AttendanceRules {
 
 	private AttendanceRules() {}
 
+	/**
+	 * Students-only events need a verified student profile before a ticket is claimed or bought: a student number
+	 * plus a verified uni email. Everyone events never ask for student details.
+	 */
+	public static String studentBlock(boolean studentsOnly, boolean campusVerified, String studentNumber, boolean uniEmailVerified) {
+		if (!studentsOnly) return null;
+		if (!campusVerified || !uniEmailVerified) return "This event is for students only. Verify your university email first.";
+		if (studentNumber == null || studentNumber.isBlank()) return "This event is for students only. Add your student number in My student details first.";
+		return null;
+	}
+
+	/** Phone as typed by crew, plus the +27 / 0 variants, to find an Azantix account. */
+	public static List<String> phoneForms(String raw) {
+		if (raw == null) return List.of();
+		String d = raw.replaceAll("[\\s-]", "");
+		if (d.isEmpty()) return List.of();
+		if (d.startsWith("0") && d.length() == 10) return List.of(d, "+27" + d.substring(1), "27" + d.substring(1));
+		if (d.startsWith("+27")) return List.of(d, "0" + d.substring(3), d.substring(1));
+		if (d.startsWith("27") && d.length() == 11) return List.of(d, "+" + d, "0" + d.substring(2));
+		return List.of(d);
+	}
+
 	/** Remote methods: they put a student on the register but never admit (use) the ticket. */
 	public static final List<String> SELF_METHODS = List.of("venue_qr", "nfc_tag");
 

@@ -112,6 +112,11 @@ public class AttendanceService {
 		return Map.of("deleted", true);
 	}
 
+	/** Student cards and student numbers only exist on Students-only events. */
+	static void requireStudentsOnly(Event event) {
+		if (!event.isStudentGated()) throw ApiException.bad("Student cards are only used at Students-only events. Scan the ticket instead.");
+	}
+
 	private static boolean emailVerified(User user, StudentProfile p) {
 		return p.getUniEmail() != null && user.isCampusVerified() && p.getUniEmail().equalsIgnoreCase(user.getCampusEmail());
 	}
@@ -279,6 +284,7 @@ public class AttendanceService {
 	public Map<String, Object> cardScan(AuthUser staff, String card, String kind, OffsetDateTime at, String clientId) {
 		AccessPolicy.requireGateSession(staff);
 		Event event = register(staff.eventId());
+		requireStudentsOnly(event);
 		String hash;
 		try {
 			hash = AttendanceRules.cardHash(card);
@@ -298,6 +304,7 @@ public class AttendanceService {
 	public Map<String, Object> linkCard(AuthUser staff, String card, String kind, String studentNumber) {
 		AccessPolicy.requireGateSession(staff);
 		Event event = register(staff.eventId());
+		requireStudentsOnly(event);
 		StudentProfile p = findStudent(studentNumber, event);
 		if (p == null) return Map.of("linked", false, "message", "No student with that number has claimed a ticket");
 		String hash = AttendanceRules.cardHash(card);
@@ -326,9 +333,15 @@ public class AttendanceService {
 		if (ticketId != null) {
 			Ticket t = tickets.findById(ticketId).orElse(null);
 			if (t != null && t.getEventId().equals(event.getId())) userId = t.getUserId();
-		} else {
+		} else if (event.isStudentGated()) {
 			StudentProfile p = findStudent(studentNumber, event);
 			if (p != null) userId = p.getUserId();
+		} else {
+			// Everyone events: crew look people up by the phone on their Azantix account, never a student number.
+			for (String ph : AttendanceRules.phoneForms(studentNumber)) {
+				var u = users.findByPhone(ph).orElse(null);
+				if (u != null) { userId = u.getId(); break; }
+			}
 		}
 		if (userId == null) return Map.of("marked", false, "message", "No ticket for this event", "severity", "red");
 		return tickFor(staff, event, userId, "manual", at, clientId);
@@ -436,8 +449,9 @@ public class AttendanceService {
 		Map<UUID, StudentProfile> profById = new HashMap<>();
 		if (!userIds.isEmpty()) {
 			users.findAllById(userIds).forEach(u -> userById.put(u.getId(), u));
-			profiles.findByUserIdIn(userIds).forEach(p -> profById.put(p.getUserId(), p));
+			if (event.isStudentGated()) profiles.findByUserIdIn(userIds).forEach(p -> profById.put(p.getUserId(), p));
 		}
+		boolean studentsOnly = event.isStudentGated();
 		List<Map<String, Object>> rows = new ArrayList<>();
 		Set<UUID> seen = new java.util.HashSet<>();
 		int present = 0, flagged = 0;
@@ -448,8 +462,12 @@ public class AttendanceService {
 			Attendance a = byUser.get(t.getUserId());
 			Map<String, Object> r = new LinkedHashMap<>();
 			r.put("name", u == null ? "" : u.getFirstName() == null ? "" : (u.getFirstName() + (u.getLastName() == null ? "" : " " + u.getLastName())));
-			r.put("studentNumber", p == null ? null : p.getStudentNumber());
-			r.put("institution", p == null ? null : p.getInstitution());
+			if (studentsOnly) {
+				r.put("studentNumber", p == null ? null : p.getStudentNumber());
+				r.put("institution", p == null ? null : p.getInstitution());
+			} else {
+				r.put("phone", u == null ? null : u.getPhone());
+			}
 			r.put("bookingReference", t.getBookingReference());
 			r.put("present", a != null);
 			r.put("method", a == null ? null : a.getMethod());
@@ -471,6 +489,7 @@ public class AttendanceService {
 		out.put("eventId", event.getId());
 		out.put("title", event.getTitle());
 		out.put("series", isSeries);
+		out.put("studentsOnly", studentsOnly);
 		out.put("claimed", rows.size());
 		out.put("present", present);
 		out.put("flagged", flagged);
@@ -497,26 +516,33 @@ public class AttendanceService {
 	public String csv(Event event, UUID sessionId, boolean summary) {
 		Map<String, Object> l = list(event, sessionId);
 		List<Map<String, Object>> rows = (List<Map<String, Object>>) l.get("rows");
+		boolean students = Boolean.TRUE.equals(l.get("studentsOnly"));
+		// Everyone events: no student columns, the account phone instead.
+		String who = students ? "Name,Student number,Institution" : "Name,Phone";
 		StringBuilder sb;
 		if (summary && Boolean.TRUE.equals(l.get("series"))) {
-			sb = new StringBuilder("Name,Student number,Institution,Booking ref,Sessions attended,Sessions held,Attendance %\n");
+			sb = new StringBuilder(who + ",Booking ref,Sessions attended,Sessions held,Attendance %\n");
 			for (Map<String, Object> r : rows) {
-				sb.append(String.join(",", AttendanceRules.csv(r.get("name")), AttendanceRules.csv(r.get("studentNumber")),
-						AttendanceRules.csv(r.get("institution")), AttendanceRules.csv(r.get("bookingReference")),
+				sb.append(String.join(",", whoCells(r, students), AttendanceRules.csv(r.get("bookingReference")),
 						String.valueOf(r.get("sessionsAttended")), String.valueOf(r.get("sessionsHeld")),
 						String.valueOf(r.get("attendancePercent")))).append('\n');
 			}
 			return sb.toString();
 		}
-		sb = new StringBuilder("Name,Student number,Institution,Booking ref,Present,Method,Checked in (UTC),Flagged,Flag reason,Distance (m)\n");
+		sb = new StringBuilder(who + ",Booking ref,Present,Method,Checked in (UTC),Flagged,Flag reason,Distance (m)\n");
 		for (Map<String, Object> r : rows) {
-			sb.append(String.join(",", AttendanceRules.csv(r.get("name")), AttendanceRules.csv(r.get("studentNumber")),
-					AttendanceRules.csv(r.get("institution")), AttendanceRules.csv(r.get("bookingReference")),
+			sb.append(String.join(",", whoCells(r, students), AttendanceRules.csv(r.get("bookingReference")),
 					Boolean.TRUE.equals(r.get("present")) ? "Yes" : "No", AttendanceRules.csv(r.get("method")),
 					AttendanceRules.csv(r.get("checkedInAt")), Boolean.TRUE.equals(r.get("flagged")) ? "Yes" : "No",
 					AttendanceRules.csv(r.get("flagReason")), AttendanceRules.csv(r.get("distanceM")))).append('\n');
 		}
 		return sb.toString();
+	}
+
+	private static String whoCells(Map<String, Object> r, boolean students) {
+		return students
+				? String.join(",", AttendanceRules.csv(r.get("name")), AttendanceRules.csv(r.get("studentNumber")), AttendanceRules.csv(r.get("institution")))
+				: String.join(",", AttendanceRules.csv(r.get("name")), AttendanceRules.csv(r.get("phone")));
 	}
 
 	public String csv(Event event) {

@@ -83,7 +83,7 @@ function CheckIn() {
       {state === "error" && (
         <div className="card space-y-3 p-6">
           <p>{error}</p>
-          {error.includes("Claim") ? (
+          {error.includes("ticket for this event") ? (
             <a href={`/events/${id}`}><Button>Get a ticket for this event first</Button></a>
           ) : (
             <p className="text-xs text-paper/70">Scan the code on the screen again.</p>
@@ -94,7 +94,9 @@ function CheckIn() {
         Location is only read at this moment to confirm you&apos;re at the venue. It&apos;s never used to block you, and the exact
         point is deleted after 30 days.
       </p>
-      <a className="text-xs text-gold underline" href="/account/student">My student details</a>
+      {error?.includes("students only") && (
+        <a className="text-xs text-gold underline" href="/account/student">My student details</a>
+      )}
     </div>
   );
 }

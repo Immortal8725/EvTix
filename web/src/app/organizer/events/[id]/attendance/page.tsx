@@ -11,6 +11,7 @@ type Row = {
   name: string;
   studentNumber?: string;
   institution?: string;
+  phone?: string;
   bookingReference: string;
   present: boolean;
   method?: string;
@@ -22,7 +23,7 @@ type Row = {
   attendancePercent?: number;
 };
 type SessionItem = { id: string; startsAt: string; status: string; present: number; held: boolean };
-type Register = { title: string; claimed: number; present: number; flagged: number; rows: Row[]; series?: boolean; sessionId?: string | null; sessionsHeld?: number; sessions?: SessionItem[] };
+type Register = { title: string; claimed: number; present: number; flagged: number; rows: Row[]; series?: boolean; studentsOnly?: boolean; sessionId?: string | null; sessionsHeld?: number; sessions?: SessionItem[] };
 type Venue = { code: string; url: string; nfcUrl: string; rotateSeconds: number; expiresAt: string };
 
 const METHOD: Record<string, string> = {
@@ -178,8 +179,14 @@ export default function AttendancePage() {
           <thead className="text-xs text-paper/70">
             <tr>
               <th className="p-3">Name</th>
-              <th className="p-3">Student no.</th>
-              <th className="p-3">Institution</th>
+              {reg.studentsOnly ? (
+                <>
+                  <th className="p-3">Student no.</th>
+                  <th className="p-3">Institution</th>
+                </>
+              ) : (
+                <th className="p-3">Phone</th>
+              )}
               <th className="p-3">Status</th>
               <th className="p-3">How</th>
               <th className="p-3">Time</th>
@@ -189,14 +196,20 @@ export default function AttendancePage() {
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={reg.series ? 7 : 6} className="p-5 text-center text-paper/70">No one here yet.</td>
+                <td colSpan={(reg.series ? 7 : 6) - (reg.studentsOnly ? 0 : 1)} className="p-5 text-center text-paper/70">No one here yet.</td>
               </tr>
             )}
             {rows.map((r) => (
               <tr key={r.bookingReference} className="border-t border-line">
                 <td className="p-3">{r.name || "—"}</td>
-                <td className="p-3">{r.studentNumber ?? "—"}</td>
-                <td className="p-3">{r.institution ?? "—"}</td>
+                {reg.studentsOnly ? (
+                  <>
+                    <td className="p-3">{r.studentNumber ?? "—"}</td>
+                    <td className="p-3">{r.institution ?? "—"}</td>
+                  </>
+                ) : (
+                  <td className="p-3">{r.phone ?? "—"}</td>
+                )}
                 <td className="p-3">
                   {r.present ? <Badge tone="moss">Present</Badge> : <Badge tone="mute">RSVP only</Badge>}{" "}
                   {r.flagged && <Badge tone="ember">{r.flagReason ?? "Flagged"}</Badge>}

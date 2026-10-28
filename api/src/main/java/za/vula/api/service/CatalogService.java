@@ -181,8 +181,9 @@ public class CatalogService {
 		if (e.getVenueName() == null || e.getVenueName().isBlank()) {
 			throw ApiException.bad("Add a place before publishing");
 		}
-		if (e.isStudentGated() && !UniversityDirectory.knownName(e.getCampus())) {
-			throw ApiException.bad("Campus-only events need a university");
+		if (e.isStudentGated() && e.getCampus() != null && !e.getCampus().isBlank()
+				&& !java.util.Arrays.stream(e.getCampus().split(",")).allMatch(c -> UniversityDirectory.knownName(c.trim()))) {
+			throw ApiException.bad("Pick institutions from the list, or leave it open to all students");
 		}
 		e.setStatus("published");
 		e.setPublishedAt(OffsetDateTime.now());
@@ -533,7 +534,8 @@ public class CatalogService {
 		}
 		if (body.containsKey("audience")) {
 			String audience = str(body, "audience");
-			e.setStudentGated(audience != null && (audience.equalsIgnoreCase("campus") || audience.equalsIgnoreCase("campus-only")));
+			e.setStudentGated(audience != null && (audience.equalsIgnoreCase("campus") || audience.equalsIgnoreCase("campus-only")
+					|| audience.equalsIgnoreCase("students")));
 		}
 		if (body.containsKey("activity")) {
 			String activity = str(body, "activity");

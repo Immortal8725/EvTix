@@ -82,7 +82,7 @@ export default function Register({ t, session, nfcReady, onResult }) {
 
   async function tick() {
     const n = number.trim();
-    if (n.length < 4) return setNote("Type the student number");
+    if (n.length < 4) return setNote(students ? "Type the student number" : "Type their phone number");
     try {
       if (pendingCard) {
         const r = await post("/api/v1/gate/attendance/card/link", { ...pendingCard, studentNumber: n });
@@ -106,6 +106,7 @@ export default function Register({ t, session, nfcReady, onResult }) {
   }
 
   const s = info?.session;
+  const students = !!info?.studentsOnly; // student cards and numbers only on Students-only events
   return (
     <View style={{ gap: 10 }}>
       <Card t={t}>
@@ -113,17 +114,17 @@ export default function Register({ t, session, nfcReady, onResult }) {
         <Text style={{ color: t.text, fontSize: 16 * t.scale }}>
           {info?.series
             ? s ? `${info.running ? "Now" : "Today"}: session ${whenLabel(s.startsAt)}` : "No session of this series today"
-            : "Free event register"}
+            : students ? "Students-only register" : "Event register"}
         </Text>
         {queue.length > 0 && <Text style={{ color: t.warn }}>{queue.length} offline check-ins waiting to sync</Text>}
       </Card>
-      {scanning ? (
+      {students && scanning ? (
         <CameraView style={{ height: 220, borderRadius: 16, overflow: "hidden" }} barcodeScannerSettings={{ barcodeTypes: CARD_BARCODES }} onBarcodeScanned={(e) => card(e.data, "barcode")} />
       ) : null}
-      <Btn t={t} label={scanning ? "Stop card camera" : "Scan student card"} onPress={() => setScanning((v) => !v)} />
-      {nfcReady && <Btn t={t} ghost label="Tap student card (NFC)" onPress={async () => { const uid = await readCardUid().catch(() => null); if (uid) card(uid, "nfc"); }} />}
-      <Text style={{ color: t.muted }}>{pendingCard ? "Link this card: type the student number" : "No card? Tick by student number"}</Text>
-      <TextInput style={input} value={number} onChangeText={setNumber} placeholder="Student number" placeholderTextColor={t.muted} autoCapitalize="characters" />
+      {students && <Btn t={t} label={scanning ? "Stop card camera" : "Scan student card"} onPress={() => setScanning((v) => !v)} />}
+      {students && nfcReady && <Btn t={t} ghost label="Tap student card (NFC)" onPress={async () => { const uid = await readCardUid().catch(() => null); if (uid) card(uid, "nfc"); }} />}
+      <Text style={{ color: t.muted }}>{pendingCard ? "Link this card: type the student number" : students ? "No card? Tick by student number" : "Tick by phone number (or scan their ticket)"}</Text>
+      <TextInput style={input} value={number} onChangeText={setNumber} placeholder={students ? "Student number" : "Phone number"} placeholderTextColor={t.muted} autoCapitalize="characters" />
       <Btn t={t} label={pendingCard ? "Link card and mark present" : "Mark present"} onPress={tick} />
       {queue.length > 0 && <Btn t={t} ghost label="Sync now" onPress={() => sync(queue)} />}
       {note ? <Text style={{ color: t.text }}>{note}</Text> : null}

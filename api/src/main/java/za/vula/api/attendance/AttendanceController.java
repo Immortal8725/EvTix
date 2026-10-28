@@ -131,6 +131,7 @@ public class AttendanceController {
 		out.put("title", e.getTitle());
 		out.put("series", SeriesService.isSeries(e));
 		out.put("register", e.isAttendanceRegister());
+		out.put("studentsOnly", e.isStudentGated());
 		var now = series.current(e, OffsetDateTime.now());
 		var today = now != null ? now : series.todayFor(List.of(e.getId())).get(e.getId());
 		out.put("session", today == null ? null : SeriesService.sessionView(today));
