@@ -16,4 +16,10 @@ public interface TicketRepo extends JpaRepository<Ticket, UUID> {
 	Optional<Ticket> findByNfcUid(String nfcUid);
 	boolean existsByEventIdAndUserIdAndStatusIn(UUID eventId, UUID userId, Collection<String> statuses);
 	long countByEventIdAndStatus(UUID eventId, String status);
+
+	/** Batch: tickets with a status per event, one grouped query. */
+	@org.springframework.data.jpa.repository.Query("select t.eventId, count(t) from Ticket t where t.eventId in :ids and t.status = :status group by t.eventId")
+	List<Object[]> countByEventIdsAndStatus(@org.springframework.data.repository.query.Param("ids") Collection<UUID> ids, @org.springframework.data.repository.query.Param("status") String status);
+
+	List<Ticket> findByOrderIdIn(Collection<UUID> orderIds);
 }

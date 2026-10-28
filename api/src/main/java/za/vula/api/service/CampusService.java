@@ -117,6 +117,7 @@ public class CampusService {
 			throw ApiException.bad("Set a city first");
 		}
 		List<Map<String, Object>> out = new ArrayList<>();
+		List<Event> picked = new ArrayList<>();
 		for (Event event : events.findByStatusOrderByStartDateTimeAsc("published")) {
 			if (!ActivityMatch.sameCity(user.getCity(), event.getCity())) {
 				continue;
@@ -127,7 +128,13 @@ public class CampusService {
 			if (!CampusAccess.visible(event.isStudentGated(), event.getCampus(), true, user.getCampus())) {
 				continue;
 			}
-			Map<String, Object> view = catalog.eventView(event, false);
+			picked.add(event);
+		}
+		// Views for the whole feed in one batch (was 5 to 7 queries per event).
+		var views = catalog.eventViews(picked, false);
+		for (int i = 0; i < picked.size(); i++) {
+			Event event = picked.get(i);
+			Map<String, Object> view = views.get(i);
 			view.put("place", event.getVenueName() == null ? "" : event.getVenueName());
 			view.put("admission", admission(event));
 			out.add(view);

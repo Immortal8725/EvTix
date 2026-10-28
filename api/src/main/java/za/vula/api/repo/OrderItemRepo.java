@@ -7,4 +7,6 @@ import za.vula.api.domain.OrderItem;
 
 public interface OrderItemRepo extends JpaRepository<OrderItem, UUID> {
 	List<OrderItem> findByOrderId(UUID orderId);
+
+	List<OrderItem> findByOrderIdIn(java.util.Collection<UUID> orderIds);
 }

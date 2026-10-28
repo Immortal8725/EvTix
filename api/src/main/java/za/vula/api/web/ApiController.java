@@ -163,18 +163,25 @@ public class ApiController {
 			if (!za.vula.api.common.GeoRadius.validPoint(lat, lng)) throw ApiException.bad("Send lat and lng with radiusKm");
 			double km = za.vula.api.common.GeoRadius.clampKm(radiusKm);
 			var box = za.vula.api.common.GeoRadius.box(lat, lng, km);
-			List<Map<String, Object>> near = new java.util.ArrayList<>();
+			List<Event> inside = new java.util.ArrayList<>();
+			List<Double> dist = new java.util.ArrayList<>();
 			for (var e : events) {
 				Double d = za.vula.api.common.GeoRadius.within(e.getLat(), e.getLng(), lat, lng, km, box);
 				if (d == null) continue;
-				Map<String, Object> view = new java.util.LinkedHashMap<>(catalog.eventView(e, false, viewerId));
-				view.put("distanceKm", d);
+				inside.add(e);
+				dist.add(d);
+			}
+			var views = catalog.eventViews(inside, false, viewerId);
+			List<Map<String, Object>> near = new java.util.ArrayList<>();
+			for (int i = 0; i < views.size(); i++) {
+				Map<String, Object> view = new java.util.LinkedHashMap<>(views.get(i));
+				view.put("distanceKm", dist.get(i));
 				near.add(view);
 			}
 			near.sort(java.util.Comparator.comparingDouble(m -> (Double) m.get("distanceKm")));
 			return Map.of("events", near, "total", near.size(), "radiusKm", km);
 		}
-		var list = events.stream().map(e -> catalog.eventView(e, false, viewerId)).toList();
+		var list = catalog.eventViews(events, false, viewerId);
 		return Map.of("events", list, "total", list.size());
 	}
 
@@ -271,8 +278,7 @@ public class ApiController {
 	@GetMapping("/orders/my")
 	public Map<String, Object> myOrders() {
 		User u = current();
-		var list = commerce.orders().findByUserIdOrderByCreatedAtDesc(u.getId()).stream()
-				.map(o -> commerce.orderView(o, u)).toList();
+		var list = commerce.orderViews(commerce.orders().findByUserIdOrderByCreatedAtDesc(u.getId()), u);
 		return Map.of("orders", list);
 	}
 
@@ -304,10 +310,7 @@ public class ApiController {
 	@GetMapping("/tickets/my")
 	public Map<String, Object> myTickets(@RequestParam(value = "rotating", defaultValue = "false") boolean rotating) {
 		User u = current();
-		var list = commerce.tickets().findByUserIdOrderByCreatedAtDesc(u.getId()).stream().map(t -> {
-			Event e = catalog.events().findById(t.getEventId()).orElseThrow();
-			return commerce.ticketView(t, e, false, rotating);
-		}).toList();
+		var list = commerce.myTicketViews(commerce.tickets().findByUserIdOrderByCreatedAtDesc(u.getId()), rotating);
 		return Map.of("tickets", list);
 	}
 
@@ -380,8 +383,7 @@ public class ApiController {
 	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> orgEvents() {
 		var o = catalog.requireOrganizer(current());
-		var list = catalog.events().findByOrganizerIdOrderByStartDateTimeDesc(o.getId()).stream()
-				.map(e -> catalog.eventView(e, true)).toList();
+		var list = catalog.eventViews(catalog.events().findByOrganizerIdOrderByStartDateTimeDesc(o.getId()), true);
 		return Map.of("events", list);
 	}
 

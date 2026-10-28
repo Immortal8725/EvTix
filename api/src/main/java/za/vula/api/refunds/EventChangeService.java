@@ -183,18 +183,30 @@ public class EventChangeService {
 	}
 
 	public Map<String, Object> mine(User user) {
+		// One query each for orders, refunds and events, not one or two per order (was N+1, and loaded orders twice).
+		List<Order> mine = orders.findByUserIdOrderByCreatedAtDesc(user.getId());
+		Map<UUID, List<Refund>> refundsByOrder = new java.util.HashMap<>();
+		Map<UUID, Event> eventById = new java.util.HashMap<>();
+		if (!mine.isEmpty()) {
+			for (Refund r : refunds.findByOrderIdIn(mine.stream().map(Order::getId).toList())) {
+				refundsByOrder.computeIfAbsent(r.getOrderId(), k -> new ArrayList<>()).add(r);
+			}
+			for (Event e : events.findAllById(mine.stream().map(Order::getEventId).collect(java.util.stream.Collectors.toSet()))) {
+				eventById.put(e.getId(), e);
+			}
+		}
 		List<Map<String, Object>> out = new ArrayList<>();
-		for (Order o : orders.findByUserIdOrderByCreatedAtDesc(user.getId())) {
-			List<Refund> rs = refunds.findByOrderId(o.getId());
+		for (Order o : mine) {
+			List<Refund> rs = refundsByOrder.getOrDefault(o.getId(), List.of());
 			if (rs.isEmpty()) continue;
-			String title = events.findById(o.getEventId()).map(Event::getTitle).orElse("");
+			String title = java.util.Optional.ofNullable(eventById.get(o.getEventId())).map(Event::getTitle).orElse("");
 			for (Refund r : rs) out.add(view(r, title));
 		}
 		List<Map<String, Object>> offers = new ArrayList<>();
 		OffsetDateTime now = OffsetDateTime.now();
-		for (Order o : orders.findByUserIdOrderByCreatedAtDesc(user.getId())) {
+		for (Order o : mine) {
 			if (!"paid".equals(o.getStatus())) continue;
-			events.findById(o.getEventId()).ifPresent(e -> {
+			java.util.Optional.ofNullable(eventById.get(o.getEventId())).ifPresent(e -> {
 				if (RefundGuarantee.postponedRefundOpen(e.getPostponedAt(), e.getRefundWindowUntil(), now)) {
 					offers.add(Map.of("orderId", o.getId(), "event", e.getTitle(), "newStart", e.getStartDateTime(),
 							"refundUntil", e.getRefundWindowUntil(), "amount", o.getTotal()));

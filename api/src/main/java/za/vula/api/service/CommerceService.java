@@ -720,16 +720,86 @@ public class CommerceService {
 	}
 
 	public Map<String, Object> orderView(Order order, User user) {
-		Event event = events.findById(order.getEventId()).orElseThrow();
+		return orderViews(List.of(order), user).get(0);
+	}
+
+	/**
+	 * Views for a list of orders with 4 queries in total (events, items, ticket types, tickets), instead of
+	 * 2 + items + tickets queries per order (N+1 on /orders/my).
+	 */
+	public List<Map<String, Object>> orderViews(List<Order> list, User user) {
+		if (list.isEmpty()) return List.of();
+		java.util.Set<UUID> orderIds = new java.util.LinkedHashSet<>();
+		java.util.Set<UUID> eventIds = new java.util.LinkedHashSet<>();
+		for (Order o : list) {
+			orderIds.add(o.getId());
+			eventIds.add(o.getEventId());
+		}
+		Map<UUID, Event> eventById = new HashMap<>();
+		for (Event e : events.findAllById(eventIds)) eventById.put(e.getId(), e);
+		Map<UUID, List<OrderItem>> itemsByOrder = new HashMap<>();
+		Map<UUID, List<Ticket>> ticketsByOrder = new HashMap<>();
+		java.util.Set<UUID> typeIds = new java.util.HashSet<>();
+		for (OrderItem i : items.findByOrderIdIn(orderIds)) {
+			itemsByOrder.computeIfAbsent(i.getOrderId(), k -> new ArrayList<>()).add(i);
+			typeIds.add(i.getTicketTypeId());
+		}
+		for (Ticket t : tickets.findByOrderIdIn(orderIds)) {
+			ticketsByOrder.computeIfAbsent(t.getOrderId(), k -> new ArrayList<>()).add(t);
+			typeIds.add(t.getTicketTypeId());
+		}
+		Map<UUID, TicketType> typeById = loadTypes(typeIds);
+		List<Map<String, Object>> out = new ArrayList<>(list.size());
+		for (Order o : list) {
+			out.add(buildOrderView(o, eventById, itemsByOrder.getOrDefault(o.getId(), List.of()),
+					ticketsByOrder.getOrDefault(o.getId(), List.of()), typeById));
+		}
+		return out;
+	}
+
+	/**
+	 * /tickets/my: the holder's tickets with their events and ticket types loaded in 2 queries, instead of 2 per ticket.
+	 */
+	@Transactional
+	public List<Map<String, Object>> myTicketViews(List<Ticket> list, boolean rotating) {
+		if (list.isEmpty()) return List.of();
+		java.util.Set<UUID> eventIds = new java.util.HashSet<>();
+		java.util.Set<UUID> typeIds = new java.util.HashSet<>();
+		for (Ticket t : list) {
+			eventIds.add(t.getEventId());
+			typeIds.add(t.getTicketTypeId());
+		}
+		Map<UUID, Event> eventById = new HashMap<>();
+		for (Event e : events.findAllById(eventIds)) eventById.put(e.getId(), e);
+		Map<UUID, TicketType> typeById = loadTypes(typeIds);
+		List<Map<String, Object>> out = new ArrayList<>(list.size());
+		for (Ticket t : list) {
+			Event e = java.util.Optional.ofNullable(eventById.get(t.getEventId())).orElseThrow();
+			out.add(buildTicketView(t, e, false, rotating, typeById.get(t.getTicketTypeId())));
+		}
+		return out;
+	}
+
+	private Map<UUID, TicketType> loadTypes(java.util.Collection<UUID> ids) {
+		Map<UUID, TicketType> typeById = new HashMap<>();
+		if (!ids.isEmpty()) {
+			for (TicketType tt : types.findAllById(ids)) typeById.put(tt.getId(), tt);
+		}
+		return typeById;
+	}
+
+	private Map<String, Object> buildOrderView(Order order, Map<UUID, Event> eventById, List<OrderItem> orderItems,
+			List<Ticket> orderTickets, Map<UUID, TicketType> typeById) {
+		Event event = java.util.Optional.ofNullable(eventById.get(order.getEventId())).orElseThrow();
 		List<Map<String, Object>> lines = new ArrayList<>();
-		for (OrderItem item : items.findByOrderId(order.getId())) {
-			TicketType tt = types.findById(item.getTicketTypeId()).orElseThrow();
+		for (OrderItem item : orderItems) {
+			TicketType tt = java.util.Optional.ofNullable(typeById.get(item.getTicketTypeId())).orElseThrow();
 			lines.add(Map.of("id", item.getId(), "name", tt.getName(), "quantity", item.getQuantity(),
 					"unitPrice", item.getUnitPrice(), "totalPrice", item.getTotalPrice(), "ticketTypeId", tt.getId()));
 		}
 		List<Map<String, Object>> tix = new ArrayList<>();
-		for (Ticket t : tickets.findByOrderId(order.getId())) {
-			tix.add(ticketView(t, event, false));
+		for (Ticket t : orderTickets) {
+			tix.add(buildTicketView(t, event, false, false, typeById.get(t.getTicketTypeId())));
 		}
 		Map<String, Object> m = new HashMap<>();
 		m.put("id", order.getId());
@@ -783,7 +853,12 @@ public class CommerceService {
 	 */
 	@Transactional
 	public Map<String, Object> ticketView(Ticket t, Event event, boolean withQr, boolean rotating) {
-		TicketType tt = types.findById(t.getTicketTypeId()).orElseThrow();
+		return buildTicketView(t, event, withQr, rotating, null);
+	}
+
+	/** {@code preloaded}: the ticket's type when the caller already batch-loaded it; null loads it here. */
+	private Map<String, Object> buildTicketView(Ticket t, Event event, boolean withQr, boolean rotating, TicketType preloaded) {
+		TicketType tt = preloaded != null ? preloaded : types.findById(t.getTicketTypeId()).orElseThrow();
 		Map<String, Object> m = new HashMap<>();
 		m.put("id", t.getId());
 		m.put("bookingReference", t.getBookingReference());

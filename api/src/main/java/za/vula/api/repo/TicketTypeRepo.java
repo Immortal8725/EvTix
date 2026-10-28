@@ -17,4 +17,8 @@ public interface TicketTypeRepo extends JpaRepository<TicketType, UUID> {
 	@org.springframework.data.jpa.repository.QueryHints(@jakarta.persistence.QueryHint(name = "jakarta.persistence.lock.timeout", value = "5000"))
 	@Query("select t from TicketType t where t.id = :id")
 	Optional<TicketType> lockById(UUID id);
+
+	List<TicketType> findByEventIdInAndActiveTrueOrderBySortOrderAsc(java.util.Collection<UUID> eventIds);
+
+	List<TicketType> findByEventIdIn(java.util.Collection<UUID> eventIds);
 }

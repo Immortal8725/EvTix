@@ -197,12 +197,24 @@ public class ScanService {
 	public Map<String, Object> cache(AuthUser staff, UUID eventId) {
 		AccessPolicy.requireScanCache(staff, eventId);
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
-		List<Map<String, Object>> list = new ArrayList<>();
-		for (Ticket t : tickets.findByEventIdAndStatus(eventId, "valid")) {
-			list.add(cacheRow(t, event));
+		List<Ticket> all = new ArrayList<>(tickets.findByEventIdAndStatus(eventId, "valid"));
+		all.addAll(tickets.findByEventIdAndStatus(eventId, "used"));
+		// Holders and ticket types in two batch queries, not two per ticket (N+1 on the door cache download).
+		java.util.Set<UUID> userIds = new java.util.HashSet<>();
+		java.util.Set<UUID> typeIds = new java.util.HashSet<>();
+		for (Ticket t : all) {
+			userIds.add(t.getUserId());
+			typeIds.add(t.getTicketTypeId());
 		}
-		for (Ticket t : tickets.findByEventIdAndStatus(eventId, "used")) {
-			list.add(cacheRow(t, event));
+		Map<UUID, User> userById = new HashMap<>();
+		Map<UUID, TicketType> typeById = new HashMap<>();
+		if (!all.isEmpty()) {
+			for (User u : auth.findAllById(userIds)) userById.put(u.getId(), u);
+			for (TicketType tt : types.findAllById(typeIds)) typeById.put(tt.getId(), tt);
+		}
+		List<Map<String, Object>> list = new ArrayList<>(all.size());
+		for (Ticket t : all) {
+			list.add(cacheRow(t, event, userById, typeById));
 		}
 		// Only this event's derived key leaves the server, never the master QR_HMAC_SECRET.
 		return Map.of("tickets", list, "eventKey", QrKeys.eventKey(props.qr().hmacSecret(), eventId),
@@ -413,9 +425,16 @@ public class ScanService {
 	public Map<String, Object> organizerDashboard(User user) {
 		var org = organizers.findByUserId(user.getId()).orElseThrow(() -> ApiException.forbidden("Not an organiser"));
 		var evs = events.findByOrganizerIdOrderByStartDateTimeDesc(org.getId());
+		// Sold per event from one ticket-type query for all events (was two queries per event).
+		Map<UUID, Integer> soldByEvent = new HashMap<>();
+		if (!evs.isEmpty()) {
+			for (TicketType tt : types.findByEventIdIn(evs.stream().map(Event::getId).toList())) {
+				soldByEvent.merge(tt.getEventId(), tt.getQuantitySold(), Integer::sum);
+			}
+		}
 		int sold = 0;
 		for (Event e : evs) {
-			sold += types.findByEventIdOrderBySortOrderAsc(e.getId()).stream().mapToInt(TicketType::getQuantitySold).sum();
+			sold += soldByEvent.getOrDefault(e.getId(), 0);
 		}
 		var pay = payouts.findByOrganizerIdOrderByCreatedAtDesc(org.getId());
 		java.math.BigDecimal pending = pay.stream().filter(p -> "pending".equals(p.getStatus()))
@@ -424,7 +443,7 @@ public class ScanService {
 				.map(p -> p.getAmount()).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
 		List<Map<String, Object>> eventCards = new ArrayList<>();
 		for (Event e : evs) {
-			int s = types.findByEventIdOrderBySortOrderAsc(e.getId()).stream().mapToInt(TicketType::getQuantitySold).sum();
+			int s = soldByEvent.getOrDefault(e.getId(), 0);
 			eventCards.add(Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug(), "status", e.getStatus(),
 					"startDateTime", e.getStartDateTime(), "sold", s, "capacity", e.getTotalCapacity(),
 					"city", e.getCity(), "bannerImageUrl", e.getBannerImageUrl() == null ? "" : e.getBannerImageUrl()));
@@ -437,9 +456,11 @@ public class ScanService {
 						"eventId", p.getEventId())).toList());
 	}
 
-	private Map<String, Object> cacheRow(Ticket t, Event event) {
-		User u = auth.require(t.getUserId());
-		TicketType tt = types.findById(t.getTicketTypeId()).orElseThrow();
+	private Map<String, Object> cacheRow(Ticket t, Event event, Map<UUID, User> userById, Map<UUID, TicketType> typeById) {
+		User u = userById.get(t.getUserId());
+		if (u == null) u = auth.require(t.getUserId());
+		TicketType tt = typeById.get(t.getTicketTypeId());
+		if (tt == null) tt = types.findById(t.getTicketTypeId()).orElseThrow();
 		OffsetDateTime unseals = SealRules.effective(t.getUnsealsAt(), event.getStartDateTime(), event.getSealHoursBefore());
 		Map<String, Object> row = new HashMap<>();
 		row.put("ticketId", t.getId());

@@ -8,4 +8,6 @@ import za.vula.api.domain.Refund;
 public interface RefundRepo extends JpaRepository<Refund, UUID> {
 	List<Refund> findByOrderId(UUID orderId);
 	List<Refund> findByStatus(String status);
+
+	List<Refund> findByOrderIdIn(java.util.Collection<UUID> orderIds);
 }
