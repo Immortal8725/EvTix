@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { captureReferral, captureSource, clearSession, getUser, type User } from "@/lib/api";
 import { supportEmail } from "@/lib/site";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { RoleSwitcher } from "@/components/role-switcher";
+import { sectionsFor } from "@/lib/roles";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -75,7 +77,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </button>
             {user ? (
               <>
-                <Link href="/applications" className="hidden text-sm text-muted hover:text-gold sm:inline" title="My applications">
+                <div className="hidden md:block">
+                  <RoleSwitcher user={user} onSwitched={setUser} compact />
+                </div>
+                <Link href="/applications" className="hidden whitespace-nowrap text-sm text-muted hover:text-gold lg:inline" title="My applications">
                   {user.name}
                 </Link>
                 <button
@@ -98,6 +103,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
         {more && (
           <div className="grid gap-2 px-4 pb-4 text-sm md:hidden">
+            {user && <RoleSwitcher user={user} onSwitched={setUser} />}
+            {sectionsFor(user?.role).map((sec) => (
+              <div key={sec.title} className="grid gap-2 rounded-2xl border border-line p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">{sec.title}</p>
+                {sec.links.map((l) => (
+                  <Link key={l.href} href={l.href} onClick={() => setMore(false)}>{l.label}</Link>
+                ))}
+              </div>
+            ))}
             <Link href="/">Events</Link>
             <Link href="/campus/nearby">Map</Link>
             <Link href="/tickets">My tickets</Link>
@@ -105,10 +119,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/refunds">Refunds</Link>
             <Link href="/account/marketing">Messages</Link>
             <Link href="/invite">Invite</Link>
-            <Link href="/organizer">For organisers</Link>
             <Link href="/applications">My applications</Link>
-            <Link href="/scanner">Scanner</Link>
-            <Link href="/door">Door</Link>
+            {!user || user.role === "buyer" ? <Link href="/organizer">For organisers</Link> : null}
           </div>
         )}
       </header>
