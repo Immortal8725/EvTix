@@ -70,4 +70,27 @@ public final class ApplicationRules {
 		if (r.length() > 300) throw ApiException.bad("Keep the reason under 300 characters");
 		return r;
 	}
+
+	/** What an approve/decline click should do, given what is already stored. */
+	public enum Decision { APPLY, ALREADY_DONE }
+
+	/**
+	 * Organiser business review. Approving an already approved organiser is a no-op success (double clicks,
+	 * retries), never an error. Declining an approved organiser is not done here (suspend instead).
+	 */
+	public static Decision organiserReview(String currentStatus, boolean approve) {
+		String c = normalise(currentStatus);
+		if (approve && APPROVED.equals(c)) return Decision.ALREADY_DONE;
+		if (!approve && DECLINED.equals(c) && "rejected".equals(currentStatus)) return Decision.ALREADY_DONE;
+		if ("pending_review".equals(currentStatus) || "rejected".equals(currentStatus)) return Decision.APPLY;
+		throw ApiException.bad("Only pending applications can be reviewed here (status: " + currentStatus + ")");
+	}
+
+	/** Role request decision. Re-approving an approved request is a no-op success; flipping a decision is a conflict. */
+	public static Decision roleRequest(String currentStatus, boolean approve) {
+		if ("pending".equals(currentStatus)) return Decision.APPLY;
+		if (approve && "approved".equals(currentStatus)) return Decision.ALREADY_DONE;
+		if (!approve && "declined".equals(currentStatus)) return Decision.ALREADY_DONE;
+		throw ApiException.conflict("That request was already " + currentStatus);
+	}
 }

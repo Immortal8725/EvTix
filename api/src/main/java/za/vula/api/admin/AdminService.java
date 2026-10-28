@@ -109,18 +109,19 @@ public class AdminService {
 	public Map<String, Object> reviewOrganiser(UUID id, boolean approve, String reason) {
 		User me = actor(StaffPermission.ORGANISER_REVIEW);
 		String status = currentOrganiserStatus(id);
-		if (!"pending_review".equals(status) && !"rejected".equals(status)) {
-			throw ApiException.bad("Only pending applications can be reviewed here (status: " + status + ")");
+		if (za.vula.api.applications.ApplicationRules.organiserReview(status, approve)
+				== za.vula.api.applications.ApplicationRules.Decision.APPLY) {
+			if (!approve) {
+				reason = za.vula.api.applications.ApplicationRules.declineReason(reason);
+			}
+			db.update("UPDATE organizers SET status = :s, rejection_reason = :r, approved_at = "
+					+ (approve ? "NOW()" : "NULL") + ", updated_at = NOW() WHERE id = :id",
+					new MapSqlParameterSource().addValue("s", approve ? "approved" : "rejected")
+							.addValue("r", approve ? null : reason).addValue("id", id));
+			audit(me, approve ? "organiser.approve" : "organiser.reject", "organizer", id,
+					reason == null ? Map.of() : Map.of("reason", reason));
 		}
-		if (!approve) {
-			reason = za.vula.api.applications.ApplicationRules.declineReason(reason);
-		}
-		db.update("UPDATE organizers SET status = :s, rejection_reason = :r, approved_at = "
-				+ (approve ? "NOW()" : "NULL") + ", updated_at = NOW() WHERE id = :id",
-				new MapSqlParameterSource().addValue("s", approve ? "approved" : "rejected")
-						.addValue("r", approve ? null : reason).addValue("id", id));
-		audit(me, approve ? "organiser.approve" : "organiser.reject", "organizer", id,
-				reason == null ? Map.of() : Map.of("reason", reason));
+		if (approve) grantOrganiserRole(me, id);
 		return Map.of("id", id, "status", approve ? "approved" : "rejected");
 	}
 
@@ -452,6 +453,26 @@ public class AdminService {
 	BigDecimal refundLimit() {
 		List<String> v = db.queryForList("SELECT value FROM platform_settings WHERE key = 'admin_refund_limit'", Map.of(), String.class);
 		return v.isEmpty() ? new BigDecimal("1000.00") : decimal(v.get(0));
+	}
+
+	/**
+	 * An approved business must also hold the organizer role, or the applicant keeps seeing "Waiting for review".
+	 * Grants it (idempotent) and closes any pending organizer role request.
+	 */
+	private void grantOrganiserRole(User me, UUID organiserId) {
+		UUID userId = db.queryForObject("SELECT user_id FROM organizers WHERE id = :id",
+				new MapSqlParameterSource("id", organiserId), UUID.class);
+		User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User not found"));
+		if (!u.grantedRoles().contains("organizer")) {
+			String before = u.getRoles();
+			u.grantRole("organizer");
+			users.save(u);
+			audit(me, "role.grant", "user", userId, Map.of("role", "organizer", "before", String.valueOf(before),
+					"after", String.valueOf(u.getRoles()), "source", "organiser " + organiserId));
+		}
+		db.update("UPDATE role_requests SET status = 'approved', decided_by = :me, decided_at = NOW() "
+				+ "WHERE user_id = :u AND role = 'organizer' AND status = 'pending'",
+				new MapSqlParameterSource().addValue("me", me.getId()).addValue("u", userId));
 	}
 
 	private String currentOrganiserStatus(UUID id) {

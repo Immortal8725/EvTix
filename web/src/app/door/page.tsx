@@ -4,7 +4,7 @@ import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, getToken, getUser, money, setSession } from "@/lib/api";
+import { api, getToken, getUser, money, setStaffToken } from "@/lib/api";
 import { Button, Field, Input, Select } from "@/components/ui";
 import { canUseTill, tillRefusal } from "@/lib/door";
 
@@ -45,6 +45,7 @@ export default function DoorPage() {
   const [refused, setRefused] = useState("");
 
   useEffect(() => {
+    setStaffToken(null); // each visit unlocks afresh, as before
     const user = getUser();
     if (getToken() && user && canUseTill(user.role)) setReady(true);
     else if (getToken() && user) setRefused(tillRefusal(user.role));
@@ -73,7 +74,8 @@ export default function DoorPage() {
       method: "POST",
       body: JSON.stringify({ phone, pin, eventId }),
     });
-    setSession(res.staffToken, { id: "gate", phone: "", name: "Gate", role: res.role });
+    // Kept apart from the signed-in account, so unlocking the till never changes your role.
+    setStaffToken(res.staffToken);
     setPhone("");
     setPin("");
     if (!canUseTill(res.role)) {
