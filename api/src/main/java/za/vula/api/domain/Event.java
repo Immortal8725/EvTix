@@ -53,6 +53,7 @@ public class Event {
 	private boolean studentGated;
 	/** Campus register: a claimed free ticket is the RSVP and a check-in marks attendance. */
 	private boolean attendanceRegister;
+	@Column(name = "attendance_radius_m")
 	private int attendanceRadiusM = 300;
 	/** Self check-in (screen QR, NFC sticker). Null = default: on for free events, off for paid events. */
 	@jakarta.persistence.Column(name = "self_checkin")
