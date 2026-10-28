@@ -7,6 +7,8 @@ import { liveSocketUrl } from "@/lib/live";
 import { api } from "@/lib/api";
 import { TicketSales } from "@/components/ticket-sales";
 import { Badge, Button, Field, Input } from "@/components/ui";
+import { ActionGrid, ActionLink } from "@/components/action-link";
+import { ClipboardCheck, UserPlus } from "lucide-react";
 
 type Live = {
   title: string;
@@ -83,9 +85,14 @@ export default function LivePage() {
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Live ops</p>
         <h1 className="font-display text-4xl">{live.title}</h1>
-        <a href={`/organizer/events/${id}/attendance`} className="mt-2 inline-block text-sm text-gold underline">
-          Attendance register →
-        </a>
+        <ActionGrid className="mt-3">
+          <ActionLink href="#add-scanner" primary icon={<UserPlus size={18} />}>Add door staff</ActionLink>
+          <ActionLink href={`/organizer/events/${id}/attendance`} icon={<ClipboardCheck size={18} />}>Attendance register</ActionLink>
+        </ActionGrid>
+        <p className="mt-2 text-sm text-paper/80">
+          To let someone scan tickets at the door, go to <a href="#add-scanner" className="font-semibold text-gold underline">Add scanner</a> below
+          and enter their phone number, a PIN and the gate.
+        </p>
         <p className="mt-1 text-xs text-paper/70">Event ID for scanner: {id} · heat map from ClickHouse when the live-gate consumer is up, otherwise Postgres.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
@@ -154,8 +161,9 @@ export default function LivePage() {
           </div>
         </div>
       </div>
-      <div className="card space-y-3 p-5">
+      <div id="add-scanner" className="card scroll-mt-24 space-y-3 border-2 border-gold/60 p-5">
         <h2 className="font-display text-2xl">Add scanner</h2>
+        <p className="text-sm font-medium text-paper">Hiring crew does not create their door login. Add each scanner here.</p>
         <p className="text-sm text-paper/70">
           Door crew sign in to the Azantix Gate app with this phone number and PIN (no SMS needed). To scan yourself, add your own
           number. Adding a number again changes its PIN or gate.
