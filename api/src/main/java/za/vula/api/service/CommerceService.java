@@ -391,7 +391,9 @@ public class CommerceService {
 				+ event.getTitle() + "\n"
 				+ event.getStartDateTime().format(HUMAN) + "\n"
 				+ event.getVenueName() + ", " + event.getCity() + "\n"
-				+ issued.size() + " ticket(s)\nRef: " + refs + "\n\nShow your QR at the gate. See you there.";
+				+ issued.size() + " ticket(s)\nRef: " + refs + "\n\nShow your QR at the gate. See you there."
+				+ (user.getBackupCodeHash() != null ? "\nLost phone? Show your ID and say your backup code at the gate."
+						: "\nLost phone cover: add your ID and get a backup code under Account > Lost phone entry.");
 		notify.whatsapp(user, "ticket_confirmation", msg, Map.of(
 				"1", user.displayName(),
 				"2", event.getTitle(),

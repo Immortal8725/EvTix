@@ -12,6 +12,7 @@ import EventPicker from "./src/EventPicker";
 import Till from "./src/Till";
 import Phoneless from "./src/Phoneless";
 import Register from "./src/Register";
+import LostPhone from "./src/LostPhone";
 import { Btn, Chip, Kicker } from "./src/ui";
 
 const DEVICE = "gate-" + Math.random().toString(36).slice(2, 7);
@@ -280,6 +281,7 @@ export default function App() {
             <View accessibilityLiveRegion="assertive" style={{ backgroundColor: { ok: t.ok, warn: t.warn, bad: t.bad, info: t.card }[banner.tone], borderRadius: 16, padding: 14 }}>
               <Text style={{ color: banner.tone === "info" ? t.text : t.onTone, fontSize: 20 * t.scale, fontWeight: "800" }}>{banner.text}</Text>
             </View>
+            <LostPhone t={t} session={session} onResult={setBanner} />
             <Phoneless t={t} session={session} onResult={setBanner} />
           </ScrollView>
         ) : (

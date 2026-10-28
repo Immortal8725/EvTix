@@ -74,3 +74,12 @@ CREATE INDEX idx_attendance_session ON attendance(session_id);
 
 -- Self check-in (screen QR / NFC). NULL = default: on for free events, off for paid events.
 ALTER TABLE events ADD COLUMN IF NOT EXISTS self_checkin BOOLEAN;
+
+-- Lost-phone entry: ID/passport kept only as an HMAC (server secret) plus the last 4 for display. Backup code hashed.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS id_doc_kind VARCHAR(10);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS id_doc_hash VARCHAR(128);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS id_doc_last4 VARCHAR(4);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS id_doc_consent_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS backup_code_hash VARCHAR(128);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS backup_code_set_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_users_id_doc_hash ON users(id_doc_hash) WHERE id_doc_hash IS NOT NULL;

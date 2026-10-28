@@ -32,6 +32,7 @@ const METHOD: Record<string, string> = {
   nfc_tag: "NFC sticker",
   card: "Student card",
   manual: "Ticked by crew",
+  id_code: "ID + code",
 };
 
 export default function AttendancePage() {

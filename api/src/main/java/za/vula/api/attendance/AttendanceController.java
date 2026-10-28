@@ -25,6 +25,8 @@ public class AttendanceController {
 	private final CatalogService catalog;
 	private final String webBase;
 	private final SeriesService series;
+	@org.springframework.beans.factory.annotation.Autowired
+	private IdEntryService idEntry;
 	private final za.vula.api.repo.EventRepo events;
 
 	public AttendanceController(AttendanceService service, AuthService auth, CatalogService catalog, SeriesService series,
@@ -147,6 +149,24 @@ public class AttendanceController {
 	@PostMapping("/gate/attendance/card/link")
 	public Map<String, Object> link(@RequestBody Map<String, Object> body) {
 		return service.linkCard(AuthUser.current(), str(body.get("card")), str(body.get("kind")), str(body.get("studentNumber")));
+	}
+
+	// Lost-phone entry: holder saves ID + backup code; crew admit with both.
+	@GetMapping("/me/id-entry")
+	public Map<String, Object> idEntryStatus() { return idEntry.status(me()); }
+
+	@PutMapping("/me/id-entry")
+	public Map<String, Object> idEntrySave(@RequestBody Map<String, Object> body) { return idEntry.saveId(me(), body); }
+
+	@DeleteMapping("/me/id-entry")
+	public Map<String, Object> idEntryRemove() { return idEntry.removeId(me()); }
+
+	@PostMapping("/me/id-entry/backup-code")
+	public Map<String, Object> idEntryCode() { return idEntry.regenerate(me()); }
+
+	@PostMapping("/gate/attendance/id-entry")
+	public Map<String, Object> idEntryAdmit(@RequestBody Map<String, Object> body) {
+		return idEntry.admit(AuthUser.current(), str(body.get("kind")), str(body.get("number")), str(body.get("code")));
 	}
 
 	@PostMapping("/gate/attendance/manual")
