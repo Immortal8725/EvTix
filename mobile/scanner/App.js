@@ -13,7 +13,7 @@ import Till from "./src/Till";
 import Phoneless from "./src/Phoneless";
 import Register from "./src/Register";
 import LostPhone from "./src/LostPhone";
-import { Btn, Chip, Kicker } from "./src/ui";
+import { ActionBtn, Btn, Chip, Kicker } from "./src/ui";
 
 const DEVICE = "gate-" + Math.random().toString(36).slice(2, 7);
 const MODE_KEY = "azantix.gate.mode";
@@ -208,8 +208,10 @@ export default function App() {
       const uid = await readWristband();
       const r = await api("/api/v1/gate/nfc", { token: session.token, method: "POST", body: { nfcUid: uid, gate: session.gate } });
       setBanner({ tone: tone(r.severity), text: [r.firstName, r.message].filter(Boolean).join(" · ") });
+      return r;
     } catch (e) {
-      Alert.alert("Wristband", e.message);
+      setBanner({ tone: "bad", text: `Wristband: ${e.message}` });
+      throw e;
     }
   }
 
@@ -314,7 +316,7 @@ export default function App() {
             ) : (
               <Btn t={t} label="Allow camera" onPress={requestPermission} />
             )}
-            {nfcReady && <Btn t={t} ghost label="Read wristband" onPress={tapNfc} />}
+            {nfcReady && <ActionBtn t={t} label="Read wristband" run={tapNfc} testID="read-wristband" />}
           </ScrollView>
         )}
         <Btn t={t} ghost label="Sign out" onPress={signOut} />

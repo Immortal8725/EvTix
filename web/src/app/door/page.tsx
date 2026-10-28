@@ -4,6 +4,7 @@ import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { ActionButton } from "@/components/action-button";
 import { api, getToken, getUser, money, setStaffToken } from "@/lib/api";
 import { Button, Field, Input, Select } from "@/components/ui";
 import { canUseTill, tillRefusal } from "@/lib/door";
@@ -80,11 +81,12 @@ export default function DoorPage() {
     setPin("");
     if (!canUseTill(res.role)) {
       setRefused(tillRefusal(res.role));
-      return;
+      return { tone: "bad" as const, label: "✗ Supervisors only" };
     }
     setReady(true);
     setRefused("");
     toast.success("Door till unlocked");
+    return { tone: "ok" as const, label: "Unlocked ✓" };
   }
 
   async function sell(tender: "cash" | "card") {
@@ -95,11 +97,12 @@ export default function DoorPage() {
     setSale(result);
     if (tender === "card" && result.checkoutPath) {
       window.location.assign(result.checkoutPath);
-      return;
+      return { tone: "ok" as const, label: "Opening card checkout…" };
     }
     toast.success("Cash recorded. This is not an online payment.");
     const d = await api<{ entries: Audit[] }>(`/api/v1/door/audit?eventId=${eventId}`);
     setAudit(d.entries || []);
+    return { tone: "ok" as const, label: "Cash recorded ✓" };
   }
 
   async function printBadge() {
@@ -108,6 +111,7 @@ export default function DoorPage() {
       body: JSON.stringify({ eventId, kind, name: badgeName, detail }),
     });
     setBadge(printed);
+    return { tone: "ok" as const, label: "Badge ready ✓" };
   }
 
   return (
@@ -145,9 +149,7 @@ export default function DoorPage() {
           <Field label="PIN">
             <Input value={pin} onChange={(e) => setPin(e.target.value)} type="password" autoComplete="current-password" />
           </Field>
-          <Button className="w-full" onClick={() => unlock().catch((e) => toast.error(e.message))} disabled={!eventId}>
-            Unlock door till
-          </Button>
+          <ActionButton className="w-full" busyLabel="Unlocking…" run={unlock} disabled={!eventId} label="Unlock door till" />
         </div>
       ) : (
         <>
@@ -177,8 +179,8 @@ export default function DoorPage() {
               </Field>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="ember" onClick={() => sell("cash").catch((e) => toast.error(e.message))}>Record cash</Button>
-              <Button variant="ghost" onClick={() => sell("card").catch((e) => toast.error(e.message))}>Card checkout</Button>
+              <ActionButton variant="ember" busyLabel="Recording…" run={() => sell("cash")} label="Record cash" />
+              <ActionButton variant="ghost" busyLabel="Starting…" run={() => sell("card")} label="Card checkout" />
             </div>
             <p className="text-sm text-paper/70">Card checkout does not mark the order paid. Cash never touches the online paid state.</p>
           </section>
@@ -225,7 +227,7 @@ export default function DoorPage() {
                 <Input value={detail} onChange={(e) => setDetail(e.target.value)} />
               </Field>
             </div>
-            <Button onClick={() => printBadge().catch((e) => toast.error(e.message))} disabled={!eventId}>Print badge</Button>
+            <ActionButton busyLabel="Preparing…" run={printBadge} disabled={!eventId} label="Print badge" />
             {badge && (
               <div className="day mx-auto max-w-sm space-y-2 p-6 text-center">
                 <p className="text-xs uppercase tracking-[0.2em]">Azantix · {badge.kind}</p>

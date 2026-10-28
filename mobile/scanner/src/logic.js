@@ -340,3 +340,35 @@ export function idFromBarcode(raw) {
   const m = s.match(/(?<!\d)\d{13}(?!\d)/g) || [];
   return m.find(luhnOk) || "";
 }
+
+// ---------- Action button feedback ----------
+
+/** How long an action button shows its outcome before it resets. */
+export const OUTCOME_HOLD_MS = 3000;
+
+/**
+ * What an admit or check button says once the server answers. ok is green "Let in ✓ name · type",
+ * warn is amber (saved offline or already in), bad is red with a short reason.
+ */
+export function buttonOutcome(r) {
+  if (!r) return { tone: "bad", label: "Something went wrong" };
+  if (r.offline) return { tone: "warn", label: "Saved offline, will sync" };
+  const tn = r.tone || tone(r.severity);
+  const who = [r.firstName, r.ticketType].filter(Boolean).join(" · ");
+  if (tn === "ok") return { tone: "ok", label: `Let in ✓${who ? " " + who : ""}` };
+  const msg = String(r.message || "");
+  let label;
+  if (/already|used|scanned/i.test(msg)) label = "Already in";
+  else if (/code/i.test(msg) && /wrong|invalid|incorrect|not found|unknown|match/i.test(msg)) label = "Wrong code";
+  else if (/locked|too many/i.test(msg)) label = "Locked, try later";
+  else if (/no signal|network|offline/i.test(msg)) label = "No signal";
+  else label = msg.length > 0 && msg.length <= 28 ? msg : tn === "warn" ? "Check with supervisor" : "Not let in";
+  return { tone: tn === "warn" ? "warn" : "bad", label: `${tn === "warn" ? "⚠" : "✗"} ${label}` };
+}
+
+/** Vibration pattern (ms) for an outcome: one short buzz for let in, two for refused, a long one for offline. */
+export function vibrationPattern(t) {
+  if (t === "ok") return [0, 60];
+  if (t === "warn") return [0, 250];
+  return [0, 90, 90, 90];
+}
