@@ -203,7 +203,7 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
                           aria-pressed={selected}
                           onClick={() => toggle(seat.id, seat.status)}
                           className={`h-8 w-8 shrink-0 rounded-md border text-xs font-semibold ${
-                            selected ? "border-gold bg-gold text-ink" : taken ? "border-line bg-line/40 text-paper/50 line-through" : "bg-transparent text-paper"
+                            selected ? "border-gold bg-gold text-ink" : taken ? "border-line bg-line/40 text-paper/70 line-through" : "bg-transparent text-paper"
                           }`}
                           style={!selected && !taken ? { borderColor: section.colour } : undefined}
                           aria-label={`${section.name} row ${row.label} seat ${seat.number}, ${selected ? "picked" : seat.status}`}

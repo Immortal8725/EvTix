@@ -62,7 +62,7 @@ export function EventReviews({ eventId, organiserSlug }: { eventId?: string; org
                 aria-checked={rating === n}
                 aria-label={`${n} ${n === 1 ? "star" : "stars"}`}
                 onClick={() => setRating(n)}
-                className={`text-3xl leading-none ${n <= rating ? "text-gold-2" : "text-paper/40"}`}
+                className={`text-3xl leading-none ${n <= rating ? "text-gold-2" : "text-paper/70"}`}
               >
                 ★
               </button>
