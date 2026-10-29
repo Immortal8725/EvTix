@@ -8,12 +8,15 @@ import { api, setStaffToken } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 import { signatureCheck } from "@/lib/qrsig";
 import { ActionButton } from "@/components/action-button";
+import { updatedLabel } from "@/lib/door";
 
 type Result = { valid: boolean; duplicate?: boolean; severity: string; message: string; firstName?: string; ticketType?: string };
 type Reentry = { ticketId: string; bookingReference?: string; firstName?: string; firstGate?: string; firstAt?: string; laterGate?: string; laterAt?: string; message: string };
 type CacheTicket = { ticketId: string; qrSeed: string; eventId: string; firstName: string; ticketType: string; status: string; scanCount: number; bookingReference: string; unsealsAt?: string; rotatingQr?: boolean };
 
 const CACHE_KEY = "vula.scan.cache";
+const SYNC_MS = 30000;
+
 
 export default function ScannerPage() {
   const [eventId, setEventId] = useState("");
@@ -27,6 +30,9 @@ export default function ScannerPage() {
   const [lookup, setLookup] = useState("");
   const box = useRef<HTMLDivElement>(null);
   const cam = useRef<Html5Qrcode | null>(null);
+  const [held, setHeld] = useState(false); // a result is showing; the camera waits for "Scan next"
+  const [lastSync, setLastSync] = useState(0);
+  const [, tick] = useState(0);
 
   useEffect(() => {
     setStaffToken(null); // each visit unlocks afresh, as before
@@ -51,10 +57,46 @@ export default function ScannerPage() {
     setToken(res.staffToken);
     // Kept apart from the signed-in account, so unlocking the scanner never changes your role.
     setStaffToken(res.staffToken);
+    await refreshCache();
+    toast.success("Offline cache ready");
+  }
+
+  /** Re-download the ticket list so tickets the organiser added since sign-in are known offline too. */
+  async function refreshCache() {
     const cache = await api<{ tickets: CacheTicket[]; eventKey?: string }>(`/api/v1/scan/cache/${eventId}`);
     localStorage.setItem(CACHE_KEY, JSON.stringify(cache.tickets));
     localStorage.setItem(CACHE_KEY + ".key", cache.eventKey || "");
-    toast.success("Offline cache ready");
+    setLastSync(Date.now());
+  }
+
+  useEffect(() => {
+    if (!token) return undefined;
+    const pull = () => {
+      if (navigator.onLine) refreshCache().catch(() => {});
+    };
+    const timer = setInterval(() => {
+      pull();
+      tick((n) => n + 1);
+    }, SYNC_MS);
+    const vis = () => document.visibilityState === "visible" && pull();
+    document.addEventListener("visibilitychange", vis);
+    window.addEventListener("online", pull);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", vis);
+      window.removeEventListener("online", pull);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, eventId]);
+
+  function scanNext() {
+    setResult(null);
+    setHeld(false);
+    try {
+      cam.current?.resume();
+    } catch {
+      /* camera not started */
+    }
   }
 
   async function startCam() {
@@ -65,9 +107,11 @@ export default function ScannerPage() {
       { facingMode: "environment" },
       { fps: 12, qrbox: 240 },
       async (text) => {
-        await scanner.pause(true);
+        // Hold the result on screen until door staff tap "Scan next"; the paused camera can't read the same code twice.
+        scanner.pause(true);
+        setResult({ valid: false, severity: "checking", message: "Checking…" });
+        setHeld(true);
         await validate(text);
-        setTimeout(() => scanner.resume(), 900);
       },
       () => {},
     );
@@ -76,12 +120,16 @@ export default function ScannerPage() {
   async function validate(qrData: string) {
     try {
       if (online) {
-        const r = await api<Result>("/api/v1/scan/validate", {
-          method: "POST",
-          body: JSON.stringify({ qrData, gate: "Main", scanMethod: "qr" }),
-        });
-        setResult(r);
-        return;
+        try {
+          const r = await api<Result>("/api/v1/scan/validate", {
+            method: "POST",
+            body: JSON.stringify({ qrData, gate: "Main", scanMethod: "qr" }),
+          });
+          setResult(r);
+          return;
+        } catch (e) {
+          if (!(e instanceof TypeError)) throw e; // a refusal from the server stands; only a dropped connection falls back
+        }
       }
       const tickets: CacheTicket[] = JSON.parse(localStorage.getItem(CACHE_KEY) || "[]");
       const eventKey = localStorage.getItem(CACHE_KEY + ".key") || "";
@@ -89,7 +137,8 @@ export default function ScannerPage() {
       const data = parts.slice(1, -1).join(".").split("|");
       const t = tickets.find((x) => x.ticketId === data[0]);
       if (!t) {
-        setResult({ valid: false, severity: "red", message: "Unknown ticket (offline)" });
+        // Possibly added after the last download: don't refuse, ask staff to update the list or check.
+        setResult({ valid: false, severity: "yellow", message: "Not on this device's list yet. Tap Update tickets, or check with a supervisor" });
         return;
       }
       if (t.status === "transferred") {
@@ -197,12 +246,30 @@ export default function ScannerPage() {
               Start camera
             </Button>
             {result && (
-              <div className="rounded-2xl bg-input p-4 text-center">
-                <p className="font-display text-4xl">{result.valid ? "IN" : result.duplicate ? "DUPLICATE" : "STOP"}</p>
-                <p className="mt-1">{result.firstName} · {result.ticketType}</p>
+              <div className="rounded-2xl bg-input p-4 text-center" aria-live="assertive">
+                <p className="font-display text-4xl">
+                  {result.severity === "checking" ? "CHECKING…" : result.valid ? "IN" : result.duplicate ? "DUPLICATE" : result.severity === "yellow" ? "CHECK" : "STOP"}
+                </p>
+                {(result.firstName || result.ticketType) && <p className="mt-1">{[result.firstName, result.ticketType].filter(Boolean).join(" · ")}</p>}
                 <p className="text-sm text-paper/70">{result.message}</p>
               </div>
             )}
+            {held && result?.severity !== "checking" && (
+              <Button className="w-full py-6 text-2xl" onClick={scanNext} data-testid="scan-next">
+                Scan next ▶
+              </Button>
+            )}
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <span className="opacity-80">{updatedLabel(lastSync)}</span>
+              <ActionButton
+                variant="ghost"
+                label="Update tickets"
+                run={async () => {
+                  await refreshCache();
+                  return { tone: "ok", label: "Updated ✓" };
+                }}
+              />
+            </div>
             <div className="flex gap-2">
               <Input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Ref or phone" />
               <ActionButton

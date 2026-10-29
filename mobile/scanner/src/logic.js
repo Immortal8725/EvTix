@@ -254,7 +254,8 @@ export function offlineCheck(cacheTickets, qrData, admittedIds, now = Date.now()
   const ticketId = fields[0] || "";
   if (!p) return { ok: false, tone: "bad", message: "Not an Azantix ticket", ticketId };
   const t = (cacheTickets || []).find((x) => String(x.ticketId) === ticketId);
-  if (!t) return { ok: false, tone: "bad", message: "Unknown ticket (offline)", ticketId };
+  // Not in this phone's list: it may be a ticket the organiser added after the last download, so never refuse it here.
+  if (!t) return { ok: false, tone: "warn", unknown: true, message: "Not on this phone's list yet. Tap Update tickets, or check with a supervisor", ticketId };
   if (fields[1] && t.eventId && String(t.eventId) !== fields[1]) return { ok: false, tone: "bad", message: "Wrong event", ticketId };
   if (t.status === "transferred") return { ok: false, tone: "bad", message: "This code was replaced after a transfer or resale", ticketId };
   if (p.version !== "VULA3" && t.qrSeed && fields[2] && t.qrSeed !== fields[2]) return { ok: false, tone: "bad", message: "Invalid code", ticketId };
@@ -371,4 +372,25 @@ export function vibrationPattern(t) {
   if (t === "ok") return [0, 60];
   if (t === "warn") return [0, 250];
   return [0, 90, 90, 90];
+}
+
+// ---------- Scan hold and ticket-list sync ----------
+
+/** How often the gate re-downloads the ticket list while online. */
+export const SYNC_MS = 30000;
+
+/** The camera reads a code only when nothing is in flight and no result is waiting for "Scan next". */
+export function canScan(state) {
+  return !!state && !state.busy && !state.held;
+}
+
+/** "Tickets updated 14:05" (or "just now"), or a prompt when the list has never downloaded. */
+export function lastUpdatedLabel(at, now = Date.now()) {
+  if (!at) return "Ticket list not downloaded yet";
+  const ms = typeof at === "number" ? at : new Date(at).getTime();
+  if (now - ms < 60000) return "Tickets updated just now";
+  const d = new Date(ms);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `Tickets updated ${hh}:${mm}`;
 }

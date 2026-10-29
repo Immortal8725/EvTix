@@ -149,7 +149,7 @@ test("event picker keeps an event that is still running or ended under 12 hours 
   assert.deepEqual(L.pickableEvents(events, "", now).map((e) => e.id), ["festival", "today"]);
 });
 
-import { cardValue, attendanceItem, enqueueAttendance, isOngoingSeries, pickerWhen, pickableEvents as pick2 } from "../src/logic.js";
+import { canScan, lastUpdatedLabel, SYNC_MS, cardValue, attendanceItem, enqueueAttendance, isOngoingSeries, pickerWhen, pickableEvents as pick2 } from "../src/logic.js";
 
 test("card values are trimmed and upper-cased", () => {
   assert.equal(cardValue(" 04 a1 b2 c3 "), "04A1B2C3");
@@ -192,4 +192,26 @@ test("vibration: success one short buzz, failure double", () => {
   assert.deepEqual(L.vibrationPattern("ok"), [0, 60]);
   assert.equal(L.vibrationPattern("bad").length, 4);
   assert.equal(L.OUTCOME_HOLD_MS, 3000);
+});
+
+test("unknown ticket offline is amber, never a red refusal", () => {
+  const r = L.offlineCheck([], "VULA2.abc|ev|seed|1.sig", new Set(), Date.now(), "");
+  assert.equal(r.ok, false);
+  assert.equal(r.tone, "warn");
+  assert.equal(r.unknown, true);
+});
+
+test("camera waits while checking and while a result is held", () => {
+  assert.equal(canScan({ busy: false, held: false }), true);
+  assert.equal(canScan({ busy: true, held: false }), false);
+  assert.equal(canScan({ busy: false, held: true }), false);
+  assert.equal(SYNC_MS, 30000);
+});
+
+test("last updated label", () => {
+  assert.equal(lastUpdatedLabel(0), "Ticket list not downloaded yet");
+  const now = Date.now();
+  assert.equal(lastUpdatedLabel(now - 5000, now), "Tickets updated just now");
+  const at = new Date(2026, 9, 29, 14, 5).getTime();
+  assert.equal(lastUpdatedLabel(at, at + 600000), "Tickets updated 14:05");
 });
