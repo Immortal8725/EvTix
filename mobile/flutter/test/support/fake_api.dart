@@ -103,6 +103,16 @@ class FakeApi implements EvtixApi {
   @override
   Future<List<EvtixEvent>> events() async => catalog;
 
+  final browseQueries = <String>[];
+
+  @override
+  Future<({List<EvtixEvent> events, int total, bool hasMore})> browse(String query) async {
+    browseQueries.add(query);
+    final q = Uri.splitQueryString(query);
+    final list = catalog.where((e) => q['free'] != 'true' || e.ticketTypes.any((t) => t.price == 0)).toList();
+    return (events: list, total: list.length, hasMore: false);
+  }
+
   @override
   Future<EvtixEvent> event(String slug) async => catalog.firstWhere((event) => event.slug == slug);
 

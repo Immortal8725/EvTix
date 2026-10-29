@@ -7,6 +7,7 @@ import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
 import '../logic/browse.dart';
+import '../logic/discover.dart';
 import '../location/geo_fix.dart';
 import '../widgets/hero_carousel.dart';
 
@@ -35,6 +36,12 @@ class _BrowseScreenState extends State<BrowseScreen> {
   var _loading = true;
   var _error = '';
   var _started = false;
+  // Discovery chips run on the server: one small page instead of the whole catalogue.
+  var _discover = const DiscoverFilters();
+  List<EvtixEvent>? _server;
+  var _serverTotal = 0;
+  var _showPrice = false;
+  var _serverSeq = 0;
 
   @override
   void initState() {
@@ -84,14 +91,66 @@ class _BrowseScreenState extends State<BrowseScreen> {
     }
   }
 
-  bool get _filtersOn => _place != 'all' || _category != 'all' || _radius != null || _query.text.trim().isNotEmpty;
+  bool get _filtersOn => _place != 'all' || _category != 'all' || _radius != null || _query.text.trim().isNotEmpty || _discover.count > 0;
+
+  int get _activeCount =>
+      _discover.count + (_place != 'all' ? 1 : 0) + (_category != 'all' ? 1 : 0) + (_radius != null ? 1 : 0);
 
   void _clear() => setState(() {
         _place = 'all';
         _category = 'all';
         _radius = null;
         _query.clear();
+        _discover = const DiscoverFilters();
+        _server = null;
+        _showPrice = false;
       });
+
+  void _setDiscover(DiscoverFilters next) {
+    setState(() => _discover = next);
+    _refreshServer();
+  }
+
+  /// Re-ask the server whenever a discovery chip, city, category or distance changes while any discovery chip is on.
+  Future<void> _refreshServer() async {
+    if (_discover.count == 0) {
+      setState(() => _server = null);
+      return;
+    }
+    final seq = ++_serverSeq;
+    setState(() {
+      _loading = true;
+      _error = '';
+    });
+    final scope = EvtixScope.of(context);
+    try {
+      final page = await scope.api.browse(discoverQuery(_discover, place: _place, category: _category, radiusKm: _radius, here: _here));
+      if (!mounted || seq != _serverSeq) return;
+      setState(() {
+        _server = page.events;
+        _serverTotal = page.total;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted || seq != _serverSeq) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _pickDates() async {
+    final now = DateTime.now();
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 1, now.month, now.day),
+      helpText: 'Pick your dates',
+    );
+    if (range == null) return;
+    _setDiscover(_discover.withDates(range.start, range.end));
+  }
 
   Future<void> _nearMe() async {
     final fix = await EvtixScope.of(context).readLocation();
@@ -108,6 +167,11 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   List<EvtixEvent> get _shown {
     final q = _query.text.trim().toLowerCase();
+    final server = _server;
+    if (server != null) {
+      // The server already applied every chip; only the search box stays on the phone.
+      return server.where((event) => q.isEmpty || event.title.toLowerCase().contains(q) || event.city.toLowerCase().contains(q)).toList();
+    }
     final list = _events.where((event) {
       if (_radius != null && _distance(event) == null) return false;
       if (_category != 'all' && event.category != _category) return false;
@@ -157,8 +221,40 @@ class _BrowseScreenState extends State<BrowseScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
+              _Chip(label: 'Tonight', selected: _discover.when == 'tonight', onTap: () => _setDiscover(_discover.tapWhen('tonight'))),
+              _Chip(label: 'This weekend', selected: _discover.when == 'weekend', onTap: () => _setDiscover(_discover.tapWhen('weekend'))),
+              _Chip(label: datesChipLabel(_discover), selected: _discover.datesOn, onTap: _discover.datesOn ? () => _setDiscover(_discover.copy(clearDates: true)) : _pickDates),
+              _Chip(label: 'Free (RSVP)', selected: _discover.free, onTap: () => _setDiscover(_discover.toggleFree())),
+              _Chip(label: 'Students only', selected: _discover.students, onTap: () => _setDiscover(_discover.copy(students: !_discover.students))),
+              _Chip(label: 'My campus', selected: _discover.myCampus, onTap: () => _setDiscover(_discover.copy(myCampus: !_discover.myCampus))),
+              _Chip(label: priceChipLabel(_discover), selected: _discover.priceOn, onTap: () => setState(() => _showPrice = !_showPrice)),
+            ],
+          ),
+          if (_showPrice) ...[
+            const SizedBox(height: 6),
+            Text('Ticket price: ${priceChipLabel(_discover)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+            RangeSlider(
+              values: RangeValues((_discover.minPrice ?? 0).toDouble(), (_discover.maxPrice ?? discoverPriceMax).toDouble()),
+              min: 0,
+              max: discoverPriceMax.toDouble(),
+              divisions: discoverPriceMax ~/ 50,
+              activeColor: EvtixColors.gold,
+              inactiveColor: EvtixColors.line,
+              labels: RangeLabels('R${(_discover.minPrice ?? 0)}', _discover.maxPrice == null ? 'R$discoverPriceMax+' : 'R${_discover.maxPrice}'),
+              onChanged: (v) => setState(() => _discover = _discover.withPrice(v.start.round(), v.end.round())),
+              onChangeEnd: (_) => _refreshServer(),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
               for (final place in _places)
-                _Chip(label: place.$2, selected: _place == place.$1, onTap: () => setState(() => _place = place.$1)),
+                _Chip(label: place.$2, selected: _place == place.$1, onTap: () {
+                  setState(() => _place = place.$1);
+                  _refreshServer();
+                }),
             ],
           ),
           const SizedBox(height: 8),
@@ -167,7 +263,10 @@ class _BrowseScreenState extends State<BrowseScreen> {
             runSpacing: 8,
             children: [
               for (final r in browseRadii)
-                _Chip(label: radiusLabel(r), selected: _radius == r, onTap: () => setState(() => _radius = r)),
+                _Chip(label: radiusLabel(r), selected: _radius == r, onTap: () {
+                  setState(() => _radius = r);
+                  _refreshServer();
+                }),
               _Chip(label: 'Near me', selected: _here != null, onTap: _nearMe, paper: true),
             ],
           ),
@@ -184,10 +283,26 @@ class _BrowseScreenState extends State<BrowseScreen> {
             runSpacing: 8,
             children: [
               for (final category in _categories)
-                _Chip(label: category, selected: _category == category, onTap: () => setState(() => _category = category), paper: true),
+                _Chip(label: category, selected: _category == category, onTap: () {
+                  setState(() => _category = category);
+                  _refreshServer();
+                }, paper: true),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _server != null ? (_serverTotal == 1 ? '1 event' : '$_serverTotal events') : '${shown.length} ${shown.length == 1 ? 'event' : 'events'}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (_activeCount > 0)
+                TextButton(onPressed: _clear, child: Text('Clear all ($_activeCount)', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700))),
+            ],
+          ),
+          const SizedBox(height: 4),
           if (_loading) LinearProgressIndicator(color: EvtixColors.gold, backgroundColor: EvtixColors.line),
           if (_error.isNotEmpty) NoteText(_error),
           if (!_loading && shown.isEmpty)

@@ -65,6 +65,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </Link>
           <nav className="hidden items-center gap-5 text-sm text-muted md:flex">
             <Link href="/" className="hover:text-gold">Events</Link>
+            <Link href="/explore" className="hover:text-gold">Explore</Link>
             <Link href="/campus/nearby" className="hover:text-gold">Map</Link>
             <Link href="/tickets" className="hover:text-gold">My tickets</Link>
             <Link href="/following" className="hover:text-gold">Following</Link>

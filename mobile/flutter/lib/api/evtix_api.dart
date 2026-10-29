@@ -27,6 +27,8 @@ abstract class EvtixApi {
     bool? cityNotices,
   });
   Future<List<EvtixEvent>> events();
+  /// Server-side discovery filters (see logic/discover.dart). One small page per call.
+  Future<({List<EvtixEvent> events, int total, bool hasMore})> browse(String query);
   Future<EvtixEvent> event(String slug);
   Future<({int interestedCount, bool interested})> setInterest(String eventId, bool interested);
   Future<Order> createOrder(String eventId, List<CartLine> items);

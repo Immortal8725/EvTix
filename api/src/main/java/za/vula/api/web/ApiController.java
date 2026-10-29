@@ -185,6 +185,50 @@ public class ApiController {
 		return Map.of("events", list, "total", list.size());
 	}
 
+	/**
+	 * Browse page: every filter runs on the server and the answer is one small page. The plain first page (no filters)
+	 * is cacheable for a minute so phones and the CDN can share it. campus=mine uses the viewer's verified campus.
+	 */
+	@GetMapping("/events/browse")
+	public org.springframework.http.ResponseEntity<Map<String, Object>> browse(@RequestParam(required = false) String when,
+			@RequestParam(required = false) String from, @RequestParam(required = false) String to,
+			@RequestParam(required = false) Boolean free, @RequestParam(required = false) Boolean students,
+			@RequestParam(required = false) String campus, @RequestParam(required = false) String city,
+			@RequestParam(required = false) String category, @RequestParam(required = false) Double lat,
+			@RequestParam(required = false) Double lng, @RequestParam(required = false) Double radiusKm,
+			@RequestParam(required = false) java.math.BigDecimal minPrice,
+			@RequestParam(required = false) java.math.BigDecimal maxPrice, @RequestParam(required = false) Integer page,
+			@RequestParam(required = false) Integer size) {
+		User viewer = viewer();
+		String campusName = campus;
+		if ("mine".equalsIgnoreCase(campus)) {
+			if (viewer == null || !viewer.isCampusVerified() || viewer.getCampus() == null)
+				throw ApiException.bad("Verify your student profile to use My campus, or pick a campus");
+			campusName = viewer.getCampus();
+		}
+		java.time.LocalDate dFrom, dTo;
+		try {
+			dFrom = from == null || from.isBlank() ? null : java.time.LocalDate.parse(from);
+			dTo = to == null || to.isBlank() ? null : java.time.LocalDate.parse(to);
+		} catch (java.time.format.DateTimeParseException ex) {
+			throw ApiException.bad("Dates must look like 2026-11-07");
+		}
+		if (dFrom != null && dTo != null && dTo.isBefore(dFrom)) throw ApiException.bad("The end date is before the start date");
+		if (radiusKm != null && !za.vula.api.common.GeoRadius.validPoint(lat, lng))
+			throw ApiException.bad("Send lat and lng with radiusKm");
+		int p = page == null || page < 0 ? 0 : page;
+		int sz = za.vula.api.browse.BrowseRules.pageSize(size);
+		var q = new CatalogService.BrowseQuery(when, dFrom, dTo, Boolean.TRUE.equals(free), Boolean.TRUE.equals(students),
+				campusName, city, category, lat, lng, radiusKm, minPrice, maxPrice, p, sz);
+		var body = catalog.browse(q, viewer, java.time.OffsetDateTime.now());
+		boolean plain = when == null && dFrom == null && dTo == null && free == null && students == null && campus == null
+				&& city == null && (category == null || "all".equals(category)) && radiusKm == null && minPrice == null
+				&& maxPrice == null && p == 0 && viewer == null;
+		var cc = plain ? org.springframework.http.CacheControl.maxAge(java.time.Duration.ofSeconds(60)).cachePublic()
+				: org.springframework.http.CacheControl.noStore();
+		return org.springframework.http.ResponseEntity.ok().cacheControl(cc).body(body);
+	}
+
 	/** Home-page hero carousel: up to 5 slides, featured first. Same batched views as /events (no N+1). */
 	@GetMapping("/events/hero")
 	public Map<String, Object> hero() {
