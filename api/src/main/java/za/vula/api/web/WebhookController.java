@@ -31,6 +31,18 @@ public class WebhookController {
 		return payments.paystackWebhook(raw(req), sig);
 	}
 
+	@PostMapping("/cash")
+	public Map<String, Object> cash(HttpServletRequest req, @org.springframework.web.bind.annotation.RequestHeader(value = "x-signature", required = false) String sig)
+			throws java.io.IOException {
+		return payments.cashWebhook(new String(req.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8), sig);
+	}
+
+	@PostMapping("/bnpl")
+	public Map<String, Object> bnpl(HttpServletRequest req, @org.springframework.web.bind.annotation.RequestHeader(value = "x-signature", required = false) String sig)
+			throws java.io.IOException {
+		return payments.bnplWebhook(new String(req.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8), sig);
+	}
+
 	@PostMapping("/ozow")
 	public Map<String, Object> ozow(@org.springframework.web.bind.annotation.RequestParam Map<String, String> fields) {
 		return payments.ozowWebhook(fields);

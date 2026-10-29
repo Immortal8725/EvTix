@@ -82,6 +82,22 @@ public class PaymentGateway {
 				checkoutUrl = OzowPay.checkoutUrl(OzowPay.request(OzowPay.fromEnv(), providerRef, "AZANTIX " + order.getId().toString().substring(0, 8),
 						order.getTotal(), web + "/pay/" + order.getId() + "?cancelled=1", web + "/pay/" + order.getId() + "?failed=1",
 						web + "/orders/" + order.getId(), api + "/api/v1/webhooks/ozow"));
+			} else if (rail == PaymentRail.CASH) {
+				AltPay.CashVoucher v = AltPay.cash(false).create(order.getId(), order.getTotal(), user == null ? null : user.getPhone());
+				providerRef = v.reference();
+				checkoutUrl = "/pay/" + order.getId() + "?method=cash&pending=1";
+				extra.put("cashVoucher", Map.of("reference", v.reference(), "barcode", v.barcode(), "expiresAt", v.expiresAt().toString(),
+						"instructions", v.instructions()));
+			} else if (rail == PaymentRail.BNPL) {
+				if (!AltPay.bnplAllowed(order.getTotal())) {
+					throw ApiException.bad("Pay later is for orders of R300 or more");
+				}
+				String web = props.publicWeb() == null ? "" : props.publicWeb().replaceAll("/+$", "");
+				AltPay.BnplCheckout b = AltPay.bnpl(false).start(order.getId(), order.getTotal(), web + "/orders/" + order.getId(),
+						web + "/pay/" + order.getId() + "?cancelled=1");
+				providerRef = b.reference();
+				checkoutUrl = b.redirectUrl();
+				extra.put("instalments", b.instalments());
 			} else if (rail == PaymentRail.PAYSTACK) {
 				Map<String, String> ps = paystackInit(user, order);
 				providerRef = ps.get("reference");
@@ -159,6 +175,12 @@ public class PaymentGateway {
 		if (rail == PaymentRail.OZOW) {
 			return OzowPay.configured();
 		}
+		if (rail == PaymentRail.CASH) {
+			return AltPay.cashConfigured();
+		}
+		if (rail == PaymentRail.BNPL) {
+			return AltPay.bnplConfigured();
+		}
 		if (pay == null) {
 			return rail == PaymentRail.PEACH && SimulatedPay.active(props);
 		}
@@ -167,6 +189,8 @@ public class PaymentGateway {
 			case PAYSTACK -> pay.paystackLive();
 			case MPESA -> pay.mpesaLive();
 			case OZOW -> OzowPay.configured();
+			case CASH -> AltPay.cashConfigured();
+			case BNPL -> AltPay.bnplConfigured();
 		};
 	}
 
@@ -234,6 +258,22 @@ public class PaymentGateway {
 		String listingId = text(data.path("metadata"), "listingId");
 		boolean ok = "charge.success".equals(event);
 		return settle(ref, orderId, listingId, ok, raw, "paystack");
+	}
+
+	/** Cash-at-shop provider callback: {"reference": "...", "status": "paid"|"expired"}, signed with CASH_VOUCHER_WEBHOOK_SECRET. */
+	@Transactional
+	public Map<String, Object> cashWebhook(String raw, String signature) {
+		AltPay.verify(System.getenv("CASH_VOUCHER_WEBHOOK_SECRET"), raw, signature);
+		JsonNode n = read(raw);
+		return settle(text(n, "reference"), null, null, "paid".equalsIgnoreCase(text(n, "status")), raw, "cash");
+	}
+
+	/** BNPL provider callback: {"reference": "...", "status": "approved"|"declined"}, signed with BNPL_WEBHOOK_SECRET. */
+	@Transactional
+	public Map<String, Object> bnplWebhook(String raw, String signature) {
+		AltPay.verify(System.getenv("BNPL_WEBHOOK_SECRET"), raw, signature);
+		JsonNode n = read(raw);
+		return settle(text(n, "reference"), null, null, "approved".equalsIgnoreCase(text(n, "status")), raw, "bnpl");
 	}
 
 	/** Ozow posts form fields; the hash is verified with the private key before anything is marked paid. */

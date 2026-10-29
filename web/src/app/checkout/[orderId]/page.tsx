@@ -44,6 +44,8 @@ const METHODS = [
   { id: "card", label: "Card", note: "Visa / Mastercard" },
   { id: "snapscan", label: "SnapScan", note: "Scan to pay · Peach" },
   { id: "voucher", label: "1Voucher", note: "Shoprite / Checkers / usave · Peach" },
+  { id: "cash", label: "Cash at a shop", note: "Get a reference and pay cash at a till within 48 hours" },
+  { id: "bnpl", label: "Pay later", note: "Split into 4 interest-free payments (orders of R300+)" },
 ];
 
 // Buyer checkout is South Africa only. The server still supports other rails, but they are not offered here.
@@ -293,7 +295,7 @@ export default function CheckoutPage() {
               disabled={left <= 0 || !method || !answered}
               onClick={async () => {
                 try {
-                  const r = await api<{ checkoutUrl?: string; configured?: boolean; paid?: boolean; message?: string }>(
+                  const r = await api<{ checkoutUrl?: string; configured?: boolean; paid?: boolean; message?: string; cashVoucher?: unknown }>(
                     `/api/v1/orders/${orderId}/pay`,
                     {
                       method: "POST",
@@ -305,6 +307,7 @@ export default function CheckoutPage() {
                     router.push(r.checkoutUrl || `/pay/${orderId}?unconfigured=1`);
                     return;
                   }
+                  if (r.cashVoucher) sessionStorage.setItem(`azx.cash.${orderId}`, JSON.stringify(r.cashVoucher));
                   if (r.checkoutUrl?.startsWith("http")) {
                     window.location.href = r.checkoutUrl;
                     return;

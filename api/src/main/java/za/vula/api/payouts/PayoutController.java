@@ -10,9 +10,29 @@ import za.vula.api.security.AuthUser;
 @RequestMapping("/api/v1")
 public class PayoutController {
 	private final PayoutService payouts;
+	private final SameDayPayoutService sameDay;
 
-	public PayoutController(PayoutService payouts) {
+	public PayoutController(PayoutService payouts, SameDayPayoutService sameDay) {
 		this.payouts = payouts;
+		this.sameDay = sameDay;
+	}
+
+	@GetMapping("/organizer/payouts/same-day")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER')")
+	public Map<String, Object> sameDay() {
+		return sameDay.view(AuthUser.current().id());
+	}
+
+	@PutMapping("/organizer/payouts/schedule")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER')")
+	public Map<String, Object> schedule(@RequestBody Map<String, Object> body) {
+		return sameDay.saveSchedule(AuthUser.current().id(), body);
+	}
+
+	@PostMapping("/organizer/payouts/requests")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER')")
+	public Map<String, Object> requestPayout(@RequestBody Map<String, Object> body) {
+		return sameDay.request(AuthUser.current().id(), body);
 	}
 
 	@GetMapping("/organizer/payouts/summary")

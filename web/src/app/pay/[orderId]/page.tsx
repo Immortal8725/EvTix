@@ -14,6 +14,8 @@ const LABELS: Record<string, string> = {
   eft: "Peach · Instant EFT",
   paystack: "Paystack Nigeria",
   mpesa: "M-Pesa STK push",
+  cash: "Cash at a shop",
+  bnpl: "Pay later",
 };
 
 function PayInner() {
@@ -23,6 +25,9 @@ function PayInner() {
   const pendingStk = params.get("pending") === "1";
   const router = useRouter();
   const label = LABELS[method] || "Payment";
+  const cash = method === "cash" && typeof window !== "undefined"
+    ? (JSON.parse(sessionStorage.getItem(`azx.cash.${orderId}`) || "null") as { reference: string; barcode: string; expiresAt: string; instructions: string } | null)
+    : null;
 
   useEffect(() => {
     if (!pendingStk) return;
@@ -30,7 +35,7 @@ function PayInner() {
       try {
         const o = await api<{ status: string }>(`/api/v1/orders/${orderId}`);
         if (o.status === "paid") {
-          toast.success("M-Pesa paid. Your ticket is ready.");
+          toast.success("Paid. Your ticket is ready.");
           router.push(`/orders/${orderId}`);
         }
         if (o.status === "failed" || o.status === "expired") {
@@ -43,6 +48,21 @@ function PayInner() {
     }, 3000);
     return () => clearInterval(i);
   }, [orderId, pendingStk, router]);
+
+  if (cash) {
+    return (
+      <div className="mx-auto max-w-md space-y-5">
+        <div className="card p-6 text-center">
+          <p className="text-xs uppercase tracking-[0.28em] text-gold">{label}</p>
+          <h1 className="mt-3 font-display text-4xl">Pay at the till</h1>
+          <p className="mt-4 font-mono text-3xl tracking-widest">{cash.reference}</p>
+          <p className="mt-1 font-mono text-xs text-paper/70">{cash.barcode}</p>
+          <p className="mt-4 text-sm text-paper/70">{cash.instructions}</p>
+          <p className="mt-2 text-xs text-paper/70">Pay before {new Date(cash.expiresAt).toLocaleString("en-ZA")}. Your ticket appears here once the shop confirms.</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-md space-y-5">

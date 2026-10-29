@@ -867,8 +867,12 @@ public class CommerceService {
 		eventView.put("campus", event.getCampus() == null ? "" : event.getCampus());
 		m.put("event", eventView);
 		m.put("free", OrderTotals.claim(order.getTotal()));
-		m.put("rails", PaymentRails.forCountry(event.getCountry()));
-		m.put("railDetails", PaymentRails.describe(event.getCountry()));
+		boolean peachReady = (props.payments() != null && props.payments().peachLive()) || za.vula.api.payments.SimulatedPay.active(props);
+		java.util.List<String> shown = PaymentRails.visible(PaymentRails.forCountry(event.getCountry()), peachReady,
+				za.vula.api.payments.OzowPay.configured(), za.vula.api.payments.AltPay.cashConfigured(), za.vula.api.payments.AltPay.bnplConfigured(), order.getTotal());
+		if (!"ZA".equalsIgnoreCase(event.getCountry() == null ? "ZA" : event.getCountry())) shown = PaymentRails.forCountry(event.getCountry());
+		m.put("rails", shown);
+		m.put("railDetails", PaymentRails.describe(shown));
 		m.put("items", lines);
 		m.put("tickets", tix);
 		m.put("secondsLeft", Math.max(0, Duration.between(OffsetDateTime.now(), order.getHoldExpiresAt()).getSeconds()));
