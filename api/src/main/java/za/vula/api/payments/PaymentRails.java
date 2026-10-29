@@ -40,6 +40,8 @@ public final class PaymentRails {
 			case "voucher" -> "1Voucher (cash)";
 			case "paystack" -> "Paystack";
 			case "mpesa" -> "M-Pesa";
+			case "applepay" -> "Apple Pay";
+			case "googlepay" -> "Google Pay";
 			default -> m;
 		};
 	}
@@ -94,6 +96,8 @@ public final class PaymentRails {
 			case "payshap" -> System.getenv().getOrDefault("PEACH_PAYSHAP_BRAND", "PAYSHAP");
 			case "snapscan" -> "SNAPSCAN";
 			case "voucher" -> "ONEVOUCHER";
+			case "applepay" -> "APPLEPAY";
+			case "googlepay" -> "GOOGLEPAY";
 			default -> "CARD";
 		};
 	}
