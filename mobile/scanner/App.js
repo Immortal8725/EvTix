@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SafeAreaView, ScrollView, Text, TextInput, View } from "react-native";
+import { AppState, Pressable, SafeAreaView, ScrollView, Text, TextInput, Vibration, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { api, wake, liveUrl, liveWs } from "./src/api";
 import { applyRemote, alreadyIn, docId } from "./src/crdt";
 import { initNfc, readWristband } from "./src/nfc";
-import { admittedFromCache, canUseTill, meshConfigured, nextMode, offlineCheck, reentryLine, ticketIdFromQr, tone, whenLabel } from "./src/logic";
+import { SYNC_MS, admittedFromCache, canScan, canUseTill, lastUpdatedLabel, vibrationPattern, meshConfigured, nextMode, offlineCheck, reentryLine, ticketIdFromQr, tone, whenLabel } from "./src/logic";
 import { modeLabel, palette } from "./src/theme";
 import EventPicker from "./src/EventPicker";
 import Till from "./src/Till";
@@ -18,7 +18,6 @@ import { ActionBtn, Btn, Chip, Kicker } from "./src/ui";
 const DEVICE = "gate-" + Math.random().toString(36).slice(2, 7);
 const MODE_KEY = "azantix.gate.mode";
 const QUEUE_KEY = (eventId) => `azantix.gate.queue.${eventId}`;
-const SYNC_MS = 20000;
 
 export default function App() {
   const [mode, setMode] = useState("dark");
@@ -41,6 +40,12 @@ export default function App() {
   const keyRef = useRef(""); // this event's verification key, for offline signature checks
   const ws = useRef(null);
   const lastQr = useRef({ data: "", at: 0 });
+  const scanState = useRef({ busy: false, held: false }); // read in the camera callback, which fires many times a second
+  const [held, setHeld] = useState(false); // a result is on screen; the camera waits for "Scan next"
+  const [checking, setChecking] = useState(false);
+  const [lastSync, setLastSync] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const syncLock = useRef(false);
 
   useEffect(() => {
     wake();
@@ -79,6 +84,7 @@ export default function App() {
       setDocs(seeded);
       cacheRef.current = cache.tickets || [];
       keyRef.current = cache.eventKey || "";
+      setLastSync(Date.now());
       if (meshConfigured(liveUrl())) {
         const socket = liveWs(event.id);
         ws.current = socket;
@@ -127,7 +133,9 @@ export default function App() {
 
   /** Send offline admits (first admit wins on the server), then pull what every other gate has let in. */
   async function syncNow(s = session) {
-    if (!s) return;
+    if (!s || syncLock.current) return;
+    syncLock.current = true;
+    setSyncing(true);
     const q = await readQueue(s.event.id);
     try {
       if (q.length) {
@@ -145,9 +153,13 @@ export default function App() {
       for (const id of admittedFromCache(cacheRef.current)) {
         remember({ id: docId(s.event.id, id), ticketId: id, eventId: s.event.id, firstScanAt: "1970-01-01T00:00:00Z", scanCount: 1, devices: ["server"] });
       }
+      setLastSync(Date.now());
       setOffline(false);
     } catch (e) {
       if (e.offline) setOffline(true);
+    } finally {
+      syncLock.current = false;
+      setSyncing(false);
     }
   }
 
@@ -155,7 +167,12 @@ export default function App() {
     if (!session) return undefined;
     readQueue(session.event.id).then((q) => setQueued(q.length));
     const timer = setInterval(() => syncNow(session), SYNC_MS);
-    return () => clearInterval(timer);
+    // Coming back to the app (screen on, switched back) pulls tickets the organiser added meanwhile.
+    const sub = AppState.addEventListener("change", (st) => st === "active" && syncNow(session));
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
   }, [session]);
 
   function broadcast(doc) {
@@ -169,30 +186,78 @@ export default function App() {
     api("/api/v1/gate/mesh/push", { token: session.token, method: "POST", body: { scans: [doc] } }).catch(() => {});
   }
 
+  function show(b) {
+    setBanner(b);
+    try {
+      Vibration.vibrate(vibrationPattern(b.tone === "info" ? "warn" : b.tone));
+    } catch {
+      /* no vibrator */
+    }
+  }
+
+  function scanNext() {
+    scanState.current = { busy: false, held: false };
+    lastQr.current = { data: "", at: 0 };
+    setHeld(false);
+    setBanner({ tone: "info", text: "Ready. Scan the next ticket." });
+  }
+
   async function onQr(data) {
-    if (!session) return;
+    if (!session || !canScan(scanState.current)) return;
     const now = Date.now();
-    if (lastQr.current.data === data && now - lastQr.current.at < 3000) return; // camera fires repeatedly
+    if (lastQr.current.data === data && now - lastQr.current.at < 3000) return; // same code straight after "Scan next"
     lastQr.current = { data, at: now };
+    scanState.current = { busy: true, held: false };
+    setChecking(true);
+    setBanner({ tone: "info", text: "Checking…" });
+    try {
+      await checkQr(data);
+    } finally {
+      scanState.current = { busy: false, held: true };
+      setChecking(false);
+      setHeld(true);
+    }
+  }
+
+  async function checkQr(data) {
     const ticketId = ticketIdFromQr(data);
     if (ticketId && alreadyIn(docs, ticketId)) {
-      setBanner({ tone: "warn", text: "Already scanned at this venue" });
+      show({ tone: "warn", text: "Already scanned at this venue" });
       return;
     }
     try {
       const r = await api("/api/v1/scan/validate", { token: session.token, method: "POST", body: { qrData: data, gate: session.gate, scanMethod: "qr" } });
-      setBanner({ tone: tone(r.severity), text: [r.firstName, r.message].filter(Boolean).join(" · ") });
+      show({ tone: tone(r.severity), text: [r.firstName, r.message].filter(Boolean).join(" · ") });
       if (ticketId && tone(r.severity) === "ok") {
         const doc = { id: docId(session.event.id, ticketId), ticketId, eventId: session.event.id, firstScanAt: new Date().toISOString(), scanCount: 1, devices: [DEVICE] };
         remember(doc);
         broadcast(doc);
       }
+      setOffline(false);
     } catch (e) {
-      if (!e.offline) return setBanner({ tone: "bad", text: e.message });
+      if (!e.offline) return show({ tone: "bad", text: e.message });
       setOffline(true);
       const admitted = new Set(Object.values(docs).filter((d) => d.scanCount > 0).map((d) => d.ticketId));
       const r = offlineCheck(cacheRef.current, data, admitted, Date.now(), keyRef.current);
-      setBanner({ tone: r.tone, text: [r.firstName, r.message].filter(Boolean).join(" · ") });
+      if (r.unknown) {
+        // Maybe a ticket added after our last download, or the server is just waking: ask the server again before answering.
+        setBanner({ tone: "info", text: "Not on this phone's list, asking the server…" });
+        try {
+          const v = await api("/api/v1/scan/validate", { token: session.token, method: "POST", body: { qrData: data, gate: session.gate, scanMethod: "qr" }, retries: 2 });
+          setOffline(false);
+          show({ tone: tone(v.severity), text: [v.firstName, v.message].filter(Boolean).join(" · ") });
+          if (r.ticketId && tone(v.severity) === "ok") {
+            const doc = { id: docId(session.event.id, r.ticketId), ticketId: r.ticketId, eventId: session.event.id, firstScanAt: new Date().toISOString(), scanCount: 1, devices: [DEVICE] };
+            remember(doc);
+            broadcast(doc);
+          }
+          syncNow();
+          return;
+        } catch (e2) {
+          if (!e2.offline) return show({ tone: "bad", text: e2.message });
+        }
+      }
+      show({ tone: r.tone, text: [r.firstName, r.message].filter(Boolean).join(" · ") });
       if (r.ok) {
         const at = new Date().toISOString();
         const doc = { id: docId(session.event.id, r.ticketId), ticketId: r.ticketId, eventId: session.event.id, firstScanAt: at, scanCount: 1, devices: [DEVICE] };
@@ -310,9 +375,26 @@ export default function App() {
                 <Btn t={t} ghost label="Clear alerts" onPress={() => setReentries([])} />
               </View>
             )}
-            {queued > 0 && !offline && <Btn t={t} ghost label="Sync now" onPress={() => syncNow()} />}
+            {held && <ActionBtnNext t={t} tone={banner.tone} onPress={scanNext} />}
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <Text testID="last-updated" style={{ color: t.muted, flex: 1 }}>
+                {lastUpdatedLabel(lastSync)}
+              </Text>
+              <Chip t={t} label={syncing ? "Updating…" : "Update tickets"} onPress={() => syncNow()} />
+            </View>
             {permission?.granted ? (
-              <CameraView style={{ height: 260, borderRadius: 16, overflow: "hidden" }} barcodeScannerSettings={{ barcodeTypes: ["qr"] }} onBarcodeScanned={(e) => onQr(e.data)} />
+              <View>
+                <CameraView
+                  style={{ height: 260, borderRadius: 16, overflow: "hidden", opacity: held ? 0.35 : 1 }}
+                  barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                  onBarcodeScanned={held || checking ? undefined : (e) => onQr(e.data)}
+                />
+                {held && (
+                  <Text style={{ position: "absolute", top: 110, left: 0, right: 0, textAlign: "center", color: "#fff", fontWeight: "800", fontSize: 18 * t.scale }}>
+                    Paused. Tap Scan next.
+                  </Text>
+                )}
+              </View>
             ) : (
               <Btn t={t} label="Allow camera" onPress={requestPermission} />
             )}
@@ -322,5 +404,28 @@ export default function App() {
         <Btn t={t} ghost label="Sign out" onPress={signOut} />
       </View>
     </SafeAreaView>
+  );
+}
+
+/** The big button that clears the result and lets the camera read the next ticket. */
+function ActionBtnNext({ t, tone: tn, onPress }) {
+  return (
+    <Pressable
+      testID="scan-next"
+      accessibilityRole="button"
+      accessibilityLabel="Scan next ticket"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        backgroundColor: t.accent,
+        borderColor: { ok: t.ok, warn: t.warn, bad: t.bad }[tn] || t.line,
+        borderWidth: 4,
+        borderRadius: 18,
+        paddingVertical: 22 * t.scale,
+        alignItems: "center",
+        transform: [{ scale: pressed ? 0.97 : 1 }],
+      })}
+    >
+      <Text style={{ color: t.onAccent, fontWeight: "900", fontSize: 24 * t.scale }}>Scan next ▶</Text>
+    </Pressable>
   );
 }
