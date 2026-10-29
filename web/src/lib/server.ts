@@ -89,6 +89,17 @@ export async function fetchHero() {
   }
 }
 
+/** Free Trending row. Never throws: an empty list hides the row. */
+export async function fetchTrending() {
+  try {
+    const res = await fetch(new URL("/api/v1/events/trending", API), { next: { revalidate: 300 } });
+    if (!res.ok) return [];
+    return (await res.json()) as import("@/components/trending-row").TrendingEvent[];
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchEvent(slug: string) {
   const res = await fetch(`${API}/api/v1/events/${encodeURIComponent(slug)}`, { next: { revalidate: 30 } });
   if (!res.ok) return null;

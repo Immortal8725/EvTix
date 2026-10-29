@@ -3,6 +3,7 @@
 import { useParams, useRouter } from "next/navigation";
 import { detectWallets, walletIds, WALLET_METHODS, withWallets } from "@/lib/wallet-pay";
 import { useEffect, useState } from "react";
+import { UTM_KEY } from "@/lib/growth";
 import { LoadError, Skeleton } from "@/components/states";
 import { toast } from "sonner";
 import { api, getReferral, zar, when } from "@/lib/api";
@@ -74,6 +75,12 @@ export default function CheckoutPage() {
         setMethod(offered[0] || "");
       })
       .catch((e) => setLoadError((e as Error).message));
+    try {
+      const utm = sessionStorage.getItem(UTM_KEY);
+      if (utm) api(`/api/v1/orders/${orderId}/source`, { method: "PUT", body: utm }).catch(() => undefined);
+    } catch {
+      /* storage blocked */
+    }
     const ref = getReferral();
     if (ref) {
       api(`/api/v1/orders/${orderId}/referral`, {
