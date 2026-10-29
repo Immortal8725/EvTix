@@ -9,7 +9,7 @@ import { Badge, Button } from "@/components/ui";
 import { ActionGrid, ActionLink } from "@/components/action-link";
 import {
   Banknote, CalendarClock, ClipboardList, HandCoins, Heart, MapPin, Pencil,
-  Plus, Printer, Rocket, ScanLine, Store, Tag, UserPlus, Users,
+  Plus, Printer, Rocket, Sparkles, ScanLine, Store, Tag, UserPlus, Users,
   Code,
   Armchair,
 } from "lucide-react";
@@ -69,6 +69,7 @@ export default function OrganizerHome() {
       <ActionGrid>
         <ActionLink href="/organizer/events/new" primary icon={<Plus size={18} />}>Create event</ActionLink>
         <ActionLink href="/organizer/launch-kit" icon={<Rocket size={18} />}>Launch kit</ActionLink>
+        <ActionLink href="/organizer/assistant" icon={<Sparkles size={18} />}>Assistant</ActionLink>
         <ActionLink href="/organizer/payouts" icon={<Banknote size={18} />}>Payouts</ActionLink>
         <ActionLink href="/organizer/promos" icon={<Tag size={18} />}>Promo codes</ActionLink>
         <ActionLink href="/organizer/followers" icon={<Heart size={18} />}>Followers</ActionLink>

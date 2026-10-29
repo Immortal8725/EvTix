@@ -6,6 +6,8 @@ export type SocietyEvent = { id: string; title: string; slug?: string; startDate
 export type Manage = {
   id: string; name: string; campus: string; status: string; reason?: string; members: number; joinedLast30Days: number;
   events: SocietyEvent[]; hostable: SocietyEvent[];
+  isLead?: boolean; admins?: { id: string; name: string }[];
+  profile?: { kind: string; about?: string; logoUrl?: string; whatsappUrl?: string; instagram?: string; website?: string };
 };
 export type AmbassadorDash = {
   code: string; assigned: boolean; campus?: string; status?: string; verifiedStudents?: number; studentsReferred?: number;

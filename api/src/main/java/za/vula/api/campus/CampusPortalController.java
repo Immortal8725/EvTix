@@ -13,9 +13,11 @@ import za.vula.api.service.AuthService;
 public class CampusPortalController {
 	private final CampusPortalService campus;
 	private final AuthService auth;
+	private final CampusHubService hub;
 
-	public CampusPortalController(CampusPortalService campus, AuthService auth) {
+	public CampusPortalController(CampusPortalService campus, AuthService auth, CampusHubService hub) {
 		this.campus = campus;
+		this.hub = hub;
 		this.auth = auth;
 	}
 
@@ -46,6 +48,26 @@ public class CampusPortalController {
 	@GetMapping("/campus/societies/{id}/manage")
 	public Map<String, Object> manage(@PathVariable UUID id) {
 		return campus.manage(me(), id);
+	}
+
+	@PutMapping("/campus/societies/{id}/profile")
+	public Map<String, Object> profile(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return campus.updateProfile(me(), id, body);
+	}
+
+	@PostMapping("/campus/societies/{id}/admins")
+	public Map<String, Object> addAdmin(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return campus.addAdminByEmail(me(), id, String.valueOf(body.getOrDefault("email", "")));
+	}
+
+	@DeleteMapping("/campus/societies/{id}/admins/{userId}")
+	public Map<String, Object> removeAdmin(@PathVariable UUID id, @PathVariable UUID userId) {
+		return campus.setAdmin(me(), id, userId, false);
+	}
+
+	@GetMapping("/campus/hub/{campus}")
+	public Map<String, Object> hub(@PathVariable String campus) {
+		return hub.hub(campus);
 	}
 
 	@PutMapping("/campus/societies/{id}/events/{eventId}")

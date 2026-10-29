@@ -69,6 +69,7 @@ export default function CampusPage() {
       <h1 className="font-display text-5xl">Campus</h1>
       <p>
         <Link href="/campus/societies" className="font-semibold text-ink underline">Student societies →</Link>
+        <Link href="/campus/hub/wits" className="ml-4 font-semibold text-ink underline">Campus hubs →</Link>
       </p>
       <p>
         You stay a buyer. Campus events open after a code is sent to a real university email. The code expires, and it
