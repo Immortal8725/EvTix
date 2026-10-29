@@ -126,7 +126,7 @@ export default function CheckoutPage() {
             </div>
           ))}
           <div className="flex justify-between text-paper/70">
-            <span>Fee</span>
+            <span>Booking fee (included in the total below)</span>
             <span>{zar(order.platformFee)}</span>
           </div>
           {order.discountSource === "sale" && Number(order.saleSavings) > 0 && (
