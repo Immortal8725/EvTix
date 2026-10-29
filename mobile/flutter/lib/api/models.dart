@@ -491,6 +491,7 @@ class Ticket {
     this.rotatingKey = '',
     this.serverTime = '',
     this.holderName = '',
+    this.seatLabel = '',
     this.raw = const {},
   });
 
@@ -500,6 +501,11 @@ class Ticket {
   final String rotatingKey;
   final String serverTime;
   final String holderName;
+
+  /// Reserved seat, e.g. "B7" or "Table 7, seat 3". Empty for general admission.
+  final String seatLabel;
+
+  bool get seated => seatLabel.isNotEmpty;
 
   /// The JSON this ticket came from, kept so the ticket can be saved on the phone for offline use.
   final Map<String, dynamic> raw;
@@ -538,6 +544,7 @@ class Ticket {
       eventId: _s(eventMap['id']),
       rotatingKey: _s(json['rotatingKey']),
       serverTime: _s(json['serverTime']),
+      seatLabel: _s(json['seatLabel']),
       holderName: _s(json['holderName']),
       raw: json,
     );

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, getToken } from "@/lib/api";
 import { Button, Field, Input, Textarea } from "@/components/ui";
+import { SeatTools } from "@/components/seat-tools";
 import { SeatPlanner } from "@/components/seat-planner";
 
 type Settings = {
@@ -170,6 +171,7 @@ export default function HousePage() {
           Optional. Drag sections and the stage into place, then set rows, seats, aisles and a price for each section.
         </p>
         <SeatPlanner eventId={id} />
+        <SeatTools eventId={id} />
       </section>
     </div>
   );

@@ -24,6 +24,9 @@ public class Seat {
 	private UUID holdOrderId;
 	private OffsetDateTime holdExpiresAt;
 	private UUID ticketId;
+	private java.math.BigDecimal priceOverride;
+	private String tag;
+	private String holdNote;
 
 	@PrePersist
 	void persist() {

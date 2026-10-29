@@ -209,6 +209,10 @@ class _TicketScreenState extends State<TicketScreen> {
                 Center(child: Text('${whenLabel(ticket.startDateTime)} · ${ticket.venueName}${ticket.city.isEmpty ? '' : ', ${ticket.city}'}')),
                 const SizedBox(height: 8),
                 Center(child: MossBadge('${ticket.ticketType} · ${ticket.status}')),
+                if (ticket.seated) ...[
+                  const SizedBox(height: 8),
+                  Center(child: Text('Seat · ${ticket.seatLabel}', style: TextStyle(color: EvtixColors.gold, fontSize: 18, fontWeight: FontWeight.w600))),
+                ],
                 const SizedBox(height: 16),
                 Center(
                   child: Container(

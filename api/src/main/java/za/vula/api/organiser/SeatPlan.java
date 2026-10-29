@@ -45,6 +45,13 @@ public final class SeatPlan {
 			}
 		}
 		out.put("aisles", TABLES.equals(kind) ? List.of() : new ArrayList<>(aisles));
+		if (!TABLES.equals(kind)) {
+			try {
+				out.putAll(SeatExtras.shape(in.get("shape"), in.get("curve"), in.get("angle"), in.get("mirror")));
+			} catch (IllegalArgumentException e) {
+				throw ApiException.bad(e.getMessage());
+			}
+		}
 		return write(out);
 	}
 

@@ -86,7 +86,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 MossBadge(ticket.status),
                 const SizedBox(height: 6),
                 Display(ticket.eventTitle, size: 24),
-                Text('${ticket.ticketType} · ${whenLabel(ticket.startDateTime)} · ${ticket.venueName}'),
+                Text('${ticket.ticketType}${ticket.seated ? ' · ${ticket.seatLabel}' : ''} · ${whenLabel(ticket.startDateTime)} · ${ticket.venueName}'),
                 Text(ticket.bookingReference, style: TextStyle(color: EvtixColors.gold)),
               ],
             ),

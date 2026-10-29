@@ -1,5 +1,7 @@
 /** Reserved-seating planner maths, kept free of React so it can be tested. */
 
+import { cleanShape, type ShapeLayout } from "./seat-extras";
+
 export type PlanRow = { label: string; seats: number };
 /** rows: straight rows of seats. tables: round tables, each "row" is a numbered table. */
 export type SectionKind = "rows" | "tables";
@@ -14,6 +16,11 @@ export type PlanSection = {
   aisles: number[];
   rows: PlanRow[];
   kind?: SectionKind;
+  /** Hall shape for rows: straight or curved (0–100), turned by angle, mirrored for the other side of the hall. */
+  shape?: "rows" | "curved";
+  curve?: number;
+  angle?: number;
+  mirror?: boolean;
 };
 export type PlanStage = { x: number; y: number; w: number; label: string };
 
@@ -105,7 +112,7 @@ export function toPayload(sections: PlanSection[], stage: PlanStage | null) {
       price: Number(s.price),
       colour: s.colour,
       rows: s.rows.map((r) => ({ label: r.label.trim().toUpperCase(), seats: Number(r.seats) })),
-      layout: { x: Math.round(s.x), y: Math.round(s.y), aisles: s.kind === "tables" ? [] : s.aisles, kind: s.kind ?? "rows" },
+      layout: { x: Math.round(s.x), y: Math.round(s.y), aisles: s.kind === "tables" ? [] : s.aisles, kind: s.kind ?? "rows", ...(s.kind === "tables" ? {} : cleanShape(s)) },
     })),
   };
 }
@@ -116,7 +123,7 @@ export type ApiSection = {
   price: number;
   colour?: string;
   rows: { label: string; seats: unknown[] | number }[];
-  layout?: { x?: number; y?: number; aisles?: number[]; kind?: string };
+  layout?: { x?: number; y?: number; aisles?: number[]; kind?: string } & ShapeLayout;
 };
 
 /** Turn the saved map back into planner state. */
@@ -131,6 +138,7 @@ export function fromApi(sections: ApiSection[] = []): PlanSection[] {
     aisles: s.layout?.aisles ?? [],
     rows: s.rows.map((r) => ({ label: r.label, seats: Array.isArray(r.seats) ? r.seats.length : Number(r.seats) || 0 })),
     kind: s.layout?.kind === "tables" ? "tables" : "rows",
+    ...(s.layout?.kind === "tables" ? {} : cleanShape(s.layout)),
   }));
 }
 
