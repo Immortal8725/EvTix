@@ -130,7 +130,7 @@ export default function TicketView() {
         {when(ticket.event.startDateTime)} · {ticket.event.venueName}, {ticket.event.city}
       </p>
       <Badge tone={ticket.status === "valid" ? "moss" : "mute"}>{ticket.ticketType} · {ticket.status}</Badge>
-      {ticket.seatLabel && <p className="text-gold">{ticket.seatLabel}</p>}
+      {ticket.seatLabel && <p className="font-display text-2xl text-gold">Seat {ticket.seatLabel}</p>}
       <div className="card mx-auto w-fit p-5">
         {ticket.sealed ? (
           <div className="max-w-xs space-y-2 px-4 py-8">

@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, getToken, when } from "@/lib/api";
 import { FollowOrganiser } from "@/components/follow-organiser";
+import { EventReviews } from "@/components/event-reviews";
 
 type Profile = {
   id: string;
@@ -50,6 +51,7 @@ export default function OrganiserPage() {
           </Link>
         ))}
       </div>
+      <EventReviews organiserSlug={profile.slug} />
     </div>
   );
 }

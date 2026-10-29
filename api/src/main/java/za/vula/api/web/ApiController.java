@@ -308,14 +308,21 @@ public class ApiController {
 		return commerce.orderView(o, u);
 	}
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.trust.TrustService trustRules;
+
 	@PostMapping("/orders/{id}/pay")
 	public Map<String, Object> pay(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
-		return commerce.pay(current(), id, body.getOrDefault("paymentMethod", "eft").toString());
+		User me = current();
+		trustRules.requireAnswered(me, id);
+		return commerce.pay(me, id, body.getOrDefault("paymentMethod", "eft").toString());
 	}
 
 	@PostMapping("/orders/{id}/claim")
 	public Map<String, Object> claim(@PathVariable UUID id) {
-		return commerce.claim(current(), id);
+		User me = current();
+		trustRules.requireAnswered(me, id);
+		return commerce.claim(me, id);
 	}
 
 	@PostMapping("/payments/demo/complete")

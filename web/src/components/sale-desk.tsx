@@ -7,6 +7,7 @@ import { ensureDeviceToken, api, getToken, money, safeNext, when } from "@/lib/a
 import type { Event } from "@/lib/server";
 import { TicketPicker } from "@/components/ticket-picker";
 import { Button } from "@/components/ui";
+import { withAisles } from "@/lib/seat-plan";
 import { turnstileToken, waitText } from "@/lib/waiting-room";
 
 type QueueState = {
@@ -35,7 +36,9 @@ type SeatMap = {
     price: number;
     colour: string;
     rows: { label: string; seats: SeatCell[] }[];
+    layout?: { x?: number; y?: number; aisles?: number[] };
   }[];
+  stage?: { label?: string };
 };
 
 export function SaleDesk({ event, embedded = false }: { event: Event; embedded?: boolean }) {
@@ -173,45 +176,55 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
       {waiting ? null : map?.seated ? (
         <div className="card space-y-4 p-5">
           <h2 className="font-display text-2xl">Choose seats</h2>
-          {map.sections.map((section) => (
-            <div key={section.id} className="space-y-2">
-              <div className="flex items-baseline justify-between">
-                <p className="font-semibold">{section.name}</p>
-                <p className="text-gold">{money(section.price, event.currency || "ZAR")}</p>
-              </div>
-              {section.rows.map((row) => (
-                <div key={row.label} className="flex flex-wrap items-center gap-1.5">
-                  <span className="w-6 text-xs text-paper/70">{row.label}</span>
-                  {row.seats.map((seat) => {
-                    const selected = picked.includes(seat.id);
-                    const taken = seat.status !== "available";
-                    return (
-                      <button
-                        key={seat.id}
-                        type="button"
-                        disabled={taken}
-                        onClick={() => toggle(seat.id, seat.status)}
-                        className="h-8 w-8 rounded-md text-xs font-semibold"
-                        style={{
-                          background: selected ? "#e4b93b" : taken ? "#1c1612" : "transparent",
-                          color: selected ? "#0c0906" : taken ? "#e4d8c4" : "#f6efe3",
-                          border: `1px solid ${selected ? "#e4b93b" : taken ? "#d85a2a" : section.colour || "#e4b93b"}`,
-                          textDecoration: taken ? "line-through" : "none",
-                        }}
-                        aria-label={`${section.name} ${row.label}${seat.number} ${seat.status}`}
-                        title={taken ? `${row.label}${seat.number} is ${seat.status} and cannot be sold again` : `${row.label}${seat.number}`}
-                      >
-                        {seat.number}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
+          {map.stage?.label && (
+            <div className="mx-auto w-2/3 rounded-b-[40%] bg-gold py-1.5 text-center text-xs font-bold uppercase tracking-[0.2em] text-ink">
+              {map.stage.label}
             </div>
-          ))}
-          <p className="text-sm text-paper/75">Gold is your hold. Struck seats are already held or sold and cannot be taken again.</p>
-          <Button className="w-full" disabled={busy} onClick={holdSeats}>
-            Hold {picked.length || ""} {picked.length === 1 ? "seat" : "seats"} · 10 min
+          )}
+          <div className="flex flex-wrap items-start justify-center gap-4">
+            {placed(map.sections).map((section) => (
+              <div key={section.id} className="max-w-full space-y-1.5 overflow-x-auto rounded-2xl border-2 p-3" style={{ borderColor: section.colour }}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="font-semibold">{section.name}</p>
+                  <p className="text-gold-2">{money(section.price, event.currency || "ZAR")}</p>
+                </div>
+                {section.rows.map((row) => (
+                  <div key={row.label} className="flex items-center gap-1">
+                    <span className="w-6 shrink-0 text-xs text-paper/75">{row.label}</span>
+                    {withAisles(row.seats, section.layout?.aisles).map((seat, i) => {
+                      if (!seat) return <span key={`gap${i}`} className="w-4 shrink-0" aria-hidden />;
+                      const selected = picked.includes(seat.id);
+                      const taken = seat.status !== "available";
+                      return (
+                        <button
+                          key={seat.id}
+                          type="button"
+                          disabled={taken}
+                          aria-pressed={selected}
+                          onClick={() => toggle(seat.id, seat.status)}
+                          className={`h-8 w-8 shrink-0 rounded-md border text-xs font-semibold ${
+                            selected ? "border-gold bg-gold text-ink" : taken ? "border-line bg-line/40 text-paper/50 line-through" : "bg-transparent text-paper"
+                          }`}
+                          style={!selected && !taken ? { borderColor: section.colour } : undefined}
+                          aria-label={`${section.name} row ${row.label} seat ${seat.number}, ${selected ? "picked" : seat.status}`}
+                          title={taken ? `${row.label}${seat.number} is taken` : `${row.label}${seat.number}`}
+                        >
+                          {seat.number}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+          <p className="text-sm text-paper/75">
+            {picked.length
+              ? `Picked: ${pickedLabels(map, picked).join(", ")} · ${money(pickedTotal(map, picked), event.currency || "ZAR")}`
+              : "Tap a seat to pick it. Struck seats are already taken."}
+          </p>
+          <Button className="w-full" disabled={busy || !picked.length} onClick={holdSeats}>
+            Hold {picked.length || ""} {picked.length === 1 ? "seat" : "seats"} for 10 minutes
           </Button>
         </div>
       ) : (
@@ -219,4 +232,24 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
       )}
     </div>
   );
+}
+
+/** Front-to-back, left-to-right, the way the organiser placed sections in the planner. */
+function placed(sections: SeatMap["sections"]) {
+  return [...sections].sort((a, b) => {
+    const dy = Math.round((a.layout?.y ?? 0) / 10) - Math.round((b.layout?.y ?? 0) / 10);
+    return dy || (a.layout?.x ?? 0) - (b.layout?.x ?? 0);
+  });
+}
+
+function pickedLabels(map: SeatMap, ids: string[]) {
+  const out: string[] = [];
+  for (const s of map.sections) for (const r of s.rows) for (const seat of r.seats) if (ids.includes(seat.id)) out.push(`${r.label}${seat.number}`);
+  return out;
+}
+
+function pickedTotal(map: SeatMap, ids: string[]) {
+  let sum = 0;
+  for (const s of map.sections) for (const r of s.rows) for (const seat of r.seats) if (ids.includes(seat.id)) sum += Number(s.price) || 0;
+  return sum;
 }

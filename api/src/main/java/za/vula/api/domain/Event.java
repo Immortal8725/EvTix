@@ -67,6 +67,8 @@ public class Event {
 	private java.time.LocalDate repeatUntil;
 	private String repeatDates;
 	private boolean whiteLabel;
+	/** Planner JSON for the stage marker: {x, y, w, label}. */
+	private String seatStage;
 	private String activity;
 	private boolean queueEnabled;
 	private OffsetDateTime queueStartsAt;

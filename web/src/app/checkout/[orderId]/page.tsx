@@ -6,6 +6,7 @@ import { LoadError, Skeleton } from "@/components/states";
 import { toast } from "sonner";
 import { api, getReferral, zar, when } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
+import { CheckoutQuestions } from "@/components/checkout-questions";
 
 type Order = {
   id: string;
@@ -56,6 +57,7 @@ export default function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [answered, setAnswered] = useState(false);
 
   useEffect(() => {
     api<Order>(`/api/v1/orders/${orderId}`)
@@ -102,6 +104,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="mx-auto grid max-w-3xl gap-6 md:grid-cols-2">
+      <CheckoutQuestions orderId={orderId} onReady={setAnswered} />
       <div className="card p-5">
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Tickets held</p>
         {order.channel === "door" && (
@@ -222,7 +225,7 @@ export default function CheckoutPage() {
             <p className="text-sm text-paper/70">These tickets are free. Claiming them does not take a payment.</p>
             <Button
               className="w-full"
-              disabled={left <= 0 || busy}
+              disabled={left <= 0 || busy || !answered}
               onClick={async () => {
                 setBusy(true);
                 try {
@@ -258,7 +261,7 @@ export default function CheckoutPage() {
             ))}
             <Button
               className="w-full"
-              disabled={left <= 0 || !method}
+              disabled={left <= 0 || !method || !answered}
               onClick={async () => {
                 try {
                   const r = await api<{ checkoutUrl?: string; configured?: boolean; paid?: boolean; message?: string }>(

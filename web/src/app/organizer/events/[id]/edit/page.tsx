@@ -8,7 +8,7 @@ import { api, getToken } from "@/lib/api";
 import { Button, Field, Input, Select } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
 import { ActionGrid, ActionLink } from "@/components/action-link";
-import { ArrowLeft, CalendarClock, Printer, ScanLine, Store, Users } from "lucide-react";
+import { Armchair, ArrowLeft, CalendarClock, ListChecks, Printer, ScanLine, Store, Users } from "lucide-react";
 import { BannerUpload } from "@/components/banner-upload";
 import { SeriesEditor } from "@/components/series-editor";
 import { TicketButton } from "@/components/ticket-button";
@@ -151,6 +151,8 @@ export default function EditPlace() {
         <ActionGrid>
           <ActionLink href={`/organizer/events/${params.id}/live`} primary icon={<ScanLine size={18} />}>Live gate (add scanners)</ActionLink>
           <ActionLink href={`/organizer/events/${params.id}/house`} icon={<Store size={18} />}>Shop, queue, seats</ActionLink>
+          <ActionLink href={`/organizer/events/${params.id}/questions`} icon={<ListChecks size={18} />}>Checkout questions and attendee list</ActionLink>
+          <ActionLink href={`/organizer/events/${params.id}/house#seats`} icon={<Armchair size={18} />}>Reserved seating planner</ActionLink>
           <ActionLink href={`/organizer/events/${params.id}/box-office`} icon={<Printer size={18} />}>Box office and printing</ActionLink>
           <ActionLink href={`/organizer/crew?event=${params.id}`} icon={<Users size={18} />}>Crew</ActionLink>
           <ActionLink href={`/organizer/events/${params.id}/change`} icon={<CalendarClock size={18} />}>Move or cancel</ActionLink>

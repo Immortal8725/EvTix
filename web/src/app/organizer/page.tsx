@@ -10,6 +10,7 @@ import { ActionGrid, ActionLink } from "@/components/action-link";
 import {
   Banknote, CalendarClock, ClipboardList, HandCoins, Heart, MapPin, Pencil,
   Plus, Printer, Rocket, ScanLine, Store, Tag, UserPlus, Users,
+  Code,
 } from "lucide-react";
 
 type Dash = {
@@ -72,6 +73,7 @@ export default function OrganizerHome() {
         <ActionLink href="/organizer/followers" icon={<Heart size={18} />}>Followers</ActionLink>
         <ActionLink href="/organizer/crew" icon={<Users size={18} />}>Hire crew</ActionLink>
         <ActionLink href="/organizer/jobs" icon={<ClipboardList size={18} />}>Vendor briefs</ActionLink>
+        <ActionLink href="/organizer/developers" icon={<Code size={18} />}>Website, embed and API</ActionLink>
         <button
           type="button"
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-input px-4 py-2 text-sm font-semibold text-paper transition hover:border-gold"

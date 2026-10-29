@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, getToken } from "@/lib/api";
 import { Button, Field, Input, Textarea } from "@/components/ui";
+import { SeatPlanner } from "@/components/seat-planner";
 
 type Settings = {
   slug?: string;
@@ -32,9 +33,6 @@ export default function HousePage() {
   const [batchSize, setBatchSize] = useState("25");
   const [batchSeconds, setBatchSeconds] = useState("60");
   const [sealHours, setSealHours] = useState("");
-  const [section, setSection] = useState("Stalls");
-  const [price, setPrice] = useState("350");
-  const [rows, setRows] = useState("A:12\nB:12\nC:10");
   const [missing, setMissing] = useState("");
 
   useEffect(() => {
@@ -97,20 +95,6 @@ export default function HousePage() {
       body: JSON.stringify({ hoursBefore: sealHours.trim() === "" ? null : Number(sealHours) }),
     });
     toast.success(sealHours.trim() === "" ? "Tickets are unsealed" : `QR unseals ${sealHours} hours before doors`);
-  }
-
-  async function saveMap() {
-    const parsed = rows.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
-      const [label, count] = line.split(":");
-      return { label: (label || "").trim(), seats: Number(count) };
-    });
-    await api(`/api/v1/events/${id}/seat-map`, {
-      method: "PUT",
-      body: JSON.stringify({
-        sections: [{ name: section, price: Number(price), colour: "#e4b93b", rows: parsed }],
-      }),
-    });
-    toast.success("Seat map saved");
   }
 
   if (missing === "login") return <Link href="/login" className="text-gold">Sign in</Link>;
@@ -180,19 +164,12 @@ export default function HousePage() {
         <Button onClick={() => saveSeal().catch((e) => toast.error(e.message))}>Save seal</Button>
       </section>
 
-      <section className="card space-y-4 p-5">
-        <h2 className="font-display text-3xl">Seat map</h2>
-        <p className="text-sm text-paper/70">One section at a time. Rows are written as A:12. Held seats use the same 10 minute timer and cannot be sold twice.</p>
-        <Field label="Section">
-          <Input value={section} onChange={(e) => setSection(e.target.value)} />
-        </Field>
-        <Field label="Price">
-          <Input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
-        </Field>
-        <Field label="Rows">
-          <Textarea value={rows} onChange={(e) => setRows(e.target.value)} />
-        </Field>
-        <Button variant="ember" onClick={() => saveMap().catch((e) => toast.error(e.message))}>Save seat map</Button>
+      <section className="card space-y-4 p-5" id="seats">
+        <h2 className="font-display text-3xl">Reserved seating</h2>
+        <p className="text-sm text-paper/70">
+          Optional. Drag sections and the stage into place, then set rows, seats, aisles and a price for each section.
+        </p>
+        <SeatPlanner eventId={id} />
       </section>
     </div>
   );

@@ -23,6 +23,8 @@ public class SeatSection {
 	private String colour = "#e4b93b";
 	private int sortOrder;
 	private UUID ticketTypeId;
+	/** Planner JSON: {x, y, aisles: [seat numbers an aisle follows]}. */
+	private String layout;
 	private OffsetDateTime createdAt;
 
 	@PrePersist
