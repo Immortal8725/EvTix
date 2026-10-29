@@ -1,3 +1,4 @@
+import { FriendsGoing } from "@/components/friends-going";
 import type { Metadata } from "next";
 import { TrackingPixels } from "@/components/tracking-pixels";
 import { UtmCapture } from "@/components/utm-capture";
@@ -118,6 +119,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           {event.soldOut && <Badge tone="danger">Sold out</Badge>}
         </div>
         <EventLineup eventId={event.id} />
+        <FriendsGoing eventId={event.id} />
         <InterestCount eventId={event.id} slug={event.slug} count={event.interestedCount ?? 0} holders={event.holdersCount} />
         {event.organizer && (
           <FollowOrganiser

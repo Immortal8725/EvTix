@@ -10,6 +10,7 @@ import { Button, Field, Input } from "@/components/ui";
 import { signatureCheck } from "@/lib/qrsig";
 import { ActionButton } from "@/components/action-button";
 import { updatedLabel } from "@/lib/door";
+import { shouldAutoSync } from "@/lib/reach";
 
 type Result = { valid: boolean; duplicate?: boolean; severity: string; message: string; firstName?: string; ticketType?: string; seatLabel?: string };
 type Reentry = { ticketId: string; bookingReference?: string; firstName?: string; firstGate?: string; firstAt?: string; laterGate?: string; laterAt?: string; message: string };
@@ -176,10 +177,20 @@ export default function ScannerPage() {
     }
   }
 
-  async function sync() {
+  // Signal back: push the offline queue without staff having to remember the button.
+  const lastAutoSync = useRef(0);
+  useEffect(() => {
+    const q = JSON.parse(localStorage.getItem("vula.scan.queue") || "[]");
+    if (!shouldAutoSync(q.length, online, lastAutoSync.current)) return;
+    lastAutoSync.current = Date.now();
+    sync(true).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online]);
+
+  async function sync(auto = false) {
     const q = JSON.parse(localStorage.getItem("vula.scan.queue") || "[]");
     if (!q.length) {
-      toast.message("Nothing to sync");
+      if (!auto) toast.message("Nothing to sync");
       return;
     }
     const r = await api<{ synced: number; reentries?: Reentry[] }>("/api/v1/scan/sync", { method: "POST", body: JSON.stringify({ scans: q }) });
@@ -188,7 +199,7 @@ export default function ScannerPage() {
       setReentries((cur) => [...(r.reentries || []), ...cur]);
       toast.warning(`Re-entry alert: ${r.reentries.length} ticket${r.reentries.length > 1 ? "s" : ""} let in at two gates`);
     } else {
-      toast.success("Offline scans synced");
+      toast.success(auto ? `Back online: ${q.length} offline scan${q.length > 1 ? "s" : ""} synced` : "Offline scans synced");
     }
   }
 
