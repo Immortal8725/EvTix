@@ -72,6 +72,7 @@ export default function OrganizerHome() {
         <ActionLink href="/organizer/payouts" icon={<Banknote size={18} />}>Payouts</ActionLink>
         <ActionLink href="/organizer/promos" icon={<Tag size={18} />}>Promo codes</ActionLink>
         <ActionLink href="/organizer/followers" icon={<Heart size={18} />}>Followers</ActionLink>
+        <ActionLink href="/organizer/campaigns" icon={<Users size={18} />}>Campaigns</ActionLink>
         <ActionLink href="/organizer/crew" icon={<Users size={18} />}>Hire crew</ActionLink>
         <ActionLink href="/organizer/jobs" icon={<ClipboardList size={18} />}>Vendor briefs</ActionLink>
         <ActionLink href="/organizer/developers" icon={<Code size={18} />}>Website, embed and API</ActionLink>
@@ -141,6 +142,9 @@ export default function OrganizerHome() {
               </ActionLink>
               <ActionLink href={`/organizer/events/${e.id}/box-office`} icon={<Printer size={18} />}>
                 Box office and printing
+              </ActionLink>
+              <ActionLink href={`/organizer/events/${e.id}/reports`} icon={<ClipboardList size={18} />}>
+                Reports and Featured
               </ActionLink>
               <ActionLink href={`/organizer/crew?event=${e.id}`} icon={<Users size={18} />}>
                 Crew

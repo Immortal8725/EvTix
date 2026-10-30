@@ -2,7 +2,8 @@ import { EventBrowse } from "@/components/event-browse";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LoadError } from "@/components/states";
-import { fetchEvents, fetchHero } from "@/lib/server";
+import { fetchEvents, fetchHero, fetchTrending } from "@/lib/server";
+import { TrendingRow } from "@/components/trending-row";
 import { HeroCarousel } from "@/components/hero-carousel";
 import { LANDINGS, WEEKLIES, jsonLdScript, organizationJsonLd } from "@/lib/seo";
 
@@ -24,12 +25,14 @@ export default async function HomePage() {
   let events: Awaited<ReturnType<typeof fetchEvents>> = [];
   let loadError = "";
   const heroPromise = fetchHero();
+  const trendingPromise = fetchTrending();
   try {
     events = await fetchEvents();
   } catch (e) {
     loadError = e instanceof Error ? e.message : "Could not load events";
   }
   const hero = await heroPromise;
+  const trending = await trendingPromise;
 
   return (
     <div className="space-y-6 md:space-y-10">
@@ -54,6 +57,7 @@ export default async function HomePage() {
           Pay with Capitec Pay, PayShap, EFT or card. Tickets scan offline, print, or come by SMS.
         </p>
       </section>
+      <TrendingRow events={trending} />
       {loadError ? <LoadError message={loadError} /> : <EventBrowse events={events} />}
       <section className="card p-5 text-sm text-paper/75">
         <h2 className="font-display text-xl text-paper">Why people use Azantix</h2>
