@@ -394,3 +394,34 @@ export function lastUpdatedLabel(at, now = Date.now()) {
   const mm = String(d.getMinutes()).padStart(2, "0");
   return `Tickets updated ${hh}:${mm}`;
 }
+
+// ---- Cashless bar till (mirrors CashlessRules on the server) ----
+export const OFFLINE_CHARGE_LIMIT = 300; // rand per charge while the till is offline
+export const OFFLINE_TOTAL_LIMIT = 1000; // rand per wristband before the till syncs
+
+/** Rand string like "45.50" -> cents, or NaN when it is not a valid amount. */
+export function toCents(v) {
+  const s = String(v ?? "").trim().replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN;
+  return Math.round(Number(s) * 100);
+}
+
+/** Problem with an offline charge, or null. queued = charges not yet synced on this till. */
+export function offlineChargeProblem(tag, cents, queued) {
+  if (!tag) return "Tap or scan a wristband first";
+  if (!(cents > 0)) return "Enter an amount";
+  if (cents > OFFLINE_CHARGE_LIMIT * 100) return `Offline charges are limited to R${OFFLINE_CHARGE_LIMIT}`;
+  const spent = (queued || []).filter((q) => q.tag === tag).reduce((s, q) => s + q.cents, 0);
+  if (spent + cents > OFFLINE_TOTAL_LIMIT * 100) return "Offline limit reached for this wristband; sync the till";
+  return null;
+}
+
+/** Stable reference so a retried offline charge is only ever taken once. */
+export function clientRef(deviceId, now = Date.now(), rnd = Math.random()) {
+  return `${String(deviceId || "till").slice(0, 20)}-${now.toString(36)}-${Math.floor(rnd * 1e8).toString(36)}`.slice(0, 64);
+}
+
+/** Network failures queue offline; anything the server answered (4xx) is a real refusal. */
+export function isNetworkError(e) {
+  return e?.offline === true;
+}
