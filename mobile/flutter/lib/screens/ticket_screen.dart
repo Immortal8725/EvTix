@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../widgets/attendance_list.dart';
+import '../widgets/cashless_card.dart';
 import '../routes.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -256,6 +257,7 @@ class _TicketScreenState extends State<TicketScreen> {
                   child: Text('Lost your phone? Set up ID entry', style: TextStyle(color: EvtixColors.gold)),
                 ),
                 AttendanceList(eventId: ticket.eventId),
+                CashlessCard(eventId: ticket.eventId),
                 if (ticket.holderName.isNotEmpty) ...[const SizedBox(height: 8), Center(child: Text('Named to ${ticket.holderName}'))],
                 if (ticket.status == 'valid' && !_offline) ...[
                   const SizedBox(height: 20),
