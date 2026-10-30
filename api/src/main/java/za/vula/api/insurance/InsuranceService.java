@@ -28,7 +28,15 @@ public class InsuranceService {
 		return o.get(0);
 	}
 
+	private void requireEnabled(UUID orderId) {
+		Boolean on = db.queryForObject("SELECT e.refund_cover_enabled FROM orders o JOIN events e ON e.id = o.event_id WHERE o.id = :o",
+				new MapSqlParameterSource("o", orderId), Boolean.class);
+		if (!Boolean.TRUE.equals(on)) throw ApiException.conflict("Refund cover is not offered for this event");
+	}
+
 	public Map<String, Object> quote(User user, UUID orderId) {
+		order(user, orderId);
+		requireEnabled(orderId);
 		var q = provider.quote((BigDecimal) order(user, orderId).get("total"));
 		return Map.of("premium", q.premium(), "cover", q.cover(), "provider", provider.name(), "optional", true);
 	}
@@ -38,6 +46,7 @@ public class InsuranceService {
 	public Map<String, Object> optIn(User user, UUID orderId, boolean want) {
 		Map<String, Object> o = order(user, orderId);
 		if (!"held".equals(o.get("status"))) throw ApiException.conflict("Add cover before you pay");
+		if (want) requireEnabled(orderId);
 		MapSqlParameterSource p = new MapSqlParameterSource("o", orderId);
 		BigDecimal existing = db.queryForList("SELECT premium FROM insurance_policies WHERE order_id = :o AND status = 'quoted'", p, BigDecimal.class)
 				.stream().findFirst().orElse(BigDecimal.ZERO);
