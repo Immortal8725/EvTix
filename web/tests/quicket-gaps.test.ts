@@ -12,7 +12,7 @@ test("seat planner builds a valid payload with layout and stage", () => {
   assert.equal(seatCount([a, b]), 40);
   const body = toPayload([{ ...a, x: 12.4, y: 33.6 }, b], { x: 50, y: 5, w: 60, label: " " });
   assert.equal(body.stage?.label, "Stage");
-  assert.deepEqual(body.sections[0].layout, { x: 12, y: 34, aisles: [], kind: "rows" });
+  assert.deepEqual(body.sections[0].layout, { x: 12, y: 34, aisles: [], kind: "rows", shape: "rows", curve: 0, angle: 0, mirror: false });
   assert.equal(body.sections[1].price, 180);
   assert.deepEqual(body.sections[1].rows[0], { label: "A", seats: 10 });
   assert.equal(toPayload([a], null).stage, null);

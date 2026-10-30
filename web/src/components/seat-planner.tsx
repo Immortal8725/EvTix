@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 import { SEAT_TEMPLATES, fromTemplate } from "@/lib/seat-templates";
+import { seatLift, sectionTransform } from "@/lib/seat-extras";
 import {
   clamp,
   copyPlan,
@@ -250,8 +251,8 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
               onKeyDown={(e) => !locked && nudge(e, s.key)}
               onFocus={() => setSelected(s.key)}
               onPointerDown={(e) => (locked ? setSelected(s.key) : start(e, { kind: "section", key: s.key, x: s.x, y: s.y }))}
-              className={`absolute -translate-x-1/2 cursor-grab rounded-2xl border-2 bg-card/90 p-2 shadow-sm ${selected === s.key ? "ring-2 ring-gold" : ""}`}
-              style={{ left: `${s.x}%`, top: `${s.y}%`, borderColor: s.colour }}
+              className={`absolute cursor-grab rounded-2xl border-2 bg-card/90 p-2 shadow-sm ${selected === s.key ? "ring-2 ring-gold" : ""}`}
+              style={{ left: `${s.x}%`, top: `${s.y}%`, borderColor: s.colour, transform: `translateX(-50%) ${sectionTransform(s) ?? ""}` }}
             >
               <p className="mb-1 whitespace-nowrap text-center text-[11px] font-semibold">
                 {s.name} · R{s.price}
@@ -274,7 +275,7 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
                   <span className="w-4 text-[9px] text-paper/70">{r.label}</span>
                   {withAisles(Array.from({ length: Math.max(0, Math.min(80, r.seats)) }, (_, i) => ({ number: i + 1 })), s.aisles).map((seat, i) =>
                     seat ? (
-                      <span key={i} className="inline-block rounded-[3px]" style={{ width: cell, height: cell, background: s.colour }} />
+                      <span key={i} className="inline-block rounded-[3px]" style={{ width: cell, height: cell, background: s.colour, marginTop: seatLift(s.shape === "curved" ? s.curve ?? 40 : 0, i, Math.min(80, r.seats) + s.aisles.filter((a) => a < r.seats).length, cell) }} />
                     ) : (
                       <span key={i} style={{ width: cell }} aria-hidden />
                     ),
@@ -325,6 +326,35 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
                 <option value="tables">Round tables</option>
               </select>
             </Field>
+            {current.kind !== "tables" && (
+              <div className="space-y-2 rounded-2xl border border-line p-3">
+                <Field label="Hall shape">
+                  <select
+                    className="w-full rounded-xl border border-line bg-transparent p-2"
+                    value={current.shape ?? "rows"}
+                    disabled={locked}
+                    onChange={(e) => patch(current.key, { shape: e.target.value === "curved" ? "curved" : "rows", curve: e.target.value === "curved" ? current.curve || 40 : 0 })}
+                  >
+                    <option value="rows">Straight rows</option>
+                    <option value="curved">Curved rows</option>
+                  </select>
+                </Field>
+                {current.shape === "curved" && (
+                  <label className="block text-sm">
+                    Curve {current.curve ?? 40}
+                    <input type="range" min={0} max={100} className="w-full" disabled={locked} value={current.curve ?? 40} onChange={(e) => patch(current.key, { curve: Number(e.target.value) })} />
+                  </label>
+                )}
+                <label className="block text-sm">
+                  Angle {current.angle ?? 0}°
+                  <input type="range" min={-45} max={45} className="w-full" disabled={locked} value={current.angle ?? 0} onChange={(e) => patch(current.key, { angle: Number(e.target.value) })} />
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" disabled={locked} checked={!!current.mirror} onChange={(e) => patch(current.key, { mirror: e.target.checked })} />
+                  Mirror (for the other side of the hall)
+                </label>
+              </div>
+            )}
             <div className="flex items-center gap-3">
               <label className="text-sm text-paper/80" htmlFor="sec-colour">Colour</label>
               <input id="sec-colour" type="color" value={current.colour} disabled={locked} onChange={(e) => patch(current.key, { colour: e.target.value })} />

@@ -95,6 +95,18 @@ public class HouseController {
 		return house.seatMap(id);
 	}
 
+	@GetMapping("/events/{id}/seats/best")
+	public Map<String, Object> bestSeats(@PathVariable UUID id, @RequestParam(defaultValue = "2") int count,
+			@RequestParam(required = false) String section, @RequestParam(defaultValue = "false") boolean wheelchair) {
+		return house.bestSeats(id, count, section, wheelchair);
+	}
+
+	@PutMapping("/events/{id}/seats/attributes")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> seatAttributes(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return house.seatAttributes(auth.require(AuthUser.current().id()), id, body);
+	}
+
 	@PostMapping("/events/{id}/seats/hold")
 	@SuppressWarnings("unchecked")
 	public Map<String, Object> holdSeats(@PathVariable UUID id, @RequestBody Map<String, Object> body) {

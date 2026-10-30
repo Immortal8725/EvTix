@@ -283,6 +283,106 @@ public class HouseService {
 		return seatMap(event.getId());
 	}
 
+	/** Best seats together for a buyer: GET /events/{id}/seats/best. Returns seat ids and labels, nothing is held yet. */
+	public Map<String, Object> bestSeats(UUID eventId, int count, String sectionId, boolean wheelchair) {
+		if (count < 1 || count > props.platform().maxTicketsPerOrder()) {
+			throw ApiException.bad("Choose 1 to " + props.platform().maxTicketsPerOrder() + " seats");
+		}
+		OffsetDateTime now = OffsetDateTime.now();
+		List<za.vula.api.organiser.SeatExtras.Row> rows = new ArrayList<>();
+		Map<String, String> labels = new HashMap<>();
+		int order = 0;
+		for (SeatSection section : sections.findByEventIdOrderBySortOrderAsc(eventId)) {
+			String kind = za.vula.api.organiser.SeatPlan.kindOf(section.getLayout());
+			Map<String, List<za.vula.api.organiser.SeatExtras.Spot>> byRow = new LinkedHashMap<>();
+			for (Seat seat : seats.findBySectionIdOrderByRowLabelAscSeatNumberAsc(section.getId())) {
+				boolean free = SeatHold.free(seat.getStatus(), seat.getHoldExpiresAt(), now);
+				byRow.computeIfAbsent(seat.getRowLabel(), k -> new ArrayList<>()).add(new za.vula.api.organiser.SeatExtras.Spot(
+						seat.getId().toString(), seat.getSeatNumber(), free, "wheelchair".equals(seat.getTag())));
+				labels.put(seat.getId().toString(), za.vula.api.organiser.SeatPlan.seatLabel(kind, seat.getRowLabel(), seat.getSeatNumber()));
+			}
+			List<String> sorted = new ArrayList<>(byRow.keySet());
+			sorted.sort((a, b) -> za.vula.api.organiser.SeatPlan.compareRows(kind, a, b));
+			for (int i = 0; i < sorted.size(); i++) {
+				rows.add(new za.vula.api.organiser.SeatExtras.Row(section.getId().toString(), order, i, byRow.get(sorted.get(i))));
+			}
+			order++;
+		}
+		List<String> ids = za.vula.api.organiser.SeatExtras.best(rows, count, sectionId, wheelchair);
+		Map<String, Object> out = new HashMap<>();
+		out.put("seatIds", ids);
+		out.put("labels", ids.stream().map(labels::get).toList());
+		out.put("found", !ids.isEmpty());
+		if (ids.isEmpty()) {
+			out.put("message", "No " + count + " seats together right now. Try fewer seats or pick them on the map.");
+		}
+		return out;
+	}
+
+	/** Organiser seat tools: hold, block, release, tag wheelchair seats or paint a price. Owner-only. */
+	@Transactional
+	public Map<String, Object> seatAttributes(User user, UUID eventId, Map<String, Object> body) {
+		Event event = catalog.owned(user, eventId);
+		String action = String.valueOf(body.getOrDefault("action", "")).trim().toLowerCase(Locale.ROOT);
+		Object rawIds = body.get("seatIds");
+		if (!(rawIds instanceof List<?> list) || list.isEmpty()) {
+			throw ApiException.bad("Choose at least one seat");
+		}
+		if (list.size() > za.vula.api.organiser.SeatExtras.MAX_BATCH) {
+			throw ApiException.bad("Too many seats at once");
+		}
+		BigDecimal price = null;
+		if (body.get("price") != null && !String.valueOf(body.get("price")).isBlank()) {
+			try {
+				price = new BigDecimal(String.valueOf(body.get("price")));
+			} catch (NumberFormatException e) {
+				throw ApiException.bad("Give a price like 250 or 250.00");
+			}
+		}
+		String note = body.get("note") == null ? null : String.valueOf(body.get("note"));
+		int changed = 0;
+		for (Object raw : list) {
+			UUID id;
+			try {
+				id = UUID.fromString(String.valueOf(raw));
+			} catch (IllegalArgumentException e) {
+				throw ApiException.bad("Bad seat id");
+			}
+			Seat seat = seats.findById(id).orElseThrow(() -> ApiException.notFound("Seat not found"));
+			if (!seat.getEventId().equals(event.getId())) {
+				throw ApiException.bad("Seat is for a different event");
+			}
+			String status = seat.getStatus();
+			if ("held".equals(status) && SeatHold.free(status, seat.getHoldExpiresAt(), OffsetDateTime.now())) {
+				status = "available";
+			}
+			za.vula.api.organiser.SeatExtras.Change c;
+			try {
+				c = za.vula.api.organiser.SeatExtras.apply(action, status, seat.getTag(), seat.getPriceOverride(), price, note);
+			} catch (IllegalArgumentException e) {
+				throw ApiException.bad(e.getMessage());
+			} catch (IllegalStateException e) {
+				throw ApiException.conflict(e.getMessage());
+			}
+			if ("unprice".equals(action)) {
+				c = new za.vula.api.organiser.SeatExtras.Change(c.status(), c.tag(), null, c.note());
+			}
+			if (!c.status().equals(seat.getStatus())) {
+				seat.setHoldOrderId(null);
+				seat.setHoldExpiresAt(null);
+			}
+			seat.setStatus(c.status());
+			seat.setTag(c.tag());
+			seat.setPriceOverride(c.price());
+			seat.setHoldNote(c.note());
+			seats.save(seat);
+			changed++;
+		}
+		Map<String, Object> out = new HashMap<>(seatMap(event.getId()));
+		out.put("changed", changed);
+		return out;
+	}
+
 	public Map<String, Object> seatMap(UUID eventId) {
 		List<SeatSection> secs = sections.findByEventIdOrderBySortOrderAsc(eventId);
 		List<Map<String, Object>> out = new ArrayList<>();
@@ -296,15 +396,22 @@ public class HouseService {
 				}
 				if ("sold".equals(seat.getStatus())) {
 					status = "sold";
+				} else if ("reserved".equals(seat.getStatus()) || "blocked".equals(seat.getStatus())) {
+					status = za.vula.api.organiser.SeatExtras.publicStatus(seat.getStatus());
 				} else if ("held".equals(seat.getStatus()) && !SeatHold.free(seat.getStatus(), seat.getHoldExpiresAt(), now)) {
 					status = "held";
-				} else if (!"sold".equals(status)) {
+				} else {
 					status = "available";
 				}
-				rows.computeIfAbsent(seat.getRowLabel(), k -> new ArrayList<>()).add(Map.of(
-						"id", seat.getId(),
-						"number", seat.getSeatNumber(),
-						"status", status));
+				Map<String, Object> sv = new HashMap<>();
+				sv.put("id", seat.getId());
+				sv.put("number", seat.getSeatNumber());
+				sv.put("status", status);
+				sv.put("price", za.vula.api.organiser.SeatExtras.priceOf(seat.getPriceOverride(), section.getPrice()));
+				if (seat.getTag() != null) {
+					sv.put("tag", seat.getTag());
+				}
+				rows.computeIfAbsent(seat.getRowLabel(), k -> new ArrayList<>()).add(sv);
 			}
 			List<Map<String, Object>> rowViews = new ArrayList<>();
 			String kind = za.vula.api.organiser.SeatPlan.kindOf(section.getLayout());
@@ -357,14 +464,21 @@ public class HouseService {
 		} catch (IllegalStateException ex) {
 			throw ApiException.conflict(SeatHold.DOUBLE_SOLD);
 		}
+		// One order line per (ticket type, price), so painted seat prices are charged exactly.
+		Map<String, Integer> qtyByLine = new LinkedHashMap<>();
+		Map<String, UUID> typeByLine = new HashMap<>();
+		Map<String, BigDecimal> priceByLine = new HashMap<>();
 		Map<UUID, Integer> qtyByType = new LinkedHashMap<>();
-		Map<UUID, BigDecimal> priceByType = new HashMap<>();
 		BigDecimal subtotal = BigDecimal.ZERO;
 		for (Seat seat : chosen) {
 			SeatSection section = sections.findById(seat.getSectionId()).orElseThrow();
+			BigDecimal price = za.vula.api.organiser.SeatExtras.priceOf(seat.getPriceOverride(), section.getPrice());
+			String key = section.getTicketTypeId() + "|" + price.toPlainString();
+			qtyByLine.merge(key, 1, Integer::sum);
+			typeByLine.put(key, section.getTicketTypeId());
+			priceByLine.put(key, price);
 			qtyByType.merge(section.getTicketTypeId(), 1, Integer::sum);
-			priceByType.putIfAbsent(section.getTicketTypeId(), section.getPrice());
-			subtotal = subtotal.add(section.getPrice());
+			subtotal = subtotal.add(price);
 		}
 		Order order = newHeldOrder(user, event, subtotal, chosen.size());
 		for (Map.Entry<UUID, Integer> line : qtyByType.entrySet()) {
@@ -376,12 +490,16 @@ public class HouseService {
 			tt.setQuantityAvailable(tt.getQuantityAvailable() - qty);
 			tt.setQuantityHeld(tt.getQuantityHeld() + qty);
 			types.save(tt);
+		}
+		for (Map.Entry<String, Integer> line : qtyByLine.entrySet()) {
+			int qty = line.getValue();
+			BigDecimal price = priceByLine.get(line.getKey());
 			OrderItem item = new OrderItem();
 			item.setOrderId(order.getId());
-			item.setTicketTypeId(tt.getId());
+			item.setTicketTypeId(typeByLine.get(line.getKey()));
 			item.setQuantity(qty);
-			item.setUnitPrice(priceByType.get(tt.getId()));
-			item.setTotalPrice(Util.money(priceByType.get(tt.getId()).multiply(BigDecimal.valueOf(qty))));
+			item.setUnitPrice(price);
+			item.setTotalPrice(Util.money(price.multiply(BigDecimal.valueOf(qty))));
 			items.save(item);
 		}
 		for (Seat seat : chosen) {
