@@ -21,9 +21,43 @@ public class WhatsAppService implements WhatsAppBot.Lookup {
 	private final ObjectMapper json = new ObjectMapper();
 	private final WhatsAppCloud cloud = WhatsAppCloud.fromEnv();
 
-	public WhatsAppService(NamedParameterJdbcTemplate db, VulaProperties props) {
+	private final za.vula.api.service.CommerceService commerce;
+	private final za.vula.api.repo.UserRepo users;
+	private final org.springframework.transaction.support.TransactionTemplate tx;
+
+	public WhatsAppService(NamedParameterJdbcTemplate db, VulaProperties props, @org.springframework.context.annotation.Lazy za.vula.api.service.CommerceService commerce,
+			za.vula.api.repo.UserRepo users, org.springframework.transaction.PlatformTransactionManager tx) {
+		this.tx = new org.springframework.transaction.support.TransactionTemplate(tx);
+		this.tx.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 		this.db = db;
 		this.props = props;
+		this.commerce = commerce;
+		this.users = users;
+	}
+
+	@Override
+	public List<WhatsAppBot.TypeCard> types(UUID eventId) {
+		return db.queryForList("SELECT id, name, price, quantity_available FROM ticket_types WHERE event_id = :e AND coalesce(description, '') <> 'seated-section' "
+				+ "AND (sale_end IS NULL OR sale_end > now()) ORDER BY price, name LIMIT 9", Map.of("e", eventId)).stream()
+				.map(r -> new WhatsAppBot.TypeCard((UUID) r.get("id"), (String) r.get("name"), (java.math.BigDecimal) r.get("price"),
+						((Number) r.get("quantity_available")).intValue()))
+				.toList();
+	}
+
+	/** The webhook is signed by Meta, so the sender's number is trusted. Payment still needs sign-in on the web. */
+	@Override
+	public UUID hold(String phone, UUID eventId, UUID typeId, int qty) {
+		var user = users.findByPhone(phone);
+		if (user.isEmpty()) {
+			return null;
+		}
+		try {
+			// Own transaction, so a failed hold (sold out, limits) can't roll back the chat log.
+			return tx.execute(st -> UUID.fromString(commerce.createOrder(user.get(), eventId,
+					List.of(Map.of("ticketTypeId", typeId.toString(), "quantity", String.valueOf(qty))), null).get("id").toString()));
+		} catch (RuntimeException e) {
+			return null;
+		}
 	}
 
 	public String verify(String mode, String token, String challenge) {

@@ -35,6 +35,19 @@ public final class WhatsAppBot {
 		EventCard event(UUID id);
 
 		List<TicketCard> ticketsForPhone(String phone);
+
+		/** Ticket types on sale for an event, cheapest first. */
+		default List<TypeCard> types(UUID eventId) {
+			return List.of();
+		}
+
+		/** Holds tickets for the WhatsApp sender's account; returns the order ID, or null when they have no account yet. */
+		default UUID hold(String phone, UUID eventId, UUID typeId, int qty) {
+			return null;
+		}
+	}
+
+	public record TypeCard(UUID id, String name, BigDecimal price, int available) {
 	}
 
 	public enum Intent { MENU, FIND, PICK, BUY, TICKETS, STOP, UNKNOWN }
@@ -59,9 +72,9 @@ public final class WhatsAppBot {
 		if (t.matches("\\d{1,2}")) {
 			return new Parsed(Intent.PICK, "", Integer.parseInt(t));
 		}
-		var buy = java.util.regex.Pattern.compile("^(?:buy|book)(?: (\\d{1,2}))?$").matcher(t);
+		var buy = java.util.regex.Pattern.compile("^(?:buy|book)(?: (\\d{1,2}))?(?: (?:of|x|×) ?(\\d{1,2}))?$").matcher(t);
 		if (buy.matches()) {
-			return new Parsed(Intent.BUY, "", buy.group(1) == null ? 1 : Integer.parseInt(buy.group(1)));
+			return new Parsed(Intent.BUY, buy.group(2) == null ? "" : buy.group(2), buy.group(1) == null ? 1 : Integer.parseInt(buy.group(1)));
 		}
 		var find = java.util.regex.Pattern.compile("^(?:find|search|events?|what'?s on|whats on)(?: (?:in |near )?(.*))?$").matcher(t);
 		if (find.matches()) {
@@ -108,8 +121,21 @@ public final class WhatsAppBot {
 				if (e == null) {
 					return new Reply("That event isn't on sale any more. Send *find* for the latest list.", lastShown, null);
 				}
-				return new Reply("*" + e.title() + "*\n" + when(e.starts()) + " · " + e.city() + " · " + price(e.fromPrice()) + "\n" + web + "/events/" + e.slug()
-						+ "?src=whatsapp\n\nReply *buy* (or *buy 3*) for a payment link.", lastShown, e.id());
+				List<TypeCard> types = lookup.types(e.id());
+				StringBuilder b = new StringBuilder("*" + e.title() + "*\n" + when(e.starts()) + " · " + e.city() + " · " + price(e.fromPrice()) + "\n" + web
+						+ "/events/" + e.slug() + "?src=whatsapp");
+				if (types.size() > 1) {
+					b.append("\n\nTickets:");
+					for (int i = 0; i < types.size(); i++) {
+						TypeCard tc = types.get(i);
+						b.append("\n").append(i + 1).append(". ").append(tc.name()).append(" · ").append(tc.price().signum() == 0 ? "Free" : "R" + tc.price().setScale(0, java.math.RoundingMode.HALF_UP).toPlainString())
+								.append(tc.available() <= 0 ? " · sold out" : "");
+					}
+					b.append("\n\nReply *buy 2 of 1* (2 tickets of type 1) for a payment link.");
+				} else {
+					b.append("\n\nReply *buy* (or *buy 3*) for a payment link.");
+				}
+				return new Reply(b.toString(), lastShown, e.id());
 			}
 			case BUY: {
 				if (picked == null) {
@@ -120,7 +146,25 @@ public final class WhatsAppBot {
 				if (e == null) {
 					return new Reply("That event isn't on sale any more. Send *find* for the latest list.", lastShown, null);
 				}
-				return new Reply("Pay here for " + qty + " × *" + e.title() + "*:\n" + web + "/events/" + e.slug() + "?src=whatsapp&qty=" + qty
+				List<TypeCard> types = lookup.types(e.id());
+				TypeCard type = null;
+				if (!types.isEmpty()) {
+					int n = p.query().isEmpty() ? 1 : Integer.parseInt(p.query());
+					if (n < 1 || n > types.size()) {
+						return new Reply("There are " + types.size() + " ticket types. Reply *buy 2 of 1* to pick type 1.", lastShown, picked);
+					}
+					type = types.get(n - 1);
+					if (type.available() < qty) {
+						return new Reply(type.available() <= 0 ? type.name() + " is sold out." : "Only " + type.available() + " " + type.name() + " left.", lastShown, picked);
+					}
+					UUID order = lookup.hold(phone, e.id(), type.id(), qty);
+					if (order != null) {
+						return new Reply("Held " + qty + " × " + type.name() + " for *" + e.title() + "* for 10 minutes. Pay here:\n" + web + "/checkout/" + order
+								+ "?src=whatsapp\n\nThe price is locked while the hold lasts. Your ticket QR comes back to this chat.", lastShown, picked);
+					}
+				}
+				return new Reply("Pay here for " + qty + " × *" + e.title() + "*" + (type == null ? "" : " (" + type.name() + ")") + ":\n" + web + "/events/" + e.slug()
+						+ "?src=whatsapp&qty=" + qty + (type == null ? "" : "&type=" + type.id())
 						+ "\n\nSign in with this number and your ticket QR comes straight back to this chat.", lastShown, picked);
 			}
 			case TICKETS: {
