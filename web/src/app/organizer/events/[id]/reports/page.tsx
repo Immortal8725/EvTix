@@ -43,7 +43,7 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <Link href="/organizer" className="text-sm text-gold">← Dashboard</Link>
+      <div className="flex gap-4 text-sm"><Link href="/organizer" className="text-gold">← Dashboard</Link><Link href={`/organizer/events/${id}/insights`} className="text-gold">Live door, no-shows, crew and downloads →</Link></div>
       <h1 className="font-display text-3xl">Reports</h1>
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat label="Tickets sold" value={totalTickets.toLocaleString("en-ZA")} />
