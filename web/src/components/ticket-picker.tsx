@@ -24,6 +24,14 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
   const cur = event.currency || "ZAR";
 
   useEffect(() => {
+    // WhatsApp links carry ?type=<ticketTypeId>&qty=<n> so the chat choice is pre-filled.
+    const sp = new URLSearchParams(window.location.search);
+    const type = sp.get("type");
+    const n = Math.min(10, Math.max(1, Number(sp.get("qty")) || 1));
+    if (type && event.ticketTypes.some((t) => t.id === type)) {
+      setQty({ [type]: n });
+      return;
+    }
     const raw = sessionStorage.getItem(`evtix.qty.${event.id}`);
     if (!raw) return;
     try {
@@ -31,7 +39,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
     } catch {
       sessionStorage.removeItem(`evtix.qty.${event.id}`);
     }
-  }, [event.id]);
+  }, [event.id, event.ticketTypes]);
 
   function signIn() {
     sessionStorage.setItem(`evtix.qty.${event.id}`, JSON.stringify(qty));

@@ -132,6 +132,9 @@ export default function OrganizerHome() {
               <ActionLink href={`/organizer/events/${e.id}/edit`} primary icon={<Pencil size={18} />}>
                 Edit
               </ActionLink>
+              <ActionLink href={`/organizer/events/${e.id}/forecast`} icon={<ClipboardList size={18} />}>
+                Sell-out forecast and alerts
+              </ActionLink>
               <ActionLink href={`/organizer/events/${e.id}/live#add-scanner`} icon={<UserPlus size={18} />}>
                 Add door staff
               </ActionLink>
