@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
+import { SEAT_TEMPLATES, fromTemplate } from "@/lib/seat-templates";
 import {
   clamp,
+  copyPlan,
+  MAX_TABLE_SEATS,
   fromApi,
   newSection,
   nextRowLabel,
@@ -31,6 +34,57 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
   const [locked, setLocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [aisleText, setAisleText] = useState("");
+  const [venues, setVenues] = useState<{ id: string; name: string; city?: string; seatCount: number }[]>([]);
+  const [venueId, setVenueId] = useState<string | null>(null);
+  const [newVenue, setNewVenue] = useState({ name: "", address: "", city: "" });
+
+  useEffect(() => {
+    api<{ id: string; name: string; city?: string; seatCount: number }[]>("/api/v1/organizer/venues").then(setVenues).catch(() => undefined);
+  }, []);
+
+  function replacePlan(next: { sections: PlanSection[]; stage: PlanStage | null }, what: string) {
+    if (sections.length && !window.confirm(`Replace this event's plan with ${what}? Unsaved changes are lost.`)) return false;
+    setSections(next.sections);
+    setStage(next.stage);
+    setSelected(next.sections[0]?.key ?? null);
+    return true;
+  }
+
+  async function applyVenue(id: string) {
+    if (!id) return;
+    try {
+      const v = await api<{ id: string; name: string; plan: Parameters<typeof copyPlan>[0] }>(`/api/v1/organizer/venues/${id}`);
+      if (replacePlan(copyPlan(v.plan), v.name)) {
+        setVenueId(v.id);
+        toast.success(`Copied ${v.name}. Changes here stay on this event until you choose Update saved venue.`);
+      }
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function saveVenue(update: boolean) {
+    const problems = planProblems(sections);
+    if (problems.length) return toast.error(problems[0]);
+    const plan = toPayload(sections, stage);
+    try {
+      if (update && venueId) {
+        await api(`/api/v1/organizer/venues/${venueId}`, { method: "PATCH", body: JSON.stringify({ plan }) });
+        toast.success("Saved venue updated. Other events keep their own copies.");
+      } else {
+        const v = await api<{ id: string; name: string; city?: string; seatCount: number }>("/api/v1/organizer/venues", {
+          method: "POST",
+          body: JSON.stringify({ ...newVenue, plan }),
+        });
+        setVenues((all) => [...all, v]);
+        setVenueId(v.id);
+        setNewVenue({ name: "", address: "", city: "" });
+        toast.success(`${v.name} saved. Pick it in any of your events.`);
+      }
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
 
   useEffect(() => {
     api<{ seated: boolean; sections: Parameters<typeof fromApi>[0]; stage?: Partial<PlanStage> }>(`/api/v1/events/${eventId}/seats`)
@@ -106,6 +160,44 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
           Some seats are already held or sold, so the plan is locked. You can still look at it.
         </p>
       )}
+      {!locked && (
+        <div className="space-y-3 rounded-3xl border border-line p-4">
+          <p className="text-sm font-semibold">Start from a template</p>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {SEAT_TEMPLATES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                data-template={t.id}
+                onClick={() => {
+                  const next = fromTemplate(t.id);
+                  if (next && replacePlan(next, `the ${t.name} template`)) setVenueId(null);
+                }}
+                className="rounded-2xl border border-line p-3 text-left hover:border-gold focus-visible:ring-2 focus-visible:ring-gold"
+              >
+                <span className="block font-semibold">{t.name}</span>
+                <span className="block text-xs text-paper/75">{t.blurb}</span>
+              </button>
+            ))}
+          </div>
+          <Field label="Or use one of your saved venues">
+            <select
+              className="w-full rounded-xl border border-line bg-transparent p-2"
+              value={venueId ?? ""}
+              onChange={(e) => applyVenue(e.target.value)}
+              aria-label="Saved venue"
+            >
+              <option value="">{venues.length ? "Choose a saved venue…" : "No saved venues yet"}</option>
+              {venues.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                  {v.city ? ` · ${v.city}` : ""} · {v.seatCount} seats
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="ghost"
@@ -164,7 +256,20 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
               <p className="mb-1 whitespace-nowrap text-center text-[11px] font-semibold">
                 {s.name} · R{s.price}
               </p>
-              {s.rows.map((r) => (
+              {s.kind === "tables" ? (
+                <div className="grid grid-cols-5 gap-1">
+                  {s.rows.map((r) => (
+                    <span
+                      key={r.label}
+                      title={`Table ${r.label} · ${r.seats} seats`}
+                      className="flex h-7 w-7 items-center justify-center rounded-full border-2 text-[9px] font-semibold"
+                      style={{ borderColor: s.colour, borderStyle: "dotted" }}
+                    >
+                      {r.label}
+                    </span>
+                  ))}
+                </div>
+              ) : s.rows.map((r) => (
                 <div key={r.label} className="flex items-center gap-[2px]">
                   <span className="w-4 text-[9px] text-paper/70">{r.label}</span>
                   {withAisles(Array.from({ length: Math.max(0, Math.min(80, r.seats)) }, (_, i) => ({ number: i + 1 })), s.aisles).map((seat, i) =>
@@ -195,13 +300,30 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
             <Field label="Price per seat (R) · becomes this section's ticket type">
               <Input value={current.price} disabled={locked} inputMode="decimal" onChange={(e) => patch(current.key, { price: e.target.value })} />
             </Field>
-            <Field label="Aisle after seat numbers (e.g. 4, 10)">
+            {current.kind !== "tables" && <Field label="Aisle after seat numbers (e.g. 4, 10)">
               <Input
                 value={aisleText}
                 disabled={locked}
                 onChange={(e) => setAisleText(e.target.value)}
                 onBlur={() => patch(current.key, { aisles: parseAisles(aisleText) })}
               />
+            </Field>}
+            <Field label="Section type">
+              <select
+                className="w-full rounded-xl border border-line bg-transparent p-2"
+                value={current.kind ?? "rows"}
+                disabled={locked}
+                onChange={(e) => {
+                  const kind = e.target.value === "tables" ? "tables" : "rows";
+                  const rows = kind === "tables"
+                    ? current.rows.map((r, i) => ({ label: String(i + 1), seats: Math.min(MAX_TABLE_SEATS, r.seats) }))
+                    : current.rows.map((r, i) => ({ label: String.fromCharCode(65 + (i % 26)), seats: r.seats }));
+                  patch(current.key, { kind, rows, aisles: [] });
+                }}
+              >
+                <option value="rows">Rows of seats</option>
+                <option value="tables">Round tables</option>
+              </select>
             </Field>
             <div className="flex items-center gap-3">
               <label className="text-sm text-paper/80" htmlFor="sec-colour">Colour</label>
@@ -219,7 +341,7 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
             </div>
           </div>
           <div className="space-y-2">
-            <p className="text-sm font-semibold">Rows</p>
+            <p className="text-sm font-semibold">{current.kind === "tables" ? "Tables" : "Rows"}</p>
             {current.rows.map((r, i) => (
               <div key={i} className="flex items-center gap-2">
                 <Input
@@ -231,11 +353,11 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
                   onChange={(e) => patch(current.key, { rows: current.rows.map((x, j) => (j === i ? { ...x, label: e.target.value.toUpperCase() } : x)) })}
                 />
                 <Input
-                  aria-label={`Seats in row ${r.label}`}
+                  aria-label={`Seats in ${current.kind === "tables" ? "table" : "row"} ${r.label}`}
                   style={{ width: 84 }}
                   type="number"
                   min={1}
-                  max={80}
+                  max={current.kind === "tables" ? MAX_TABLE_SEATS : 80}
                   value={r.seats}
                   disabled={locked}
                   onChange={(e) => patch(current.key, { rows: current.rows.map((x, j) => (j === i ? { ...x, seats: Number(e.target.value) } : x)) })}
@@ -255,10 +377,10 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
               variant="ghost"
               disabled={locked || current.rows.length >= 40}
               onClick={() =>
-                patch(current.key, { rows: [...current.rows, { label: nextRowLabel(current.rows), seats: current.rows[current.rows.length - 1]?.seats || 10 }] })
+                patch(current.key, { rows: [...current.rows, { label: nextRowLabel(current.rows, current.kind), seats: current.rows[current.rows.length - 1]?.seats || 10 }] })
               }
             >
-              Add row
+              {current.kind === "tables" ? "Add table" : "Add row"}
             </Button>
           </div>
         </div>
@@ -285,7 +407,26 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
         <Button variant="ghost" disabled={busy || locked} onClick={() => save(true)}>
           Turn reserved seating off
         </Button>
+        {venueId && (
+          <Button variant="ghost" disabled={!sections.length} onClick={() => saveVenue(true)}>
+            Update saved venue
+          </Button>
+        )}
       </div>
+      {sections.length > 0 && (
+        <div className="space-y-2 rounded-3xl border border-line p-4">
+          <p className="text-sm font-semibold">Save this layout as a venue</p>
+          <p className="text-xs text-paper/75">Reuse it for your other events here. Each event gets its own copy.</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Input placeholder="Venue name" aria-label="Venue name" maxLength={120} value={newVenue.name} onChange={(e) => setNewVenue({ ...newVenue, name: e.target.value })} />
+            <Input placeholder="Address" aria-label="Venue address" maxLength={200} value={newVenue.address} onChange={(e) => setNewVenue({ ...newVenue, address: e.target.value })} />
+            <Input placeholder="City" aria-label="Venue city" maxLength={80} value={newVenue.city} onChange={(e) => setNewVenue({ ...newVenue, city: e.target.value })} />
+          </div>
+          <Button variant="ghost" disabled={!newVenue.name.trim()} onClick={() => saveVenue(false)}>
+            Save as new venue
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

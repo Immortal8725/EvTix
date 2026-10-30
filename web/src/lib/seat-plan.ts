@@ -1,6 +1,9 @@
 /** Reserved-seating planner maths, kept free of React so it can be tested. */
 
 export type PlanRow = { label: string; seats: number };
+/** rows: straight rows of seats. tables: round tables, each "row" is a numbered table. */
+export type SectionKind = "rows" | "tables";
+export const MAX_TABLE_SEATS = 16;
 export type PlanSection = {
   key: string;
   name: string;
@@ -10,6 +13,7 @@ export type PlanSection = {
   y: number;
   aisles: number[];
   rows: PlanRow[];
+  kind?: SectionKind;
 };
 export type PlanStage = { x: number; y: number; w: number; label: string };
 
@@ -18,7 +22,8 @@ export const SECTION_COLOURS = ["#b48cf0", "#7fc8a9", "#f0a868", "#6fa8f5", "#e8
 export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo));
 
 /** Next row label after the last one: A, B … Z, AA. */
-export function nextRowLabel(rows: PlanRow[]) {
+export function nextRowLabel(rows: PlanRow[], kind: SectionKind = "rows") {
+  if (kind === "tables") return String(Math.max(0, ...rows.map((r) => Number(r.label) || 0)) + 1);
   const last = rows[rows.length - 1]?.label?.toUpperCase();
   if (!last) return "A";
   if (/^[A-Y]$/.test(last)) return String.fromCharCode(last.charCodeAt(0) + 1);
@@ -83,7 +88,9 @@ export function planProblems(sections: PlanSection[]): string[] {
       if (!label) problems.push(`${name} has a row without a label`);
       if (labels.has(label)) problems.push(`${name} has row ${label} twice`);
       labels.add(label);
-      if (!Number.isInteger(Number(r.seats)) || r.seats < 1 || r.seats > 80) problems.push(`${name} row ${label || "?"} needs 1 to 80 seats`);
+      if (s.kind === "tables") {
+        if (!Number.isInteger(Number(r.seats)) || r.seats < 1 || r.seats > MAX_TABLE_SEATS) problems.push(`${name} table ${label || "?"} needs 1 to ${MAX_TABLE_SEATS} seats`);
+      } else if (!Number.isInteger(Number(r.seats)) || r.seats < 1 || r.seats > 80) problems.push(`${name} row ${label || "?"} needs 1 to 80 seats`);
     });
   });
   return problems;
@@ -98,18 +105,18 @@ export function toPayload(sections: PlanSection[], stage: PlanStage | null) {
       price: Number(s.price),
       colour: s.colour,
       rows: s.rows.map((r) => ({ label: r.label.trim().toUpperCase(), seats: Number(r.seats) })),
-      layout: { x: Math.round(s.x), y: Math.round(s.y), aisles: s.aisles },
+      layout: { x: Math.round(s.x), y: Math.round(s.y), aisles: s.kind === "tables" ? [] : s.aisles, kind: s.kind ?? "rows" },
     })),
   };
 }
 
-type ApiSection = {
+export type ApiSection = {
   id: string;
   name: string;
   price: number;
   colour?: string;
-  rows: { label: string; seats: unknown[] }[];
-  layout?: { x?: number; y?: number; aisles?: number[] };
+  rows: { label: string; seats: unknown[] | number }[];
+  layout?: { x?: number; y?: number; aisles?: number[]; kind?: string };
 };
 
 /** Turn the saved map back into planner state. */
@@ -122,8 +129,22 @@ export function fromApi(sections: ApiSection[] = []): PlanSection[] {
     x: clamp(Number(s.layout?.x ?? 10 + i * 30), 0, 100),
     y: clamp(Number(s.layout?.y ?? 30), 0, 100),
     aisles: s.layout?.aisles ?? [],
-    rows: s.rows.map((r) => ({ label: r.label, seats: r.seats.length })),
+    rows: s.rows.map((r) => ({ label: r.label, seats: Array.isArray(r.seats) ? r.seats.length : Number(r.seats) || 0 })),
+    kind: s.layout?.kind === "tables" ? "tables" : "rows",
   }));
+}
+
+/** What the ticket and Gate show: "B7" for rows, "Table 7, seat 3" for round tables. */
+export function seatLabel(kind: string | undefined, row: string, seat: number) {
+  return kind === "tables" ? `Table ${row}, seat ${seat}` : `${row}${seat}`;
+}
+
+/** A saved venue's plan (or a template) as fresh planner sections with new keys, so the event gets its own copy. */
+export function copyPlan(plan: { sections?: ApiSection[]; stage?: Partial<PlanStage> | null }) {
+  const sections = fromApi((plan.sections || []).map((s, i) => ({ ...s, id: `v${Date.now().toString(36)}${i}` })));
+  const st = plan.stage;
+  const stage: PlanStage | null = st && st.label ? { x: st.x ?? 50, y: st.y ?? 6, w: st.w ?? 50, label: st.label } : null;
+  return { sections, stage };
 }
 
 /** Pointer position inside the canvas as 0–100 percentages. */
@@ -133,3 +154,6 @@ export function toPercent(clientX: number, clientY: number, rect: { left: number
     y: clamp(((clientY - rect.top) / Math.max(1, rect.height)) * 100, 0, 100),
   };
 }
+
+/** Seat line for tickets and Gate: "Seat B7", or "Table 7, seat 3" as is. */
+export const seatText = (label: string) => (/^table /i.test(label) ? label : `Seat ${label}`);

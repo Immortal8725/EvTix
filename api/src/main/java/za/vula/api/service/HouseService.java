@@ -220,12 +220,18 @@ public class HouseService {
 			if (rows == null || rows.isEmpty()) {
 				throw ApiException.bad(name + " needs at least one row");
 			}
+			Object layoutSpec = spec.get("layout");
+			boolean tables = layoutSpec instanceof Map<?, ?> lm
+					&& za.vula.api.organiser.SeatPlan.TABLES.equals(za.vula.api.organiser.SeatPlan.kind(lm.get("kind")));
 			int count = 0;
 			for (Map<String, Object> row : rows) {
 				String label = row.get("label") == null ? "" : row.get("label").toString().trim().toUpperCase(Locale.ROOT);
 				int seatsInRow = Integer.parseInt(row.get("seats").toString());
 				if (label.isBlank() || seatsInRow < 1 || seatsInRow > 80) {
 					throw ApiException.bad("Rows need a label and 1–80 seats");
+				}
+				if (tables && seatsInRow > 16) {
+					throw ApiException.bad("A round table seats up to 16");
 				}
 				count += seatsInRow;
 			}
@@ -301,7 +307,9 @@ public class HouseService {
 						"status", status));
 			}
 			List<Map<String, Object>> rowViews = new ArrayList<>();
-			rows.forEach((label, list) -> rowViews.add(Map.of("label", label, "seats", list)));
+			String kind = za.vula.api.organiser.SeatPlan.kindOf(section.getLayout());
+			rows.keySet().stream().sorted((a, b) -> za.vula.api.organiser.SeatPlan.compareRows(kind, a, b))
+					.forEach(label -> rowViews.add(Map.of("label", label, "seats", rows.get(label))));
 			Map<String, Object> view = new HashMap<>();
 			view.put("id", section.getId());
 			view.put("name", section.getName());

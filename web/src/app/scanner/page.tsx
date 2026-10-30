@@ -1,5 +1,6 @@
 "use client";
 
+import { seatText } from "@/lib/seat-plan";
 import Link from "next/link";
 import { Html5Qrcode } from "html5-qrcode";
 import { useEffect, useRef, useState } from "react";
@@ -251,7 +252,7 @@ export default function ScannerPage() {
                   {result.severity === "checking" ? "CHECKING…" : result.valid ? "IN" : result.duplicate ? "DUPLICATE" : result.severity === "yellow" ? "CHECK" : "STOP"}
                 </p>
                 {(result.firstName || result.ticketType) && <p className="mt-1">{[result.firstName, result.ticketType].filter(Boolean).join(" · ")}</p>}
-                {result.seatLabel && <p className="mt-1 font-display text-2xl">Seat {result.seatLabel}</p>}
+                {result.seatLabel && <p className="mt-1 font-display text-2xl">{seatText(result.seatLabel)}</p>}
                 <p className="text-sm text-paper/70">{result.message}</p>
               </div>
             )}
