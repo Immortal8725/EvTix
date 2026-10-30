@@ -93,7 +93,7 @@ public class CampusPortalService {
 
 	/** The lead's view: counts only, plus the lead's own events they can host under the society. */
 	public Map<String, Object> manage(User me, UUID id) {
-		Map<String, Object> s = leadOnly(me, id);
+		Map<String, Object> s = managerOnly(me, id);
 		MapSqlParameterSource p = new MapSqlParameterSource("id", id).addValue("u", me.getId());
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("id", id);
@@ -101,6 +101,10 @@ public class CampusPortalService {
 		out.put("campus", s.get("campus"));
 		out.put("status", s.get("status"));
 		out.put("reason", s.get("reason"));
+		out.put("isLead", me.getId().equals(s.get("lead_id")));
+		out.put("profile", SocietyProfile.view(s));
+		out.put("admins", db.queryForList("SELECT u.id, COALESCE(u.first_name, 'Member') AS name FROM society_members m JOIN users u ON u.id = m.user_id "
+				+ "WHERE m.society_id = :id AND m.role = 'admin' ORDER BY m.joined_at", p));
 		out.put("members", count("SELECT COUNT(*) FROM society_members WHERE society_id = :id", p));
 		out.put("joinedLast30Days", count("SELECT COUNT(*) FROM society_members WHERE society_id = :id AND joined_at > NOW() - INTERVAL '30 days'", p));
 		out.put("events", db.queryForList("SELECT e.id, e.title, e.slug, e.start_date_time AS \"startDateTime\", e.status, "
@@ -116,7 +120,7 @@ public class CampusPortalService {
 
 	@Transactional
 	public Map<String, Object> host(User me, UUID id, UUID eventId, boolean link) {
-		Map<String, Object> s = leadOnly(me, id);
+		Map<String, Object> s = managerOnly(me, id);
 		if (!"approved".equals(s.get("status"))) throw ApiException.conflict("Your society needs approval before it can host events");
 		MapSqlParameterSource p = new MapSqlParameterSource("id", id).addValue("e", eventId).addValue("u", me.getId());
 		Long owns = db.queryForObject("SELECT COUNT(*) FROM events e JOIN organizers o ON o.id = e.organizer_id WHERE e.id = :e AND o.user_id = :u", p, Long.class);
@@ -235,6 +239,43 @@ public class CampusPortalService {
 		} catch (EmptyResultDataAccessException e) {
 			throw ApiException.notFound("Society not found");
 		}
+	}
+
+	/** The lead names helpers. Admins must already be members and can manage the profile and host events, never appoint. */
+	@Transactional
+	public Map<String, Object> setAdmin(User me, UUID id, UUID userId, boolean admin) {
+		Map<String, Object> s = leadOnly(me, id);
+		if (userId.equals(s.get("lead_id"))) throw ApiException.conflict("The lead is already in charge");
+		MapSqlParameterSource p = new MapSqlParameterSource("id", id).addValue("u", userId).addValue("r", admin ? "admin" : "member");
+		int n = db.update("UPDATE society_members SET role = :r WHERE society_id = :id AND user_id = :u AND role <> 'lead'", p);
+		if (n == 0) throw ApiException.notFound("They need to join the society first");
+		return manage(me, id);
+	}
+
+	/** Members stay anonymous to the lead, so an admin is named by the email they gave the lead, and must already be a member. */
+	public Map<String, Object> addAdminByEmail(User me, UUID id, String email) {
+		leadOnly(me, id);
+		List<UUID> ids = db.queryForList("SELECT u.id FROM users u JOIN society_members m ON m.user_id = u.id AND m.society_id = :id WHERE lower(u.email) = lower(:e)",
+				new MapSqlParameterSource("id", id).addValue("e", email.trim()), UUID.class);
+		if (ids.isEmpty()) throw ApiException.notFound("No member with that email. Ask them to join the society first.");
+		return setAdmin(me, id, ids.get(0), true);
+	}
+
+	public Map<String, Object> updateProfile(User me, UUID id, Map<String, Object> body) {
+		managerOnly(me, id);
+		Map<String, Object> clean = SocietyProfile.clean(body);
+		MapSqlParameterSource p = new MapSqlParameterSource(clean).addValue("id", id);
+		db.update("UPDATE campus_societies SET about = COALESCE(:about, about), kind = :kind, logo_url = :logo, whatsapp_url = :whatsapp, "
+				+ "instagram = :instagram, website = :website WHERE id = :id", p);
+		return manage(me, id);
+	}
+
+	private Map<String, Object> managerOnly(User me, UUID id) {
+		Map<String, Object> s = society(id);
+		String role = me.getId().equals(s.get("lead_id")) ? "lead" : db.queryForList("SELECT role FROM society_members WHERE society_id = :id AND user_id = :u",
+				new MapSqlParameterSource("id", id).addValue("u", me.getId()), String.class).stream().findFirst().orElse(null);
+		if (!SocietyProfile.canManage(role)) throw ApiException.forbidden("Only the society lead or its admins can manage it");
+		return s;
 	}
 
 	private Map<String, Object> leadOnly(User me, UUID id) {

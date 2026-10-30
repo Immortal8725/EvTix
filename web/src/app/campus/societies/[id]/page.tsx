@@ -6,14 +6,42 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Manage, SOCIETY_STATUS, shortDate } from "@/lib/campus-portal";
-import { Badge, Button, Field, Select } from "@/components/ui";
+import { Badge, Button, Field, Input, Select, Textarea } from "@/components/ui";
+import { SOCIETY_KINDS, SocietyProfile, profileProblem } from "@/lib/smart-campus";
 
-/** Lead-only society page: member counts (never names) and the events the society hosts. */
+/** Lead and admin society page: member counts (never names) and the events the society hosts. */
 export default function ManageSociety() {
   const { id } = useParams<{ id: string }>();
   const [d, setD] = useState<Manage | null>(null);
   const [err, setErr] = useState("");
   const [pick, setPick] = useState("");
+  const [prof, setProf] = useState<SocietyProfile>({ kind: "society" });
+  const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    if (d?.profile) setProf(d.profile);
+  }, [d?.profile]);
+
+  async function saveProfile() {
+    const p = profileProblem(prof);
+    if (p) return toast.error(p);
+    try {
+      setD(await api<Manage>(`/api/v1/campus/societies/${id}/profile`, { method: "PUT", body: JSON.stringify(prof) }));
+      toast.success("Profile saved");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function admin(method: "POST" | "DELETE", target?: string) {
+    try {
+      setD(await api<Manage>(`/api/v1/campus/societies/${id}/admins${target ? `/${target}` : ""}`, method === "POST" ? { method, body: JSON.stringify({ email }) } : { method }));
+      setEmail("");
+      toast.success(method === "POST" ? "Admin added" : "Admin removed");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
 
   useEffect(() => {
     api<Manage>(`/api/v1/campus/societies/${id}/manage`).then(setD).catch((e) => setErr(e.message));
@@ -49,6 +77,41 @@ export default function ManageSociety() {
         <div className="card p-4"><p className="text-xs uppercase tracking-[0.15em] text-paper/70">Joined in the last 30 days</p><p className="font-display text-3xl">{d.joinedLast30Days}</p></div>
       </div>
       <p className="text-sm text-paper/70">For privacy you see how many people joined, not who they are.</p>
+
+      <section className="card space-y-3 p-5">
+        <h2 className="text-xs uppercase tracking-[0.2em] text-paper/70">Profile</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Type">
+            <Select value={prof.kind} onChange={(e) => setProf({ ...prof, kind: e.target.value })}>
+              {Object.entries(SOCIETY_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </Select>
+          </Field>
+          <Field label="Logo link (https://)"><Input value={prof.logoUrl ?? ""} onChange={(e) => setProf({ ...prof, logoUrl: e.target.value })} /></Field>
+          <Field label="WhatsApp group link"><Input value={prof.whatsappUrl ?? ""} onChange={(e) => setProf({ ...prof, whatsappUrl: e.target.value })} /></Field>
+          <Field label="Instagram"><Input value={prof.instagram ?? ""} onChange={(e) => setProf({ ...prof, instagram: e.target.value })} placeholder="@handle" /></Field>
+          <Field label="Website"><Input value={prof.website ?? ""} onChange={(e) => setProf({ ...prof, website: e.target.value })} /></Field>
+        </div>
+        <Field label="About"><Textarea rows={3} value={prof.about ?? ""} onChange={(e) => setProf({ ...prof, about: e.target.value })} /></Field>
+        <Button onClick={saveProfile}>Save profile</Button>
+      </section>
+
+      <section className="card space-y-3 p-5">
+        <h2 className="text-xs uppercase tracking-[0.2em] text-paper/70">Admins</h2>
+        <p className="text-sm text-paper/70">Admins can edit the profile and host events. Only the lead can add or remove them.</p>
+        {!d.admins?.length && <p className="text-sm text-paper/70">No admins yet.</p>}
+        {d.admins?.map((a) => (
+          <div key={a.id} className="flex items-center justify-between gap-3">
+            <span>{a.name}</span>
+            {d.isLead && <Button variant="ghost" onClick={() => admin("DELETE", a.id)}>Remove</Button>}
+          </div>
+        ))}
+        {d.isLead && (
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[16rem] flex-1"><Field label="Member's email"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field></div>
+            <Button disabled={!email} onClick={() => admin("POST")}>Make admin</Button>
+          </div>
+        )}
+      </section>
 
       <section className="space-y-3">
         <h2 className="text-xs uppercase tracking-[0.2em] text-paper/70">Society events</h2>
