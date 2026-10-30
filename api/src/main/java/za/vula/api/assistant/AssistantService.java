@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ public class AssistantService {
 	private final NamedParameterJdbcTemplate db;
 	private final LlmProvider llm;
 
+	@Autowired
 	public AssistantService(NamedParameterJdbcTemplate db) {
 		this(db, LlmProvider.fromEnv());
 	}
