@@ -39,6 +39,25 @@ public class AlertService {
 		return Map.of("forecast", f, "model", "7-day run rate with an 80% range");
 	}
 
+	/** The organiser's alert switch plus the alerts already sent for this event (newest first). */
+	public Map<String, Object> preferences(User user, UUID eventId) {
+		Event e = catalog.owned(user, eventId);
+		MapSqlParameterSource p = new MapSqlParameterSource("e", e.getId());
+		Boolean on = db.queryForObject("SELECT o.alerts_enabled FROM organizers o JOIN events e ON e.organizer_id = o.id WHERE e.id = :e", p, Boolean.class);
+		List<Map<String, Object>> sent = db.queryForList("""
+				SELECT kind, channel, body, created_at AS "at" FROM organiser_alerts WHERE event_id = :e ORDER BY created_at DESC LIMIT 20
+				""", p);
+		return Map.of("enabled", Boolean.TRUE.equals(on), "sent", sent,
+				"channels", "WhatsApp once Meta approves the business number, email until then");
+	}
+
+	public Map<String, Object> setEnabled(User user, UUID eventId, boolean on) {
+		Event e = catalog.owned(user, eventId);
+		db.update("UPDATE organizers SET alerts_enabled = :on WHERE id = (SELECT organizer_id FROM events WHERE id = :e)",
+				new MapSqlParameterSource("e", e.getId()).addValue("on", on));
+		return preferences(user, eventId);
+	}
+
 	ForecastRules.Forecast forecastFor(UUID eventId) {
 		MapSqlParameterSource p = new MapSqlParameterSource("e", eventId);
 		Map<String, Object> cap = db.queryForMap("""

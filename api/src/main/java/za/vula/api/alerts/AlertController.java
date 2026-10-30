@@ -23,4 +23,16 @@ public class AlertController {
 	public Map<String, Object> forecast(@PathVariable UUID id) {
 		return svc.forecast(auth.require(AuthUser.current().id()), id);
 	}
+
+	@GetMapping("/events/{id}/alerts")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> alerts(@PathVariable UUID id) {
+		return svc.preferences(auth.require(AuthUser.current().id()), id);
+	}
+
+	@PutMapping("/events/{id}/alerts")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> setAlerts(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return svc.setEnabled(auth.require(AuthUser.current().id()), id, Boolean.TRUE.equals(body.get("enabled")));
+	}
 }
