@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- small remote banners, same as the event cards */
 import Link from "next/link";
 import { when } from "@/lib/api";
 
@@ -13,8 +14,7 @@ export function TrendingRow({ events }: { events: TrendingEvent[] }) {
         {events.map((e) => (
           <li key={e.id} className="w-56 shrink-0 snap-start">
             <Link href={`/events/${e.slug}`} className="card block overflow-hidden">
-              {e.bannerImageUrl ? {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={e.bannerImageUrl} alt="" className="h-28 w-full object-cover" loading="lazy" /> : <div className="h-28 bg-line/40" />}
+              {e.bannerImageUrl ? <img src={e.bannerImageUrl} alt="" className="h-28 w-full object-cover" loading="lazy" /> : <div className="h-28 bg-line/40" />}
               <div className="p-3">
                 <p className="line-clamp-2 font-semibold">{e.title}</p>
                 <p className="text-xs text-paper/75">{when(e.startDateTime)} · {e.city}</p>
