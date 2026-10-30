@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { allInLabel } from "@/lib/all-in";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isOnSale, percentOff, saleEndsLabel } from "@/lib/sale";
@@ -185,6 +186,9 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
                 </div>
               ) : (
                 <p className="mt-1 text-gold">{Number(t.price) === 0 ? "Free" : money(t.price, cur)}</p>
+              )}
+              {allInLabel(Number(t.price), !!event.feeAbsorbed, (n) => money(n, cur)) && (
+                <p className="text-xs text-paper/70" data-testid="all-in">{allInLabel(Number(t.price), !!event.feeAbsorbed, (n) => money(n, cur))}</p>
               )}
               <p className="text-xs text-paper/70">{t.quantityAvailable} left</p>
             </div>
