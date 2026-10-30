@@ -20,7 +20,7 @@ import za.vula.api.repo.UserRepo;
 import za.vula.api.service.CatalogService;
 import za.vula.api.service.NotifyService;
 
-@Service
+@Service("organiserGrowthService")
 public class GrowthService {
 	private final NamedParameterJdbcTemplate db;
 	private final CatalogService catalog;
