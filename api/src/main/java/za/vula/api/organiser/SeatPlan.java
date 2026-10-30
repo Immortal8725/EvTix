@@ -33,6 +33,8 @@ public final class SeatPlan {
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("x", clamp(in.get("x"), 0, 100, 10));
 		out.put("y", clamp(in.get("y"), 0, 100, 30));
+		String kind = kind(in.get("kind"));
+		out.put("kind", kind);
 		TreeSet<Integer> aisles = new TreeSet<>();
 		if (in.get("aisles") instanceof List<?> list) {
 			if (list.size() > 20) {
@@ -42,8 +44,42 @@ public final class SeatPlan {
 				aisles.add(clamp(a, 1, 79, 1));
 			}
 		}
-		out.put("aisles", new ArrayList<>(aisles));
+		out.put("aisles", TABLES.equals(kind) ? List.of() : new ArrayList<>(aisles));
 		return write(out);
+	}
+
+	public static final String ROWS = "rows";
+	public static final String TABLES = "tables";
+
+	/** A section is either rows of seats or round tables; anything else is refused. */
+	public static String kind(Object raw) {
+		String k = raw == null ? ROWS : raw.toString().trim().toLowerCase(java.util.Locale.ROOT);
+		if (k.isEmpty()) {
+			return ROWS;
+		}
+		if (!ROWS.equals(k) && !TABLES.equals(k)) {
+			throw ApiException.bad("A section is either rows or tables");
+		}
+		return k;
+	}
+
+	/** Kind stored in a section's layout JSON; old sections without one are rows. */
+	public static String kindOf(String layoutJson) {
+		Object k = read(layoutJson).get("kind");
+		return TABLES.equals(k) ? TABLES : ROWS;
+	}
+
+	/** What the ticket, door slip and Gate show: "B7" for rows, "Table 7, seat 3" for tables. */
+	public static String seatLabel(String kind, String row, int seat) {
+		return TABLES.equals(kind) ? "Table " + row + ", seat " + seat : row + seat;
+	}
+
+	/** Tables are numbered, so 2 comes before 10; rows keep their letter order. */
+	public static int compareRows(String kind, String a, String b) {
+		if (TABLES.equals(kind) && a.matches("\\d+") && b.matches("\\d+")) {
+			return Integer.compare(Integer.parseInt(a), Integer.parseInt(b));
+		}
+		return a.compareTo(b);
 	}
 
 	/** Stage marker to store, or null when the planner has no stage. */

@@ -87,6 +87,9 @@ public class CommerceService {
 	private final SeatRepo seats;
 	private final UserRepo users;
 
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private za.vula.api.repo.SeatSectionRepo seatSections;
+
 	public CommerceService(OrderRepo orders, OrderItemRepo items, TicketRepo tickets, TicketTypeRepo types,
 			EventRepo events, PaymentRepo payments, WaitlistRepo waitlist, GroupBookingRepo groups,
 			GroupMemberRepo members, RefundRepo refunds, PayoutRepo payouts, OrganizerRepo organizers,
@@ -488,7 +491,10 @@ public class CommerceService {
 				Ticket ticket = issued.get(i++);
 				seat.setTicketId(ticket.getId());
 				ticket.setSeatId(seat.getId());
-				ticket.setSeatLabel(seat.getRowLabel() + seat.getSeatNumber());
+				String kind = seatSections == null ? za.vula.api.organiser.SeatPlan.ROWS
+						: seatSections.findById(seat.getSectionId()).map(sec -> za.vula.api.organiser.SeatPlan.kindOf(sec.getLayout()))
+								.orElse(za.vula.api.organiser.SeatPlan.ROWS);
+				ticket.setSeatLabel(za.vula.api.organiser.SeatPlan.seatLabel(kind, seat.getRowLabel(), seat.getSeatNumber()));
 				tickets.save(ticket);
 			}
 			seats.save(seat);

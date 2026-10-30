@@ -220,3 +220,8 @@ test("the button names the reserved seat", () => {
   const out = L.buttonOutcome({ tone: "ok", firstName: "Thandi", ticketType: "Stalls", seatLabel: "Stalls B7" });
   assert.equal(out.label, "Let in ✓ Thandi · Stalls · Seat Stalls B7");
 });
+
+test("the button names a gala table seat without doubling the word seat", () => {
+  const out = L.buttonOutcome({ tone: "ok", firstName: "Ayanda", ticketType: "Dinner tables", seatLabel: "Table 7, seat 3" });
+  assert.equal(out.label, "Let in ✓ Ayanda · Dinner tables · Table 7, seat 3");
+});

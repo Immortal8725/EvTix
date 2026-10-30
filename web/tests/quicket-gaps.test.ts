@@ -12,7 +12,7 @@ test("seat planner builds a valid payload with layout and stage", () => {
   assert.equal(seatCount([a, b]), 40);
   const body = toPayload([{ ...a, x: 12.4, y: 33.6 }, b], { x: 50, y: 5, w: 60, label: " " });
   assert.equal(body.stage?.label, "Stage");
-  assert.deepEqual(body.sections[0].layout, { x: 12, y: 34, aisles: [] });
+  assert.deepEqual(body.sections[0].layout, { x: 12, y: 34, aisles: [], kind: "rows" });
   assert.equal(body.sections[1].price, 180);
   assert.deepEqual(body.sections[1].rows[0], { label: "A", seats: 10 });
   assert.equal(toPayload([a], null).stage, null);
@@ -79,4 +79,40 @@ test("moderation and support tabs are super admin only; help centre has both aud
   assert.ok(!tabsFor(false).some((t) => t.href === "/admin/reviews" || t.href === "/admin/support-requests"));
   assert.ok(tabsFor(true).some((t) => t.href === "/admin/reviews") && tabsFor(true).some((t) => t.href === "/admin/support-requests"));
   assert.ok(BUYER_FAQS.length >= 5 && ORGANISER_FAQS.length >= 5);
+});
+
+import { copyPlan, seatLabel, seatText } from "../src/lib/seat-plan";
+import { SEAT_TEMPLATES, fromTemplate } from "../src/lib/seat-templates";
+
+test("starter templates are realistic and valid", () => {
+  const sizes = Object.fromEntries(SEAT_TEMPLATES.map((t) => [t.id, seatCount(fromTemplate(t.id)!.sections)]));
+  assert.deepEqual(sizes, { lecture: 250, church: 300, school: 400, theatre: 502, gala: 200 });
+  for (const t of SEAT_TEMPLATES) assert.deepEqual(planProblems(fromTemplate(t.id)!.sections), [], t.id);
+  const gala = fromTemplate("gala")!;
+  assert.equal(gala.sections[0].kind, "tables");
+  assert.equal(gala.sections[0].rows.length, 20);
+  assert.equal(toPayload(gala.sections, gala.stage).sections[0].layout.kind, "tables");
+  assert.notEqual(fromTemplate("gala")!.sections[0].key, "", "fresh keys");
+  assert.equal(fromTemplate("nope"), null);
+});
+
+test("round tables: numbering, limits and labels", () => {
+  assert.equal(nextRowLabel([{ label: "9", seats: 10 }, { label: "10", seats: 10 }], "tables"), "11");
+  const t = { ...newSection(0), kind: "tables" as const, rows: [{ label: "1", seats: 17 }] };
+  assert.match(planProblems([t])[0], /1 to 16/);
+  assert.equal(seatLabel("tables", "7", 3), "Table 7, seat 3");
+  assert.equal(seatLabel("rows", "B", 7), "B7");
+  assert.equal(seatText("Table 7, seat 3"), "Table 7, seat 3");
+  assert.equal(seatText("B7"), "Seat B7");
+});
+
+test("a saved venue is copied into the event with new keys", () => {
+  const plan = { sections: [{ id: "venue-sec", name: "Tables", price: 900, rows: [{ label: "1", seats: 10 }], layout: { x: 40, y: 30, kind: "tables" } }], stage: { label: "Stage", x: 50, y: 5, w: 30 } };
+  const a = copyPlan(plan);
+  assert.notEqual(a.sections[0].key, "venue-sec");
+  assert.equal(a.sections[0].rows[0].seats, 10);
+  assert.equal(a.sections[0].kind, "tables");
+  a.sections[0].rows[0].seats = 4;
+  assert.equal(plan.sections[0].rows[0].seats, 10, "editing the copy leaves the venue alone");
+  assert.equal(copyPlan({ sections: [], stage: null }).stage, null);
 });

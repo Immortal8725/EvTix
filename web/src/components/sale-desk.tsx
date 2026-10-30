@@ -7,7 +7,7 @@ import { ensureDeviceToken, api, getToken, money, safeNext, when } from "@/lib/a
 import type { Event } from "@/lib/server";
 import { TicketPicker } from "@/components/ticket-picker";
 import { Button } from "@/components/ui";
-import { withAisles } from "@/lib/seat-plan";
+import { seatLabel, withAisles } from "@/lib/seat-plan";
 import { turnstileToken, waitText } from "@/lib/waiting-room";
 
 type QueueState = {
@@ -36,7 +36,7 @@ type SeatMap = {
     price: number;
     colour: string;
     rows: { label: string; seats: SeatCell[] }[];
-    layout?: { x?: number; y?: number; aisles?: number[] };
+    layout?: { x?: number; y?: number; aisles?: number[]; kind?: string };
   }[];
   stage?: { label?: string };
 };
@@ -189,9 +189,11 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
                   <p className="text-gold-2">{money(section.price, event.currency || "ZAR")}</p>
                 </div>
                 {section.rows.map((row) => (
-                  <div key={row.label} className="flex items-center gap-1">
-                    <span className="w-6 shrink-0 text-xs text-paper/75">{row.label}</span>
-                    {withAisles(row.seats, section.layout?.aisles).map((seat, i) => {
+                  <div key={row.label} className={section.layout?.kind === "tables" ? "flex flex-wrap items-center gap-1 rounded-xl border border-dashed border-line p-1.5" : "flex items-center gap-1"}>
+                    <span className={section.layout?.kind === "tables" ? "w-full text-xs font-semibold text-paper/80" : "w-6 shrink-0 text-xs text-paper/75"}>
+                      {section.layout?.kind === "tables" ? `Table ${row.label}` : row.label}
+                    </span>
+                    {withAisles(row.seats, section.layout?.kind === "tables" ? [] : section.layout?.aisles).map((seat, i) => {
                       if (!seat) return <span key={`gap${i}`} className="w-4 shrink-0" aria-hidden />;
                       const selected = picked.includes(seat.id);
                       const taken = seat.status !== "available";
@@ -206,8 +208,8 @@ export function SaleDesk({ event, embedded = false }: { event: Event; embedded?:
                             selected ? "border-gold bg-gold text-ink" : taken ? "border-line bg-line/40 text-paper/70 line-through" : "bg-transparent text-paper"
                           }`}
                           style={!selected && !taken ? { borderColor: section.colour } : undefined}
-                          aria-label={`${section.name} row ${row.label} seat ${seat.number}, ${selected ? "picked" : seat.status}`}
-                          title={taken ? `${row.label}${seat.number} is taken` : `${row.label}${seat.number}`}
+                          aria-label={`${section.name} ${section.layout?.kind === "tables" ? "table" : "row"} ${row.label} seat ${seat.number}, ${selected ? "picked" : seat.status}`}
+                          title={`${seatLabel(section.layout?.kind, row.label, seat.number)}${taken ? " is taken" : ""}`}
                         >
                           {seat.number}
                         </button>
@@ -244,7 +246,7 @@ function placed(sections: SeatMap["sections"]) {
 
 function pickedLabels(map: SeatMap, ids: string[]) {
   const out: string[] = [];
-  for (const s of map.sections) for (const r of s.rows) for (const seat of r.seats) if (ids.includes(seat.id)) out.push(`${r.label}${seat.number}`);
+  for (const s of map.sections) for (const r of s.rows) for (const seat of r.seats) if (ids.includes(seat.id)) out.push(seatLabel(s.layout?.kind, r.label, seat.number));
   return out;
 }
 
