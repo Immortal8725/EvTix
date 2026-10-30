@@ -1,4 +1,5 @@
 "use client";
+import { SameDayPayouts } from "./same-day";
 
 import { ActionLink } from "@/components/action-link";
 import Link from "next/link";
@@ -69,6 +70,8 @@ export default function OrganiserPayouts() {
           ← Dashboard
         </Link>
       </div>
+
+      <SameDayPayouts />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[

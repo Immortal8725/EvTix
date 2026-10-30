@@ -14,6 +14,8 @@ const railCatalog = <String, Rail>{
   'card': Rail('card', 'Card', 'Visa / Mastercard'),
   'snapscan': Rail('snapscan', 'SnapScan', 'Scan to pay · Peach'),
   'voucher': Rail('voucher', '1Voucher', 'Shoprite / Checkers / usave · Peach'),
+  'cash': Rail('cash', 'Cash at a shop', 'Get a reference and pay cash at a till within 48 hours'),
+  'bnpl': Rail('bnpl', 'Pay later', 'Split into 4 interest-free payments (orders of R300+)'),
 };
 
 /// Azantix sells in South Africa only, so every order gets the rand rails.

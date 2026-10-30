@@ -42,6 +42,8 @@ public final class PaymentRails {
 			case "mpesa" -> "M-Pesa";
 			case "applepay" -> "Apple Pay";
 			case "googlepay" -> "Google Pay";
+			case "cash" -> "Cash at a shop";
+			case "bnpl" -> "Pay later in 4";
 			default -> m;
 		};
 	}
@@ -54,6 +56,8 @@ public final class PaymentRails {
 			case "card" -> "Visa or Mastercard";
 			case "snapscan" -> "Scan with SnapScan";
 			case "voucher" -> "Buy a voucher with cash at a till, then pay";
+			case "cash" -> "Get a reference, pay cash at Shoprite, Pick n Pay or PEP within 48 hours";
+			case "bnpl" -> "Split it into 4 interest-free payments (R300 and up)";
 			default -> "";
 		};
 	}
@@ -66,8 +70,46 @@ public final class PaymentRails {
 		return switch (code(country)) {
 			case "NG" -> NIGERIA;
 			case "KE" -> KENYA;
-			default -> payShapEnabled() ? SOUTH_AFRICA_WITH_PAYSHAP : SOUTH_AFRICA;
+			default -> withAlt(payShapEnabled() ? SOUTH_AFRICA_WITH_PAYSHAP : SOUTH_AFRICA, AltPay.cashConfigured(), AltPay.bnplConfigured());
 		};
+	}
+
+	/** Cash-at-shop and buy-now-pay-later join the SA list only when their provider keys are set. */
+	static List<String> withAlt(List<String> base, boolean cash, boolean bnpl) {
+		if (!cash && !bnpl) return base;
+		java.util.List<String> out = new java.util.ArrayList<>(base);
+		if (cash) out.add("cash");
+		if (bnpl) out.add("bnpl");
+		return List.copyOf(out);
+	}
+
+	/**
+	 * What the checkout may show right now. Peach-routed options (Capitec Pay, PayShap, card, SnapScan, 1Voucher) need Peach
+	 * keys (or the demo simulator); EFT also works through Ozow; cash and BNPL need their own keys; BNPL needs R300 or more.
+	 */
+	public static List<String> visible(List<String> methods, boolean peachReady, boolean ozowReady, boolean cashReady, boolean bnplReady,
+			java.math.BigDecimal total) {
+		java.util.List<String> out = new java.util.ArrayList<>();
+		for (String m : methods) {
+			boolean ok = switch (m) {
+				case "eft" -> peachReady || ozowReady;
+				case "cash" -> cashReady;
+				case "bnpl" -> bnplReady && AltPay.bnplAllowed(total);
+				case "capitec", "payshap", "card", "snapscan", "voucher" -> peachReady;
+				default -> true;
+			};
+			if (ok) out.add(m);
+		}
+		return out;
+	}
+
+	public static List<java.util.Map<String, Object>> describe(List<String> methods) {
+		java.util.List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
+		for (String m : methods) {
+			out.add(java.util.Map.of("id", m, "label", label(m), "note", note(m), "kind", isBank(m) ? "bank" : "other",
+					"recommended", m.equals(methods.get(0))));
+		}
+		return out;
 	}
 
 	public static boolean allows(String method, String country) {
