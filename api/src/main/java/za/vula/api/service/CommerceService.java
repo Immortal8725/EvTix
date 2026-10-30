@@ -90,6 +90,13 @@ public class CommerceService {
 	@org.springframework.beans.factory.annotation.Autowired(required = false)
 	private za.vula.api.repo.SeatSectionRepo seatSections;
 
+	private za.vula.api.insurance.InsuranceService insurance;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	void setInsurance(@org.springframework.context.annotation.Lazy za.vula.api.insurance.InsuranceService insurance) {
+		this.insurance = insurance;
+	}
+
 	public CommerceService(OrderRepo orders, OrderItemRepo items, TicketRepo tickets, TicketTypeRepo types,
 			EventRepo events, PaymentRepo payments, WaitlistRepo waitlist, GroupBookingRepo groups,
 			GroupMemberRepo members, RefundRepo refunds, PayoutRepo payouts, OrganizerRepo organizers,
@@ -354,6 +361,9 @@ public class CommerceService {
 			order.setPaymentCompletedAt(OffsetDateTime.now());
 		}
 		orders.save(order);
+		if (paidSettlement && insurance != null) {
+			insurance.bindIfQuoted(order.getId());
+		}
 		Event event = events.findById(order.getEventId()).orElseThrow();
 		if (paidSettlement) {
 			for (Payment p : payments.findByOrderId(order.getId())) {
