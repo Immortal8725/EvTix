@@ -100,7 +100,9 @@ class OnSaleDefencesTest {
 		String tok = (String) g.issue().get("deviceToken");
 		long now = System.currentTimeMillis() / 1000;
 		assertNotNull(g.verify(tok, now));
-		assertNull(g.verify(tok.substring(0, tok.length() - 1) + "0", now), "tampered");
+		// Swap the last character for a different one (appending "0" was a no-op when it already ended in 0).
+		char last = tok.charAt(tok.length() - 1);
+		assertNull(g.verify(tok.substring(0, tok.length() - 1) + (last == '0' ? '1' : '0'), now), "tampered");
 		assertNull(g.verify(tok, now + 31L * 86400), "expired");
 		assertNull(g.verify("junk", now));
 		assertNull(g.verify(null, now));

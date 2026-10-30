@@ -53,6 +53,9 @@ export function EventBrowse({ events }: { events: Event[] }) {
           aria-label="Search events"
           className="w-full rounded-full border border-[var(--line)] bg-input px-5 py-2.5 outline-none focus:border-gold/70"
         />
+          <Link href="/explore" className="shrink-0 rounded-full border border-line px-3 py-2.5 text-sm font-semibold text-gold">
+            Filters
+          </Link>
           <Link href="/campus/nearby" className="shrink-0 rounded-full border border-line px-3 py-2.5 text-sm font-semibold text-gold">
             Map
           </Link>

@@ -241,6 +241,72 @@ public class CatalogService {
 				.toList();
 	}
 
+	/** Browse filters, run on the server so phones only download one small page. */
+	public record BrowseQuery(String when, java.time.LocalDate from, java.time.LocalDate to, boolean free, boolean students,
+			String campus, String city, String category, Double lat, Double lng, Double radiusKm,
+			java.math.BigDecimal minPrice, java.math.BigDecimal maxPrice, int page, int size) {
+	}
+
+	public Map<String, Object> browse(BrowseQuery f, User viewer, OffsetDateTime now) {
+		var win = za.vula.api.browse.BrowseRules.window(f.when(), f.from(), f.to(), now);
+		boolean geo = f.radiusKm() != null && za.vula.api.common.GeoRadius.validPoint(f.lat(), f.lng());
+		int km = za.vula.api.browse.BrowseRules.snapRadius(f.radiusKm());
+		var box = geo ? za.vula.api.common.GeoRadius.box(f.lat(), f.lng(), km) : null;
+		List<Event> base = events.findByStatusAndStartDateTimeGreaterThanEqualOrderByStartDateTimeAsc("published", win.start())
+				.stream()
+				.filter(e -> win.contains(e.getStartDateTime()))
+				.filter(e -> canSee(e, viewer))
+				.filter(e -> e.getCountry() == null || "ZA".equalsIgnoreCase(e.getCountry()))
+				.filter(e -> f.city() == null || f.city().isBlank() || (e.getCity() != null && e.getCity().equalsIgnoreCase(f.city())))
+				.filter(e -> f.category() == null || f.category().isBlank() || "all".equals(f.category())
+						|| (e.getCategory() != null && e.getCategory().equalsIgnoreCase(f.category())))
+				.filter(e -> za.vula.api.browse.BrowseRules.onCampus(e, f.campus()))
+				.toList();
+		Map<UUID, List<TicketType>> byEvent = new java.util.HashMap<>();
+		if (!base.isEmpty()) {
+			for (TicketType t : types.findByEventIdIn(base.stream().map(Event::getId).toList()))
+				byEvent.computeIfAbsent(t.getEventId(), k -> new java.util.ArrayList<>()).add(t);
+		}
+		List<Event> hits = new java.util.ArrayList<>();
+		Map<UUID, Double> dist = new java.util.HashMap<>();
+		for (Event e : base) {
+			List<TicketType> tt = byEvent.getOrDefault(e.getId(), List.of());
+			if (f.free() && !za.vula.api.browse.BrowseRules.isFree(tt)) continue;
+			if (f.students() && !za.vula.api.browse.BrowseRules.forStudents(e, tt)) continue;
+			if (!za.vula.api.browse.BrowseRules.inPriceRange(tt, f.minPrice(), f.maxPrice())) continue;
+			if (geo) {
+				Double d = za.vula.api.common.GeoRadius.within(e.getLat(), e.getLng(), f.lat(), f.lng(), km, box);
+				if (d == null) continue;
+				dist.put(e.getId(), d);
+			}
+			hits.add(e);
+		}
+		if (geo) hits.sort(java.util.Comparator.comparingDouble(e -> dist.get(e.getId())));
+		int size = f.size();
+		int from = Math.min(f.page() * size, hits.size());
+		int to = Math.min(from + size, hits.size());
+		List<Event> slice = hits.subList(from, to);
+		var views = eventViews(slice, false, viewer == null ? null : viewer.getId());
+		List<Map<String, Object>> out = new java.util.ArrayList<>();
+		for (int i = 0; i < views.size(); i++) {
+			Map<String, Object> v = new java.util.LinkedHashMap<>(views.get(i));
+			Event e = slice.get(i);
+			List<TicketType> tt = byEvent.getOrDefault(e.getId(), List.of());
+			v.put("fromPrice", za.vula.api.browse.BrowseRules.fromPrice(tt));
+			v.put("studentFriendly", za.vula.api.browse.BrowseRules.forStudents(e, tt));
+			if (geo) v.put("distanceKm", dist.get(e.getId()));
+			out.add(v);
+		}
+		Map<String, Object> res = new java.util.LinkedHashMap<>();
+		res.put("events", out);
+		res.put("total", hits.size());
+		res.put("page", f.page());
+		res.put("size", size);
+		res.put("hasMore", to < hits.size());
+		if (geo) res.put("radiusKm", km);
+		return res;
+	}
+
 	@Transactional
 	public Organizer approve(UUID id, boolean ok, String reason) {
 		Organizer o = organizers.findById(id).orElseThrow(() -> ApiException.notFound("Organiser not found"));

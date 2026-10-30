@@ -122,6 +122,16 @@ class HttpEvtixApi implements EvtixApi {
   }
 
   @override
+  Future<({List<EvtixEvent> events, int total, bool hasMore})> browse(String query) async {
+    final data = await _send('GET', '/api/v1/events/browse?$query');
+    final rows = data['events'];
+    final list = rows is List
+        ? rows.whereType<Map>().map((row) => EvtixEvent.fromJson(asJsonMap(row))).where((event) => event.id.isNotEmpty).toList()
+        : <EvtixEvent>[];
+    return (events: list, total: int.tryParse('${data['total']}') ?? list.length, hasMore: data['hasMore'] == true);
+  }
+
+  @override
   Future<EvtixEvent> event(String slug) async => EvtixEvent.fromJson(await _send('GET', '/api/v1/events/$slug'));
 
   @override

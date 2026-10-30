@@ -11,6 +11,7 @@ public interface EventRepo extends JpaRepository<Event, UUID> {
 	List<Event> findByStatusOrderByStartDateTimeAsc(String status);
 	List<Event> findByBigOnsaleTrue();
 	List<Event> findByStatusAndStartDateTimeAfter(String status, java.time.OffsetDateTime when);
+	List<Event> findByStatusAndStartDateTimeGreaterThanEqualOrderByStartDateTimeAsc(String status, java.time.OffsetDateTime when);
 	List<Event> findByOrganizerIdOrderByStartDateTimeDesc(UUID organizerId);
 	List<Event> findByVenueSlugAndStatusOrderByStartDateTimeAsc(String venueSlug, String status);
 	List<Event> findByCountryAndStatusOrderByStartDateTimeAsc(String country, String status);
