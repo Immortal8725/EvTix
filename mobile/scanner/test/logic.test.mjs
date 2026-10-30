@@ -225,3 +225,20 @@ test("the button names a gala table seat without doubling the word seat", () => 
   const out = L.buttonOutcome({ tone: "ok", firstName: "Ayanda", ticketType: "Dinner tables", seatLabel: "Table 7, seat 3" });
   assert.equal(out.label, "Let in ✓ Ayanda · Dinner tables · Table 7, seat 3");
 });
+
+test("bar till: amounts, offline limits and references", () => {
+  assert.equal(L.toCents("45.50"), 4550);
+  assert.equal(L.toCents("45,5"), 4550);
+  assert.ok(Number.isNaN(L.toCents("abc")));
+  assert.equal(L.offlineChargeProblem("", 100, []), "Tap or scan a wristband first");
+  assert.equal(L.offlineChargeProblem("T1", 30000, []), null);
+  assert.match(L.offlineChargeProblem("T1", 30100, []), /R300/);
+  const q = [{ tag: "T1", cents: 30000 }, { tag: "T1", cents: 30000 }, { tag: "T1", cents: 30000 }, { tag: "T2", cents: 30000 }];
+  assert.match(L.offlineChargeProblem("T1", 20000, q), /sync the till/);
+  assert.equal(L.offlineChargeProblem("T2", 20000, q), null);
+  const a = L.clientRef("dev", 1, 0.1), b = L.clientRef("dev", 1, 0.2);
+  assert.notEqual(a, b);
+  assert.ok(a.length <= 64);
+  assert.equal(L.isNetworkError({ offline: true }), true);
+  assert.equal(L.isNetworkError(new Error("Not enough balance")), false);
+});

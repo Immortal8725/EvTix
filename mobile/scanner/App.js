@@ -10,6 +10,7 @@ import { SYNC_MS, admittedFromCache, canScan, canUseTill, lastUpdatedLabel, vibr
 import { modeLabel, palette } from "./src/theme";
 import EventPicker from "./src/EventPicker";
 import Till from "./src/Till";
+import BarTill from "./src/BarTill";
 import Phoneless from "./src/Phoneless";
 import Register from "./src/Register";
 import LostPhone from "./src/LostPhone";
@@ -19,7 +20,7 @@ let DEVICE = "gate-" + Math.random().toString(36).slice(2, 7);
 const DEVICE_KEY = "azantix.gate.device";
 // Keep one id per phone so the organiser's dashboard shows the same Gate phone across restarts.
 AsyncStorage.getItem(DEVICE_KEY).then((d) => (d ? (DEVICE = d) : AsyncStorage.setItem(DEVICE_KEY, DEVICE))).catch(() => {});
-const APP_VERSION = "1.1.3";
+const APP_VERSION = "1.1.4";
 const MODE_KEY = "azantix.gate.mode";
 const QUEUE_KEY = (eventId) => `azantix.gate.queue.${eventId}`;
 
@@ -344,9 +345,12 @@ export default function App() {
           <Chip t={t} label="No phone" on={tab === "nophone"} onPress={() => setTab("nophone")} />
           {session.event.attendanceRegister && <Chip t={t} label="Register" on={tab === "register"} onPress={() => setTab("register")} />}
           {till && <Chip t={t} label="Box office" on={tab === "till"} onPress={() => setTab("till")} />}
+          <Chip t={t} label="Bar" on={tab === "bar"} onPress={() => setTab("bar")} />
         </View>
         {tab === "till" && till ? (
           <Till t={t} token={session.token} event={session.event} />
+        ) : tab === "bar" ? (
+          <BarTill t={t} token={session.token} event={session.event} deviceId={DEVICE} />
         ) : tab === "register" ? (
           <ScrollView contentContainerStyle={{ gap: 10 }}>
             <View accessibilityLiveRegion="assertive" style={{ backgroundColor: { ok: t.ok, warn: t.warn, bad: t.bad, info: t.card }[banner.tone], borderRadius: 16, padding: 14 }}>
