@@ -10,6 +10,8 @@ import { api, getReferral, zar, when } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 import { CheckoutQuestions } from "@/components/checkout-questions";
 
+import { InsuranceAddon } from "@/components/insurance-addon";
+
 type Order = {
   id: string;
   status: string;
@@ -177,6 +179,9 @@ export default function CheckoutPage() {
           </div>
         </div>
         <div className="mt-4 space-y-2">
+          {Number(order.total) > 0 && (
+            <InsuranceAddon orderId={String(orderId)} onChange={async () => setOrder(await api<Order>(`/api/v1/orders/${orderId}`))} />
+          )}
           {Number(order.saleSavings) > 0 && (
             <p className="text-xs text-paper/70">Got a promo code too? We compare it with the sale and give you whichever saves more. The bigger discount wins.</p>
           )}
