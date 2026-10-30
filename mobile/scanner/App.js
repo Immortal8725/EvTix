@@ -15,7 +15,11 @@ import Register from "./src/Register";
 import LostPhone from "./src/LostPhone";
 import { ActionBtn, Btn, Chip, Kicker } from "./src/ui";
 
-const DEVICE = "gate-" + Math.random().toString(36).slice(2, 7);
+let DEVICE = "gate-" + Math.random().toString(36).slice(2, 7);
+const DEVICE_KEY = "azantix.gate.device";
+// Keep one id per phone so the organiser's dashboard shows the same Gate phone across restarts.
+AsyncStorage.getItem(DEVICE_KEY).then((d) => (d ? (DEVICE = d) : AsyncStorage.setItem(DEVICE_KEY, DEVICE))).catch(() => {});
+const APP_VERSION = "1.1.3";
 const MODE_KEY = "azantix.gate.mode";
 const QUEUE_KEY = (eventId) => `azantix.gate.queue.${eventId}`;
 
@@ -132,6 +136,11 @@ export default function App() {
   }
 
   /** Send offline admits (first admit wins on the server), then pull what every other gate has let in. */
+  // Tells the organiser's live door view this phone is online, when it last synced and what is still queued.
+  function heartbeat(s, synced, queuedNow) {
+    api("/api/v1/scan/heartbeat", { token: s.token, method: "POST", body: { deviceId: DEVICE, synced, queued: queuedNow, appVersion: APP_VERSION } }).catch(() => {});
+  }
+
   async function syncNow(s = session) {
     if (!s || syncLock.current) return;
     syncLock.current = true;
@@ -155,8 +164,10 @@ export default function App() {
       }
       setLastSync(Date.now());
       setOffline(false);
+      heartbeat(s, true, 0);
     } catch (e) {
       if (e.offline) setOffline(true);
+      else heartbeat(s, false, q.length);
     } finally {
       syncLock.current = false;
       setSyncing(false);
@@ -378,7 +389,7 @@ export default function App() {
             {held && <ActionBtnNext t={t} tone={banner.tone} onPress={scanNext} />}
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
               <Text testID="last-updated" style={{ color: t.muted, flex: 1 }}>
-                {lastUpdatedLabel(lastSync)}
+                {offline ? "● Offline · " : "● Online · "}{lastUpdatedLabel(lastSync)}
               </Text>
               <Chip t={t} label={syncing ? "Updating…" : "Update tickets"} onPress={() => syncNow()} />
             </View>
