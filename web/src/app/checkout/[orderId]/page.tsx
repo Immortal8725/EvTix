@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
+import { detectWallets, walletIds, WALLET_METHODS, withWallets } from "@/lib/wallet-pay";
 import { useEffect, useState } from "react";
 import { LoadError, Skeleton } from "@/components/states";
 import { toast } from "sonner";
@@ -33,6 +34,7 @@ type Order = {
 };
 
 const METHODS = [
+  ...WALLET_METHODS,
   { id: "capitec", label: "Capitec Pay", note: "Approve in your Capitec app. No card needed." },
   { id: "payshap", label: "PayShap", note: "Instant from your bank app with your cellphone number" },
   { id: "eft", label: "Instant EFT (Ozow)", note: "Pay from any SA bank app through Ozow. No card needed." },
@@ -51,6 +53,9 @@ export default function CheckoutPage() {
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [method, setMethod] = useState("");
+  const [wallets, setWallets] = useState<string[]>([]);
+  const [remind, setRemind] = useState("");
+  useEffect(() => setWallets(walletIds(detectWallets(window, navigator.userAgent))), []);
   const [left, setLeft] = useState(0);
   const [promo, setPromo] = useState("");
   const [promoNote, setPromoNote] = useState("");
@@ -99,7 +104,7 @@ export default function CheckoutPage() {
   const mm = String(Math.floor(left / 60)).padStart(2, "0");
   const ss = String(left % 60).padStart(2, "0");
   const country = order.event.country || "ZA";
-  const railIds = order.rails?.length ? order.rails : RAILS[country] || RAILS.ZA;
+  const railIds = withWallets(order.rails?.length ? order.rails : RAILS[country] || RAILS.ZA, country === "ZA" ? wallets : []);
   const offered = railIds.map((id) => METHODS.find((m) => m.id === id)).filter((m): m is (typeof METHODS)[number] => Boolean(m));
 
   return (
@@ -259,6 +264,18 @@ export default function CheckoutPage() {
                 <input type="radio" name="pay-method" checked={method === m.id} onChange={() => setMethod(m.id)} aria-label={m.label} />
               </label>
             ))}
+            <label className="flex items-start gap-2 text-xs text-paper/70" data-testid="cart-reminder">
+              <input
+                type="checkbox"
+                checked={!!remind}
+                onChange={async (e) => {
+                  const on = e.target.checked;
+                  setRemind(on ? "whatsapp" : "");
+                  await api(`/api/v1/orders/${orderId}/reminder`, { method: "POST", body: JSON.stringify({ on, channel: "whatsapp" }) }).catch(() => undefined);
+                }}
+              />
+              <span>If my time runs out, send me one WhatsApp reminder with a link back to these tickets. Optional. Reply STOP to stop.</span>
+            </label>
             <Button
               className="w-full"
               disabled={left <= 0 || !method || !answered}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { TrackingPixels } from "@/components/tracking-pixels";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Banner } from "@/components/banner";
@@ -75,6 +76,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
   return (
     <div className="grid gap-8 pb-24 lg:grid-cols-[1.3fr_.7fr] md:pb-0">
+      {!past && <TrackingPixels eventId={event.id} />}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(eventJsonLd(event)) }} />
       <div>
         {(past || event.status === "cancelled") && (
