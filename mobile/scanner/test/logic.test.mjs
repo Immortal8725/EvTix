@@ -215,3 +215,8 @@ test("last updated label", () => {
   const at = new Date(2026, 9, 29, 14, 5).getTime();
   assert.equal(lastUpdatedLabel(at, at + 600000), "Tickets updated 14:05");
 });
+
+test("the button names the reserved seat", () => {
+  const out = L.buttonOutcome({ tone: "ok", firstName: "Thandi", ticketType: "Stalls", seatLabel: "Stalls B7" });
+  assert.equal(out.label, "Let in ✓ Thandi · Stalls · Seat Stalls B7");
+});

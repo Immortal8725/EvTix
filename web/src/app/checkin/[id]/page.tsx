@@ -90,7 +90,7 @@ function CheckIn() {
           )}
         </div>
       )}
-      <p className="text-xs text-paper/60">
+      <p className="text-xs text-paper/70">
         Location is only read at this moment to confirm you&apos;re at the venue. It&apos;s never used to block you, and the exact
         point is deleted after 30 days.
       </p>

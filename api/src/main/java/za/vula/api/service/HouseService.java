@@ -202,6 +202,8 @@ public class HouseService {
 			refreshCapacity(event);
 			return seatMap(event.getId());
 		}
+		event.setSeatStage(za.vula.api.organiser.SeatPlan.stage(body.get("stage")));
+		events.save(event);
 		int sort = 0;
 		int total = 0;
 		for (Object item : list) {
@@ -254,6 +256,7 @@ public class HouseService {
 			section.setColour(colour(spec.get("colour")));
 			section.setSortOrder(sort);
 			section.setTicketTypeId(tt.getId());
+			section.setLayout(za.vula.api.organiser.SeatPlan.layout(spec.get("layout")));
 			section = sections.save(section);
 			for (Map<String, Object> row : rows) {
 				String label = row.get("label").toString().trim().toUpperCase(Locale.ROOT);
@@ -306,9 +309,14 @@ public class HouseService {
 			view.put("colour", section.getColour() == null ? "#e4b93b" : section.getColour());
 			view.put("ticketTypeId", section.getTicketTypeId());
 			view.put("rows", rowViews);
+			view.put("layout", za.vula.api.organiser.SeatPlan.read(section.getLayout()));
 			out.add(view);
 		}
-		return Map.of("seated", !out.isEmpty(), "sections", out);
+		Map<String, Object> res = new HashMap<>();
+		res.put("seated", !out.isEmpty());
+		res.put("sections", out);
+		res.put("stage", events.findById(eventId).map(e -> za.vula.api.organiser.SeatPlan.read(e.getSeatStage())).orElse(Map.of()));
+		return res;
 	}
 
 	@Transactional

@@ -44,6 +44,7 @@ public class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, "/api/v1/events", "/api/v1/events/**")
 						.permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/v1/stokvels").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/v1/help/requests").permitAll()
 						.requestMatchers(HttpMethod.GET, HttpAccess.PUBLIC_GET).permitAll()
 						.anyRequest()
 						.authenticated())

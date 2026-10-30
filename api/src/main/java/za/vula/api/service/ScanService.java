@@ -144,6 +144,7 @@ public class ScanService {
 		res.put("duplicate", duplicate);
 		res.put("firstName", holder.getFirstName() == null ? "Guest" : holder.getFirstName());
 		res.put("ticketType", tt.getName());
+		res.put("seatLabel", ticket.getSeatLabel() == null ? "" : ticket.getSeatLabel());
 		res.put("scanCount", ticket.getScanCount());
 		res.put("bookingReference", ticket.getBookingReference());
 		res.put("message", duplicate ? "Already scanned" : "Welcome in");
@@ -204,7 +205,8 @@ public class ScanService {
 		TicketType tt = types.findById(ticket.getTicketTypeId()).orElseThrow();
 		return Map.of("found", true, "firstName", holder.getFirstName() == null ? "Guest" : holder.getFirstName(),
 				"ticketType", tt.getName(), "status", ticket.getStatus(), "bookingReference", ticket.getBookingReference(),
-				"ticketId", ticket.getId(), "scanCount", ticket.getScanCount());
+				"ticketId", ticket.getId(), "scanCount", ticket.getScanCount(),
+				"seatLabel", ticket.getSeatLabel() == null ? "" : ticket.getSeatLabel());
 	}
 
 	public Map<String, Object> cache(AuthUser staff, UUID eventId) {
@@ -501,6 +503,7 @@ public class ScanService {
 		row.put("nfcUid", t.getNfcUid() == null ? "" : t.getNfcUid());
 		row.put("firstName", u.getFirstName() == null ? "Guest" : u.getFirstName());
 		row.put("ticketType", tt.getName());
+		row.put("seatLabel", t.getSeatLabel() == null ? "" : t.getSeatLabel());
 		row.put("status", t.getStatus());
 		row.put("scanCount", t.getScanCount());
 		row.put("bookingReference", t.getBookingReference());

@@ -48,7 +48,7 @@ export default function LostPhonePage() {
         <div className="card space-y-2 border border-gold p-5">
           <p className="text-sm">Your backup code. Write it down or memorise it. We will not show it again.</p>
           <p className="font-mono text-3xl tracking-[0.3em] text-gold">{shown}</p>
-          <p className="text-xs text-paper/60">Never share it with anyone except gate crew while they are holding your ID.</p>
+          <p className="text-xs text-paper/70">Never share it with anyone except gate crew while they are holding your ID.</p>
           <Button onClick={() => setShown(null)}>I have saved it</Button>
         </div>
       )}

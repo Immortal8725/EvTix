@@ -355,7 +355,7 @@ export function buttonOutcome(r) {
   if (!r) return { tone: "bad", label: "Something went wrong" };
   if (r.offline) return { tone: "warn", label: "Saved offline, will sync" };
   const tn = r.tone || tone(r.severity);
-  const who = [r.firstName, r.ticketType].filter(Boolean).join(" · ");
+  const who = [r.firstName, r.ticketType, r.seatLabel ? `Seat ${r.seatLabel}` : null].filter(Boolean).join(" · ");
   if (tn === "ok") return { tone: "ok", label: `Let in ✓${who ? " " + who : ""}` };
   const msg = String(r.message || "");
   let label;

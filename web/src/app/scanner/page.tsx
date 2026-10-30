@@ -10,9 +10,9 @@ import { signatureCheck } from "@/lib/qrsig";
 import { ActionButton } from "@/components/action-button";
 import { updatedLabel } from "@/lib/door";
 
-type Result = { valid: boolean; duplicate?: boolean; severity: string; message: string; firstName?: string; ticketType?: string };
+type Result = { valid: boolean; duplicate?: boolean; severity: string; message: string; firstName?: string; ticketType?: string; seatLabel?: string };
 type Reentry = { ticketId: string; bookingReference?: string; firstName?: string; firstGate?: string; firstAt?: string; laterGate?: string; laterAt?: string; message: string };
-type CacheTicket = { ticketId: string; qrSeed: string; eventId: string; firstName: string; ticketType: string; status: string; scanCount: number; bookingReference: string; unsealsAt?: string; rotatingQr?: boolean };
+type CacheTicket = { ticketId: string; qrSeed: string; eventId: string; firstName: string; ticketType: string; status: string; scanCount: number; bookingReference: string; unsealsAt?: string; rotatingQr?: boolean; seatLabel?: string };
 
 const CACHE_KEY = "vula.scan.cache";
 const SYNC_MS = 30000;
@@ -159,12 +159,12 @@ export default function ScannerPage() {
         return;
       }
       if (t.status !== "valid" || t.scanCount > 0) {
-        setResult({ valid: false, duplicate: true, severity: "yellow", message: "Already scanned", firstName: t.firstName, ticketType: t.ticketType });
+        setResult({ valid: false, duplicate: true, severity: "yellow", message: "Already scanned", firstName: t.firstName, ticketType: t.ticketType, seatLabel: t.seatLabel });
         t.scanCount += 1;
       } else {
         t.status = "used";
         t.scanCount = 1;
-        setResult({ valid: true, severity: "green", message: "Welcome in (offline)", firstName: t.firstName, ticketType: t.ticketType });
+        setResult({ valid: true, severity: "green", message: "Welcome in (offline)", firstName: t.firstName, ticketType: t.ticketType, seatLabel: t.seatLabel });
         const q = JSON.parse(localStorage.getItem("vula.scan.queue") || "[]");
         q.push({ ticketId: t.ticketId, time: Date.now(), scannedAt: new Date().toISOString(), gate: "Main", result: "valid" });
         localStorage.setItem("vula.scan.queue", JSON.stringify(q));
@@ -251,6 +251,7 @@ export default function ScannerPage() {
                   {result.severity === "checking" ? "CHECKING…" : result.valid ? "IN" : result.duplicate ? "DUPLICATE" : result.severity === "yellow" ? "CHECK" : "STOP"}
                 </p>
                 {(result.firstName || result.ticketType) && <p className="mt-1">{[result.firstName, result.ticketType].filter(Boolean).join(" · ")}</p>}
+                {result.seatLabel && <p className="mt-1 font-display text-2xl">Seat {result.seatLabel}</p>}
                 <p className="text-sm text-paper/70">{result.message}</p>
               </div>
             )}
@@ -277,14 +278,14 @@ export default function ScannerPage() {
                 label="Lookup"
                 resetKey={lookup}
                 run={async () => {
-                  const r = await api<{ found: boolean; firstName?: string; ticketType?: string; status?: string }>("/api/v1/scan/manual-lookup", {
+                  const r = await api<{ found: boolean; firstName?: string; ticketType?: string; status?: string; seatLabel?: string }>("/api/v1/scan/manual-lookup", {
                     method: "POST",
                     body: JSON.stringify({ query: lookup }),
                   });
                   if (!r.found) return { tone: "bad", label: "✗ No match" };
                   toast.message(`${r.firstName} · ${r.ticketType} · ${r.status}`);
                   if (r.status && r.status !== "valid") return { tone: "warn", label: `⚠ ${r.firstName || "Found"} · ${r.status === "used" ? "already in" : r.status}` };
-                  return { tone: "ok", label: `Found ✓ ${[r.firstName, r.ticketType].filter(Boolean).join(" · ")}` };
+                  return { tone: "ok", label: `Found ✓ ${[r.firstName, r.ticketType, r.seatLabel && `Seat ${r.seatLabel}`].filter(Boolean).join(" · ")}` };
                 }}
               />
             </div>

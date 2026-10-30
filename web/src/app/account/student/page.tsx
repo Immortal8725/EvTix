@@ -138,7 +138,7 @@ export default function StudentProfilePage() {
 
       {p.saved && (
         <button
-          className="text-xs text-paper/60 underline"
+          className="text-xs text-paper/70 underline"
           onClick={async () => {
             if (!confirm("Delete your student details and any linked student card?")) return;
             await api("/api/v1/me/student-profile", { method: "DELETE" });

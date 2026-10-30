@@ -5,6 +5,8 @@ import { Banner } from "@/components/banner";
 import { SaleDesk } from "@/components/sale-desk";
 import { MemoryWall } from "@/components/memory-wall";
 import { EventGallery } from "@/components/event-gallery";
+import { EventReviews } from "@/components/event-reviews";
+import { EventSupport } from "@/components/event-support";
 import { Badge } from "@/components/ui";
 import { InterestCount } from "@/components/interest-count";
 import { EventShare } from "@/components/event-share";
@@ -155,6 +157,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </div>
         <EventGallery eventId={event.id} />
         <MemoryWall eventId={event.id} minors={event.ageRestriction === "none" || !event.ageRestriction} />
+        <EventReviews eventId={event.id} />
+        <EventSupport eventId={event.id} organiser={event.organizer} />
       </div>
       <div id="tickets">
         <SaleDesk event={event} />
