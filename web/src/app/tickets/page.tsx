@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { WALLET_KEY, walletFrom, walletStamp } from "@/lib/reach";
 import { api, getToken, when } from "@/lib/api";
 import { Badge } from "@/components/ui";
 import { LoadError, Skeleton } from "@/components/states";
@@ -21,6 +22,7 @@ export default function TicketsPage() {
   const [needLogin, setNeedLogin] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
 
   useEffect(() => {
     if (!getToken()) {
@@ -29,8 +31,23 @@ export default function TicketsPage() {
     }
     setError("");
     api<{ tickets: Ticket[] }>("/api/v1/tickets/my")
-      .then((d) => setTickets(d.tickets || []))
-      .catch((e) => setError((e as Error).message));
+      .then((d) => {
+        setTickets(d.tickets || []);
+        setSavedAt(null);
+        try {
+          const keep = new Set(walletFrom((d.tickets || []).map((t) => ({ id: t.id, title: t.event.title, startDateTime: t.event.startDateTime, venueName: t.event.venueName, ticketType: t.ticketType, bookingReference: t.bookingReference, status: t.status }))).map((w) => w.id));
+          localStorage.setItem(WALLET_KEY, JSON.stringify({ at: Date.now(), tickets: (d.tickets || []).filter((t) => keep.has(t.id)) }));
+        } catch {
+          /* storage full: the live list still shows */
+        }
+      })
+      .catch((e) => {
+        const saved = JSON.parse(localStorage.getItem(WALLET_KEY) || "null") as { at: number; tickets: Ticket[] } | null;
+        if (saved?.tickets?.length) {
+          setTickets(saved.tickets);
+          setSavedAt(saved.at);
+        } else setError((e as Error).message);
+      });
   }, [attempt]);
 
   if (needLogin) {
@@ -50,6 +67,7 @@ export default function TicketsPage() {
   return (
     <div className="space-y-5">
       <h1 className="font-display text-4xl">My tickets</h1>
+      {savedAt && <p className="rounded-2xl border border-gold/40 p-3 text-sm">No signal. Showing your offline wallet ({walletStamp(savedAt).toLowerCase()}). QR codes still work.</p>}
       <a className="text-xs text-gold underline" href="/account/lost-phone">Lost phone? Set up ID + backup code entry</a>
       <div className="grid gap-4 md:grid-cols-2">
         {tickets.map((t) => (

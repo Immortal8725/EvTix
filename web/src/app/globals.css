@@ -348,3 +348,13 @@ body {
 .ph-3 { --ph-h: 300; }
 .ph-4 { --ph-h: 244; }
 .ph-5 { --ph-h: 316; }
+
+/* Data saver: no pictures or autoplay. QR codes and logos marked data-keep still show. */
+html[data-saver="on"] img:not([data-keep]),
+html[data-saver="on"] video,
+html[data-saver="on"] iframe[src*="youtube"] {
+  display: none !important;
+}
+html[data-saver="on"] [style*="background-image"]:not([data-keep]) {
+  background-image: none !important;
+}
