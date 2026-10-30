@@ -64,11 +64,11 @@ public class PricingService {
 		OffsetDateTime now = OffsetDateTime.now();
 		List<Map<String, Object>> rows = db.queryForList("""
 				SELECT t.id, t.price, t.price_base, t.price_min, t.price_max, t.quantity_available,
-				  COALESCE(t.sale_end, e.starts_at) AS ends,
+				  COALESCE(t.sale_end, e.start_date_time) AS ends,
 				  (SELECT COALESCE(SUM(i.quantity), 0) FROM order_items i JOIN orders o ON o.id = i.order_id
 				    WHERE i.ticket_type_id = t.id AND o.status = 'paid' AND o.payment_completed_at > now() - interval '24 hours') AS sold24
 				FROM ticket_types t JOIN events e ON e.id = t.event_id
-				WHERE t.dynamic_pricing AND t.price_base IS NOT NULL AND COALESCE(t.sale_end, e.starts_at) > now()
+				WHERE t.dynamic_pricing AND t.price_base IS NOT NULL AND COALESCE(t.sale_end, e.start_date_time) > now()
 				""", new MapSqlParameterSource());
 		for (Map<String, Object> r : rows) {
 			OffsetDateTime ends = ((java.sql.Timestamp) r.get("ends")).toInstant().atOffset(now.getOffset());

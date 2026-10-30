@@ -74,7 +74,7 @@ public class InsuranceService {
 	public Map<String, Object> claim(User user, UUID orderId, String reason, String detail) {
 		order(user, orderId);
 		List<Map<String, Object>> pol = db.queryForList("""
-				SELECT p.id, p.status, p.cover, p.provider_ref, e.starts_at <= now() AS started,
+				SELECT p.id, p.status, p.cover, p.provider_ref, e.start_date_time <= now() AS started,
 				  EXISTS (SELECT 1 FROM tickets t WHERE t.order_id = p.order_id AND t.scan_count > 0) AS scanned
 				FROM insurance_policies p JOIN orders o ON o.id = p.order_id JOIN events e ON e.id = o.event_id
 				WHERE p.order_id = :o FOR UPDATE OF p

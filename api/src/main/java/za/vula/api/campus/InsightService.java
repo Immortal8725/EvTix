@@ -51,10 +51,10 @@ public class InsightService {
 		}
 		List<InsightRules.Point> points = new ArrayList<>();
 		for (Map<String, Object> r : db.queryForList("""
-				SELECT to_char(date_trunc('month', e.starts_at AT TIME ZONE 'Africa/Johannesburg'), 'YYYY-MM') AS label,
+				SELECT to_char(date_trunc('month', e.start_date_time AT TIME ZONE 'Africa/Johannesburg'), 'YYYY-MM') AS label,
 				  (SELECT COUNT(*) FROM tickets t WHERE t.event_id = ANY(array_agg(e.id)) AND t.status IN ('valid', 'used')) AS registered,
 				  (SELECT COUNT(*) FROM attendance a WHERE a.event_id = ANY(array_agg(e.id))) AS attended
-				FROM events e WHERE e.society_id = :s AND e.starts_at <= now() GROUP BY 1 ORDER BY 1
+				FROM events e WHERE e.society_id = :s AND e.start_date_time <= now() GROUP BY 1 ORDER BY 1
 				""", p)) {
 			points.add(new InsightRules.Point((String) r.get("label"), ((Number) r.get("registered")).intValue(),
 					((Number) r.get("attended")).intValue()));
