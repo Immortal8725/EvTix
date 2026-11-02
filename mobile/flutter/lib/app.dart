@@ -28,6 +28,7 @@ import 'screens/sign_in_screen.dart';
 import 'screens/auth/role_picker_screen.dart';
 import 'screens/stokvels_screen.dart';
 import 'screens/ticket_screen.dart';
+import 'screens/stories_screen.dart';
 import 'screens/tickets_screen.dart';
 import 'session/session.dart';
 import 'logic/staff_mode.dart';
@@ -213,6 +214,12 @@ class _ShellBodyState extends State<_ShellBody> {
       appBar: AppBar(
         title: const Text('Azantix'),
         actions: [
+          IconButton(
+            key: const Key('open-stories'),
+            tooltip: 'Stories',
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StoriesScreen())),
+            icon: Icon(Icons.auto_stories_outlined, color: EvtixColors.gold),
+          ),
           if (signedIn && (session.user?.hasManyRoles ?? false))
             IconButton(
               key: const Key('switch-role'),

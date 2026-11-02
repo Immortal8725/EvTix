@@ -69,6 +69,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/campus/nearby" className="hover:text-gold">Map</Link>
             <Link href="/tickets" className="hover:text-gold">My tickets</Link>
             <Link href="/following" className="hover:text-gold">Following</Link>
+            <Link href="/blog" className="hover:text-gold">Blog</Link>
             <Link href="/refunds" className="hover:text-gold">Refunds</Link>
             <Link href="/account/marketing" className="hover:text-gold">Messages</Link>
             <Link href="/invite" className="hover:text-gold">Invite</Link>
@@ -139,6 +140,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/campus/nearby">Map</Link>
             <Link href="/tickets">My tickets</Link>
             <Link href="/following">Following</Link>
+            <Link href="/blog">Blog</Link>
             <Link href="/refunds">Refunds</Link>
             <Link href="/account/marketing">Messages</Link>
             <Link href="/invite">Invite</Link>
@@ -152,6 +154,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <p className="mx-auto max-w-md break-words">Azantix · Event tickets made in South Africa</p>
         <nav aria-label="Footer" className="mx-auto mt-3 flex max-w-md flex-wrap justify-center gap-x-4 gap-y-2">
           <a href={`mailto:${supportEmail}`} className="break-all hover:text-gold">{supportEmail}</a>
+          <Link href="/blog" className="hover:text-gold">Blog</Link>
           <Link href="/privacy" className="hover:text-gold">Privacy notice</Link>
           <Link href="/terms" className="hover:text-gold">Terms of use</Link>
           <Link href="/account/delete" className="hover:text-gold">Delete my data</Link>
