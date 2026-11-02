@@ -208,3 +208,36 @@ export async function fetchProfile(kind: "artist" | "organiser" | "venue", slug:
   if (!res.ok) return null;
   return (await res.json()) as import("./profiles").Profile;
 }
+
+export async function fetchBlog(tag?: string, page = 0) {
+  const url = new URL("/api/v1/blog", API);
+  if (tag) url.searchParams.set("tag", tag);
+  if (page) url.searchParams.set("page", String(page));
+  try {
+    const res = await fetch(url, { next: { revalidate: 60 } });
+    if (!res.ok) return { posts: [], page, hasMore: false } as import("./blog").BlogPage;
+    return (await res.json()) as import("./blog").BlogPage;
+  } catch {
+    return { posts: [], page, hasMore: false } as import("./blog").BlogPage;
+  }
+}
+
+export async function fetchBlogPost(slug: string) {
+  try {
+    const res = await fetch(`${API}/api/v1/blog/posts/${encodeURIComponent(slug)}`, { next: { revalidate: 60 } });
+    if (!res.ok) return null;
+    return (await res.json()) as import("./blog").BlogPost;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchBlogSitemap() {
+  try {
+    const res = await fetch(`${API}/api/v1/blog/sitemap`, { next: { revalidate: 600 } });
+    if (!res.ok) return [];
+    return (await res.json()) as { slug: string; updatedAt?: string }[];
+  } catch {
+    return [];
+  }
+}

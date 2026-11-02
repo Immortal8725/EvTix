@@ -15,6 +15,7 @@ export const ADMIN_TABS: { href: string; label: string; superOnly?: boolean }[] 
   { href: "/admin/affiliates", label: "Affiliates", superOnly: true },
   { href: "/admin/ambassadors", label: "Ambassadors", superOnly: true },
   { href: "/admin/reviews", label: "Reviews", superOnly: true },
+  { href: "/admin/blog-writers", label: "Blog", superOnly: true },
   { href: "/admin/support-requests", label: "Support", superOnly: true },
   { href: "/admin/deletions", label: "Data deletion", superOnly: true },
   { href: "/admin/audit", label: "Audit log", superOnly: true },
