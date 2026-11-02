@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { fetchBlog } from "@/lib/server";
 import { BlogCard } from "@/components/blog-card";
+import { AdSlot, AdsConsent } from "@/components/ad-slot";
+import { listAdPositions } from "@/lib/adsense";
+import { Fragment } from "react";
 import { ROBOTS_INDEX } from "@/lib/robots";
 
 export const revalidate = 60;
@@ -39,13 +42,20 @@ export default async function BlogIndex({ searchParams }: { searchParams: Promis
         <p className="rounded-2xl border border-line bg-card p-8 text-center text-muted">No stories yet. Check back soon.</p>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {data.posts.map((p) => <BlogCard key={p.id} post={p} />)}
+          {data.posts.map((p, i) => (
+            <Fragment key={p.id}>
+              {listAdPositions(data.posts.length).includes(i) ? <AdSlot className="sm:col-span-2 lg:col-span-3 my-0" /> : null}
+              <BlogCard post={p} />
+            </Fragment>
+          ))}
         </div>
       )}
       <nav className="mt-10 flex justify-between text-sm" aria-label="Pages">
         {page > 0 ? <Link href={qs(page - 1)} className="hover:text-gold">← Newer</Link> : <span />}
         {data.hasMore ? <Link href={qs(page + 1)} className="hover:text-gold">Older →</Link> : <span />}
       </nav>
+      {data.posts.length > 0 ? <AdSlot /> : null}
+      <AdsConsent />
     </div>
   );
 }

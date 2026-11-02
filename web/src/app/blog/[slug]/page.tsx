@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AdSlot, AdsConsent } from "@/components/ad-slot";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fetchBlogPost } from "@/lib/server";
@@ -65,6 +66,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         <img src={p.coverUrl} alt="" className="mt-6 w-full rounded-2xl object-cover" />
       ) : null}
       <article className="blog-body mt-8" dangerouslySetInnerHTML={{ __html: renderMarkdown(p.body || "") }} />
+      <AdSlot />
       {p.event || p.artist ? (
         <section className="mt-10 grid gap-4 sm:grid-cols-2" aria-label="Mentioned in this story">
           {p.event ? (
@@ -101,6 +103,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           Share on WhatsApp
         </a>
       </footer>
+      <AdsConsent />
     </div>
   );
 }

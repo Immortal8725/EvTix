@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { supportEmail } from "@/lib/site";
 import { LegalDraftNotice } from "@/components/legal-draft";
+import { CookieChoice } from "@/components/ad-slot";
 
 export default function PrivacyPage() {
   return (
@@ -50,6 +51,26 @@ export default function PrivacyPage() {
         <p className="text-sm text-paper/75">
           You can correct your name from your profile after you sign in. On the nearby map you can allow location for that visit, or use the city you saved. City notices stay off until you turn them on from Campus, and you can turn them off there again.
         </p>
+      </section>
+
+      <section id="cookies" className="card space-y-3 p-5">
+        <h2 className="font-display text-2xl">Cookies, Google ads and organiser pixels</h2>
+        <p className="text-sm text-paper/75">
+          Our Stories (blog) pages may show adverts from Google AdSense. Google, as a separate responsible party, uses cookies and similar
+          technology to show ads, limit how often you see them and measure them. These ads can be based on your earlier visits to this and
+          other websites. Some event pages also carry the organiser&apos;s Meta pixel or Google tag.
+        </p>
+        <p className="text-sm text-paper/75">
+          None of this loads until you tap Allow, and it never appears on checkout, ticket, account, organiser or admin pages. If you tap
+          No thanks, the pages work the same, just without these cookies. Ads never use your tickets, orders or phone number.
+        </p>
+        <p className="text-sm text-paper/75">
+          You can see how Google uses this information at{" "}
+          <a className="underline" href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">policies.google.com/technologies/partner-sites</a>
+          {" "}and switch off personalised ads at{" "}
+          <a className="underline" href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">adssettings.google.com</a>.
+        </p>
+        <CookieChoice />
       </section>
 
       <section id="delete" className="card space-y-3 p-5">
