@@ -118,6 +118,30 @@ public class InsightsService {
 	}
 
 	/** No-shows per ticket type for this event, plus the organiser's past events as history. */
+	/** Distinct paying buyers by the city and province on their profile, bucketed so no small group can be singled out. */
+	public Map<String, Object> buyerOrigins(User user, UUID eventId) {
+		Event e = catalog.owned(user, eventId);
+		List<BuyerOriginRules.Row> rows = new ArrayList<>();
+		for (Map<String, Object> r : db.queryForList("""
+				SELECT u.city AS city, u.province AS province, COUNT(DISTINCT u.id) AS buyers
+				FROM orders o JOIN users u ON u.id = o.user_id
+				WHERE o.event_id = :e AND o.status = 'paid'
+				GROUP BY u.city, u.province
+				""", new MapSqlParameterSource("e", e.getId()))) {
+			rows.add(new BuyerOriginRules.Row((String) r.get("city"), (String) r.get("province"), n(r.get("buyers"))));
+		}
+		int min = BuyerOriginRules.min(System.getenv("VULA_ORIGIN_MIN_BUCKET"));
+		List<BuyerOriginRules.Bucket> shown = BuyerOriginRules.buckets(rows, min);
+		long total = rows.stream().mapToLong(BuyerOriginRules.Row::buyers).sum();
+		Map<String, Object> out = new java.util.LinkedHashMap<>();
+		out.put("minBucket", min);
+		out.put("buckets", shown);
+		// The total itself is only shown when it is big enough not to identify anyone.
+		out.put("buyers", total >= min ? total : 0);
+		out.put("someHidden", BuyerOriginRules.hidden(rows, shown) > 0);
+		return out;
+	}
+
 	public Map<String, Object> noShows(User user, UUID eventId) {
 		Event e = catalog.owned(user, eventId);
 		MapSqlParameterSource p = new MapSqlParameterSource("e", e.getId()).addValue("o", e.getOrganizerId());

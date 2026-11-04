@@ -1,7 +1,7 @@
 package za.vula.api.payments;
 
 public enum PaymentRail {
-	PEACH, PAYSTACK, MPESA, OZOW, CASH, BNPL;
+	PEACH, PAYSTACK, MPESA, OZOW, CASH, BNPL, PAYFAST, SNAPSCAN, CAPITEC;
 
 	public static PaymentRail of(String method, String currency) {
 		String m = method == null ? "" : method.toLowerCase();
@@ -14,6 +14,16 @@ public enum PaymentRail {
 		}
 		if ("cash".equals(m)) {
 			return CASH;
+		}
+		if ("payfast".equals(m)) {
+			return PAYFAST;
+		}
+		// Direct merchant rails when their keys are set; otherwise these brands stay on Peach.
+		if ("snapscan".equals(m) && SnapScanPay.configured()) {
+			return SNAPSCAN;
+		}
+		if ("capitec".equals(m) && CapitecPayDirect.configured()) {
+			return CAPITEC;
 		}
 		if ("bnpl".equals(m)) {
 			return BNPL;

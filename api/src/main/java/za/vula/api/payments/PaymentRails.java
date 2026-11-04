@@ -44,6 +44,7 @@ public final class PaymentRails {
 			case "googlepay" -> "Google Pay";
 			case "cash" -> "Cash at a shop";
 			case "bnpl" -> "Pay later in 4";
+			case "payfast" -> "PayFast";
 			default -> m;
 		};
 	}
@@ -57,6 +58,7 @@ public final class PaymentRails {
 			case "snapscan" -> "Scan with SnapScan";
 			case "voucher" -> "Buy a voucher with cash at a till, then pay";
 			case "cash" -> "Get a reference, pay cash at Shoprite, Pick n Pay or PEP within 48 hours";
+			case "payfast" -> "Card, Instant EFT, SnapScan and more on PayFast";
 			case "bnpl" -> "Split it into 4 interest-free payments (R300 and up)";
 			default -> "";
 		};
@@ -76,8 +78,10 @@ public final class PaymentRails {
 
 	/** Cash-at-shop and buy-now-pay-later join the SA list only when their provider keys are set. */
 	static List<String> withAlt(List<String> base, boolean cash, boolean bnpl) {
-		if (!cash && !bnpl) return base;
+		boolean payfast = PayFastPay.configured();
+		if (!cash && !bnpl && !payfast) return base;
 		java.util.List<String> out = new java.util.ArrayList<>(base);
+		if (payfast) out.add(out.indexOf("card") + 1, "payfast");
 		if (cash) out.add("cash");
 		if (bnpl) out.add("bnpl");
 		return List.copyOf(out);
@@ -94,8 +98,11 @@ public final class PaymentRails {
 			boolean ok = switch (m) {
 				case "eft" -> peachReady || ozowReady;
 				case "cash" -> cashReady;
+				case "payfast" -> PayFastPay.configured();
 				case "bnpl" -> bnplReady && AltPay.bnplAllowed(total);
-				case "capitec", "payshap", "card", "snapscan", "voucher" -> peachReady;
+				case "snapscan" -> peachReady || SnapScanPay.configured();
+				case "capitec" -> peachReady || CapitecPayDirect.configured();
+				case "payshap", "card", "voucher" -> peachReady;
 				default -> true;
 			};
 			if (ok) out.add(m);

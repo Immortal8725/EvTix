@@ -187,6 +187,20 @@ class FakeApi implements EvtixApi {
   @override
   Future<String> sendDigest() async => 'Nothing to send';
 
+  Map<String, dynamic> splitData = const {};
+
+  @override
+  Future<Map<String, dynamic>> split(String id) async {
+    calls.add('split:$id');
+    return splitData;
+  }
+
+  @override
+  Future<PayResult> paySplitShare(String groupId, String memberId) async {
+    calls.add('splitPay:$groupId:$memberId');
+    return PayResult.fromJson(const {'status': 'payment_pending'});
+  }
+
   @override
   Future<List<StokvelPool>> stokvels() async => const [];
 

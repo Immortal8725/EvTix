@@ -44,6 +44,7 @@ const METHODS = [
   { id: "eft", label: "Instant EFT (Ozow)", note: "Pay from any SA bank app through Ozow. No card needed." },
   { id: "card", label: "Card", note: "Visa / Mastercard" },
   { id: "snapscan", label: "SnapScan", note: "Scan to pay · Peach" },
+  { id: "payfast", label: "PayFast", note: "Card, Instant EFT, SnapScan and more on PayFast" },
   { id: "voucher", label: "1Voucher", note: "Shoprite / Checkers / usave · Peach" },
   { id: "cash", label: "Cash at a shop", note: "Get a reference and pay cash at a till within 48 hours" },
   { id: "bnpl", label: "Pay later", note: "Split into 4 interest-free payments (orders of R300+)" },

@@ -44,6 +44,12 @@ public class InsightsController {
 		return svc.door(auth.require(AuthUser.current().id()), id, minutes);
 	}
 
+	@GetMapping("/organizer/events/{id}/buyer-origins")
+	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
+	public Map<String, Object> buyerOrigins(@PathVariable UUID id) {
+		return svc.buyerOrigins(auth.require(AuthUser.current().id()), id);
+	}
+
 	@GetMapping("/organizer/events/{id}/no-shows")
 	@PreAuthorize("hasAnyRole('ORGANIZER','ORGANISER','ADMIN')")
 	public Map<String, Object> noShows(@PathVariable UUID id) {
