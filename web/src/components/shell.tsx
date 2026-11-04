@@ -9,6 +9,7 @@ import { supportEmail } from "@/lib/site";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { RoleSwitcher } from "@/components/role-switcher";
 import { sectionsFor } from "@/lib/roles";
+import { LanguageSwitcher } from "@/lib/i18n";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -152,6 +153,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
       <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-muted">
         <p className="mx-auto max-w-md break-words">Azantix · Event tickets made in South Africa</p>
+        <div className="mt-3"><LanguageSwitcher /></div>
         <nav aria-label="Footer" className="mx-auto mt-3 flex max-w-md flex-wrap justify-center gap-x-4 gap-y-2">
           <a href={`mailto:${supportEmail}`} className="break-all hover:text-gold">{supportEmail}</a>
           <Link href="/blog" className="hover:text-gold">Blog</Link>

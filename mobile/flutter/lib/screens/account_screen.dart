@@ -9,6 +9,7 @@ import '../theme/brand.dart';
 import '../theme/controls.dart';
 import '../theme/theme_mode.dart';
 import '../widgets/role_switch_bar.dart';
+import '../l10n/lang.dart';
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
@@ -18,11 +19,13 @@ class AccountScreen extends StatelessWidget {
     final session = EvtixScope.of(context).session;
     final user = session.user;
     return Scaffold(
-      appBar: AppBar(title: const Text('Account')),
+      appBar: AppBar(title: Text(context.tr.accountTitle)),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           const RoleSwitchBar(),
+          const SizedBox(height: 12),
+          const LanguagePicker(),
           const SizedBox(height: 16),
           Display(user?.name ?? 'Buyer', size: 34),
           const SizedBox(height: 8),

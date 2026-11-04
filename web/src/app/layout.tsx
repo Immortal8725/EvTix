@@ -9,6 +9,7 @@ import { RegisterSW } from "@/components/pwa";
 import { dataSaverBootScript } from "@/lib/reach";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
+import { LangProvider } from "@/lib/i18n";
 
 const display = Fraunces({
   variable: "--font-fraunces",
@@ -38,7 +39,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a href="#main" className="skip-link">Skip to main content</a>
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 grain opacity-40" />
         <StatusBanner />
-        <Shell>{children}</Shell>
+        <LangProvider><Shell>{children}</Shell></LangProvider>
         <AppToaster />
         <RegisterSW />
       </body>

@@ -1,0 +1,22 @@
+{
+  "@@locale": "zu",
+  "@@x-note": "MACHINE-DRAFTED: needs review by a native speaker before launch.",
+  "langLabel": "Ulimi",
+  "langDraft": "Ukuhumusha kuseyisibhalo sokuqala. Sitshele uma kukhona okungafundeki kahle.",
+  "browseSearch": "Sesha i-amapiano, iPitoli, i-TUT…",
+  "browseClear": "Susa izihlungi",
+  "browseTonight": "Kusihlwa",
+  "browseWeekend": "Kule mpelasonto",
+  "eventWaitlist": "Uhlu lokulinda",
+  "eventDirections": "Izikhombisi-ndlela",
+  "checkoutTitle": "Khokha",
+  "checkoutHoldNote": "Ukubanjwa kuyaphela. Ngemuva kwalokho la mathikithi abuyela ekuthengisweni.",
+  "checkoutApplyPromo": "Sebenzisa isaphulelo",
+  "checkoutFreeBody": "La mathikithi mahhala. Ukuwathatha akudingi inkokhelo.",
+  "checkoutClaim": "Thatha amathikithi",
+  "ticketTitle": "Ithikithi",
+  "ticketRefresh": "Vuselela ikhodi",
+  "ticketCancel": "Khansela",
+  "ticketSend": "Thumela",
+  "accountTitle": "I-akhawunti"
+}

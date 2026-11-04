@@ -8,8 +8,10 @@ import { Banner } from "@/components/banner";
 import { Badge } from "@/components/ui";
 import { browse, CATS, filtersOn, PLACES } from "@/lib/browse";
 import { distanceLabel, RADII, radiusLabel } from "@/lib/nearby";
+import { useT } from "@/lib/i18n";
 
 export function EventBrowse({ events }: { events: Event[] }) {
+  const { t } = useT();
   const [cat, setCat] = useState("all");
   const [place, setPlace] = useState("all");
   const [q, setQ] = useState("");
@@ -49,8 +51,8 @@ export function EventBrowse({ events }: { events: Event[] }) {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search amapiano, Pretoria, TUT…"
-          aria-label="Search events"
+          placeholder={t("browse.search")}
+          aria-label={t("browse.searchLabel")}
           className="w-full rounded-full border border-[var(--line)] bg-input px-5 py-2.5 outline-none focus:border-gold/70"
         />
           <Link href="/explore" className="shrink-0 rounded-full border border-line px-3 py-2.5 text-sm font-semibold text-gold">
@@ -105,12 +107,12 @@ export function EventBrowse({ events }: { events: Event[] }) {
       </div>
       {filtered.length === 0 && (
         <div className="card space-y-3 p-6 text-center">
-          <p className="font-display text-2xl">Nothing here yet</p>
+          <p className="font-display text-2xl">{t("browse.empty")}</p>
           <p className="text-paper/70">
             {filtersOn(place, cat, q, radius) ? radius != null ? `No events within ${radius} km. Try a wider distance.` : "No events match these filters. Try another city or category." : "New events are on the way. Check back soon."}
           </p>
           {filtersOn(place, cat, q, radius) && (
-            <button onClick={clear} className="rounded-full bg-gold px-5 py-2 font-semibold text-ink">Clear filters</button>
+            <button onClick={clear} className="rounded-full bg-gold px-5 py-2 font-semibold text-ink">{t("browse.clear")}</button>
           )}
         </div>
       )}
@@ -126,7 +128,7 @@ export function EventBrowse({ events }: { events: Event[] }) {
                   <Badge>{e.category}</Badge>
                   {e.country && e.country !== "ZA" && <Badge tone="moss">{e.country}</Badge>}
                   {e.campus && <Badge tone="mute">{e.campus}</Badge>}
-                  {e.soldOut && <Badge tone="danger">Sold out</Badge>}
+                  {e.soldOut && <Badge tone="danger">{t("event.soldOut")}</Badge>}
                 </div>
               </div>
               <div className="space-y-1 p-4">

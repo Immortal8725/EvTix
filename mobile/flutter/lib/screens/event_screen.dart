@@ -17,6 +17,7 @@ import '../theme/brand.dart';
 import '../theme/controls.dart';
 import '../widgets/event_gallery.dart';
 import '../widgets/waiting_room_card.dart';
+import '../l10n/lang.dart';
 
 class EventScreen extends StatefulWidget {
   const EventScreen({super.key, required this.slug, this.initial});
@@ -282,7 +283,7 @@ class _EventScreenState extends State<EventScreen> {
                         Text('${type.quantityAvailable} left', style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
                         const SizedBox(height: 8),
                         if (type.soldOut || type.quantityAvailable <= 0)
-                          GhostButton(label: 'Waitlist', onPressed: () => _waitlist(type.id))
+                          GhostButton(label: context.tr.eventWaitlist, onPressed: () => _waitlist(type.id))
                         else
                           _Stepper(
                             value: _qty[type.id] ?? 0,
@@ -305,7 +306,7 @@ class _EventScreenState extends State<EventScreen> {
                 if (event.lat != null && event.lng != null) ...[
                   const SizedBox(height: 8),
                   GhostButton(
-                    label: 'Directions',
+                    label: context.tr.eventDirections,
                     onPressed: () {
                       final uri = Uri.parse('https://www.openstreetmap.org/?mlat=${event.lat}&mlon=${event.lng}#map=16/${event.lat}/${event.lng}');
                       EvtixScope.of(context).openUrl(uri);

@@ -10,6 +10,7 @@ import '../logic/browse.dart';
 import '../logic/discover.dart';
 import '../location/geo_fix.dart';
 import '../widgets/hero_carousel.dart';
+import '../l10n/lang.dart';
 
 final _places = [for (final p in browsePlaces) (p.$1, p.$2)];
 
@@ -214,15 +215,15 @@ class _BrowseScreenState extends State<BrowseScreen> {
             controller: _query,
             onChanged: (_) => setState(() {}),
             style: TextStyle(color: EvtixColors.paper),
-            decoration: const InputDecoration(hintText: 'Search amapiano, Pretoria, TUT…'),
+            decoration: InputDecoration(hintText: context.tr.browseSearch),
           ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              _Chip(label: 'Tonight', selected: _discover.when == 'tonight', onTap: () => _setDiscover(_discover.tapWhen('tonight'))),
-              _Chip(label: 'This weekend', selected: _discover.when == 'weekend', onTap: () => _setDiscover(_discover.tapWhen('weekend'))),
+              _Chip(label: context.tr.browseTonight, selected: _discover.when == 'tonight', onTap: () => _setDiscover(_discover.tapWhen('tonight'))),
+              _Chip(label: context.tr.browseWeekend, selected: _discover.when == 'weekend', onTap: () => _setDiscover(_discover.tapWhen('weekend'))),
               _Chip(label: datesChipLabel(_discover), selected: _discover.datesOn, onTap: _discover.datesOn ? () => _setDiscover(_discover.copy(clearDates: true)) : _pickDates),
               _Chip(label: 'Free (RSVP)', selected: _discover.free, onTap: () => _setDiscover(_discover.toggleFree())),
               _Chip(label: 'Students only', selected: _discover.students, onTap: () => _setDiscover(_discover.copy(students: !_discover.students))),
@@ -316,7 +317,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                           : 'New events are on the way. Check back soon.'),
                   if (_filtersOn) ...[
                     const SizedBox(height: 10),
-                    EvtixButton(label: 'Clear filters', onPressed: _clear),
+                    EvtixButton(label: context.tr.browseClear, onPressed: _clear),
                   ],
                 ],
               ),

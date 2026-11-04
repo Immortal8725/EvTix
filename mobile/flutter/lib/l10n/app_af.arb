@@ -1,0 +1,22 @@
+{
+  "@@locale": "af",
+  "@@x-note": "MACHINE-DRAFTED: needs review by a native speaker before launch.",
+  "langLabel": "Taal",
+  "langDraft": "Die vertaling is 'n konsep. Laat weet ons as iets vreemd lees.",
+  "browseSearch": "Soek amapiano, Pretoria, TUT…",
+  "browseClear": "Vee filters uit",
+  "browseTonight": "Vanaand",
+  "browseWeekend": "Hierdie naweek",
+  "eventWaitlist": "Waglys",
+  "eventDirections": "Aanwysings",
+  "checkoutTitle": "Betaal",
+  "checkoutHoldNote": "Die hou verval. Daarna gaan hierdie kaartjies terug in die verkoop.",
+  "checkoutApplyPromo": "Pas promosie toe",
+  "checkoutFreeBody": "Hierdie kaartjies is gratis. Om hulle te eis, kos geen betaling nie.",
+  "checkoutClaim": "Eis kaartjies",
+  "ticketTitle": "Kaartjie",
+  "ticketRefresh": "Verfris kode",
+  "ticketCancel": "Kanselleer",
+  "ticketSend": "Stuur",
+  "accountTitle": "Rekening"
+}

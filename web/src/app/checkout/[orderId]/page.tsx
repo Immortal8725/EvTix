@@ -11,6 +11,7 @@ import { Button, Field, Input } from "@/components/ui";
 import { CheckoutQuestions } from "@/components/checkout-questions";
 
 import { InsuranceAddon } from "@/components/insurance-addon";
+import { useT } from "@/lib/i18n";
 
 type Order = {
   id: string;
@@ -54,6 +55,7 @@ const RAILS: Record<string, string[]> = {
 };
 
 export default function CheckoutPage() {
+  const { t } = useT();
   const { orderId } = useParams<{ orderId: string }>();
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
@@ -110,7 +112,7 @@ export default function CheckoutPage() {
         }}
       />
     );
-  if (!order) return <Skeleton lines={5} label="Opening checkout" />;
+  if (!order) return <Skeleton lines={5} label={t("checkout.opening")} />;
 
   const mm = String(Math.floor(left / 60)).padStart(2, "0");
   const ss = String(left % 60).padStart(2, "0");
@@ -122,7 +124,7 @@ export default function CheckoutPage() {
     <div className="mx-auto grid max-w-3xl gap-6 md:grid-cols-2">
       <CheckoutQuestions orderId={orderId} onReady={setAnswered} />
       <div className="card p-5">
-        <p className="text-xs uppercase tracking-[0.2em] text-gold">Tickets held</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-gold">{t("checkout.held")}</p>
         {order.channel === "door" && (
           <p className="mt-2 text-sm text-paper/75">
             Door card sale. This uses the event rails and does not record cash. It stays unpaid until the card is approved.
@@ -176,7 +178,7 @@ export default function CheckoutPage() {
             </div>
           )}
           <div className="flex justify-between font-semibold">
-            <span>Total</span>
+            <span>{t("checkout.total")}</span>
             <span>{zar(order.total)}</span>
           </div>
         </div>
@@ -187,7 +189,7 @@ export default function CheckoutPage() {
           {Number(order.saleSavings) > 0 && (
             <p className="text-xs text-paper/70">Got a promo code too? We compare it with the sale and give you whichever saves more. The bigger discount wins.</p>
           )}
-          <Field label="Promo code">
+          <Field label={t("checkout.promo")}>
             <div className="flex gap-2">
               <Input value={promo} onChange={(e) => setPromo(e.target.value)} />
               <Button
@@ -234,14 +236,14 @@ export default function CheckoutPage() {
         <p className={`mt-4 font-display text-3xl ${left < 60 ? "text-gold-2" : "text-gold"}`}>
           {left < 60 ? "⏱ " : ""}{mm}:{ss}
         </p>
-        <p className="text-xs text-paper/70">Hold expires. After that these tickets go back on sale — or to the waitlist.</p>
+        <p className="text-xs text-paper/70">{t("checkout.holdNote")}</p>
         {order.cpaQuote && <p className="mt-2 text-xs text-paper/70">{order.cpaQuote.policy}</p>}
       </div>
       <div className="card space-y-3 p-5">
         {order.free || Number(order.total) === 0 ? (
           <>
-            <h2 className="font-display text-2xl">Free claim</h2>
-            <p className="text-sm text-paper/70">These tickets are free. Claiming them does not take a payment.</p>
+            <h2 className="font-display text-2xl">{t("checkout.freeTitle")}</h2>
+            <p className="text-sm text-paper/70">{t("checkout.freeBody")}</p>
             <Button
               className="w-full"
               disabled={left <= 0 || busy || !answered}
@@ -264,14 +266,14 @@ export default function CheckoutPage() {
         ) : (
           <>
             <h2 className="font-display text-2xl">
-              {order.event.country === "NG" ? "Pay in naira" : order.event.country === "KE" ? "Pay with M-Pesa" : "Pay in rand"}
+              {order.event.country === "NG" ? "Pay in naira" : order.event.country === "KE" ? "Pay with M-Pesa" : t("checkout.payRand")}
             </h2>
             {offered.map((m) => (
               <label key={m.id} className={`flex cursor-pointer items-center justify-between rounded-2xl border p-3 ${method === m.id ? "border-gold" : "border-[var(--line)]"}`}>
                 <span>
                   <span className="block font-semibold">
                     {m.label}
-                    {m.id === offered[0]?.id && <span className="ml-2 rounded-full bg-moss/20 px-2 py-0.5 text-xs text-moss">Recommended</span>}
+                    {m.id === offered[0]?.id && <span className="ml-2 rounded-full bg-moss/20 px-2 py-0.5 text-xs text-moss">{t("checkout.recommended")}</span>}
                   </span>
                   <span className="text-xs text-paper/70">{m.note}</span>
                 </span>

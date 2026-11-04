@@ -1,0 +1,75 @@
+{
+  "@@locale": "en",
+  "langLabel": "Language",
+  "@langLabel": {
+    "description": "Buyer flow"
+  },
+  "langDraft": "Translation is a draft. Tell us if something reads wrong.",
+  "@langDraft": {
+    "description": "Buyer flow"
+  },
+  "browseSearch": "Search amapiano, Pretoria, TUT…",
+  "@browseSearch": {
+    "description": "Buyer flow"
+  },
+  "browseClear": "Clear filters",
+  "@browseClear": {
+    "description": "Buyer flow"
+  },
+  "browseTonight": "Tonight",
+  "@browseTonight": {
+    "description": "Buyer flow"
+  },
+  "browseWeekend": "This weekend",
+  "@browseWeekend": {
+    "description": "Buyer flow"
+  },
+  "eventWaitlist": "Waitlist",
+  "@eventWaitlist": {
+    "description": "Buyer flow"
+  },
+  "eventDirections": "Directions",
+  "@eventDirections": {
+    "description": "Buyer flow"
+  },
+  "checkoutTitle": "Checkout",
+  "@checkoutTitle": {
+    "description": "Buyer flow"
+  },
+  "checkoutHoldNote": "Hold expires. After that these tickets go back on sale.",
+  "@checkoutHoldNote": {
+    "description": "Buyer flow"
+  },
+  "checkoutApplyPromo": "Apply promo",
+  "@checkoutApplyPromo": {
+    "description": "Buyer flow"
+  },
+  "checkoutFreeBody": "These tickets are free. Claiming them does not take a payment.",
+  "@checkoutFreeBody": {
+    "description": "Buyer flow"
+  },
+  "checkoutClaim": "Claim tickets",
+  "@checkoutClaim": {
+    "description": "Buyer flow"
+  },
+  "ticketTitle": "Ticket",
+  "@ticketTitle": {
+    "description": "Buyer flow"
+  },
+  "ticketRefresh": "Refresh code",
+  "@ticketRefresh": {
+    "description": "Buyer flow"
+  },
+  "ticketCancel": "Cancel",
+  "@ticketCancel": {
+    "description": "Buyer flow"
+  },
+  "ticketSend": "Send",
+  "@ticketSend": {
+    "description": "Buyer flow"
+  },
+  "accountTitle": "Account",
+  "@accountTitle": {
+    "description": "Buyer flow"
+  }
+}

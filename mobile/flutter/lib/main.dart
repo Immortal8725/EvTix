@@ -11,6 +11,7 @@ import 'session/device_unlock.dart';
 import 'session/session.dart';
 import 'theme/theme_mode.dart';
 import 'widgets/photos.dart';
+import 'l10n/lang.dart';
 
 /// Error tracking is off unless the build passes --dart-define=SENTRY_DSN=... .
 const sentryDsn = String.fromEnvironment('SENTRY_DSN');
@@ -43,9 +44,12 @@ Future<void> _start() async {
     ThemeController.parse(prefs.getString('themeMode')),
     (name) => prefs.setString('themeMode', name),
   );
+  final lang = LangController();
+  await lang.restore();
   netImage = (url) => CachedNetworkImageProvider(url);
   runApp(EvtixApp(
     theme: theme,
+    lang: lang,
     api: api,
     session: session,
     readLocation: readDeviceLocationOnce,

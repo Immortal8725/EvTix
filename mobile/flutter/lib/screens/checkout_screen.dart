@@ -10,6 +10,7 @@ import '../routes.dart';
 import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
+import '../l10n/lang.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key, required this.orderId, this.initial, this.tick = true});
@@ -164,7 +165,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget build(BuildContext context) {
     final order = _order;
     return Scaffold(
-      appBar: AppBar(title: const Text('Checkout')),
+      appBar: AppBar(title: Text(context.tr.checkoutTitle)),
       body: order == null
           ? (_note.isNotEmpty
               ? LoadFailed(
@@ -207,7 +208,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 _row('Total', money(order.total, order.currency), strong: true),
                 const SizedBox(height: 8),
                 Display(holdClock(_left), size: 36, color: _left < 60 ? EvtixColors.gold2 : EvtixColors.gold),
-                const Text('Hold expires. After that these tickets go back on sale.'),
+                Text(context.tr.checkoutHoldNote),
                 if (order.cpaPolicy.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(order.cpaPolicy, style: TextStyle(color: EvtixColors.paperMuted)),
@@ -232,7 +233,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     decoration: const InputDecoration(labelText: 'Promo code'),
                   ),
                   const SizedBox(height: 8),
-                  GhostButton(label: 'Apply promo', onPressed: _busy ? null : _promoApply),
+                  GhostButton(label: context.tr.checkoutApplyPromo, onPressed: _busy ? null : _promoApply),
                   TextButton(
                     onPressed: _busy ? null : _credit,
                     child: Text('Use my referral wallet', style: TextStyle(color: EvtixColors.gold)),
@@ -242,9 +243,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 if (order.isFree) ...[
                   const Display('Free claim', size: 28),
                   const SizedBox(height: 6),
-                  const Text('These tickets are free. Claiming them does not take a payment.'),
+                  Text(context.tr.checkoutFreeBody),
                   const SizedBox(height: 12),
-                  EvtixButton(label: 'Claim tickets', busy: _busy, onPressed: _left <= 0 ? null : _claim),
+                  EvtixButton(label: context.tr.checkoutClaim, busy: _busy, onPressed: _left <= 0 ? null : _claim),
                 ] else ...[
                   Display(payHeading(order.country), size: 28),
                   const SizedBox(height: 8),
