@@ -20,6 +20,7 @@ import { EventLineup } from "@/components/event-lineup";
 import { fetchEvent } from "@/lib/server";
 import { LANDINGS, eventJsonLd, eventTitle, isPast, jsonLdScript, landingFor, shouldNoindex } from "@/lib/seo";
 import { ROBOTS_INDEX, ROBOTS_NOINDEX } from "@/lib/robots";
+import { T } from "@/lib/i18n";
 
 // Static at the edge: rebuilt at most every 30 s, so a rush of visitors is served by the CDN, not the API.
 export const revalidate = 30;
@@ -110,13 +111,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <EventShare slug={event.slug} title={event.title} whenLabel={when(event.startDateTime)} venue={`${event.venueName}, ${event.city}`} />
         <div className="mt-3 flex flex-wrap gap-2">
           <Badge>{event.category}</Badge>
-          <Badge tone="mute">{event.ageRestriction === "none" ? "All ages" : event.ageRestriction}</Badge>
+          <Badge tone="mute">{event.ageRestriction === "none" ? <T k="event.allAges" /> : event.ageRestriction}</Badge>
           {event.organizer && <Badge tone="moss">{event.organizer.businessName}</Badge>}
           {event.campus && <Badge>Campus · {event.campus}</Badge>}
           {event.activity && <Badge tone="moss">{event.activity}</Badge>}
-          {event.studentGated && <Badge>Campus only</Badge>}
+          {event.studentGated && <Badge><T k="event.campusOnly" /></Badge>}
           {event.musicRights && <Badge tone="mute">SAMRO / SAMPRA on checkout</Badge>}
-          {event.soldOut && <Badge tone="danger">Sold out</Badge>}
+          {event.soldOut && <Badge tone="danger"><T k="event.soldOut" /></Badge>}
         </div>
         <EventLineup eventId={event.id} />
         <FriendsGoing eventId={event.id} />
@@ -133,11 +134,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         )}
         <p className="mt-6 max-w-2xl whitespace-pre-wrap text-paper/80">{event.description}</p>
         <div className="mt-6 text-sm text-muted">
-          <p className="font-semibold text-paper">Refunds</p>
+          <p className="font-semibold text-paper"><T k="event.refunds" /></p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
-            <li>More than 2 days before the doors open: your money back in full.</li>
-            <li>Between 1 and 2 days before: half back in money, half as Azantix credit.</li>
-            <li>Less than 1 day before: Azantix credit for the full amount.</li>
+            <li><T k="event.refund1" /></li>
+            <li><T k="event.refund2" /></li>
+            <li><T k="event.refund3" /></li>
           </ul>
           {event.refundPolicy && <p className="mt-1">{event.refundPolicy}</p>}
         </div>

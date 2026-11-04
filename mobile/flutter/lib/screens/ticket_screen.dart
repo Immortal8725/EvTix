@@ -16,6 +16,7 @@ import '../logic/safety.dart';
 import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
+import '../l10n/lang.dart';
 
 class TicketScreen extends StatefulWidget {
   const TicketScreen({super.key, required this.ticketId, this.initial, this.rotate = true});
@@ -114,8 +115,8 @@ class _TicketScreenState extends State<TicketScreen> {
         title: const Text('Send this ticket?'),
         content: Text('It moves to $phone. Your code stops working at every gate.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Send')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(context.tr.ticketCancel)),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(context.tr.ticketSend)),
         ],
       ),
     );
@@ -187,7 +188,7 @@ class _TicketScreenState extends State<TicketScreen> {
     final code = live.isNotEmpty ? live : (ticket?.qrData ?? '');
     final showQr = ticket != null && code.isNotEmpty && ticket.status == 'valid';
     return Scaffold(
-      appBar: AppBar(title: const Text('Ticket')),
+      appBar: AppBar(title: Text(context.tr.ticketTitle)),
       body: ticket == null
           ? (_note.isNotEmpty
               ? LoadFailed(
@@ -250,7 +251,7 @@ class _TicketScreenState extends State<TicketScreen> {
                   Center(child: Text('Wristband · ${ticket.nfcUid}', style: TextStyle(color: EvtixColors.gold))),
                 ],
                 const SizedBox(height: 12),
-                GhostButton(label: 'Refresh code', onPressed: _load),
+                GhostButton(label: context.tr.ticketRefresh, onPressed: _load),
                 TextButton(
                   key: const Key('lost-phone-link'),
                   onPressed: () => Navigator.of(context).pushNamed(Routes.lostPhone),

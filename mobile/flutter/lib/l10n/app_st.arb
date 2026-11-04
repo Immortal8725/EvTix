@@ -1,0 +1,22 @@
+{
+  "@@locale": "st",
+  "@@x-note": "MACHINE-DRAFTED: needs review by a native speaker before launch.",
+  "langLabel": "Puo",
+  "langDraft": "Phetolelo ena ke moralo. Re bolelle haeba ho na le se balehang hampe.",
+  "browseSearch": "Batla amapiano, Pitori, TUT…",
+  "browseClear": "Hlakola difilitara",
+  "browseTonight": "Bosiung bona",
+  "browseWeekend": "Mafelo-bekeng ana",
+  "eventWaitlist": "Lenane la ho emela",
+  "eventDirections": "Ditaelo tsa tsela",
+  "checkoutTitle": "Lefa",
+  "checkoutHoldNote": "Ho tshwarwa ho a fela. Ka mora moo ditekete tsena di kgutlela thekisong.",
+  "checkoutApplyPromo": "Sebedisa theolelo",
+  "checkoutFreeBody": "Ditekete tsena ke tsa mahala. Ho di nka ha ho hloke tefo.",
+  "checkoutClaim": "Nka ditekete",
+  "ticketTitle": "Tekete",
+  "ticketRefresh": "Nchafatsa khoutu",
+  "ticketCancel": "Hlakola",
+  "ticketSend": "Romela",
+  "accountTitle": "Akhaonte"
+}

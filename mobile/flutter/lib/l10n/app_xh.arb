@@ -1,0 +1,22 @@
+{
+  "@@locale": "xh",
+  "@@x-note": "MACHINE-DRAFTED: needs review by a native speaker before launch.",
+  "langLabel": "Ulwimi",
+  "langDraft": "Le nguqulelo isengumzobo. Sixelele ukuba kukho into efundeka kakubi.",
+  "browseSearch": "Khangela i-amapiano, iPitoli, i-TUT…",
+  "browseClear": "Susa izihluzi",
+  "browseTonight": "Ngokuhlwanje",
+  "browseWeekend": "Kule mpelaveki",
+  "eventWaitlist": "Uluhlu lokulinda",
+  "eventDirections": "Izalathiso",
+  "checkoutTitle": "Hlawula",
+  "checkoutHoldNote": "Ukubanjwa kuyaphela. Emva koko la matikiti abuyela kwintengiso.",
+  "checkoutApplyPromo": "Sebenzisa isaphulelo",
+  "checkoutFreeBody": "La matikiti asimahla. Ukuwathatha akufuni ntlawulo.",
+  "checkoutClaim": "Thatha amatikiti",
+  "ticketTitle": "Itikiti",
+  "ticketRefresh": "Hlaziya ikhowudi",
+  "ticketCancel": "Rhoxisa",
+  "ticketSend": "Thumela",
+  "accountTitle": "IAkhawunti"
+}

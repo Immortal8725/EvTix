@@ -10,8 +10,10 @@ import type { Event } from "@/lib/server";
 import { consentWording } from "@/lib/consent";
 import { Button } from "@/components/ui";
 import { guestAllowed } from "@/lib/guest";
+import { useT } from "@/lib/i18n";
 
 export function TicketPicker({ event, embedded = false }: { event: Event; embedded?: boolean }) {
+  const { t } = useT();
   const router = useRouter();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
@@ -75,7 +77,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
   }
 
   async function sendGuestCode() {
-    if (!guest?.phone.trim()) return toast.error("Enter your cellphone number");
+    if (!guest?.phone.trim()) return toast.error(t("picker.enterPhone"));
     setBusy(true);
     try {
       await api("/api/v1/auth/otp/request", { method: "POST", body: JSON.stringify({ phone: guest.phone }) });
@@ -107,7 +109,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
 
   async function buy() {
     if (!items.length) {
-      toast.error("Pick a ticket type");
+      toast.error(t("picker.pickType"));
       return;
     }
     if (!getToken()) {
@@ -172,7 +174,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
 
   return (
     <aside className="card h-fit space-y-4 p-5">
-      <h2 className="font-display text-2xl">Tickets</h2>
+      <h2 className="font-display text-2xl">{t("picker.tickets")}</h2>
       {types.map((t) => (
         <div key={t.id} className="rounded-2xl border border-[var(--line)] p-3">
           <div className="flex items-start justify-between gap-3">
@@ -249,7 +251,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
         </div>
       )}
       <div className="flex justify-between text-sm">
-        <span>Subtotal</span>
+        <span>{t("picker.subtotal")}</span>
         <span>{money(subtotal, cur)}</span>
       </div>
       {levy > 0 && (
@@ -265,7 +267,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
         </div>
       )}
       <div className="flex justify-between text-sm text-paper/70">
-        <span>Platform fee</span>
+        <span>{t("picker.platformFee")}</span>
         <span>{event.feeAbsorbed ? "Absorbed" : money(fee, cur)}</span>
       </div>
       <label className="flex items-start gap-3 text-sm text-paper/80">
@@ -279,8 +281,8 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
       </label>
       {guest ? (
         <div className="card space-y-3 p-4" data-testid="guest-checkout">
-          <p className="font-semibold">Pay without making an account first</p>
-          <p className="text-sm text-paper/75">We send a code to your cellphone. Your tickets are saved to that number.</p>
+          <p className="font-semibold">{t("picker.guestTitle")}</p>
+          <p className="text-sm text-paper/75">{t("picker.guestBody")}</p>
           <label className="block text-sm">
             Cellphone number
             <input
@@ -305,7 +307,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
             </label>
           )}
           <Button className="w-full" disabled={busy} onClick={guest.sent ? guestBuy : sendGuestCode}>
-            {guest.sent ? "Continue to payment" : "Send code"}
+            {guest.sent ? t("picker.continue") : t("picker.sendCode")}
           </Button>
           <button type="button" className="w-full text-sm text-gold underline" onClick={signIn}>
             I already have an account

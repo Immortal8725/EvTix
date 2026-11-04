@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui";
 import { LoadError, Skeleton } from "@/components/states";
 import { Banner } from "@/components/banner";
 import { PhonelessTicket } from "@/components/phoneless-ticket";
+import { useT } from "@/lib/i18n";
 
 type Ticket = {
   id: string;
@@ -18,6 +19,7 @@ type Ticket = {
 };
 
 export default function TicketsPage() {
+  const { t } = useT();
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [needLogin, setNeedLogin] = useState(false);
   const [error, setError] = useState("");
@@ -53,22 +55,22 @@ export default function TicketsPage() {
   if (needLogin) {
     return (
       <p>
-        <Link href="/login" className="text-gold">Sign in</Link> to see your tickets.
+        <Link href="/login" className="text-gold">{t("tickets.signIn")}</Link> {t("tickets.signInTail")}
       </p>
     );
   }
 
   if (error && !tickets) return <LoadError title="We couldn't load your tickets" message={error} onRetry={() => setAttempt((n) => n + 1)} />;
-  if (!tickets) return <Skeleton lines={3} label="Loading your tickets" />;
+  if (!tickets) return <Skeleton lines={3} label={t("tickets.loading")} />;
   if (!tickets.length) {
-    return <p className="text-paper/70">No tickets yet. Buy one and it lands here. You can also print it or send it by SMS.</p>;
+    return <p className="text-paper/70">{t("tickets.empty")}</p>;
   }
 
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">My tickets</h1>
+      <h1 className="font-display text-4xl">{t("tickets.title")}</h1>
       {savedAt && <p className="rounded-2xl border border-gold/40 p-3 text-sm">No signal. Showing your offline wallet ({walletStamp(savedAt).toLowerCase()}). QR codes still work.</p>}
-      <a className="text-xs text-gold underline" href="/account/lost-phone">Lost phone? Set up ID + backup code entry</a>
+      <a className="text-xs text-gold underline" href="/account/lost-phone">{t("tickets.lostPhone")}</a>
       <div className="grid gap-4 md:grid-cols-2">
         {tickets.map((t) => (
           <div key={t.id} className="card overflow-hidden hover:border-gold/40">

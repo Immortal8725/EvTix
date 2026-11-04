@@ -1,5 +1,6 @@
 import 'screens/delete_data_screen.dart';
 import 'screens/terms_screen.dart';
+
 import 'package:flutter/material.dart';
 
 import 'api/evtix_api.dart';
@@ -36,6 +37,7 @@ import 'logic/staff_mode.dart';
 import 'screens/staff/staff_shell.dart';
 import 'theme/brand.dart';
 import 'theme/theme_mode.dart';
+import 'l10n/lang.dart';
 
 class EvtixApp extends StatelessWidget {
   const EvtixApp({
@@ -45,7 +47,11 @@ class EvtixApp extends StatelessWidget {
     required this.readLocation,
     required this.openUrl,
     this.theme,
+    this.lang,
   });
+
+  /// Buyer language. Defaults to English when not given (tests).
+  final LangController? lang;
 
   final EvtixApi api;
   final Session session;
@@ -58,34 +64,37 @@ class EvtixApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = theme ?? ThemeController(ThemeMode.dark);
-    return EvtixScope(
-      api: api,
-      session: session,
-      readLocation: readLocation,
-      openUrl: openUrl,
-      child: ThemeScope(
-        controller: controller,
-        child: ValueListenableBuilder<ThemeMode>(
-          valueListenable: controller,
-          builder: (context, mode, _) {
-            final platform = MediaQuery.platformBrightnessOf(context);
-            final brightness = switch (mode) {
-              ThemeMode.light => Brightness.light,
-              ThemeMode.dark => Brightness.dark,
-              ThemeMode.system => platform,
-            };
-            // Brand colours are read at build time, so a brightness change
-            // rebuilds the app from the top (keyed) with the new palette.
-            final data = evtixTheme(brightness);
-            return MaterialApp(
-              key: ValueKey(brightness),
-              title: 'Azantix',
-              debugShowCheckedModeBanner: false,
-              theme: data,
-              home: const HomeShell(),
-              onGenerateRoute: evtixRoute,
-            );
-          },
+    return LangScope(
+      controller: lang ?? LangController(),
+      child: EvtixScope(
+        api: api,
+        session: session,
+        readLocation: readLocation,
+        openUrl: openUrl,
+        child: ThemeScope(
+          controller: controller,
+          child: ValueListenableBuilder<ThemeMode>(
+            valueListenable: controller,
+            builder: (context, mode, _) {
+              final platform = MediaQuery.platformBrightnessOf(context);
+              final brightness = switch (mode) {
+                ThemeMode.light => Brightness.light,
+                ThemeMode.dark => Brightness.dark,
+                ThemeMode.system => platform,
+              };
+              // Brand colours are read at build time, so a brightness change
+              // rebuilds the app from the top (keyed) with the new palette.
+              final data = evtixTheme(brightness);
+              return MaterialApp(
+                key: ValueKey(brightness),
+                title: 'Azantix',
+                debugShowCheckedModeBanner: false,
+                theme: data,
+                home: const HomeShell(),
+                onGenerateRoute: evtixRoute,
+              );
+            },
+          ),
         ),
       ),
     );
@@ -95,14 +104,20 @@ class EvtixApp extends StatelessWidget {
 Route<dynamic> evtixRoute(RouteSettings settings) {
   final checkIn = parseCheckInLink(settings.name ?? '');
   if (checkIn != null) {
-    return MaterialPageRoute<void>(settings: settings, builder: (_) => CheckInScreen(link: checkIn));
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: (_) => CheckInScreen(link: checkIn),
+    );
   }
   final link = parseAppLink(settings.name ?? '');
   if (link?.kind == 'split') {
     return MaterialPageRoute<void>(settings: settings, builder: (_) => SplitScreen(groupId: link!.id));
   }
   if (link?.kind == 'event') {
-    return MaterialPageRoute<void>(settings: settings, builder: (_) => EventScreen(slug: link!.id));
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: (_) => EventScreen(slug: link!.id),
+    );
   }
   final page = switch (settings.name) {
     Routes.signIn => const SignInScreen(),
@@ -128,7 +143,11 @@ Route<dynamic> evtixRoute(RouteSettings settings) {
 }
 
 Widget _pay(PayArgs args) {
-  return PayScreen(orderId: args.orderId, next: args.next, methodLabel: args.methodLabel);
+  return PayScreen(
+    orderId: args.orderId,
+    next: args.next,
+    methodLabel: args.methodLabel,
+  );
 }
 
 class HomeShell extends StatelessWidget {
@@ -189,7 +208,11 @@ class _ShellBodyState extends State<_ShellBody> {
         await session.signOut();
         if (mounted) {
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            const SnackBar(content: Text('Your account role changed. Sign in again to open your dashboard.')),
+            const SnackBar(
+              content: Text(
+                'Your account role changed. Sign in again to open your dashboard.',
+              ),
+            ),
           );
         }
       } else {
@@ -212,7 +235,10 @@ class _ShellBodyState extends State<_ShellBody> {
     }
     final mode = signedIn ? modeForRole(session.user?.role) : StaffMode.buyer;
     if (mode != StaffMode.buyer && !_buyerView) {
-      return StaffShell(mode: mode, onBuyerView: () => Navigator.of(context).pushNamed(Routes.roles));
+      return StaffShell(
+        mode: mode,
+        onBuyerView: () => Navigator.of(context).pushNamed(Routes.roles),
+      );
     }
     return Scaffold(
       appBar: AppBar(
@@ -221,7 +247,9 @@ class _ShellBodyState extends State<_ShellBody> {
           IconButton(
             key: const Key('open-stories'),
             tooltip: 'Stories',
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StoriesScreen())),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const StoriesScreen()),
+            ),
             icon: Icon(Icons.auto_stories_outlined, color: EvtixColors.gold),
           ),
           if (signedIn && (session.user?.hasManyRoles ?? false))
@@ -237,8 +265,16 @@ class _ShellBodyState extends State<_ShellBody> {
             icon: const Icon(Icons.privacy_tip_outlined),
           ),
           TextButton(
-            onPressed: () => Navigator.of(context).pushNamed(signedIn ? Routes.account : Routes.signIn),
-            child: Text(signedIn ? 'Account' : 'Sign in', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
+            onPressed: () =>
+                Navigator.of(context)
+                    .pushNamed(signedIn ? Routes.account : Routes.signIn),
+            child: Text(
+              signedIn ? 'Account' : 'Sign in',
+              style: TextStyle(
+                color: EvtixColors.gold,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ],
       ),
@@ -256,11 +292,31 @@ class _ShellBodyState extends State<_ShellBody> {
         selectedIndex: _index,
         onDestinationSelected: (index) => setState(() => _index = index),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.local_activity_outlined), selectedIcon: Icon(Icons.local_activity), label: 'Events'),
-          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'Nearby'),
-          NavigationDestination(icon: Icon(Icons.qr_code_2_outlined), selectedIcon: Icon(Icons.qr_code_2), label: 'Tickets'),
-          NavigationDestination(icon: Icon(Icons.school_outlined), selectedIcon: Icon(Icons.school), label: 'Campus'),
-          NavigationDestination(icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite), label: 'Following'),
+          NavigationDestination(
+            icon: Icon(Icons.local_activity_outlined),
+            selectedIcon: Icon(Icons.local_activity),
+            label: 'Events',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.map_outlined),
+            selectedIcon: Icon(Icons.map),
+            label: 'Nearby',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.qr_code_2_outlined),
+            selectedIcon: Icon(Icons.qr_code_2),
+            label: 'Tickets',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.school_outlined),
+            selectedIcon: Icon(Icons.school),
+            label: 'Campus',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.favorite_border),
+            selectedIcon: Icon(Icons.favorite),
+            label: 'Following',
+          ),
         ],
       ),
     );
