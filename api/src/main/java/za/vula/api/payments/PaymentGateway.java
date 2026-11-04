@@ -82,6 +82,16 @@ public class PaymentGateway {
 				checkoutUrl = OzowPay.checkoutUrl(OzowPay.request(OzowPay.fromEnv(), providerRef, "AZANTIX " + order.getId().toString().substring(0, 8),
 						order.getTotal(), web + "/pay/" + order.getId() + "?cancelled=1", web + "/pay/" + order.getId() + "?failed=1",
 						web + "/orders/" + order.getId(), api + "/api/v1/webhooks/ozow"));
+			} else if (rail == PaymentRail.SNAPSCAN) {
+				providerRef = "SS" + order.getId().toString().replace("-", "").substring(0, 18).toUpperCase();
+				String web = props.publicWeb() == null ? "" : props.publicWeb().replaceAll("/+$", "");
+				checkoutUrl = SnapScanPay.paymentUrl(SnapScanPay.fromEnv(), providerRef, order.getTotal(), web + "/orders/" + order.getId(),
+						web + "/pay/" + order.getId() + "?failed=1");
+			} else if (rail == PaymentRail.CAPITEC) {
+				CapitecPayDirect.Client c = CapitecPayDirect.client().orElseThrow(() -> ApiException.bad("Capitec Pay is not connected"));
+				providerRef = c.start(order.getId().toString(), order.getTotal(), user == null ? null : user.getPhone());
+				checkoutUrl = "/pay/" + order.getId() + "?method=capitec&pending=1";
+				extra.put("approveInApp", true);
 			} else if (rail == PaymentRail.PAYFAST) {
 				PayFastPay.Config pf = PayFastPay.fromEnv();
 				providerRef = "PF" + order.getId().toString().replace("-", "").substring(0, 18).toUpperCase();
@@ -185,6 +195,12 @@ public class PaymentGateway {
 		if (rail == PaymentRail.OZOW) {
 			return OzowPay.configured();
 		}
+		if (rail == PaymentRail.SNAPSCAN) {
+			return SnapScanPay.configured();
+		}
+		if (rail == PaymentRail.CAPITEC) {
+			return CapitecPayDirect.configured();
+		}
 		if (rail == PaymentRail.PAYFAST) {
 			return PayFastPay.configured();
 		}
@@ -204,6 +220,8 @@ public class PaymentGateway {
 			case OZOW -> OzowPay.configured();
 			case CASH -> AltPay.cashConfigured();
 			case BNPL -> AltPay.bnplConfigured();
+			case SNAPSCAN -> SnapScanPay.configured();
+			case CAPITEC -> CapitecPayDirect.configured();
 			case PAYFAST -> PayFastPay.configured();
 		};
 	}
@@ -308,6 +326,44 @@ public class PaymentGateway {
 		String ref = text(cb, "CheckoutRequestID");
 		int code = cb.path("ResultCode").asInt(-1);
 		return settle(ref, null, null, code == 0, raw, "mpesa");
+	}
+
+	/**
+	 * SnapScan webhook. The HMAC must match, and the payment is then re-read from SnapScan's authenticated API, so a
+	 * replayed or forged body can't settle an order on its own.
+	 */
+	public Map<String, Object> snapscanWebhook(String raw, String authorization) {
+		SnapScanPay.Config c = SnapScanPay.fromEnv();
+		if (!c.live() || !SnapScanPay.validSignature(c, raw, authorization)) {
+			throw ApiException.forbidden("Invalid SnapScan notification");
+		}
+		JsonNode n = read(SnapScanPay.payload(raw));
+		String ref = text(n, "merchantReference");
+		Payment p = ref == null ? null : payments.findByProviderRef(ref).orElse(null);
+		if (p == null) {
+			throw ApiException.notFound("Payment not recognised");
+		}
+		if ("completed".equals(p.getStatus())) {
+			return Map.of("orderId", p.getOrderId(), "status", "paid", "duplicate", true);
+		}
+		JsonNode confirmed = null;
+		try {
+			JsonNode list = read(http.get().uri(SnapScanPay.paymentsQuery(ref)).header("Authorization", SnapScanPay.basicAuth(c))
+					.retrieve().body(String.class));
+			for (JsonNode x : list) {
+				if (SnapScanPay.settles(x, ref, p.getAmount())) confirmed = x;
+			}
+		} catch (Exception e) {
+			log.warn("SnapScan payment lookup failed");
+			throw ApiException.bad("Could not confirm SnapScan payment");
+		}
+		if (confirmed != null) {
+			return settle(ref, null, null, true, confirmed.toString(), "snapscan");
+		}
+		if ("error".equals(text(n, "status"))) {
+			return settle(ref, null, null, false, n.toString(), "snapscan");
+		}
+		return Map.of("orderId", p.getOrderId(), "status", "pending");
 	}
 
 	/**

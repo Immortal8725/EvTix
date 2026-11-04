@@ -100,7 +100,9 @@ public final class PaymentRails {
 				case "cash" -> cashReady;
 				case "payfast" -> PayFastPay.configured();
 				case "bnpl" -> bnplReady && AltPay.bnplAllowed(total);
-				case "capitec", "payshap", "card", "snapscan", "voucher" -> peachReady;
+				case "snapscan" -> peachReady || SnapScanPay.configured();
+				case "capitec" -> peachReady || CapitecPayDirect.configured();
+				case "payshap", "card", "voucher" -> peachReady;
 				default -> true;
 			};
 			if (ok) out.add(m);
