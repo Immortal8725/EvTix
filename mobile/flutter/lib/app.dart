@@ -26,6 +26,7 @@ import 'screens/pay_screen.dart';
 import 'screens/privacy_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'screens/auth/role_picker_screen.dart';
+import 'screens/split_screen.dart';
 import 'screens/stokvels_screen.dart';
 import 'screens/ticket_screen.dart';
 import 'screens/stories_screen.dart';
@@ -97,6 +98,9 @@ Route<dynamic> evtixRoute(RouteSettings settings) {
     return MaterialPageRoute<void>(settings: settings, builder: (_) => CheckInScreen(link: checkIn));
   }
   final link = parseAppLink(settings.name ?? '');
+  if (link?.kind == 'split') {
+    return MaterialPageRoute<void>(settings: settings, builder: (_) => SplitScreen(groupId: link!.id));
+  }
   if (link?.kind == 'event') {
     return MaterialPageRoute<void>(settings: settings, builder: (_) => EventScreen(slug: link!.id));
   }

@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 const LABELS: Record<string, string> = {
   card: "Peach Payments · card",
   snapscan: "Peach · SnapScan",
+  payfast: "PayFast",
   capitec: "Peach · Capitec Pay",
   voucher: "Peach · 1Voucher",
   eft: "Peach · Instant EFT",
