@@ -153,6 +153,9 @@ export default function OrganizerHome() {
               <ActionLink href={`/organizer/events/${e.id}/extras`} icon={<ClipboardList size={18} />}>
                 Pricing, cover and cashless
               </ActionLink>
+              <ActionLink href={`/organizer/events/${e.id}/transport`} icon={<ClipboardList size={18} />}>
+                Transport and shuttles
+              </ActionLink>
               <ActionLink href={`/organizer/crew?event=${e.id}`} icon={<Users size={18} />}>
                 Crew
               </ActionLink>
