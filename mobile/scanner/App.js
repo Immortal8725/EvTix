@@ -15,12 +15,18 @@ import Phoneless from "./src/Phoneless";
 import Register from "./src/Register";
 import LostPhone from "./src/LostPhone";
 import { ActionBtn, Btn, Chip, Kicker } from "./src/ui";
+import * as SecureStore from "expo-secure-store";
+import { getRandomBytes } from "expo-crypto";
+import { makeCache } from "./src/secureCache";
+
+// Ticket list at rest: AES-256-GCM with a per-event key in the phone's keystore. Wiped on sign-out.
+const ticketVault = makeCache({ secure: SecureStore, storage: AsyncStorage, random: (n) => getRandomBytes(n) });
 
 let DEVICE = "gate-" + Math.random().toString(36).slice(2, 7);
 const DEVICE_KEY = "azantix.gate.device";
 // Keep one id per phone so the organiser's dashboard shows the same Gate phone across restarts.
 AsyncStorage.getItem(DEVICE_KEY).then((d) => (d ? (DEVICE = d) : AsyncStorage.setItem(DEVICE_KEY, DEVICE))).catch(() => {});
-const APP_VERSION = "1.1.4";
+const APP_VERSION = "1.1.6";
 const MODE_KEY = "azantix.gate.mode";
 const QUEUE_KEY = (eventId) => `azantix.gate.queue.${eventId}`;
 
@@ -78,7 +84,15 @@ export default function App() {
       const waitMsg = () => setError("Server is waking up, still trying…");
       const res = await api("/api/v1/staff/login", { method: "POST", body: { phone, pin, eventId: event.id }, retries: 4, onWait: waitMsg });
       setError("");
-      const cache = await api(`/api/v1/scan/cache/${event.id}`, { token: res.staffToken, retries: 4, onWait: waitMsg });
+      let cache;
+      try {
+        cache = await api(`/api/v1/scan/cache/${event.id}`, { token: res.staffToken, retries: 4, onWait: waitMsg });
+        ticketVault.save(event.id, cache.tickets || [], cache.eventKey || "").catch(() => {});
+      } catch (e) {
+        // Signed in but the list didn't come through: use this phone's encrypted copy if it has one.
+        cache = await ticketVault.load(event.id);
+        if (!cache) throw e;
+      }
       const seeded = {};
       for (const tk of cache.tickets || []) {
         if (tk.scanCount > 0) {
@@ -116,6 +130,9 @@ export default function App() {
     await syncNow();
     ws.current?.close();
     ws.current = null;
+    if (session) await ticketVault.wipe(session.event.id);
+    cacheRef.current = [];
+    keyRef.current = "";
     setSession(null);
     setDocs({});
     setTab("scan");
@@ -160,6 +177,7 @@ export default function App() {
       const cache = await api(`/api/v1/scan/cache/${s.event.id}`, { token: s.token });
       cacheRef.current = cache.tickets || [];
       keyRef.current = cache.eventKey || keyRef.current;
+      ticketVault.save(s.event.id, cacheRef.current, keyRef.current).catch(() => {});
       for (const id of admittedFromCache(cacheRef.current)) {
         remember({ id: docId(s.event.id, id), ticketId: id, eventId: s.event.id, firstScanAt: "1970-01-01T00:00:00Z", scanCount: 1, devices: ["server"] });
       }

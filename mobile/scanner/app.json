@@ -2,7 +2,7 @@
   "expo": {
     "name": "Azantix Scanner",
     "slug": "vula-scanner",
-    "version": "1.1.5",
+    "version": "1.1.6",
     "orientation": "portrait",
     "scheme": "vulascanner",
     "ios": {
@@ -19,12 +19,13 @@
         "android.permission.ACCESS_WIFI_STATE"
       ],
       "package": "za.co.azantix.scanner",
-      "versionCode": 10
+      "versionCode": 11
     },
     "plugins": [
       "expo-camera",
       "react-native-nfc-manager",
-      "@sentry/react-native"
+      "@sentry/react-native",
+      "expo-secure-store"
     ]
   }
 }
