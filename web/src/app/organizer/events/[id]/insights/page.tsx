@@ -83,6 +83,7 @@ export default function InsightsPage() {
       <div className="flex gap-4 text-sm">
         <Link href={`/organizer/events/${id}/reports`} className="text-gold">← Reports</Link>
         <Link href={`/organizer/events/${id}/live`} className="text-gold">Live ops</Link>
+        <Link href={`/organizer/events/${id}/origins`} className="text-gold">Where buyers come from</Link>
       </div>
       <h1 className="font-display text-3xl">Live door and reports</h1>
 
