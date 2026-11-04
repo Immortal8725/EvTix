@@ -200,6 +200,7 @@ public class PaymentGateway {
 		}
 		if (rail == PaymentRail.CAPITEC) {
 			return CapitecPayDirect.configured();
+		}
 		if (rail == PaymentRail.PAYFAST) {
 			return PayFastPay.configured();
 		}
