@@ -53,6 +53,8 @@ abstract class EvtixApi {
   Future<String> resendCampus();
   Future<List<String>> cityNotices();
   Future<String> sendDigest();
+  Future<Map<String, dynamic>> split(String id);
+  Future<PayResult> paySplitShare(String groupId, String memberId);
   Future<List<StokvelPool>> stokvels();
   Future<StokvelPool> contribute(String id, num amount);
 
