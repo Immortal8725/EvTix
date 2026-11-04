@@ -740,6 +740,7 @@ public class CommerceService {
 		out.put("cash", cash);
 		out.put("credit", credit);
 		out.put("band", quote.get("band"));
+		out.put("providerRefund", paymentsGateway.providerRefund(order.getId(), cash, reason));
 		return out;
 	}
 

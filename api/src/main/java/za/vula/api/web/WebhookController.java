@@ -48,6 +48,11 @@ public class WebhookController {
 		return payments.ozowWebhook(fields);
 	}
 
+	@PostMapping(value = "/payfast")
+	public Map<String, Object> payfast(HttpServletRequest req) throws Exception {
+		return payments.payfastWebhook(raw(req), za.vula.api.onsale.BotGuard.clientIp(req));
+	}
+
 	@PostMapping("/mpesa")
 	public Map<String, Object> mpesa(HttpServletRequest req,
 			@RequestHeader(value = "X-EvTix-Mpesa-Secret", required = false) String secret,

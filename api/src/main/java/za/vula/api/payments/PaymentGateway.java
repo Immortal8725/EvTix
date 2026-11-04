@@ -82,6 +82,16 @@ public class PaymentGateway {
 				checkoutUrl = OzowPay.checkoutUrl(OzowPay.request(OzowPay.fromEnv(), providerRef, "AZANTIX " + order.getId().toString().substring(0, 8),
 						order.getTotal(), web + "/pay/" + order.getId() + "?cancelled=1", web + "/pay/" + order.getId() + "?failed=1",
 						web + "/orders/" + order.getId(), api + "/api/v1/webhooks/ozow"));
+			} else if (rail == PaymentRail.PAYFAST) {
+				PayFastPay.Config pf = PayFastPay.fromEnv();
+				providerRef = "PF" + order.getId().toString().replace("-", "").substring(0, 18).toUpperCase();
+				String web = props.publicWeb() == null ? "" : props.publicWeb().replaceAll("/+$", "");
+				String api = org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentContextPath().toUriString();
+				checkoutUrl = PayFastPay.checkoutUrl(pf, PayFastPay.checkout(pf, providerRef, order.getTotal(),
+						"AZANTIX " + order.getId().toString().substring(0, 8), web + "/orders/" + order.getId(),
+						web + "/pay/" + order.getId() + "?cancelled=1", api + "/api/v1/webhooks/payfast",
+						user == null ? null : user.getEmail(), null));
+				extra.put("sandbox", pf.sandbox());
 			} else if (rail == PaymentRail.CASH) {
 				AltPay.CashVoucher v = AltPay.cash(false).create(order.getId(), order.getTotal(), user == null ? null : user.getPhone());
 				providerRef = v.reference();
@@ -175,6 +185,9 @@ public class PaymentGateway {
 		if (rail == PaymentRail.OZOW) {
 			return OzowPay.configured();
 		}
+		if (rail == PaymentRail.PAYFAST) {
+			return PayFastPay.configured();
+		}
 		if (rail == PaymentRail.CASH) {
 			return AltPay.cashConfigured();
 		}
@@ -191,6 +204,7 @@ public class PaymentGateway {
 			case OZOW -> OzowPay.configured();
 			case CASH -> AltPay.cashConfigured();
 			case BNPL -> AltPay.bnplConfigured();
+			case PAYFAST -> PayFastPay.configured();
 		};
 	}
 
@@ -294,6 +308,95 @@ public class PaymentGateway {
 		String ref = text(cb, "CheckoutRequestID");
 		int code = cb.path("ResultCode").asInt(-1);
 		return settle(ref, null, null, code == 0, raw, "mpesa");
+	}
+
+	/**
+	 * PayFast ITN. Signature, merchant id, source IP, amount and PayFast's own validate call must all pass before the
+	 * order settles. Anything else is refused and changes nothing.
+	 */
+	public Map<String, Object> payfastWebhook(String raw, String sourceIp) {
+		PayFastPay.Config pf = PayFastPay.fromEnv();
+		if (!pf.live()) {
+			throw ApiException.bad("PayFast is not configured");
+		}
+		Map<String, String> itn = PayFastPay.parseForm(raw);
+		if (!PayFastPay.validSignature(pf, itn) || !PayFastPay.validMerchant(pf, itn)) {
+			log.warn("PayFast ITN refused: signature or merchant");
+			throw ApiException.forbidden("Invalid PayFast notification");
+		}
+		if (!PayFastPay.validSource(sourceIp)) {
+			log.warn("PayFast ITN refused: source address not in PayFast ranges");
+			throw ApiException.forbidden("Invalid PayFast notification");
+		}
+		String ref = itn.get("m_payment_id");
+		Payment p = ref == null ? null : payments.findByProviderRef(ref).orElse(null);
+		if (p == null) {
+			throw ApiException.notFound("Payment not recognised");
+		}
+		if (!PayFastPay.validAmount(p.getAmount(), itn)) {
+			log.warn("PayFast ITN refused: amount mismatch");
+			throw ApiException.forbidden("Invalid PayFast notification");
+		}
+		if (!payfastServerValid(pf, itn)) {
+			log.warn("PayFast ITN refused: server validate did not answer VALID");
+			throw ApiException.forbidden("Invalid PayFast notification");
+		}
+		if ("completed".equals(p.getStatus())) {
+			return Map.of("orderId", p.getOrderId(), "status", "paid", "duplicate", true);
+		}
+		String status = itn.getOrDefault("payment_status", "");
+		if (!PayFastPay.complete(itn) && !"CANCELLED".equalsIgnoreCase(status) && !"FAILED".equalsIgnoreCase(status)) {
+			return Map.of("orderId", p.getOrderId(), "status", "pending");
+		}
+		return settle(ref, null, null, PayFastPay.complete(itn), mapper.valueToTree(itn).toString(), "payfast");
+	}
+
+	boolean payfastServerValid(PayFastPay.Config pf, Map<String, String> itn) {
+		try {
+			String body = http.post().uri(PayFastPay.validateUrl(pf))
+					.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+					.body(PayFastPay.itnParamString(itn)).retrieve().body(String.class);
+			return body != null && body.trim().equals("VALID");
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	/**
+	 * Sends a cash refund back through PayFast for a PayFast-paid order. Returns "sent", "not_payfast", or "manual" when
+	 * the API refused or the keys are missing, so the team pays it out by hand.
+	 */
+	public String providerRefund(UUID orderId, BigDecimal amount, String reason) {
+		if (amount == null || amount.signum() <= 0) return "none";
+		Payment p = payments.findByOrderId(orderId).stream()
+				.filter(x -> "payfast".equals(x.getProvider()) && "completed".equals(x.getStatus())).findFirst().orElse(null);
+		if (p == null) return "not_payfast";
+		PayFastPay.Config pf = PayFastPay.fromEnv();
+		String pfId = null;
+		try {
+			pfId = text(read(p.getWebhookPayload()), "pf_payment_id");
+		} catch (Exception ignored) {
+		}
+		if (!pf.live() || pfId == null) return "manual";
+		try {
+			String ts = java.time.OffsetDateTime.now().withNano(0).toString();
+			Map<String, String> vars = new HashMap<>();
+			vars.put("merchant-id", pf.merchantId());
+			vars.put("version", "v1");
+			vars.put("timestamp", ts);
+			vars.put("amount", String.valueOf(PayFastPay.cents(amount)));
+			vars.put("reason", reason == null || reason.isBlank() ? "Refund" : reason);
+			http.post().uri(PayFastPay.refundUrl(pf, pfId))
+					.header("merchant-id", pf.merchantId()).header("version", "v1").header("timestamp", ts)
+					.header("signature", PayFastPay.apiSignature(vars, pf.passphrase()))
+					.contentType(MediaType.APPLICATION_JSON)
+					.body(Map.of("amount", PayFastPay.cents(amount), "reason", vars.get("reason")))
+					.retrieve().toBodilessEntity();
+			return "sent";
+		} catch (Exception e) {
+			log.warn("PayFast refund was not accepted; pay out by hand");
+			return "manual";
+		}
 	}
 
 	private Map<String, Object> settle(String providerRef, String orderId, String listingId, boolean ok, String raw,

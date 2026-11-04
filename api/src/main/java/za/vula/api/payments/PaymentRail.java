@@ -1,7 +1,7 @@
 package za.vula.api.payments;
 
 public enum PaymentRail {
-	PEACH, PAYSTACK, MPESA, OZOW, CASH, BNPL;
+	PEACH, PAYSTACK, MPESA, OZOW, CASH, BNPL, PAYFAST;
 
 	public static PaymentRail of(String method, String currency) {
 		String m = method == null ? "" : method.toLowerCase();
@@ -14,6 +14,9 @@ public enum PaymentRail {
 		}
 		if ("cash".equals(m)) {
 			return CASH;
+		}
+		if ("payfast".equals(m)) {
+			return PAYFAST;
 		}
 		if ("bnpl".equals(m)) {
 			return BNPL;
