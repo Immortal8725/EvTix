@@ -23,6 +23,8 @@ public class GroupMember {
 	private UUID orderId;
 	private String status = "invited";
 	private OffsetDateTime paymentWindowEnd;
+	private OffsetDateTime circleOfferUntil;
+	private OffsetDateTime releasedAt;
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

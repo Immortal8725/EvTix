@@ -7,10 +7,11 @@ import { api, getToken, safeNext, zar } from "@/lib/api";
 import { whatsAppHref } from "@/lib/share";
 import { Badge, Button } from "@/components/ui";
 
-type Member = { id: string; phone: string; status: string; share: number; canPay?: boolean };
+type Member = { id: string; phone: string; status: string; share: number; canPay?: boolean; circleUntil?: string | null };
 type Group = {
   id: string;
   status: string;
+  phase?: string;
   deadline: string;
   perPerson?: number;
   shareUrl?: string;
@@ -21,6 +22,21 @@ type Group = {
   event: { title: string };
   ticketType: { name: string; price: number };
   members: Member[];
+};
+
+const PHASE_NOTE: Record<string, string> = {
+  settling: "The deadline has passed. Unpaid seats are about to go to your circle.",
+  circle: "The deadline has passed. Unpaid seats are open to your circle for a short while, then go back on sale. Share the link with friends who want in.",
+  closed: "This split is settled. Unclaimed seats are back on sale.",
+  expired: "Nobody paid before the deadline, so the held seats are back on sale.",
+};
+
+const SEAT_LABEL: Record<string, string> = {
+  paid: "paid",
+  claimed: "paid",
+  circle: "open to your circle",
+  released: "back on sale",
+  invited: "waiting to pay",
 };
 
 export default function SplitPage() {
@@ -48,6 +64,11 @@ export default function SplitPage() {
       <p className="text-muted">
         {g.event.title} · {g.ticketType.name} · {zar(due)} each, fee included. Deadline {new Date(g.deadline).toLocaleString("en-ZA")}.
       </p>
+      {PHASE_NOTE[g.phase || g.status] && (
+        <p className="card p-4 text-sm" role="status">
+          {PHASE_NOTE[g.phase || g.status]}
+        </p>
+      )}
       {g.shareUrl && (
         <a className="inline-flex rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-semibold text-[#0B1A10]" href={whatsAppHref(text)}>
           Send on WhatsApp
@@ -58,7 +79,10 @@ export default function SplitPage() {
           <div key={m.id} className="card flex items-center justify-between p-4">
             <div>
               <p className="font-semibold">{m.phone}</p>
-              <Badge tone={m.status === "paid" ? "moss" : "gold"}>{m.status}</Badge>
+              <Badge tone={m.status === "paid" || m.status === "claimed" ? "moss" : "gold"}>{SEAT_LABEL[m.status] || m.status}</Badge>
+              {m.status === "circle" && m.circleUntil && (
+                <p className="text-xs text-muted">Until {new Date(m.circleUntil).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })}</p>
+              )}
             </div>
             {m.status !== "paid" && m.canPay && (
               <Button

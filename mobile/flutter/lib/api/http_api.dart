@@ -259,6 +259,13 @@ class HttpEvtixApi implements EvtixApi {
   }
 
   @override
+  Future<Map<String, dynamic>> split(String id) => _send('GET', '/api/v1/split/$id');
+
+  @override
+  Future<PayResult> paySplitShare(String groupId, String memberId) async =>
+      PayResult.fromJson(await _send('POST', '/api/v1/group-bookings/$groupId/members/$memberId/pay', body: {}));
+
+  @override
   Future<List<StokvelPool>> stokvels() async {
     final data = await _send('GET', '/api/v1/stokvels');
     final rows = data['stokvels'];
