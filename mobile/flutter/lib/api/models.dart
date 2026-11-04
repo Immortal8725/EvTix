@@ -387,6 +387,7 @@ class Order {
     this.secondsLeft = 0,
     this.rails = const [],
     this.eventTitle = '',
+    this.eventId = '',
     this.venueName = '',
     this.startDateTime = '',
     this.country = 'ZA',
@@ -420,6 +421,7 @@ class Order {
   final bool free;
   final int secondsLeft;
   final List<String> rails;
+  final String eventId;
   final String eventTitle;
   final String venueName;
   final String startDateTime;
@@ -460,6 +462,7 @@ class Order {
       secondsLeft: _i(json['secondsLeft']),
       rails: rails is List ? rails.map((e) => e.toString()).toList() : const [],
       eventTitle: _s(eventMap['title']),
+      eventId: _s(eventMap['id']),
       venueName: _s(eventMap['venueName']),
       startDateTime: _s(eventMap['startDateTime']),
       country: _s(eventMap['country'], 'ZA'),

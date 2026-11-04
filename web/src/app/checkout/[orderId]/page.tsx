@@ -11,6 +11,8 @@ import { Button, Field, Input } from "@/components/ui";
 import { CheckoutQuestions } from "@/components/checkout-questions";
 
 import { InsuranceAddon } from "@/components/insurance-addon";
+import { ShuttleAddon } from "@/components/shuttle-addon";
+import { RideLinks } from "@/components/ride-links";
 import { useT } from "@/lib/i18n";
 
 type Order = {
@@ -33,7 +35,7 @@ type Order = {
   rails?: string[];
   channel?: string;
   doorTender?: string;
-  event: { title: string; venueName: string; startDateTime: string; country?: string };
+  event: { id?: string; title: string; venueName: string; startDateTime: string; country?: string };
   items: { name: string; quantity: number; totalPrice: number }[];
 };
 
@@ -187,6 +189,10 @@ export default function CheckoutPage() {
           {Number(order.total) > 0 && (
             <InsuranceAddon orderId={String(orderId)} onChange={async () => setOrder(await api<Order>(`/api/v1/orders/${orderId}`))} />
           )}
+          {order.event.id && (
+            <ShuttleAddon orderId={String(orderId)} eventId={order.event.id} onChange={async () => setOrder(await api<Order>(`/api/v1/orders/${orderId}`))} />
+          )}
+          {order.event.id && <RideLinks eventId={order.event.id} />}
           {Number(order.saleSavings) > 0 && (
             <p className="text-xs text-paper/70">Got a promo code too? We compare it with the sale and give you whichever saves more. The bigger discount wins.</p>
           )}

@@ -11,6 +11,7 @@ import { api, zar, when } from "@/lib/api";
 import { whatsAppHref } from "@/lib/share";
 import { clockOffsetMs, liveCode, saCell } from "@/lib/qrsig";
 import { Badge, Button, Field, Input } from "@/components/ui";
+import { TicketTransport } from "@/components/ticket-shuttle";
 
 type Ticket = {
   id: string;
@@ -161,6 +162,7 @@ export default function TicketView() {
           : "Brightness up. Screenshots of old codes will fail."}
       </p>
       {ticket.holderName && <p className="text-sm text-paper/75">Named to {ticket.holderName}</p>}
+      <TicketTransport ticketId={ticket.id} eventId={ticket.event.id} />
       {ticket.nfcUid && (
         <p className="font-mono text-xs text-gold">Wristband · {ticket.nfcUid}</p>
       )}

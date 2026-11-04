@@ -11,6 +11,7 @@ import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
 import '../l10n/lang.dart';
+import '../widgets/transport_card.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key, required this.orderId, this.initial, this.tick = true});
@@ -209,6 +210,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(height: 8),
                 Display(holdClock(_left), size: 36, color: _left < 60 ? EvtixColors.gold2 : EvtixColors.gold),
                 Text(context.tr.checkoutHoldNote),
+                if (order.eventId.isNotEmpty && order.status == 'held')
+                  TransportCard(eventId: order.eventId, orderId: order.id, currency: order.currency, onChanged: _load),
                 if (order.cpaPolicy.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(order.cpaPolicy, style: TextStyle(color: EvtixColors.paperMuted)),
