@@ -627,6 +627,19 @@ public class CommerceService {
 		if ("paid".equals(member.getStatus())) {
 			throw ApiException.conflict("Already paid");
 		}
+		if (!za.vula.api.split.SplitDeadlineRules.canStillPay(g.getStatus(), member.getStatus(), g.getPaymentDeadline(),
+				member.getCircleOfferUntil(), OffsetDateTime.now())) {
+			throw ApiException.conflict("This seat is no longer held for the split");
+		}
+		boolean groupHolds = true;
+		if (member.getOrderId() != null) {
+			Order previous = orders.findById(member.getOrderId()).orElse(null);
+			if (previous != null && za.vula.api.split.SplitDeadlineRules.orderLive(previous.getStatus())) {
+				throw ApiException.conflict("A payment for this seat is already in progress");
+			}
+			// The earlier attempt lapsed and its seat went back to stock, so this order takes from stock again.
+			groupHolds = false;
+		}
 		if (!SplitAccess.canPay(user.getId(), g.getLeaderUserId(), member.getUserId(), member.getInvitedPhone(), user.getPhone())) {
 			throw ApiException.forbidden("Only the invited person can pay this share");
 		}
@@ -643,10 +656,12 @@ public class CommerceService {
 		line.put("ticketTypeId", tt.getId().toString());
 		line.put("quantity", "1");
 		// inventory already held at group level — create a zero-hold order by temporarily bumping available
-		tt = types.lockById(tt.getId()).orElseThrow();
-		tt.setQuantityAvailable(tt.getQuantityAvailable() + 1);
-		tt.setQuantityHeld(Math.max(0, tt.getQuantityHeld() - 1));
-		types.save(tt);
+		if (groupHolds) {
+			tt = types.lockById(tt.getId()).orElseThrow();
+			tt.setQuantityAvailable(tt.getQuantityAvailable() + 1);
+			tt.setQuantityHeld(Math.max(0, tt.getQuantityHeld() - 1));
+			types.save(tt);
+		}
 		Map<String, Object> order = createOrder(user, g.getEventId(), List.of(line), memberId);
 		UUID orderId = UUID.fromString(order.get("id").toString());
 		member.setOrderId(orderId);
@@ -725,6 +740,7 @@ public class CommerceService {
 		out.put("cash", cash);
 		out.put("credit", credit);
 		out.put("band", quote.get("band"));
+		out.put("providerRefund", paymentsGateway.providerRefund(order.getId(), cash, reason));
 		return out;
 	}
 
@@ -965,7 +981,8 @@ public class CommerceService {
 		for (GroupMember m : rows) {
 			if (m.getUserId() != null) memberIds.add(m.getUserId());
 			phones.add(m.getInvitedPhone());
-			if (PhoneMask.openSeat(m.getInvitedPhone()) && !"paid".equals(m.getStatus())) open = true;
+			if (PhoneMask.openSeat(m.getInvitedPhone()) && za.vula.api.split.SplitDeadlineRules.canStillPay(g.getStatus(),
+					m.getStatus(), g.getPaymentDeadline(), m.getCircleOfferUntil(), OffsetDateTime.now())) open = true;
 		}
 		boolean member = SplitAccess.canRead(viewer.getId(), g.getLeaderUserId(), memberIds, phones, viewer.getPhone());
 		if (!member && !open) {
@@ -977,7 +994,8 @@ public class CommerceService {
 		String payable = "";
 		if (member) {
 			for (GroupMember m : rows) {
-				boolean canPay = !"paid".equals(m.getStatus())
+				boolean canPay = za.vula.api.split.SplitDeadlineRules.canStillPay(g.getStatus(), m.getStatus(),
+						g.getPaymentDeadline(), m.getCircleOfferUntil(), OffsetDateTime.now())
 						&& SplitAccess.canPay(viewer.getId(), g.getLeaderUserId(), m.getUserId(), m.getInvitedPhone(), viewer.getPhone());
 				if (canPay && payable.isEmpty() && (leader || PhoneMask.openSeat(m.getInvitedPhone())
 						|| viewer.getId().equals(m.getUserId()) || SplitAccess.samePhone(viewer.getPhone(), m.getInvitedPhone()))) {
@@ -992,6 +1010,7 @@ public class CommerceService {
 				row.put("status", m.getStatus());
 				row.put("share", due);
 				row.put("canPay", canPay);
+				row.put("circleUntil", m.getCircleOfferUntil());
 				ms.add(row);
 			}
 		}
@@ -1001,6 +1020,9 @@ public class CommerceService {
 		view.put("status", g.getStatus());
 		view.put("totalTickets", g.getTotalTickets());
 		view.put("deadline", g.getPaymentDeadline());
+		view.put("phase", za.vula.api.split.SplitDeadlineRules.GROUP_OPEN.equals(g.getStatus())
+				&& za.vula.api.split.SplitDeadlineRules.pastDeadline(g.getPaymentDeadline(), OffsetDateTime.now())
+				? "settling" : g.getStatus());
 		view.put("event", Map.of("id", e.getId(), "title", e.getTitle(), "slug", e.getSlug()));
 		view.put("ticketType", Map.of("id", tt.getId(), "name", tt.getName(), "price", due, "face", tt.getPrice()));
 		view.put("perPerson", due);
