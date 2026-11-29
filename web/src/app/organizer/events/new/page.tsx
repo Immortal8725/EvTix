@@ -8,7 +8,8 @@ import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
 import { BannerUpload } from "@/components/banner-upload";
 import { TicketTypesEditor } from "@/components/ticket-types-editor";
-import { DRAFT_KEY, STEPS, stepProblems } from "@/lib/create-steps";
+import { DRAFT_KEY, STEPS, externalProblems, stepProblems } from "@/lib/create-steps";
+import { ExternalListingFields } from "@/components/external-listing-fields";
 import { money, when } from "@/lib/api";
 import { Banner } from "@/components/banner";
 import { blankTicket, ticketProblems, toPayload, type TicketDraft } from "@/lib/tickets";
@@ -34,6 +35,11 @@ export default function NewEvent() {
   const country = "ZA";
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [tiers, setTiers] = useState<TicketDraft[]>([blankTicket()]);
+  // Listing only: the organiser sells the tickets on another site and Azantix links out.
+  const [external, setExternal] = useState(false);
+  const [externalTicketUrl, setExternalUrl] = useState("");
+  const [externalTicketLabel, setExternalLabel] = useState("");
+  const [externalSourceNote, setExternalNote] = useState("");
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
 
@@ -58,29 +64,37 @@ export default function NewEvent() {
       setActivity(d.activity || "");
       if (d.pin) setPin(d.pin);
       if (Array.isArray(d.tiers) && d.tiers.length) setTiers(d.tiers);
+      setExternal(!!d.external);
+      setExternalUrl(d.externalTicketUrl || "");
+      setExternalLabel(d.externalTicketLabel || "");
+      setExternalNote(d.externalSourceNote || "");
     } catch {
       localStorage.removeItem(DRAFT_KEY);
     }
   }, []);
   useEffect(() => {
-    const d = { title, description, category, venueName, venueAddress, city, startDateTime, endDateTime, ageRestriction, bannerImageUrl, audience, campus, activity, pin, tiers };
+    const d = { title, description, category, venueName, venueAddress, city, startDateTime, endDateTime, ageRestriction, bannerImageUrl, audience, campus, activity, pin, tiers, external, externalTicketUrl, externalTicketLabel, externalSourceNote };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
-  }, [title, description, category, venueName, venueAddress, city, startDateTime, endDateTime, ageRestriction, bannerImageUrl, audience, campus, activity, pin, tiers]);
+  }, [title, description, category, venueName, venueAddress, city, startDateTime, endDateTime, ageRestriction, bannerImageUrl, audience, campus, activity, pin, tiers, external, externalTicketUrl, externalTicketLabel, externalSourceNote]);
 
   const draft = { title, description, venueName, city, startDateTime, endDateTime };
   function next() {
-    const problems = step === 2 ? ticketProblems(tiers) : stepProblems(step, draft);
+    const problems = step === 2 ? ticketCheck() : stepProblems(step, draft);
     if (problems.length) {
       toast.error(problems[0]);
       return;
     }
     setStep((n) => Math.min(STEPS.length - 1, n + 1));
   }
-  const prices = tiers.map((t) => Number(t.price)).filter((n) => !Number.isNaN(n));
+  function ticketCheck() {
+    return external ? externalProblems(externalTicketUrl, externalTicketLabel) : ticketProblems(tiers);
+  }
+  const prices = external ? [] : tiers.map((t) => Number(t.price)).filter((n) => !Number.isNaN(n));
   const from = prices.length ? Math.min(...prices) : null;
 
   async function save(publish: boolean) {
-    const problems = publish ? [...stepProblems(0, draft), ...stepProblems(1, draft), ...ticketProblems(tiers)] : ticketProblems(tiers);
+    const venueCheck = publish && !venueAddress.trim() ? ["Add the venue address"] : [];
+    const problems = publish ? [...stepProblems(0, draft), ...stepProblems(1, draft), ...venueCheck, ...ticketCheck()] : ticketCheck();
     if (problems.length) {
       toast.error(problems[0]);
       return;
@@ -107,7 +121,11 @@ export default function NewEvent() {
           selfCheckin: selfCheckin === "default" ? null : selfCheckin === "on",
           activity,
           country,
-          ticketTypes: toPayload(tiers),        }),
+          listingType: external ? "external" : "azantix",
+          ...(external
+            ? { externalTicketUrl: externalTicketUrl.trim(), externalTicketLabel: externalTicketLabel.trim(), externalSourceNote: externalSourceNote.trim(), ticketTypes: [] }
+            : { ticketTypes: toPayload(tiers) }),
+        }),
       });
       if (publish) {
         await api(`/api/v1/events/${created.id}/publish`, { method: "PUT" });
@@ -251,7 +269,21 @@ export default function NewEvent() {
             <p className="text-sm text-muted md:col-span-2">Events are listed in South Africa and priced in rand.</p>
           </div>
         )}
-        {step === 2 && <TicketTypesEditor tickets={tiers} onChange={setTiers} />}
+        {step === 2 && (
+          <>
+            <ExternalListingFields
+              external={external}
+              onExternal={setExternal}
+              url={externalTicketUrl}
+              onUrl={setExternalUrl}
+              label={externalTicketLabel}
+              onLabel={setExternalLabel}
+              note={externalSourceNote}
+              onNote={setExternalNote}
+            />
+            {!external && <TicketTypesEditor tickets={tiers} onChange={setTiers} />}
+          </>
+        )}
         {(step === 3 || step === 4) && (
           <div className="overflow-hidden rounded-2xl border border-line" data-testid="event-preview">
             <Banner src={bannerImageUrl} title={title || "Your event"} className="h-40" />
@@ -260,14 +292,21 @@ export default function NewEvent() {
               <p className="font-display text-3xl">{title || "Your event"}</p>
               <p className="text-sm text-muted">{[venueName, venueAddress, city].filter(Boolean).join(" · ")}</p>
               <p className="pt-2 text-sm text-paper/80 line-clamp-3">{description}</p>
+              {external ? (
+                <p className="pt-2 text-sm">
+                  <span className="font-semibold">{externalTicketLabel.trim() || "Tickets on the official site"} ↗</span>
+                  <span className="block text-muted">Tickets are sold by the organiser, not on Azantix.</span>
+                </p>
+              ) : (
               <p className="pt-2 font-semibold">{from == null ? "" : from === 0 ? "Free" : `From ${money(from, "ZAR")}`}</p>
-              <ul className="pt-1 text-sm text-muted">
+              )}
+              {!external && <ul className="pt-1 text-sm text-muted">
                 {tiers.map((t, i) => (
                   <li key={i}>
                     {t.name || "Ticket"} · {Number(t.price) === 0 ? "Free" : money(Number(t.price) || 0, "ZAR")}
                   </li>
                 ))}
-              </ul>
+              </ul>}
             </div>
           </div>
         )}

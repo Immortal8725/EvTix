@@ -47,6 +47,7 @@ export default async function HomePage() {
             venueName: e.venueName,
             city: e.city,
             featured: !!e.featured,
+            listingType: e.listingType,
           }))}
         />
       )}

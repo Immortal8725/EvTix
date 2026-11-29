@@ -62,6 +62,11 @@ export type Event = {
   queueBatchSize?: number;
   sealHoursBefore?: number | null;
   ticketTypes: TicketType[];
+  /** "external": shown here, tickets sold by the organiser elsewhere (externalTicketUrl). */
+  listingType?: "azantix" | "external";
+  externalTicketUrl?: string | null;
+  externalTicketLabel?: string | null;
+  externalSourceNote?: string | null;
   organizer?: { id?: string; businessName: string; slug?: string; followerCount?: number; following?: boolean };
 };
 

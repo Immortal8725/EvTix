@@ -31,4 +31,19 @@ export function stepProblems(step: number, d: EventDraft, now = Date.now()): str
   return out;
 }
 
+/** Problems with an external listing (tickets sold on another site). Checked on the Tickets step instead of ticket types. */
+export function externalProblems(url: string, label: string): string[] {
+  const out: string[] = [];
+  let ok = false;
+  try {
+    const u = new URL(url.trim());
+    ok = u.protocol === "https:" && u.hostname.includes(".") && !u.username && !u.password;
+  } catch {
+    ok = false;
+  }
+  if (!ok) out.push("Add the official ticket link. It must start with https://");
+  if (label.trim().length > 80) out.push("Keep the button label under 80 characters");
+  return out;
+}
+
 export const DRAFT_KEY = "azantix.create-event.draft";

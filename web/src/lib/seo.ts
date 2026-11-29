@@ -34,6 +34,8 @@ export type SeoEvent = {
   soldOut?: boolean;
   ticketTypes?: SeoTicketType[];
   organizer?: { businessName: string; slug?: string };
+  listingType?: string | null;
+  externalTicketUrl?: string | null;
 };
 
 const SAST_MS = 2 * 60 * 60 * 1000;
@@ -86,8 +88,11 @@ export function eventJsonLd(e: SeoEvent, origin = canonicalOrigin()) {
   const url = absUrl(`/events/${e.slug}`, origin);
   const currency = e.currency || "ZAR";
   const status = e.status || "published";
-  const types = e.ticketTypes || [];
-  const offers = types.map((t) => ({
+  const external = e.listingType === "external";
+  const types = external ? [] : e.ticketTypes || [];
+  // External listing: the only offer is the official seller's page, and Azantix is not named as organiser.
+  const sellerUrl = external && e.externalTicketUrl?.startsWith("https://") ? e.externalTicketUrl : undefined;
+  const offers: Record<string, unknown>[] = sellerUrl ? [{ "@type": "Offer", url: sellerUrl }] : types.map((t) => ({
     "@type": "Offer",
     name: t.name,
     price: Number(t.price).toFixed(2),
@@ -118,7 +123,7 @@ export function eventJsonLd(e: SeoEvent, origin = canonicalOrigin()) {
     image: [e.bannerImageUrl ? absUrl(e.bannerImageUrl, origin) : `${url}/og`],
     url,
     offers: offers.length ? offers : undefined,
-    organizer: e.organizer
+    organizer: e.organizer && !external
       ? {
           "@type": "Organization",
           name: e.organizer.businessName,

@@ -10,6 +10,9 @@ type Props = {
   soldOut?: boolean;
   startDateTime: string;
   endDateTime?: string;
+  listingType?: string | null;
+  externalTicketUrl?: string | null;
+  externalTicketLabel?: string | null;
 };
 
 /** Phone-only bar. It never offers tickets for an event that is over, cancelled or sold out. */
@@ -24,8 +27,13 @@ export function StickyTickets({ from, currency, ...e }: Props) {
             {bar.cta}
           </span>
         ) : (
-          <a href={bar.href} className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink">
+          <a
+            href={bar.href}
+            {...(bar.external ? { target: "_blank", rel: "noopener noreferrer nofollow" } : {})}
+            className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink"
+          >
             {bar.cta}
+            {bar.external ? <span aria-hidden="true"> ↗</span> : null}
           </a>
         )}
       </div>

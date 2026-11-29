@@ -28,7 +28,7 @@ public class CampusHubService {
 				FROM campus_societies s WHERE s.campus = :c AND s.status = 'approved' ORDER BY members DESC, s.name LIMIT 100""", p);
 		List<Map<String, Object>> events = db.queryForList("""
 				SELECT e.id, e.title, e.slug, e.category, e.venue_name AS venue, e.start_date_time AS "startDateTime", e.banner_image_url AS "bannerUrl",
-				  e.attendance_register AS "attendance", s.name AS society, s.kind AS "societyKind",
+				  e.attendance_register AS "attendance", e.listing_type AS "listingType", s.name AS society, s.kind AS "societyKind",
 				  (SELECT MIN(t.price) FROM ticket_types t WHERE t.event_id = e.id AND t.is_active) AS "minPrice"
 				FROM events e LEFT JOIN campus_societies s ON s.id = e.society_id
 				WHERE e.status = 'published' AND e.end_date_time > NOW()
@@ -38,7 +38,8 @@ public class CampusHubService {
 		for (Map<String, Object> e : events) {
 			if (e.get("society") != null) society.add(e);
 			if ("church".equals(e.get("societyKind")) || CampusHubRules.faith((String) e.get("category"), (String) e.get("title"))) faith.add(e);
-			if (CampusHubRules.free((BigDecimal) e.get("minPrice"))) free.add(e);
+			// External listings have no Azantix price, so they never land in the "Free" tab.
+			if (!"external".equals(e.get("listingType")) && CampusHubRules.free((BigDecimal) e.get("minPrice"))) free.add(e);
 			if (Boolean.TRUE.equals(e.get("attendance"))) {
 				Map<String, Object> a = new LinkedHashMap<>();
 				a.put("id", e.get("id"));

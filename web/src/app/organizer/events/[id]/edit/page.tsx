@@ -14,6 +14,8 @@ import { SeriesEditor } from "@/components/series-editor";
 import { TicketButton } from "@/components/ticket-button";
 import { TicketTypesEditor } from "@/components/ticket-types-editor";
 import { fromApi, ticketProblems, toPayload, type TicketDraft } from "@/lib/tickets";
+import { ExternalListingFields } from "@/components/external-listing-fields";
+import { externalProblems } from "@/lib/create-steps";
 
 type OrgEvent = {
   id: string;
@@ -30,6 +32,10 @@ type OrgEvent = {
   lng?: number | null;
   bannerImageUrl?: string | null;
   ticketTypes?: Parameters<typeof fromApi>[0][];
+  listingType?: string;
+  externalTicketUrl?: string | null;
+  externalTicketLabel?: string | null;
+  externalSourceNote?: string | null;
 };
 
 export default function EditPlace() {
@@ -47,7 +53,12 @@ export default function EditPlace() {
   const [tickets, setTickets] = useState<TicketDraft[]>([]);
   const [register, setRegister] = useState(false);
   const [selfCheckin, setSelfCheckin] = useState<"default" | "on" | "off">("default");
-  
+  const [external, setExternal] = useState(false);
+  const [savedExternal, setSavedExternal] = useState(false);
+  const [extUrl, setExtUrl] = useState("");
+  const [extLabel, setExtLabel] = useState("");
+  const [extNote, setExtNote] = useState("");
+  const [soldAny, setSoldAny] = useState(false);
 
   useEffect(() => {
     if (!getToken()) {
@@ -71,6 +82,12 @@ export default function EditPlace() {
         setTickets((event.ticketTypes || []).map(fromApi));
         setRegister(!!event.attendanceRegister);
         setSelfCheckin(event.selfCheckin == null ? "default" : event.selfCheckin ? "on" : "off");
+        setExternal(event.listingType === "external");
+        setSavedExternal(event.listingType === "external");
+        setExtUrl(event.externalTicketUrl || "");
+        setExtLabel(event.externalTicketLabel || "");
+        setExtNote(event.externalSourceNote || "");
+        setSoldAny((event.ticketTypes || []).some((t) => Number((t as { quantitySold?: number }).quantitySold || 0) > 0));
 
         if (event.lat != null && event.lng != null) {
           setPin({ lat: Number(event.lat), lng: Number(event.lng) });
@@ -116,6 +133,28 @@ export default function EditPlace() {
     try {
       await api(`/api/v1/events/${params.id}`, { method: "PUT", body: JSON.stringify({ bannerImageUrl: banner }) });
       toast.success("Banner saved");
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
+  async function saveListing() {
+    const problems = external ? externalProblems(extUrl, extLabel) : [];
+    if (problems.length) {
+      toast.error(problems[0]);
+      return;
+    }
+    try {
+      await api(`/api/v1/events/${params.id}`, {
+        method: "PUT",
+        body: JSON.stringify(
+          external
+            ? { listingType: "external", externalTicketUrl: extUrl.trim(), externalTicketLabel: extLabel.trim(), externalSourceNote: extNote.trim() }
+            : { listingType: "azantix" },
+        ),
+      });
+      setSavedExternal(external);
+      toast.success(external ? "Listing saved. The page links to the official seller." : "Tickets are sold on Azantix again. Add ticket types below.");
     } catch (e) {
       toast.error((e as Error).message);
     }
@@ -178,6 +217,22 @@ export default function EditPlace() {
         <Button variant="ghost" onClick={saveBannerLink}>Save poster link</Button>
       </div>
       <div className="card space-y-4 p-5">
+        <h2 className="font-display text-2xl">Ticket seller</h2>
+        <ExternalListingFields
+          external={external}
+          onExternal={setExternal}
+          url={extUrl}
+          onUrl={setExtUrl}
+          label={extLabel}
+          onLabel={setExtLabel}
+          note={extNote}
+          onNote={setExtNote}
+          locked={soldAny && !savedExternal}
+        />
+        <Button onClick={saveListing}>Save ticket seller</Button>
+      </div>
+      {!savedExternal && (
+      <div className="card space-y-4 p-5">
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={register} onChange={(e) => setRegister(e.target.checked)} />
           <span>
@@ -198,14 +253,17 @@ export default function EditPlace() {
         </p>
         <Button onClick={saveRegister}>Save attendance settings</Button>
       </div>
+      )}
       <div className="card space-y-4 p-5">
         <SeriesEditor eventId={params.id} />
       </div>
-      <div className="card space-y-4 p-5">
-        <TicketTypesEditor tickets={tickets} onChange={setTickets} />
-        <Button onClick={saveTickets}>Save tickets</Button>
-      </div>
-      {slug && status === "published" && <TicketButton slug={slug} title={title} />}
+      {!savedExternal && (
+        <div className="card space-y-4 p-5">
+          <TicketTypesEditor tickets={tickets} onChange={setTickets} />
+          <Button onClick={saveTickets}>Save tickets</Button>
+        </div>
+      )}
+      {slug && status === "published" && !savedExternal && <TicketButton slug={slug} title={title} />}
     </div>
   );
 }
