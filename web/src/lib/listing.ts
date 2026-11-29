@@ -15,16 +15,52 @@ export function publicEvents<T extends SeoEvent>(events: T[], now = new Date()):
   return events.filter((e) => isListable(e, now) && !isJunk(e));
 }
 
+/** External listings: shown on Azantix, but the tickets are sold by the organiser on another site. */
+export type ExternalFields = { listingType?: string | null; externalTicketUrl?: string | null; externalTicketLabel?: string | null };
+export const NOT_SOLD_HERE = "Tickets are sold by the organiser, not on Azantix.";
+export const DEFAULT_EXTERNAL_LABEL = "Tickets on the official site";
+
+export function isExternal(e: ExternalFields | null | undefined) {
+  return e?.listingType === "external";
+}
+
+/** Only a plain https link is ever used as the seller button (the API checks this too). */
+export function safeTicketUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === "https:" && u.hostname.includes(".") && !u.username && !u.password ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function externalLabel(e: ExternalFields) {
+  return (e.externalTicketLabel || "").trim() || DEFAULT_EXTERNAL_LABEL;
+}
+
+/** Price line on cards. External listings never show an Azantix price or "Waitlist". */
+export function cardPriceText(e: ExternalFields, from: number | null | undefined, fmt: (n: number) => string, free = "Free") {
+  if (isExternal(e)) return "Tickets sold elsewhere";
+  if (from == null) return "Waitlist";
+  return from === 0 ? free : `From ${fmt(from)}`;
+}
+
 /** What the bottom ticket bar should say for an event. */
-export type BarState = { label: string; cta: string; href: string; disabled?: boolean };
+export type BarState = { label: string; cta: string; href: string; disabled?: boolean; external?: boolean };
 export function ticketBar(
-  e: Pick<SeoEvent, "status"> & { soldOut?: boolean; startDateTime: string; endDateTime?: string },
+  e: Pick<SeoEvent, "status"> & { soldOut?: boolean; startDateTime: string; endDateTime?: string } & ExternalFields,
   from: string | null,
   now = new Date(),
 ): BarState {
   const end = new Date(e.endDateTime || e.startDateTime).getTime();
   if (e.status === "cancelled") return { label: "This event was cancelled", cta: "Event cancelled", href: "#tickets", disabled: true };
   if (!Number.isNaN(end) && end < now.getTime()) return { label: "This event is over", cta: "Event ended", href: "#tickets", disabled: true };
+  if (isExternal(e)) {
+    const href = safeTicketUrl(e.externalTicketUrl);
+    if (!href) return { label: "Sold by the organiser", cta: "Ticket link unavailable", href: "#tickets", disabled: true };
+    return { label: "Sold by the organiser", cta: externalLabel(e), href, external: true };
+  }
   if (e.soldOut) return { label: "Sold out", cta: "Join waiting list", href: "#tickets" };
   return { label: from ? `From ${from}` : "Tickets", cta: "Get tickets", href: "#tickets" };
 }

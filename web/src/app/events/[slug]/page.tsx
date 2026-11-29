@@ -21,6 +21,8 @@ import { fetchEvent } from "@/lib/server";
 import { LANDINGS, eventJsonLd, eventTitle, isPast, jsonLdScript, landingFor, shouldNoindex } from "@/lib/seo";
 import { ROBOTS_INDEX, ROBOTS_NOINDEX } from "@/lib/robots";
 import { T } from "@/lib/i18n";
+import { ExternalTickets } from "@/components/external-tickets";
+import { isExternal } from "@/lib/listing";
 
 // Static at the edge: rebuilt at most every 30 s, so a rush of visitors is served by the CDN, not the API.
 export const revalidate = 30;
@@ -30,9 +32,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const event = await fetchEvent(slug);
   if (!event || event.status === "taken_down") return { title: "Event", robots: { index: false } };
   const date = when(event.startDateTime);
-  const prices = (event.ticketTypes || []).map((t) => Number(t.price)).filter((n) => !Number.isNaN(n));
+  const prices = isExternal(event) ? [] : (event.ticketTypes || []).map((t) => Number(t.price)).filter((n) => !Number.isNaN(n));
   const from = prices.length ? Math.min(...prices) : null;
-  const price = from == null ? "" : from === 0 ? "Free" : `From ${money(from, event.currency || "ZAR")}`;
+  const price = isExternal(event) ? "Tickets sold by the organiser" : from == null ? "" : from === 0 ? "Free" : `From ${money(from, event.currency || "ZAR")}`;
   const description = [date, `${event.venueName}, ${event.city}`, price].filter(Boolean).join(" · ");
   const canonical = `/events/${slug}`;
   // The poster is the share image. Every upload gets a new URL; ?v= also busts caches when it changes in place.
@@ -74,7 +76,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
     (event.lat && event.lng ? `&dropoff[latitude]=${event.lat}&dropoff[longitude]=${event.lng}` : "");
   // Bolt has no documented drop-off link, so we open Bolt and show the address to paste in.
   const bolt = `https://bolt.eu/en/`;
-  const prices = (event.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price));
+  const external = isExternal(event);
+  const prices = external ? [] : (event.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price));
   const from = prices.length ? Math.min(...prices) : null;
 
   return (
@@ -112,17 +115,18 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <div className="mt-3 flex flex-wrap gap-2">
           <Badge>{event.category}</Badge>
           <Badge tone="mute">{event.ageRestriction === "none" ? <T k="event.allAges" /> : event.ageRestriction}</Badge>
-          {event.organizer && <Badge tone="moss">{event.organizer.businessName}</Badge>}
+          {external ? <Badge tone="mute"><T k="event.soldElsewhereShort" /></Badge> : event.organizer && <Badge tone="moss">{event.organizer.businessName}</Badge>}
           {event.campus && <Badge>Campus · {event.campus}</Badge>}
           {event.activity && <Badge tone="moss">{event.activity}</Badge>}
           {event.studentGated && <Badge><T k="event.campusOnly" /></Badge>}
-          {event.musicRights && <Badge tone="mute">SAMRO / SAMPRA on checkout</Badge>}
-          {event.soldOut && <Badge tone="danger"><T k="event.soldOut" /></Badge>}
+          {!external && event.musicRights && <Badge tone="mute">SAMRO / SAMPRA on checkout</Badge>}
+          {!external && event.soldOut && <Badge tone="danger"><T k="event.soldOut" /></Badge>}
         </div>
         <EventLineup eventId={event.id} />
         <FriendsGoing eventId={event.id} />
         <InterestCount eventId={event.id} slug={event.slug} count={event.interestedCount ?? 0} holders={event.holdersCount} />
-        {event.organizer && (
+        {/* External listings are posted by Azantix, not the event's organiser, so there is nobody here to follow. */}
+        {!external && event.organizer && (
           <FollowOrganiser
             organizerId={event.organizer.id}
             slug={event.organizer.slug}
@@ -133,6 +137,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           />
         )}
         <p className="mt-6 max-w-2xl whitespace-pre-wrap text-paper/80">{event.description}</p>
+        {external ? (
+          <p className="mt-6 text-sm text-muted"><T k="event.soldElsewhere" /> Refunds and entry rules are the seller&apos;s.</p>
+        ) : (
         <div className="mt-6 text-sm text-muted">
           <p className="font-semibold text-paper"><T k="event.refunds" /></p>
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
@@ -142,6 +149,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </ul>
           {event.refundPolicy && <p className="mt-1">{event.refundPolicy}</p>}
         </div>
+        )}
         <div className="mt-6 flex flex-wrap gap-3 text-sm">
           {event.venueSlug && (
             <Link href={`/v/${event.venueSlug}`} className="text-gold underline">
@@ -158,17 +166,31 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <a className="text-gold underline" href={`https://maps.google.com/?q=${maps}`} target="_blank" rel="noreferrer">
             Directions
           </a>
-          <Link href={`/stokvels/new?event=${event.slug}`} className="text-gold underline">
-            Save with a stokvel
-          </Link>
+          {!external && (
+            <Link href={`/stokvels/new?event=${event.slug}`} className="text-gold underline">
+              Save with a stokvel
+            </Link>
+          )}
         </div>
         <EventGallery eventId={event.id} />
         <MemoryWall eventId={event.id} minors={event.ageRestriction === "none" || !event.ageRestriction} />
         <EventReviews eventId={event.id} />
-        <EventSupport eventId={event.id} organiser={event.organizer} />
+        {!external && <EventSupport eventId={event.id} organiser={event.organizer} />}
       </div>
       <div id="tickets">
-        <SaleDesk event={event} />
+        {external ? (
+          <ExternalTickets
+            title={event.title}
+            listingType={event.listingType}
+            externalTicketUrl={event.externalTicketUrl}
+            externalTicketLabel={event.externalTicketLabel}
+            sourceNote={event.externalSourceNote}
+            ended={past}
+            cancelled={event.status === "cancelled"}
+          />
+        ) : (
+          <SaleDesk event={event} />
+        )}
       </div>
       <StickyTickets
         from={from}
@@ -177,6 +199,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         soldOut={event.soldOut}
         startDateTime={event.startDateTime}
         endDateTime={event.endDateTime}
+        listingType={event.listingType}
+        externalTicketUrl={event.externalTicketUrl}
+        externalTicketLabel={event.externalTicketLabel}
       />
     </div>
   );

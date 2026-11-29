@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui";
 import { browse, CATS, filtersOn, PLACES } from "@/lib/browse";
 import { distanceLabel, RADII, radiusLabel } from "@/lib/nearby";
 import { useT } from "@/lib/i18n";
+import { cardPriceText } from "@/lib/listing";
 
 export function EventBrowse({ events }: { events: Event[] }) {
   const { t } = useT();
@@ -128,7 +129,7 @@ export function EventBrowse({ events }: { events: Event[] }) {
                   <Badge>{e.category}</Badge>
                   {e.country && e.country !== "ZA" && <Badge tone="moss">{e.country}</Badge>}
                   {e.campus && <Badge tone="mute">{e.campus}</Badge>}
-                  {e.soldOut && <Badge tone="danger">{t("event.soldOut")}</Badge>}
+                  {e.soldOut && e.listingType !== "external" && <Badge tone="danger">{t("event.soldOut")}</Badge>}
                 </div>
               </div>
               <div className="space-y-1 p-4">
@@ -139,7 +140,7 @@ export function EventBrowse({ events }: { events: Event[] }) {
                 </p>
                 {e.distanceKm != null && <p className="text-sm font-semibold text-gold">{distanceLabel(e.distanceKm)}</p>}
                 <p className="pt-2 text-sm font-semibold">
-                  {from.length ? (Math.min(...from) === 0 ? "Free" : `From ${money(Math.min(...from), cur)}`) : "Waitlist"}
+                  {cardPriceText(e, from.length ? Math.min(...from) : null, (n) => money(n, cur))}
                 </p>
               </div>
             </Link>

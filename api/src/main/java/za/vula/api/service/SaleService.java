@@ -136,6 +136,7 @@ public class SaleService {
 	@Transactional
 	public Map<String, Object> notifySale(User user, UUID eventId) {
 		Event e = catalog.owned(user, eventId);
+		za.vula.api.listing.ExternalListing.requireSoldOnAzantix(e);
 		OffsetDateTime now = OffsetDateTime.now();
 		if (!SaleRules.canNotify(e.getSaleNotifiedAt(), now)) {
 			throw ApiException.conflict("You can send one sale message per event per week. Next one from "

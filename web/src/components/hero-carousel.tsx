@@ -14,6 +14,7 @@ export type HeroSlide = {
   venueName: string;
   city: string;
   featured?: boolean;
+  listingType?: string | null;
 };
 
 /**
@@ -123,7 +124,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                       </span>
                     </span>
                     <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-gold px-3.5 py-1.5 text-sm font-semibold text-ink group-hover:bg-gold-hover">
-                      Get tickets
+                      {s.listingType === "external" ? "See details" : "Get tickets"}
                     </span>
                   </span>
                 </Link>

@@ -58,7 +58,9 @@ export default function CampusHub() {
               <p className="font-semibold">{e.title}</p>
               <p className="text-xs text-paper/70">{shortDate(e.startDateTime)}{e.venue ? ` · ${e.venue}` : ""}</p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <Badge tone={e.minPrice ? "gold" : "moss"}>{priceLabel(e.minPrice)}</Badge>
+                <Badge tone={e.listingType === "external" ? "mute" : e.minPrice ? "gold" : "moss"}>
+                  {e.listingType === "external" ? "Tickets sold elsewhere" : priceLabel(e.minPrice)}
+                </Badge>
                 {e.society && <Badge tone="mute">{e.society}</Badge>}
               </div>
             </Link>

@@ -25,6 +25,7 @@ async function safeEvents(): Promise<Event[]> {
 }
 
 function fromPrice(e: Event) {
+  if (e.listingType === "external") return "Tickets sold elsewhere";
   const prices = (e.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price));
   if (!prices.length) return "";
   const p = Math.min(...prices);

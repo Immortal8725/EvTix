@@ -7,6 +7,7 @@ import { getToken, getUser, money, when as whenLabel } from "@/lib/api";
 import { Banner } from "@/components/banner";
 import { Badge } from "@/components/ui";
 import { CATS } from "@/lib/browse";
+import { cardPriceText } from "@/lib/listing";
 import {
   activeCount,
   apiQuery,
@@ -38,6 +39,7 @@ export type ExploreEvent = {
   currency?: string;
   soldOut?: boolean;
   fromPrice?: number | null;
+  listingType?: string | null;
   studentFriendly?: boolean;
   distanceKm?: number;
 };
@@ -243,7 +245,7 @@ export function ExploreBrowse({ initialFilters, initial }: { initialFilters: Fil
                 {e.category && <Badge>{e.category}</Badge>}
                 {e.campus && <Badge tone="mute">{e.campus}</Badge>}
                 {e.studentFriendly && <Badge tone="moss">Students</Badge>}
-                {e.soldOut && <Badge tone="danger">Sold out</Badge>}
+                {e.soldOut && e.listingType !== "external" && <Badge tone="danger">Sold out</Badge>}
               </div>
             </div>
             <div className="space-y-1 p-4">
@@ -252,7 +254,7 @@ export function ExploreBrowse({ initialFilters, initial }: { initialFilters: Fil
               <p className="text-sm text-paper/70">{[e.venueName, e.city].filter(Boolean).join(" · ")}</p>
               {e.distanceKm != null && <p className="text-sm font-semibold text-gold">{e.distanceKm < 1 ? "Under 1 km" : `${Math.round(e.distanceKm)} km away`}</p>}
               <p className="pt-2 text-sm font-semibold">
-                {e.fromPrice == null ? "Waitlist" : Number(e.fromPrice) === 0 ? "Free · RSVP" : `From ${money(Number(e.fromPrice), e.currency || "ZAR")}`}
+                {cardPriceText(e, e.fromPrice == null ? null : Number(e.fromPrice), (n) => money(n, e.currency || "ZAR"), "Free · RSVP")}
               </p>
             </div>
           </Link>

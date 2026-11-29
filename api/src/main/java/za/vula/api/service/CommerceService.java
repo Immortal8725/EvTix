@@ -157,6 +157,7 @@ public class CommerceService {
 		if (!"published".equals(event.getStatus())) {
 			throw ApiException.bad("This event is not on sale");
 		}
+		za.vula.api.listing.ExternalListing.requireSoldOnAzantix(event);
 		if (!CampusAccess.visible(event.isStudentGated(), event.getCampus(), user.isCampusVerified(), user.getCampus())) {
 			throw ApiException.notFound("Event not found");
 		}
@@ -525,6 +526,7 @@ public class CommerceService {
 		if (tt.getQuantityAvailable() > 0) {
 			throw ApiException.bad("Tickets are still available — buy instead of joining the waitlist");
 		}
+		events.findById(tt.getEventId()).ifPresent(za.vula.api.listing.ExternalListing::requireSoldOnAzantix);
 		waitlist.findByUserIdAndTicketTypeIdAndStatus(user.getId(), ticketTypeId, "waiting").ifPresent(w -> {
 			throw ApiException.conflict("You are already on this waitlist");
 		});
@@ -559,6 +561,7 @@ public class CommerceService {
 		if (total < 2) throw ApiException.bad("Split pay needs at least 2 tickets");
 		TicketType tt = types.lockById(ticketTypeId).orElseThrow(() -> ApiException.notFound("Ticket type not found"));
 		if (!tt.isActive()) throw ApiException.bad("That ticket type is no longer on sale");
+		events.findById(tt.getEventId()).ifPresent(za.vula.api.listing.ExternalListing::requireSoldOnAzantix);
 		if (tt.getQuantityAvailable() < total) {
 			throw ApiException.conflict("Not enough tickets left for this group");
 		}

@@ -1,7 +1,7 @@
 /** Campus hub, society profiles and the organiser assistant. The API enforces every rule; these only drive the screens. */
 export type HubEvent = {
   id: string; title: string; slug: string; category?: string; venue?: string; startDateTime: string; bannerUrl?: string;
-  attendance?: boolean; society?: string; societyKind?: string; minPrice?: number | null;
+  attendance?: boolean; society?: string; societyKind?: string; minPrice?: number | null; listingType?: string | null;
 };
 export type HubSociety = { id: string; name: string; slug: string; about?: string; kind?: string; logoUrl?: string; whatsappUrl?: string; instagram?: string; website?: string; members: number };
 export type Hub = {
