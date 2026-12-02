@@ -1,16 +1,22 @@
 package za.vula.api.campus;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import za.vula.api.common.GeoRadius;
 
 /**
- * City centres for South African cities and towns. Used only to place an event on the heat layer when it has no
- * pinned or geocoded point. A centre is a fallback for the glow; it is never shown as a venue pin and never saved
- * on the event.
+ * The one list of South African city and town centres. The all-locations map uses it to place an event on the heat
+ * layer when it has no pinned or looked-up point, and nearby alerts use it to turn a phone's position into a coarse
+ * area ("near Pretoria") and to match events by town. A centre is never shown as a venue pin and never saved on an event.
  */
 public final class CityCentroids {
-	private static final Map<String, double[]> CENTRES = new HashMap<>();
+	/** A phone further than this from every known town has no town name, only its grid cell (nearby alerts). */
+	public static final double NEAREST_TOWN_KM = 40;
+	private static final Map<String, double[]> CENTRES = new LinkedHashMap<>();
 	private static final Map<String, String> ALIASES = new HashMap<>();
 
 	static {
@@ -95,5 +101,52 @@ public final class CityCentroids {
 	public static double[] lookup(String city) {
 		double[] c = CENTRES.get(key(city));
 		return c == null ? null : c.clone();
+	}
+
+	/** Display name: "cape town" becomes "Cape Town", "ga-rankuwa" becomes "Ga-Rankuwa". */
+	public static String label(String key) {
+		if (key == null || key.isBlank()) {
+			return "";
+		}
+		StringBuilder b = new StringBuilder();
+		boolean up = true;
+		for (char ch : key.toCharArray()) {
+			b.append(up ? Character.toUpperCase(ch) : ch);
+			up = ch == ' ' || ch == '-';
+		}
+		return b.toString();
+	}
+
+	/** The nearest known town within NEAREST_TOWN_KM, as its key, or null. */
+	public static String nearest(double lat, double lng) {
+		String best = null;
+		double bestKm = NEAREST_TOWN_KM;
+		for (var e : CENTRES.entrySet()) {
+			double km = GeoRadius.km(lat, lng, e.getValue()[0], e.getValue()[1]);
+			if (km <= bestKm) {
+				bestKm = km;
+				best = e.getKey();
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * Every way an event's city may be written for towns whose centre is inside the radius: the key plus its aliases.
+	 * Lower case, for an SQL IN on lower(trim(city)).
+	 */
+	public static List<String> namesWithin(double lat, double lng, double km) {
+		List<String> out = new ArrayList<>();
+		for (var e : CENTRES.entrySet()) {
+			if (GeoRadius.km(lat, lng, e.getValue()[0], e.getValue()[1]) <= km) {
+				out.add(e.getKey());
+			}
+		}
+		for (var a : ALIASES.entrySet()) {
+			if (out.contains(a.getValue())) {
+				out.add(a.getKey());
+			}
+		}
+		return out;
 	}
 }

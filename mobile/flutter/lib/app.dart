@@ -9,6 +9,7 @@ import 'logic/links.dart';
 import 'logic/attendance.dart';
 import 'screens/checkin_screen.dart';
 import 'screens/lost_phone_screen.dart';
+import 'screens/nearby_alerts_screen.dart';
 import 'screens/student_profile_screen.dart';
 import 'logic/pay.dart';
 import 'routes.dart';
@@ -48,7 +49,11 @@ class EvtixApp extends StatelessWidget {
     required this.openUrl,
     this.theme,
     this.lang,
+    this.messengerKey,
   });
+
+  /// Lets background helpers (nearby alerts) show a snackbar. Optional; tests leave it out.
+  final GlobalKey<ScaffoldMessengerState>? messengerKey;
 
   /// Buyer language. Defaults to English when not given (tests).
   final LangController? lang;
@@ -88,6 +93,7 @@ class EvtixApp extends StatelessWidget {
               return MaterialApp(
                 key: ValueKey(brightness),
                 title: 'Azantix',
+                scaffoldMessengerKey: messengerKey,
                 debugShowCheckedModeBanner: false,
                 theme: data,
                 home: const HomeShell(),
@@ -137,6 +143,7 @@ Route<dynamic> evtixRoute(RouteSettings settings) {
     Routes.checkIn => const CheckInScreen(),
     Routes.studentProfile => const StudentProfileScreen(),
     Routes.lostPhone => const LostPhoneScreen(),
+    Routes.nearbyAlerts => const NearbyAlertsScreen(),
     _ => const HomeShell(),
   };
   return MaterialPageRoute<void>(settings: settings, builder: (_) => page);

@@ -16,4 +16,5 @@ abstract final class Routes {
   static const checkIn = '/scan-register';
   static const studentProfile = '/student-details';
   static const lostPhone = '/lost-phone';
+  static const nearbyAlerts = '/nearby-alerts';
 }
