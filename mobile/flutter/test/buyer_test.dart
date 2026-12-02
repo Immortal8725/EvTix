@@ -111,6 +111,7 @@ void main() {
     await tester.pumpWidget(host(
       NearbyScreen(
         loadTiles: false,
+        now: DateTime.parse('2026-10-10T08:00:00+02:00'),
         preview: NearbyPreview(city: 'Cape Town', events: [capeEvent(), capeEvent(interested: 3, slug: 'second', title: 'Second Show')]),
       ),
       session: Session(store),
@@ -121,6 +122,12 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(reads, 0);
+    // The map opens on every location. Venue pins show once you zoom in or pick a city.
+    expect(find.text('Events across South Africa'), findsOneWidget);
+    expect(find.byKey(const Key('heat-kasi-soul')), findsOneWidget);
+    expect(find.byKey(const Key('pin-kasi-soul')), findsNothing);
+    await tester.tap(find.text('Use my saved city'));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('pin-kasi-soul')), findsOneWidget);
     expect(find.byKey(const Key('heat-kasi-soul')), findsOneWidget);
     expect(find.text('12'), findsWidgets);

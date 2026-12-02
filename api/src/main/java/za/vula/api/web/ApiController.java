@@ -229,6 +229,20 @@ public class ApiController {
 		return org.springframework.http.ResponseEntity.ok().cacheControl(cc).body(body);
 	}
 
+	/**
+	 * All-locations map: every upcoming published event the viewer may see, one small row each, with the point used
+	 * for the pin and the heat. Public and read-only. The plain anonymous answer is cacheable for a minute.
+	 */
+	@GetMapping("/events/map")
+	public org.springframework.http.ResponseEntity<Map<String, Object>> eventMap() {
+		User viewer = viewer();
+		var body = catalog.mapSpots(viewer, java.time.OffsetDateTime.now());
+		var cc = viewer == null && !((List<?>) body.get("spots")).isEmpty()
+				? org.springframework.http.CacheControl.maxAge(java.time.Duration.ofSeconds(60)).cachePublic()
+				: org.springframework.http.CacheControl.noStore();
+		return org.springframework.http.ResponseEntity.ok().cacheControl(cc).body(body);
+	}
+
 	/** Home-page hero carousel: up to 5 slides, featured first. Same batched views as /events (no N+1). */
 	@GetMapping("/events/hero")
 	public Map<String, Object> hero() {

@@ -80,6 +80,7 @@ void main() {
 
     await show(NearbyScreen(
       loadTiles: false,
+      now: DateTime.parse('2026-10-10T08:00:00+02:00'),
       preview: NearbyPreview(
         city: 'Cape Town',
         events: [

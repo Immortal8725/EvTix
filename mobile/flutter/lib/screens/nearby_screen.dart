@@ -27,10 +27,13 @@ class NearbyPreview {
 }
 
 class NearbyScreen extends StatefulWidget {
-  const NearbyScreen({super.key, this.preview, this.loadTiles = true});
+  const NearbyScreen({super.key, this.preview, this.loadTiles = true, this.now});
 
   final NearbyPreview? preview;
   final bool loadTiles;
+
+  /// Fixed clock for tests. The app uses the real time.
+  final DateTime? now;
 
   @override
   State<NearbyScreen> createState() => _NearbyScreenState();
@@ -43,10 +46,11 @@ class _NearbyScreenState extends State<NearbyScreen> {
   var _campus = '';
   var _affiliations = '';
   var _heat = true;
-  var _mode = 'city';
+  var _mode = 'all';
+  var _more = 24;
   double? _hereLat;
   double? _hereLng;
-  var _note = 'Allow location for this visit, or use the city you saved.';
+  var _note = 'Showing every upcoming event across South Africa. Zoom in for venue pins.';
   var _loading = true;
   var _seeded = false;
 
@@ -119,11 +123,14 @@ class _NearbyScreenState extends State<NearbyScreen> {
     final fix = await EvtixScope.of(context).readLocation();
     if (!mounted) return;
     setState(() {
+      _more = 24;
       if (fix == null) {
         _hereLat = null;
         _hereLng = null;
-        _mode = 'city';
-        _note = 'Location stayed off. Showing the city you saved.';
+        _mode = _city.text.trim().isEmpty ? 'all' : 'city';
+        _note = _city.text.trim().isEmpty
+            ? 'Location stayed off. Showing every upcoming event.'
+            : 'Location stayed off. Showing the city you saved.';
       } else {
         _hereLat = fix.lat;
         _hereLng = fix.lng;
@@ -133,11 +140,22 @@ class _NearbyScreenState extends State<NearbyScreen> {
     });
   }
 
+  void _useAll() {
+    setState(() {
+      _hereLat = null;
+      _hereLng = null;
+      _mode = 'all';
+      _more = 24;
+      _note = 'Showing every upcoming event across South Africa. Zoom in for venue pins.';
+    });
+  }
+
   void _useCity() {
     setState(() {
       _hereLat = null;
       _hereLng = null;
       _mode = 'city';
+      _more = 24;
       final city = _city.text.trim();
       _note = city.isEmpty ? 'Type the city you already saved.' : 'Showing $city.';
     });
@@ -184,26 +202,40 @@ class _NearbyScreenState extends State<NearbyScreen> {
   @override
   Widget build(BuildContext context) {
     final mapped = [for (final event in _events) _asMap(event)];
-    final shown = visiblePins(
-      events: mapped,
-      here: _mode == 'here',
-      hereLat: _hereLat,
-      hereLng: _hereLng,
-      savedCity: _city.text,
-      verified: _verified,
-      viewerCampus: _campus,
-      affiliations: _affiliations,
-    );
-    final center = _mode == 'here' && _hereLat != null && _hereLng != null ? GeoFix(_hereLat!, _hereLng!) : cityCenter(_city.text);
+    final wide = _mode == 'all';
+    final shown = wide
+        ? allLocationPins(
+            events: mapped,
+            now: widget.now ?? DateTime.now(),
+            verified: _verified,
+            viewerCampus: _campus,
+            affiliations: _affiliations,
+          )
+        : visiblePins(
+            events: mapped,
+            here: _mode == 'here',
+            hereLat: _hereLat,
+            hereLng: _hereLng,
+            savedCity: _city.text,
+            verified: _verified,
+            viewerCampus: _campus,
+            affiliations: _affiliations,
+            now: widget.now ?? DateTime.now(),
+          );
+    final center = wide
+        ? saCentre
+        : _mode == 'here' && _hereLat != null && _hereLng != null
+            ? GeoFix(_hereLat!, _hereLng!)
+            : cityCenter(_city.text);
     return Scaffold(
       body: ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        const Kicker('Nearby'),
+        const Kicker('Map'),
         const SizedBox(height: 8),
-        const Display('Events close to you', size: 34),
+        Display(wide ? 'Events across South Africa' : 'Events close to you', size: 34),
         const SizedBox(height: 8),
-        const Text('Public events, plus campus activities you already follow. If you skip location, the map uses the city you saved.'),
+        const Text('Every upcoming public event, plus campus activities you already follow, including events whose tickets are sold elsewhere. If you skip location, you still see the whole country.'),
         const SizedBox(height: 12),
         Text(_note),
         const SizedBox(height: 10),
@@ -219,7 +251,8 @@ class _NearbyScreenState extends State<NearbyScreen> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            EvtixButton(label: 'Allow location', onPressed: _allow),
+            if (wide) EvtixButton(label: 'All locations', onPressed: _useAll) else GhostButton(label: 'All locations', onPressed: _useAll),
+            GhostButton(label: 'Allow location', onPressed: _allow),
             GhostButton(label: 'Use my saved city', onPressed: _useCity),
             EvtixButton(
               label: _heat ? 'Heat on' : 'Heat off',
@@ -232,14 +265,25 @@ class _NearbyScreenState extends State<NearbyScreen> {
         const SizedBox(height: 12),
         SizedBox(
           height: 300,
-          child: EvtixMap(lat: center.lat, lng: center.lng, pins: shown, showHeat: _heat, loadTiles: widget.loadTiles, onOpen: (slug) => Navigator.of(context).pushNamed(Routes.event, arguments: slug)),
+          child: EvtixMap(
+            lat: center.lat,
+            lng: center.lng,
+            zoom: wide ? saZoom : 13,
+            minZoom: wide ? saZoom : 11,
+            pinMinZoom: wide ? pinZoom : 0,
+            pins: shown,
+            showHeat: _heat,
+            loadTiles: widget.loadTiles,
+            onOpen: (slug) => Navigator.of(context).pushNamed(Routes.event, arguments: slug),
+          ),
         ),
         const SizedBox(height: 8),
-        Text('Map tiles © OpenStreetMap. This position is not kept, and it does not send a notice.', style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
+        if (wide && !_loading) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(coverageLine(shown), style: const TextStyle(fontWeight: FontWeight.w600))),
+        Text('Map tiles © OpenStreetMap. Events with no pinned venue glow at their city centre. This position is not kept, and it does not send a notice.', style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
         if (_loading) Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: EvtixColors.gold, backgroundColor: EvtixColors.line)),
         const SizedBox(height: 8),
-        if (!_loading && shown.isEmpty) const Text('No events in this view. Allow location, or type the city you saved.'),
-        for (final pin in shown) ...[
+        if (!_loading && shown.isEmpty) const Text('No upcoming events in this view. Try All locations.'),
+        for (final pin in shown.take(_more)) ...[
           const SizedBox(height: 8),
           EvtixCard(
             onTap: () => Navigator.of(context).pushNamed(Routes.event, arguments: pin.slug),
@@ -265,6 +309,11 @@ class _NearbyScreenState extends State<NearbyScreen> {
             ),
           ),
         ],
+        if (shown.length > _more)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: GhostButton(label: 'Show more (${shown.length - _more} left)', onPressed: () => setState(() => _more += 24)),
+          ),
       ],
       ),
     );
@@ -286,5 +335,6 @@ MapEvent _asMap(EvtixEvent event) {
     interestedCount: event.interestedCount,
     interested: event.interested ?? false,
     admission: admissionOf(event.ticketTypes.map((type) => type.price)),
+    endsAt: DateTime.tryParse(event.endDateTime.isNotEmpty ? event.endDateTime : event.startDateTime),
   );
 }
