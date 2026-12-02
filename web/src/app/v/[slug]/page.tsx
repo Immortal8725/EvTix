@@ -1,10 +1,25 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMeta } from "@/lib/page-meta";
 import { Banner } from "@/components/banner";
 import { notFound } from "next/navigation";
 import { fetchVenue } from "@/lib/server";
 import { when } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
+
+// /v/{slug} is the short link; search should list /venue/{slug}.
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const data = await fetchVenue(slug);
+  const name = data?.venue.name || "Venue";
+  return pageMeta({
+    title: `${name}: upcoming events and tickets | Azantix`,
+    description: `Upcoming events at ${name}${data?.venue.city ? ` in ${data.venue.city}` : ""}, with tickets on Azantix.`,
+    path: `/venue/${encodeURIComponent(slug)}`,
+    index: !!data,
+  });
+}
 
 export default async function VenuePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

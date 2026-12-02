@@ -33,10 +33,12 @@ test("markdown renders the supported subset", () => {
   assert.ok(html.includes('rel="noopener noreferrer nofollow"'));
 });
 
-test("json-ld is an Article and cannot close its script tag", () => {
+test("json-ld is a BlogPosting and cannot close its script tag", () => {
   const ld = articleJsonLd(post, "https://www.azantix.co.za");
-  assert.equal(ld["@type"], "Article");
-  assert.equal(ld.mainEntityOfPage, "https://www.azantix.co.za/blog/braai-beats");
+  assert.equal(ld["@type"], "BlogPosting");
+  assert.deepEqual(ld.mainEntityOfPage, { "@type": "WebPage", "@id": "https://www.azantix.co.za/blog/braai-beats" });
+  assert.equal(ld.inLanguage, "en-ZA");
+  assert.equal(ld.publisher.logo.url, "https://www.azantix.co.za/brand/logo.png");
   assert.ok(!jsonLdString({ t: "</script><script>" }).includes("</script>"));
 });
 

@@ -1,7 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMeta } from "@/lib/page-meta";
 import { supportEmail } from "@/lib/site";
 import { LegalDraftNotice } from "@/components/legal-draft";
 import { CookieChoice } from "@/components/ad-slot";
+
+export const metadata: Metadata = pageMeta({
+  title: "Privacy notice (POPIA) | Azantix",
+  description: "How Azantix collects, uses and protects your personal information under South Africa's POPIA, and how to ask us to delete it.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

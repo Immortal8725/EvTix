@@ -1,0 +1,52 @@
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "Event",
+    "@id": "https://www.azantix.co.za/events/gauteng-inter-provincials-nov26-a9f1#event",
+    "name": "Gauteng Inter-Provincials Nov26",
+    "description": "Gauteng Inter-Provincials November 2026 Come, join us and all the amazingly talented skaters who will be competing at the GIP Nov26.",
+    "startDate": "2026-11-29T04:00:00+02:00",
+    "endDate": "2026-12-01T22:00:00+02:00",
+    "eventStatus": "https://schema.org/EventScheduled",
+    "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
+    "inLanguage": "en-ZA",
+    "location": {
+      "@type": "Place",
+      "name": "The Ice Rink, Forest Hill",
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "Forest Hill City, Corner R55 &, N14, Monavoni AH, Centurion, 0157, South Africa, Centurion",
+        "addressLocality": "Pretoria",
+        "addressCountry": "ZA"
+      }
+    },
+    "image": [
+      "https://vsywnnlstwgxqizllkud.supabase.co/storage/v1/object/public/azantix-media/banner/dd869968-d500-472d-a058-a49e232be5ab.jpg"
+    ],
+    "url": "https://www.azantix.co.za/events/gauteng-inter-provincials-nov26-a9f1"
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Home",
+        "item": "https://www.azantix.co.za/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Events in Pretoria",
+        "item": "https://www.azantix.co.za/events/pretoria"
+      },
+      {
+        "@type": "ListItem",
+        "position": 3,
+        "name": "Gauteng Inter-Provincials Nov26",
+        "item": "https://www.azantix.co.za/events/gauteng-inter-provincials-nov26-a9f1"
+      }
+    ]
+  }
+]

@@ -1,6 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMeta } from "@/lib/page-meta";
 import { fetchResale } from "@/lib/server";
 import { Marketplace } from "@/components/marketplace";
+
+export const metadata: Metadata = pageMeta({
+  title: "Resale tickets at face value in South Africa | Azantix",
+  description: "Buy tickets other fans can no longer use, at face value, with the ticket transferred to you safely on Azantix.",
+  path: "/resale",
+});
 
 export default async function ResalePage() {
   let listings: Awaited<ReturnType<typeof fetchResale>> = [];

@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start --port 43123 --hostname 0.0.0.0",
     "lint": "eslint",
-    "test:a11y": "node e2e/a11y.mjs"
+    "test:a11y": "node e2e/a11y.mjs",
+    "seo:check": "node scripts/seo-check.mjs"
   },
   "dependencies": {
     "@sentry/nextjs": "^10.76.2",

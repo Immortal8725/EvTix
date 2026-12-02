@@ -1,7 +1,7 @@
 import { headline, levelFrom, overall, type Check } from "@/lib/status";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Status · Azantix" };
+export const metadata = { title: "Status · Azantix", robots: { index: false, follow: true } };
 
 async function probe(name: string, url: string): Promise<Check> {
   const t = Date.now();

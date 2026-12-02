@@ -1,5 +1,6 @@
 // Search helpers: canonical origin, Event structured data, landing pages, weekly pages and the sitemap list.
 // Pure functions only (no "@/" imports) so node:test can load this file directly.
+import { BLOCKED_PATHS } from "./private-paths";
 
 /** The one public origin search engines should see. The apex redirects here. */
 export const CANONICAL_ORIGIN = "https://www.azantix.co.za";
@@ -36,6 +37,10 @@ export type SeoEvent = {
   organizer?: { businessName: string; slug?: string };
   listingType?: string | null;
   externalTicketUrl?: string | null;
+  /** Coordinates exist only when a real pin or geocoded venue sits behind them. Never a city-centre guess. */
+  lat?: number | null;
+  lng?: number | null;
+  geoSource?: string | null;
 };
 
 const SAST_MS = 2 * 60 * 60 * 1000;
@@ -73,9 +78,60 @@ export function shouldNoindex(e: SeoEvent) {
   return status !== "published" && status !== "cancelled";
 }
 
-export function eventTitle(e: Pick<SeoEvent, "title" | "venueName" | "city">) {
+const SAST_TZ = "Africa/Johannesburg";
+
+/** "29 Nov 2026" in South African time, whatever zone the server runs in. */
+export function sastDate(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-ZA", { day: "numeric", month: "short", year: "numeric", timeZone: SAST_TZ }).format(d).replace(/\./g, "");
+}
+
+/** "Sun, 29 Nov 2026, 04:00" in South African time. */
+export function sastDateTime(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const date = new Intl.DateTimeFormat("en-ZA", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: SAST_TZ }).format(d).replace(/\./g, "");
+  const time = new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: SAST_TZ }).format(d);
+  return `${date.replace(/^(\w{3}) /, "$1, ")}, ${time}`;
+}
+
+/** "{Event} tickets – {date}, {city} | Azantix". The brand tail is dropped when the title would run past ~65 characters. */
+export function eventTitle(e: Pick<SeoEvent, "title" | "venueName" | "city"> & { startDateTime?: string }) {
+  const date = e.startDateTime ? sastDate(e.startDateTime) : "";
+  const where = [date, (e.city || "").trim() || (e.venueName || "").trim()].filter(Boolean).join(", ");
+  const head = where ? `${e.title} tickets – ${where}` : `${e.title} tickets`;
+  return head.length > 65 ? head : `${head} | Azantix`;
+}
+
+function rand(n: number, currency: string) {
+  const sym = currency === "ZAR" ? "R" : `${currency} `;
+  return `${sym}${Number.isInteger(n) ? n : n.toFixed(2)}`;
+}
+
+function clip(t: string, max: number) {
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > max * 0.6 ? cut.lastIndexOf(" ") : cut.length).replace(/[\s,.;:–-]+$/, "")}…`;
+}
+
+/** Meta description: what, when, where, price, then a taste of the organiser's own words. Max 160 characters. */
+export function eventDescription(e: SeoEvent, now = new Date()) {
+  const when = sastDateTime(e.startDateTime);
   const where = [e.venueName, e.city].filter((s) => s && s.trim()).join(", ");
-  return where ? `${e.title} tickets – ${where} | Azantix` : `${e.title} tickets | Azantix`;
+  const external = e.listingType === "external";
+  const prices = external ? [] : (e.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price)).filter((n) => !Number.isNaN(n));
+  const from = prices.length ? Math.min(...prices) : null;
+  let price = "";
+  if (isPast(e, now)) price = "This event has already taken place.";
+  else if (e.status === "cancelled") price = "This event was cancelled.";
+  else if (external) price = "Tickets are sold by the organiser.";
+  else if (e.soldOut) price = "Sold out.";
+  else if (from != null) price = from === 0 ? "Free entry." : `Tickets from ${rand(from, e.currency || "ZAR")}.`;
+  const lead = [when && where ? `${when} at ${where}.` : when ? `${when}.` : where ? `${where}.` : "", price].filter(Boolean).join(" ");
+  const room = 160 - lead.length - 1;
+  const taste = room >= 40 ? clip(cleanText(e.description, 400), room) : "";
+  return [lead, taste].filter(Boolean).join(" ");
 }
 
 function cleanText(s: string | undefined, max: number) {
@@ -83,33 +139,50 @@ function cleanText(s: string | undefined, max: number) {
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
 
-/** schema.org Event, following Google's event structured data guide. */
-export function eventJsonLd(e: SeoEvent, origin = canonicalOrigin()) {
+/** A coordinate pair is only published when it is a real pin or geocoded venue, never a city-centre fallback. */
+export function hasRealGeo(e: Pick<SeoEvent, "lat" | "lng" | "geoSource">) {
+  return typeof e.lat === "number" && typeof e.lng === "number" && Number.isFinite(e.lat) && Number.isFinite(e.lng) && !!e.geoSource && e.geoSource !== "city";
+}
+
+/** schema.org Event, following Google's event structured data guide.
+ * Returns null when there is no usable start date: Google requires startDate, and we never make one up. */
+export function eventJsonLd(e: SeoEvent, origin = canonicalOrigin(), now = new Date()) {
+  if (!e.startDateTime || Number.isNaN(new Date(e.startDateTime).getTime())) return null;
   const url = absUrl(`/events/${e.slug}`, origin);
   const currency = e.currency || "ZAR";
   const status = e.status || "published";
   const external = e.listingType === "external";
+  const past = isPast(e, now);
   const types = external ? [] : e.ticketTypes || [];
   // External listing: the only offer is the official seller's page, and Azantix is not named as organiser.
   const sellerUrl = external && e.externalTicketUrl?.startsWith("https://") ? e.externalTicketUrl : undefined;
-  const offers: Record<string, unknown>[] = sellerUrl ? [{ "@type": "Offer", url: sellerUrl }] : types.map((t) => ({
-    "@type": "Offer",
-    name: t.name,
-    price: Number(t.price).toFixed(2),
-    priceCurrency: currency,
-    availability:
-      status === "cancelled" || t.soldOut || e.soldOut ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
-    url: `${url}#tickets`,
-  }));
+  // A finished event has nothing left to buy, so it carries no offers rather than a stale "in stock".
+  const offers: Record<string, unknown>[] = past
+    ? []
+    : sellerUrl
+      ? [{ "@type": "Offer", url: sellerUrl }]
+      : types.map((t) => ({
+          "@type": "Offer",
+          name: t.name,
+          price: Number(t.price).toFixed(2),
+          priceCurrency: currency,
+          availability:
+            status === "cancelled" || t.soldOut || e.soldOut ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
+          url: `${url}#tickets`,
+        }));
+  const free = !external && types.length > 0 && types.every((t) => Number(t.price) === 0);
   const data: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Event",
+    "@id": `${url}#event`,
     name: e.title,
     description: cleanText(e.description, 500) || undefined,
     startDate: sastIso(e.startDateTime),
     endDate: e.endDateTime ? sastIso(e.endDateTime) : undefined,
     eventStatus: status === "cancelled" ? "https://schema.org/EventCancelled" : "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+    inLanguage: "en-ZA",
+    isAccessibleForFree: free ? true : undefined,
     location: {
       "@type": "Place",
       name: e.venueName || e.city || "South Africa",
@@ -119,19 +192,51 @@ export function eventJsonLd(e: SeoEvent, origin = canonicalOrigin()) {
         addressLocality: e.city || undefined,
         addressCountry: (e.country || "ZA").toUpperCase(),
       },
+      geo: hasRealGeo(e) ? { "@type": "GeoCoordinates", latitude: e.lat, longitude: e.lng } : undefined,
     },
-    image: [e.bannerImageUrl ? absUrl(e.bannerImageUrl, origin) : `${url}/og`],
+    image: [e.bannerImageUrl && /^https?:\/\//i.test(e.bannerImageUrl) ? e.bannerImageUrl : `${url}/og`],
     url,
     offers: offers.length ? offers : undefined,
     organizer: e.organizer && !external
       ? {
           "@type": "Organization",
           name: e.organizer.businessName,
-          url: e.organizer.slug ? absUrl(`/o/${e.organizer.slug}`, origin) : undefined,
+          url: e.organizer.slug ? absUrl(`/organiser/${e.organizer.slug}`, origin) : undefined,
         }
       : undefined,
   };
   return prune(data);
+}
+
+export type Crumb = { name: string; path: string };
+
+/** schema.org BreadcrumbList. The last crumb is the page itself. */
+export function breadcrumbJsonLd(crumbs: Crumb[], origin = canonicalOrigin()) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: absUrl(c.path, origin) })),
+  };
+}
+
+/** schema.org ItemList of event pages for a landing page. Capped at 100: it names the page's contents, it is not a feed. */
+export function itemListJsonLd(events: Pick<SeoEvent, "slug" | "title">[], origin = canonicalOrigin()) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    itemListElement: events.slice(0, 100).map((e, i) => ({ "@type": "ListItem", position: i + 1, url: absUrl(`/events/${e.slug}`, origin), name: e.title })),
+  };
+}
+
+/** Home > City > Event for an event page. The city step only appears when a city landing page exists for it. */
+export function eventCrumbs(e: SeoEvent): Crumb[] {
+  const l = LANDINGS.find((x) => x.path.startsWith("/events/") && x.match(e));
+  return [{ name: "Home", path: "/" }, ...(l ? [{ name: `Events in ${l.name}`, path: l.path }] : []), { name: e.title, path: `/events/${e.slug}` }];
+}
+
+/** Hreflang alternates. One language, one region: en-ZA is also the x-default. */
+export function pageAlternates(path: string) {
+  return { canonical: path, languages: { "en-ZA": path, "x-default": path } };
 }
 
 export function organizationJsonLd(origin = canonicalOrigin()) {
@@ -139,18 +244,23 @@ export function organizationJsonLd(origin = canonicalOrigin()) {
     {
       "@context": "https://schema.org",
       "@type": "Organization",
+      "@id": `${origin}/#organization`,
       name: "Azantix",
       url: origin,
-      logo: absUrl("/favicon.ico", origin),
+      logo: absUrl("/brand/logo.png", origin),
       email: "support@azantix.co.za",
       areaServed: "ZA",
     },
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
+      "@id": `${origin}/#website`,
       name: "Azantix",
       url: origin,
       inLanguage: "en-ZA",
+      publisher: { "@id": `${origin}/#organization` },
+      // The home page reads ?q= into its search box, so this link works.
+      potentialAction: { "@type": "SearchAction", target: `${origin}/?q={search_term_string}`, "query-input": "required name=search_term_string" },
     },
   ];
 }
@@ -328,7 +438,7 @@ export function weekendEvents<T extends SeoEvent>(w: Weekly, events: T[], now = 
 
 // ---- Sitemap -------------------------------------------------------------
 
-export const STATIC_PATHS = ["/", "/campus", "/campus/societies", "/resale", "/privacy", "/terms"];
+export const STATIC_PATHS = ["/", "/explore", "/campus", "/campus/societies", "/campus/nearby", "/resale", "/help", "/privacy", "/terms"];
 
 export function sitemapEntries(events: SeoEvent[], now = new Date(), origin = canonicalOrigin()) {
   const live = events.filter((e) => isListable(e, now));
@@ -340,7 +450,8 @@ export function sitemapEntries(events: SeoEvent[], now = new Date(), origin = ca
   return out;
 }
 
-export const ROBOTS_DISALLOW = ["/tickets", "/organizer", "/scanner", "/door", "/login", "/admin", "/api", "/checkout", "/orders", "/account", "/pay", "/split", "/claim", "/embed"];
+/** robots.txt Disallow list. The menu-linked private pages are noindex-only instead (see private-paths.ts). */
+export const ROBOTS_DISALLOW = BLOCKED_PATHS;
 
 // ---- Organiser button ----------------------------------------------------
 

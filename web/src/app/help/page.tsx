@@ -1,11 +1,13 @@
+import { pageMeta } from "@/lib/page-meta";
 import type { Metadata } from "next";
 import { BUYER_FAQS, ORGANISER_FAQS, type Faq } from "@/lib/help";
 import { SupportForm } from "./support-form";
 
-export const metadata: Metadata = {
-  title: "Help centre · Azantix",
+export const metadata: Metadata = pageMeta({
+  title: "Help centre: tickets, refunds and selling on Azantix | Azantix",
   description: "Answers about tickets, refunds, seats and selling on Azantix, and a way to reach our support team.",
-};
+  path: "/help",
+});
 
 function FaqList({ title, faqs }: { title: string; faqs: Faq[] }) {
   return (

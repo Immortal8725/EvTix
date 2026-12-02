@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/page-meta";
 import { ExploreBrowse, type ExploreEvent } from "@/components/explore-browse";
 import { apiQuery, parseFilters } from "@/lib/explore";
 
 const API = process.env.API_INTERNAL_URL || "http://127.0.0.1:18080";
 
-export const metadata: Metadata = {
-  title: "Explore events in South Africa – tonight, this weekend, free & student events | Azantix",
+export const metadata: Metadata = pageMeta({
+  title: "Explore events in South Africa: tonight, this weekend, free and student events | Azantix",
   description: "Filter events by tonight, this weekend, free RSVP, student-only, your campus, near you, price, category and city.",
-  alternates: { canonical: "/explore" },
-};
+  path: "/explore",
+});
 
 type Page = { events: ExploreEvent[]; total: number; hasMore: boolean };
 

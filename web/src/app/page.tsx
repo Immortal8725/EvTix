@@ -5,23 +5,20 @@ import { LoadError } from "@/components/states";
 import { fetchEvents, fetchHero, fetchTrending } from "@/lib/server";
 import { TrendingRow } from "@/components/trending-row";
 import { HeroCarousel } from "@/components/hero-carousel";
+import { pageMeta } from "@/lib/page-meta";
 import { LANDINGS, WEEKLIES, jsonLdScript, organizationJsonLd } from "@/lib/seo";
 
 const homeTitle = "Azantix – event tickets in South Africa: gigs, church & campus events";
 const homeDescription =
   "Find and buy tickets for events in Pretoria, Johannesburg, Cape Town and Durban. Pay by card, EFT or Capitec Pay; tickets scan even when the signal drops.";
 
-export const metadata: Metadata = {
-  title: { absolute: homeTitle },
-  description: homeDescription,
-  alternates: { canonical: "/" },
-  openGraph: { title: homeTitle, description: homeDescription, url: "/", type: "website", siteName: "Azantix", locale: "en_ZA" },
-  twitter: { card: "summary_large_image", title: homeTitle, description: homeDescription },
-};
+export const metadata: Metadata = pageMeta({ title: homeTitle, description: homeDescription, path: "/" });
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  const sp = await searchParams;
+  const initialQuery = (typeof sp.q === "string" ? sp.q : "").slice(0, 80);
   let events: Awaited<ReturnType<typeof fetchEvents>> = [];
   let loadError = "";
   const heroPromise = fetchHero();
@@ -59,7 +56,7 @@ export default async function HomePage() {
         </p>
       </section>
       <TrendingRow events={trending} />
-      {loadError ? <LoadError message={loadError} /> : <EventBrowse events={events} />}
+      {loadError ? <LoadError message={loadError} /> : <EventBrowse events={events} initialQuery={initialQuery} />}
       <section className="card p-5 text-sm text-paper/75">
         <h2 className="font-display text-xl text-paper">Why people use Azantix</h2>
         <ul className="mt-3 space-y-1.5">

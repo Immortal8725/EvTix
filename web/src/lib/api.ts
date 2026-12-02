@@ -255,5 +255,7 @@ export function when(iso?: string) {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+    // Always South African time: the server runs in UTC, and without this the page said 02:00 for a 04:00 start.
+    timeZone: "Africa/Johannesburg",
   }).format(new Date(iso));
 }
