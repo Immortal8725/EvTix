@@ -24,10 +24,11 @@ const sans = Outfit({
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "Azantix — SA event tickets that still scan when the signal dies",
+  title: "Azantix: SA event tickets that still scan when the signal dies",
   description: "Create events, sell GA/VIP/Early Bird, pay the South African way, deliver tickets on WhatsApp, and scan offline at the gate.",
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
   openGraph: { siteName: "Azantix", locale: "en_ZA", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

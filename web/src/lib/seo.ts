@@ -328,14 +328,25 @@ export function weekendEvents<T extends SeoEvent>(w: Weekly, events: T[], now = 
 
 // ---- Sitemap -------------------------------------------------------------
 
-export const STATIC_PATHS = ["/", "/campus", "/campus/societies", "/resale", "/privacy", "/terms"];
+// /campus/societies needs a confirmed student email, so it is noindex and not in the sitemap.
+export const STATIC_PATHS = ["/", "/campus", "/resale", "/privacy", "/terms"];
 
 export function sitemapEntries(events: SeoEvent[], now = new Date(), origin = canonicalOrigin()) {
   const live = events.filter((e) => isListable(e, now));
   const out: { url: string; changeFrequency: "daily" | "weekly" | "monthly"; priority: number }[] = [];
   for (const p of STATIC_PATHS) out.push({ url: absUrl(p, origin), changeFrequency: p === "/" ? "daily" : "monthly", priority: p === "/" ? 1 : 0.3 });
-  for (const l of LANDINGS) out.push({ url: absUrl(l.path, origin), changeFrequency: "daily", priority: 0.8 });
-  for (const w of WEEKLIES) out.push({ url: absUrl(w.path, origin), changeFrequency: "daily", priority: 0.7 });
+  // A landing or weekly page with no events is served noindex (thin content), so leave it out of the
+  // sitemap too: listing a noindex URL in a sitemap is a mixed signal Search Console flags. If the event
+  // feed is empty (API asleep or down) keep them all, so a cold start never empties the sitemap.
+  const feedUp = live.length > 0;
+  for (const l of LANDINGS) {
+    if (feedUp && landingEvents(l, live, now).length === 0) continue;
+    out.push({ url: absUrl(l.path, origin), changeFrequency: "daily", priority: 0.8 });
+  }
+  for (const w of WEEKLIES) {
+    if (feedUp && weekendEvents(w, live, now).length === 0) continue;
+    out.push({ url: absUrl(w.path, origin), changeFrequency: "daily", priority: 0.7 });
+  }
   for (const e of live) out.push({ url: absUrl(`/events/${e.slug}`, origin), changeFrequency: "daily", priority: 0.9 });
   return out;
 }
