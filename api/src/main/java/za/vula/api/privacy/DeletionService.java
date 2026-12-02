@@ -167,6 +167,10 @@ public class DeletionService {
 				"DELETE FROM role_requests WHERE user_id = :u",
 				"DELETE FROM memory_posts WHERE user_id = :u",
 				"DELETE FROM notification_logs WHERE user_id = :u",
+				"DELETE FROM nearby_alert_sent WHERE user_id = :u",
+				"DELETE FROM nearby_alert_digests WHERE user_id = :u",
+				"DELETE FROM nearby_alert_prefs WHERE user_id = :u",
+				"DELETE FROM push_tokens WHERE user_id = :u",
 				"UPDATE staff SET phone = :ph, pin_hash = '', is_active = FALSE WHERE user_id = :u",
 				"UPDATE crew_members SET status = 'removed', bio = NULL, headline = NULL, company_name = NULL, psira_number = NULL, "
 						+ "area = NULL, base_lat = NULL, base_lng = NULL WHERE user_id = :u",

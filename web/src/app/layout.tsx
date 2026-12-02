@@ -6,6 +6,7 @@ import { AppToaster } from "@/components/toaster";
 import { Shell } from "@/components/shell";
 import { themeBootScript } from "@/components/theme-toggle";
 import { RegisterSW } from "@/components/pwa";
+import { AreaCheck } from "@/components/area-check";
 import { dataSaverBootScript } from "@/lib/reach";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <LangProvider><Shell>{children}</Shell></LangProvider>
         <AppToaster />
         <RegisterSW />
+        <AreaCheck />
       </body>
     </html>
   );

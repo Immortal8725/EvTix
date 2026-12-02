@@ -6,7 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api/http_api.dart';
 import 'app.dart';
 import 'launch.dart';
+import 'location/area_watch.dart';
 import 'location/device_location.dart';
+import 'logic/nearby_alerts.dart';
 import 'session/device_unlock.dart';
 import 'session/session.dart';
 import 'theme/theme_mode.dart';
@@ -47,7 +49,12 @@ Future<void> _start() async {
   final lang = LangController();
   await lang.restore();
   netImage = (url) => CachedNetworkImageProvider(url);
+  final messenger = GlobalKey<ScaffoldMessengerState>();
+  // Nearby alerts: only does anything after the buyer switched it on in Account > Nearby alerts.
+  AreaWatcher.start(prefs, () => NearbyAlertsApi(api.staffCall), () => session.signedIn,
+      (m) => messenger.currentState?.showSnackBar(SnackBar(content: Text(m))));
   runApp(EvtixApp(
+    messengerKey: messenger,
     theme: theme,
     lang: lang,
     api: api,

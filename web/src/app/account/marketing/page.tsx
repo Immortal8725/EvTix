@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui";
@@ -39,6 +40,10 @@ export default function MarketingConsents() {
         Each organiser asks separately. Organisers you bought from may tell you about similar events until you say stop. Azantix only
         tells you about other organisers&apos; events if you say yes below.
       </p>
+      <nav aria-label="Messages" className="flex flex-wrap gap-2 text-sm">
+        <Link href="/account/notifications" className="rounded-full border border-line px-4 py-1.5 hover:border-gold">Inbox</Link>
+        <Link href="/account/nearby-alerts" className="rounded-full border border-line px-4 py-1.5 hover:border-gold">Nearby alerts</Link>
+      </nav>
       <section aria-labelledby="az" className="card space-y-3 p-5">
         <h2 id="az" className="font-display text-2xl">Azantix</h2>
         <p className="text-sm text-paper/80">{AZANTIX_WORDING}</p>

@@ -62,6 +62,14 @@ class AccountScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BiometricScreen(onboarding: false))),
           ),
           const SizedBox(height: 20),
+          const Kicker('Messages'),
+          const SizedBox(height: 8),
+          GhostButton(
+            key: const Key('account-nearby-alerts'),
+            label: 'Nearby alerts when I travel',
+            onPressed: () => Navigator.of(context).pushNamed(Routes.nearbyAlerts),
+          ),
+          const SizedBox(height: 20),
           const Kicker('Registers and entry'),
           const SizedBox(height: 8),
           GhostButton(

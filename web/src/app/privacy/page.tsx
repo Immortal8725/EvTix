@@ -25,6 +25,7 @@ export default function PrivacyPage() {
           <li>If you mark an event interested, we keep that choice against your account so the map can show how many people are interested. The map shows the count. It does not show who those people are.</li>
           <li>Whether you opted in to WhatsApp. That is a booking confirmation, one digest, or a single notice about one event in your city. It is not a message for every nearby event, and it is not sent unless you opted in.</li>
           <li>Gate results for the event you attend: whether a ticket was accepted, and at which gate. That is how we stop a ticket being used twice.</li>
+          <li>If you turn on nearby alerts, one rough area: the nearest town and a 5 km square, and when it last changed. Your phone or browser rounds the position before sending it, each new area replaces the last, and switching off deletes it. We use it only to send at most one message per new area (and three a day) about upcoming events there from organisers, artists, venues and societies you follow or categories you chose. You can delete it in Messages &gt; Nearby alerts.</li>
         </ul>
       </section>
 
