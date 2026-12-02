@@ -43,7 +43,7 @@ export function PlacePin({
         draft={pin}
         onPick={(lat, lng) => onPin({ lat, lng })}
       />
-      <p className="text-xs text-paper/70">{pin ? "One pin is set for this event." : "No pin yet. The event stays off the nearby map until you drop one."}</p>
+      <p className="text-xs text-paper/70">{pin ? "One pin is set for this event." : "No pin yet. Until you drop one, the event glows at its city centre on the map."}</p>
     </div>
   );
 }

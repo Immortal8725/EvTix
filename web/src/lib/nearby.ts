@@ -177,3 +177,169 @@ export function distanceLabel(d?: number | null) {
 export function radiusQuery(centre: [number, number], radiusKm: number) {
   return `lat=${centre[0].toFixed(4)}&lng=${centre[1].toFixed(4)}&radiusKm=${radiusKm}`;
 }
+
+// ---- All locations: every upcoming published event, whole country ----
+
+/** One upcoming event as the map API returns it. Interest is a count, never a list of people. */
+export type MapSpot = {
+  id?: string;
+  slug: string;
+  title: string;
+  city: string;
+  venueName: string;
+  startDateTime?: string;
+  category?: string;
+  listingType?: string;
+  activity?: string;
+  campusOnly?: boolean;
+  campus?: string;
+  admission?: "free" | "paid" | "free-and-paid" | "external";
+  interested?: boolean;
+  /** exact = organiser pin or venue lookup. city = the city centre, used for the heat layer only. */
+  precision: "exact" | "city";
+  lat: number;
+  lng: number;
+  interestedCount: number;
+};
+
+export type MapCity = { city: string; count: number; exact: number; approximate: number; lat: number | null; lng: number | null };
+
+export type MapPayload = {
+  spots: MapSpot[];
+  cities: MapCity[];
+  total: number;
+  exact: number;
+  approximate: number;
+  unmapped: number;
+};
+
+/** The whole of South Africa, for the "All locations" view. */
+export const SA_BOUNDS: [[number, number], [number, number]] = [
+  [-34.9, 16.4],
+  [-22.1, 33.0],
+];
+export const SA_CENTRE: [number, number] = [-28.9, 24.7];
+
+/** Below this zoom the map shows one bubble per city instead of every venue pin. */
+export const CITY_ZOOM = 9;
+
+export type Scope = "all" | "city" | "here";
+
+export function isExact(spot: { precision: string }) {
+  return spot.precision === "exact";
+}
+
+/** Campus-only events follow the same rules as the old nearby map. */
+export function spotVisible(spot: MapSpot, verified: boolean, viewerCampus: string, affiliations: string) {
+  return showEvent(
+    {
+      slug: spot.slug,
+      title: spot.title,
+      city: spot.city,
+      lat: spot.lat,
+      lng: spot.lng,
+      campusOnly: !!spot.campusOnly,
+      campus: spot.campus || "",
+      activity: spot.activity || "",
+      free: spot.admission === "free",
+      admission: spot.admission === "free" || spot.admission === "free-and-paid" ? spot.admission : "paid",
+      venueName: spot.venueName,
+    },
+    verified,
+    viewerCampus,
+    affiliations,
+  );
+}
+
+/**
+ * Which events the map shows. all = the whole country. city = one city (optionally within a distance of its centre).
+ * here = within a distance of this visit's live position (25 km unless a distance is chosen).
+ */
+export function scopeSpots(
+  spots: MapSpot[],
+  scope: Scope,
+  opts: { city?: string; cityCentre?: [number, number] | null; here?: { lat: number; lng: number } | null; radiusKm?: number | null } = {},
+): (MapSpot & { distanceKm?: number })[] {
+  if (scope === "here" && opts.here) {
+    return withinRadius(spots, [opts.here.lat, opts.here.lng], opts.radiusKm ?? RADIUS_KM);
+  }
+  if (scope === "city" && opts.city && opts.city.trim()) {
+    const inCity = spots.filter((s) => sameCity(s.city, opts.city));
+    if (opts.radiusKm == null) return inCity;
+    return withinRadius(inCity, opts.cityCentre ?? radiusCentre(null, opts.city), opts.radiusKm);
+  }
+  return spots;
+}
+
+/** Heat for every spot, exact or city-centre. Weight grows with the interest count. */
+export function heatSpotsOf(spots: MapSpot[]) {
+  return spots.map((s) => ({ lat: s.lat, lng: s.lng, weight: heatWeight(s.interestedCount) }));
+}
+
+export type PinGroup = {
+  key: string;
+  lat: number;
+  lng: number;
+  title: string;
+  venueName: string;
+  slugs: string[];
+  events: number;
+  interested: number;
+};
+
+/** One pin per venue point. Only exact points get a pin; city-centre points stay on the heat layer. */
+export function groupPins(spots: MapSpot[]): PinGroup[] {
+  const groups = new Map<string, PinGroup>();
+  for (const s of spots) {
+    if (!isExact(s)) continue;
+    const key = `${s.lat.toFixed(4)},${s.lng.toFixed(4)}`;
+    const g = groups.get(key);
+    if (g) {
+      g.slugs.push(s.slug);
+      g.events += 1;
+      g.interested += s.interestedCount || 0;
+    } else {
+      groups.set(key, { key, lat: s.lat, lng: s.lng, title: s.title, venueName: s.venueName, slugs: [s.slug], events: 1, interested: s.interestedCount || 0 });
+    }
+  }
+  return [...groups.values()];
+}
+
+export type CityBubble = { city: string; lat: number; lng: number; count: number; interested: number };
+
+/** One bubble per city for the zoomed-out country view. Uses the city centre, else the middle of its pins. */
+export function cityBubbles(spots: MapSpot[], cities: MapCity[]): CityBubble[] {
+  const out = new Map<string, CityBubble & { sumLat: number; sumLng: number }>();
+  for (const s of spots) {
+    const key = s.city.trim().toLowerCase();
+    if (!key) continue;
+    const o = out.get(key) || { city: s.city.trim(), lat: 0, lng: 0, count: 0, interested: 0, sumLat: 0, sumLng: 0 };
+    o.count += 1;
+    o.interested += s.interestedCount || 0;
+    o.sumLat += s.lat;
+    o.sumLng += s.lng;
+    out.set(key, o);
+  }
+  return [...out.values()].map((o) => {
+    const known = cities.find((c) => c.city.trim().toLowerCase() === o.city.toLowerCase() && c.lat != null && c.lng != null);
+    return {
+      city: o.city,
+      lat: known ? (known.lat as number) : o.sumLat / o.count,
+      lng: known ? (known.lng as number) : o.sumLng / o.count,
+      count: o.count,
+      interested: o.interested,
+    };
+  });
+}
+
+/** Plain-language placement note for the list under the map (South African English). */
+export function placeNote(spot: Pick<MapSpot, "precision">) {
+  return isExact(spot) ? "" : "Shown at the city centre on the heat layer. The exact venue is not on the map yet.";
+}
+
+/** "292 upcoming events in 3 cities. 120 at the venue, 160 at the city centre (heat only), 12 not placed." */
+export function coverageLine(p: Pick<MapPayload, "total" | "exact" | "approximate" | "unmapped">, cityCount: number) {
+  const bits = [`${p.exact} at the venue`, `${p.approximate} at the city centre (heat only)`];
+  if (p.unmapped) bits.push(`${p.unmapped} not placed`);
+  return `${p.total} upcoming event${p.total === 1 ? "" : "s"} in ${cityCount} ${cityCount === 1 ? "city" : "cities"}. ${bits.join(", ")}.`;
+}

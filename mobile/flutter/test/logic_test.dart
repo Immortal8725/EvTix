@@ -5,6 +5,7 @@ import 'package:evtix_buyer/logic/safety.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 MapEvent pin({
+  DateTime? endsAt,
   String id = 'e1',
   String slug = 'show',
   String city = 'Cape Town',
@@ -29,6 +30,7 @@ MapEvent pin({
     interestedCount: interested,
     interested: false,
     admission: Admission.paid,
+    endsAt: endsAt,
   );
 }
 
@@ -114,5 +116,38 @@ void main() {
     final back = unproject(project(-33.9249, 18.4241, 13), 13);
     expect(back.lat, closeTo(-33.9249, 0.0001));
     expect(back.lng, closeTo(18.4241, 0.0001));
+  });
+
+  test('all locations covers every city, with the city centre as a heat-only fallback', () {
+    final now = DateTime.parse('2026-12-02T10:00:00+02:00');
+    final events = [
+      pin(id: 'cpt', slug: 'cpt', city: 'Cape Town', lat: -33.92, lng: 18.42, endsAt: now.add(const Duration(days: 3))),
+      pin(id: 'jhb', slug: 'jhb', city: 'Johannesburg', lat: -26.2, lng: 28.04),
+      pin(id: 'pta', slug: 'pta', city: 'Pretoria', lat: null, lng: null, endsAt: now.add(const Duration(days: 1))),
+      pin(id: 'tshwane', slug: 'tshwane', city: 'Tshwane', lat: null, lng: null),
+      pin(id: 'ended', slug: 'ended', city: 'Durban', lat: -29.8, lng: 31.0, endsAt: now.subtract(const Duration(days: 1))),
+      pin(id: 'nowhere', slug: 'nowhere', city: 'Nowhereville', lat: null, lng: null),
+      pin(id: 'far', slug: 'far', city: 'Durban', lat: 51.5, lng: -0.12),
+      pin(id: 'campus', slug: 'campus', city: 'Soweto', campusOnly: true, campus: 'Wits', activity: 'soccer'),
+    ];
+    final all = allLocationPins(events: events, now: now, verified: false, viewerCampus: '', affiliations: '');
+    expect(all.map((event) => event.id), ['cpt', 'jhb', 'pta', 'tshwane', 'far']);
+    final pta = all.firstWhere((event) => event.id == 'pta');
+    expect(pta.approximate, isTrue);
+    expect(pta.lat, closeTo(-25.7479, 0.0001));
+    expect(all.firstWhere((event) => event.id == 'tshwane').lat, pta.lat);
+    // A point far outside South Africa is not trusted. The event sits at its city centre instead.
+    final far = all.firstWhere((event) => event.id == 'far');
+    expect(far.approximate, isTrue);
+    expect(far.lat, closeTo(-29.8587, 0.0001));
+    expect(all.firstWhere((event) => event.id == 'cpt').approximate, isFalse);
+    expect(coverageLine(all), '5 upcoming events. 2 at the venue, 3 at the city centre (heat only).');
+    expect(knownCityCenter('Lagos'), isNull);
+    expect(knownCityCenter(null), isNull);
+    final verified = allLocationPins(events: events, now: now, verified: true, viewerCampus: 'Wits', affiliations: 'soccer');
+    expect(verified.map((event) => event.id), contains('campus'));
+    // city and near-me views also leave out ended events once a clock is given
+    final cityOnly = visiblePins(events: events, here: false, savedCity: 'Durban', verified: false, viewerCampus: '', affiliations: '', now: now);
+    expect(cityOnly.map((event) => event.id), ['far']);
   });
 }
