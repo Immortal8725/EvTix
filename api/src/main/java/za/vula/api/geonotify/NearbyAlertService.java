@@ -24,6 +24,7 @@ import za.vula.api.geonotify.NearbyAlertRules.Area;
 import za.vula.api.geonotify.NearbyAlertRules.Line;
 import za.vula.api.geonotify.NearbyAlertRules.Reason;
 import za.vula.api.service.NotifyService;
+import za.vula.api.campus.CityCentroids;
 
 /**
  * "When you change position, get notifications based on location and what you affiliate with."
@@ -223,7 +224,7 @@ public class NearbyAlertService {
 
 	List<Match> matches(User user, Area area, int radiusKm, String ticked) {
 		var box = za.vula.api.common.GeoRadius.box(area.cellLat(), area.cellLng(), radiusKm);
-		List<String> towns = AreaPlaces.namesWithin(area.cellLat(), area.cellLng(), radiusKm);
+		List<String> towns = CityCentroids.namesWithin(area.cellLat(), area.cellLng(), radiusKm);
 		if (area.city() != null && !towns.contains(area.city())) towns.add(area.city());
 		if (towns.isEmpty()) towns.add("-");
 		MapSqlParameterSource ps = p().addValue("u", user.getId()).addValue("towns", towns)

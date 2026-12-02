@@ -16,6 +16,7 @@ import za.vula.api.common.ApiException;
 import za.vula.api.geonotify.NearbyAlertRules.Area;
 import za.vula.api.geonotify.NearbyAlertRules.Line;
 import za.vula.api.geonotify.NearbyAlertRules.Reason;
+import za.vula.api.campus.CityCentroids;
 
 class NearbyAlertRulesTest {
 	// Union Buildings, Pretoria and Sandton City, Johannesburg (public landmarks, not people).
@@ -65,9 +66,9 @@ class NearbyAlertRulesTest {
 		Area t = NearbyAlertRules.fromCity("Tshwane");
 		assertEquals("pretoria", t.city());
 		assertNull(NearbyAlertRules.fromCity("Atlantis on Mars"));
-		assertTrue(AreaPlaces.namesWithin(t.cellLat(), t.cellLng(), 30).contains("tshwane"));
-		assertTrue(AreaPlaces.namesWithin(t.cellLat(), t.cellLng(), 30).contains("centurion"));
-		assertFalse(AreaPlaces.namesWithin(t.cellLat(), t.cellLng(), 30).contains("cape town"));
+		assertTrue(CityCentroids.namesWithin(t.cellLat(), t.cellLng(), 30).contains("tshwane"));
+		assertTrue(CityCentroids.namesWithin(t.cellLat(), t.cellLng(), 30).contains("centurion"));
+		assertFalse(CityCentroids.namesWithin(t.cellLat(), t.cellLng(), 30).contains("cape town"));
 	}
 
 	@Test

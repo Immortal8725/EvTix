@@ -95,7 +95,7 @@ Until then `pushReady` is `false` and messages go to the inbox only. To actually
 Those Firebase packages are not added yet, because the Android build fails at start-up without
 `google-services.json`.
 
-## Merge order
+## Town list
 
-Merge **after PR #89** (heat map). This PR uses migration **V59**; #89 adds V58. `AreaPlaces` repeats #89's town list
-(`CityCentroids`) so this PR stands alone; once both are on main they can share one table.
+There is one list of town centres: `za.vula.api.campus.CityCentroids`. The all-locations map (V58) and these alerts
+both use it, so a town added there is known to both. Migration order is V58 (heat map) then V59 (this).

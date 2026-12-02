@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import za.vula.api.campus.CityCentroids;
 
 /**
  * Pure rules for nearby alerts: how coarse the stored area is, what counts as moving, how often we may send, and what
@@ -39,7 +40,7 @@ public final class NearbyAlertRules {
 	public record Area(String city, double cellLat, double cellLng) {
 		/** Display text for the area: the town, or "a new area" when no town is near. */
 		public String label() {
-			return city == null || city.isBlank() ? "a new area" : AreaPlaces.label(city);
+			return city == null || city.isBlank() ? "a new area" : CityCentroids.label(city);
 		}
 	}
 
@@ -86,14 +87,14 @@ public final class NearbyAlertRules {
 	/** The only place we keep: nearest town (or null) and the cell centre. The exact point is dropped here. */
 	public static Area coarse(double lat, double lng) {
 		double cLat = round2(snap(lat)), cLng = round2(snap(lng));
-		return new Area(AreaPlaces.nearest(cLat, cLng), cLat, cLng);
+		return new Area(CityCentroids.nearest(cLat, cLng), cLat, cLng);
 	}
 
 	/** From a saved city name only (web without location, or a typed town). Null when the town is unknown. */
 	public static Area fromCity(String city) {
-		double[] c = AreaPlaces.lookup(city);
+		double[] c = CityCentroids.lookup(city);
 		if (c == null) return null;
-		return new Area(AreaPlaces.key(city), round2(snap(c[0])), round2(snap(c[1])));
+		return new Area(CityCentroids.key(city), round2(snap(c[0])), round2(snap(c[1])));
 	}
 
 	/**
@@ -169,9 +170,9 @@ public final class NearbyAlertRules {
 		if (eventLat != null && eventLng != null) {
 			return km(area.cellLat(), area.cellLng(), eventLat, eventLng) <= radiusKm;
 		}
-		double[] c = AreaPlaces.lookup(eventCity);
+		double[] c = CityCentroids.lookup(eventCity);
 		if (c != null) return km(area.cellLat(), area.cellLng(), c[0], c[1]) <= radiusKm;
-		return area.city() != null && area.city().equals(AreaPlaces.key(eventCity));
+		return area.city() != null && area.city().equals(CityCentroids.key(eventCity));
 	}
 
 	public record Line(String title, OffsetDateTime start, String venue, String slug, boolean external, String sellerLabel,
