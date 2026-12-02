@@ -81,6 +81,8 @@ class MapEvent {
     required this.interestedCount,
     required this.interested,
     required this.admission,
+    this.approximate = false,
+    this.endsAt,
   });
 
   final String id;
@@ -96,6 +98,30 @@ class MapEvent {
   final int interestedCount;
   final bool interested;
   final Admission admission;
+
+  /// True when lat/lng is the city centre (no venue point yet). Used for the heat layer only, never as a pin.
+  final bool approximate;
+
+  /// When the event ends. Null means unknown, so it is kept.
+  final DateTime? endsAt;
+
+  MapEvent atCityCentre(double newLat, double newLng) => MapEvent(
+        id: id,
+        slug: slug,
+        title: title,
+        city: city,
+        lat: newLat,
+        lng: newLng,
+        campusOnly: campusOnly,
+        campus: campus,
+        activity: activity,
+        venueName: venueName,
+        interestedCount: interestedCount,
+        interested: interested,
+        admission: admission,
+        approximate: true,
+        endsAt: endsAt,
+      );
 }
 
 bool showEvent(MapEvent event, {required bool verified, required String viewerCampus, required String affiliations}) {
@@ -123,15 +149,90 @@ List<MapEvent> visiblePins({
   required bool verified,
   required String viewerCampus,
   required String affiliations,
+  DateTime? now,
 }) {
   return events.where((event) {
     if (event.lat == null || event.lng == null) return false;
+    if (now != null && event.endsAt != null && event.endsAt!.isBefore(now)) return false;
     if (!showEvent(event, verified: verified, viewerCampus: viewerCampus, affiliations: affiliations)) return false;
     if (here && hereLat != null && hereLng != null) {
       return kmBetween(hereLat, hereLng, event.lat!, event.lng!) <= radiusKm;
     }
     return sameCity(savedCity, event.city);
   }).toList();
+}
+
+/// The whole of South Africa for the "All locations" view.
+const saCentre = GeoFix(-28.9, 24.7);
+const saZoom = 5;
+
+/// Below this zoom the all-locations map shows heat only. Venue pins appear when you zoom in.
+const pinZoom = 9;
+
+bool insideSouthAfrica(double lat, double lng) => lat >= -35.2 && lat <= -21.9 && lng >= 16.3 && lng <= 33.1;
+
+const _knownCities = <String, GeoFix>{
+  'johannesburg': GeoFix(-26.2041, 28.0473),
+  'pretoria': GeoFix(-25.7479, 28.2293),
+  'cape town': GeoFix(-33.9249, 18.4241),
+  'durban': GeoFix(-29.8587, 31.0218),
+  'soweto': GeoFix(-26.2678, 27.8585),
+  'alexandra': GeoFix(-26.1036, 28.0969),
+  'sandton': GeoFix(-26.1076, 28.0567),
+  'centurion': GeoFix(-25.8603, 28.1894),
+  'midrand': GeoFix(-25.9992, 28.1263),
+  'soshanguve': GeoFix(-25.5195, 28.0993),
+  'gqeberha': GeoFix(-33.9608, 25.6022),
+  'east london': GeoFix(-33.0153, 27.9116),
+  'bloemfontein': GeoFix(-29.0852, 26.1596),
+  'pietermaritzburg': GeoFix(-29.6006, 30.3794),
+  'polokwane': GeoFix(-23.9045, 29.4689),
+  'mbombela': GeoFix(-25.4753, 30.9694),
+  'kimberley': GeoFix(-28.7282, 24.7499),
+  'stellenbosch': GeoFix(-33.9321, 18.8602),
+  'rustenburg': GeoFix(-25.6676, 27.2421),
+  'potchefstroom': GeoFix(-26.7145, 27.0970),
+};
+const _cityAlias = {'tshwane': 'pretoria', 'joburg': 'johannesburg', 'jozi': 'johannesburg', 'port elizabeth': 'gqeberha', 'nelspruit': 'mbombela'};
+
+/// The centre of a known South African city, or null. An unknown city is never guessed.
+GeoFix? knownCityCenter(String? city) {
+  final key = (city ?? '').trim().toLowerCase();
+  return _knownCities[_cityAlias[key] ?? key];
+}
+
+/// Every upcoming event in the country. An event with no venue point sits at its city centre for the heat
+/// layer only (approximate = true). One in an unknown city, or with no point, is left off.
+List<MapEvent> allLocationPins({
+  required List<MapEvent> events,
+  required DateTime now,
+  required bool verified,
+  required String viewerCampus,
+  required String affiliations,
+}) {
+  final out = <MapEvent>[];
+  for (final event in events) {
+    if (!showEvent(event, verified: verified, viewerCampus: viewerCampus, affiliations: affiliations)) continue;
+    final ends = event.endsAt;
+    if (ends != null && ends.isBefore(now)) continue;
+    final lat = event.lat;
+    final lng = event.lng;
+    if (lat != null && lng != null && !(lat == 0 && lng == 0) && insideSouthAfrica(lat, lng)) {
+      out.add(event);
+      continue;
+    }
+    final centre = knownCityCenter(event.city);
+    if (centre != null) out.add(event.atCityCentre(centre.lat, centre.lng));
+  }
+  return out;
+}
+
+/// "288 upcoming events. 200 at the venue, 88 at the city centre (heat only)."
+String coverageLine(List<MapEvent> pins) {
+  final approx = pins.where((event) => event.approximate).length;
+  final exact = pins.length - approx;
+  final noun = pins.length == 1 ? 'event' : 'events';
+  return '${pins.length} upcoming $noun. $exact at the venue, $approx at the city centre (heat only).';
 }
 
 GeoFix cityCenter(String? city) {

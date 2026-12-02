@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,8 @@ class EvtixMap extends StatefulWidget {
     this.onOpen,
     this.loadTiles = true,
     this.zoom = 13,
+    this.minZoom = 11,
+    this.pinMinZoom = 0,
   });
 
   final double lat;
@@ -25,6 +28,12 @@ class EvtixMap extends StatefulWidget {
   final ValueChanged<String>? onOpen;
   final bool loadTiles;
   final int zoom;
+
+  /// Lowest zoom the buttons allow. The all-locations view goes down to 5 to show the whole country.
+  final int minZoom;
+
+  /// Venue pins only draw from this zoom. Heat always draws, so the country view stays readable.
+  final int pinMinZoom;
 
   @override
   State<EvtixMap> createState() => _EvtixMapState();
@@ -54,6 +63,7 @@ class _EvtixMapState extends State<EvtixMap> {
       _lng = widget.lng;
     }
     if (oldWidget.zoom != widget.zoom) _zoom = widget.zoom;
+    if (oldWidget.minZoom != widget.minZoom && _zoom < widget.minZoom) _zoom = widget.minZoom;
   }
 
   void _queue(Size size) {
@@ -126,23 +136,31 @@ class _EvtixMapState extends State<EvtixMap> {
             }
           }
           final marks = <Widget>[];
-          for (final pin in widget.pins) {
-            if (pin.lat == null || pin.lng == null) continue;
-            final point = project(pin.lat!, pin.lng!, _zoom);
-            final dx = size.width / 2 + (point.x - origin.x) * _tile;
-            final dy = size.height / 2 + (point.y - origin.y) * _tile;
-            if (dx < -40 || dy < -40 || dx > size.width + 40 || dy > size.height + 40) continue;
-            if (widget.showHeat) {
-              final weight = heatWeight(pin.interestedCount);
+          // Heat: events on the same screen cell add together, so a busy city glows hotter than a quiet one.
+          if (widget.showHeat) {
+            final cells = <String, _HeatCell>{};
+            for (final pin in widget.pins) {
+              if (pin.lat == null || pin.lng == null) continue;
+              final point = project(pin.lat!, pin.lng!, _zoom);
+              final dx = size.width / 2 + (point.x - origin.x) * _tile;
+              final dy = size.height / 2 + (point.y - origin.y) * _tile;
+              if (dx < -90 || dy < -90 || dx > size.width + 90 || dy > size.height + 90) continue;
+              final key = '${(dx / 18).round()}:${(dy / 18).round()}';
+              final cell = cells.putIfAbsent(key, () => _HeatCell(pin.slug, dx, dy));
+              cell.weight += heatWeight(pin.interestedCount);
+              cell.interested += pin.interestedCount;
+            }
+            for (final cell in cells.values) {
+              final weight = cell.weight;
               final hot = (0.28 + weight * 0.03).clamp(0.28, 0.7).toDouble();
-              final diameter = (48 + (weight * 10).clamp(0, 90)).toDouble();
-              final heat = heatColor(pin.interestedCount);
+              final diameter = (48 + math.sqrt(weight) * 10).clamp(48, 110).toDouble();
+              final heat = heatColor(cell.interested + (weight > 12 ? 12 : 0));
               marks.add(Positioned(
-                left: dx - diameter / 2,
-                top: dy - diameter / 2,
+                left: cell.x - diameter / 2,
+                top: cell.y - diameter / 2,
                 child: IgnorePointer(
                   child: Container(
-                    key: Key('heat-${pin.slug}'),
+                    key: Key('heat-${cell.slug}'),
                     width: diameter,
                     height: diameter,
                     decoration: BoxDecoration(
@@ -157,6 +175,14 @@ class _EvtixMapState extends State<EvtixMap> {
                 ),
               ));
             }
+          }
+          for (final pin in widget.pins) {
+            if (pin.lat == null || pin.lng == null) continue;
+            if (pin.approximate || _zoom < widget.pinMinZoom) continue;
+            final point = project(pin.lat!, pin.lng!, _zoom);
+            final dx = size.width / 2 + (point.x - origin.x) * _tile;
+            final dy = size.height / 2 + (point.y - origin.y) * _tile;
+            if (dx < -40 || dy < -40 || dx > size.width + 40 || dy > size.height + 40) continue;
             marks.add(Positioned(
               left: dx - 8,
               top: dy - 8,
@@ -218,9 +244,9 @@ class _EvtixMapState extends State<EvtixMap> {
                   bottom: 8,
                   child: Column(
                     children: [
-                      _Zoom(label: '+', onTap: () => setState(() => _zoom = (_zoom + 1).clamp(11, 16))),
+                      _Zoom(label: '+', onTap: () => setState(() => _zoom = (_zoom + 1).clamp(widget.minZoom, 16))),
                       const SizedBox(height: 6),
-                      _Zoom(label: '−', onTap: () => setState(() => _zoom = (_zoom - 1).clamp(11, 16))),
+                      _Zoom(label: '−', onTap: () => setState(() => _zoom = (_zoom - 1).clamp(widget.minZoom, 16))),
                     ],
                   ),
                 ),
@@ -231,6 +257,15 @@ class _EvtixMapState extends State<EvtixMap> {
       ),
     );
   }
+}
+
+class _HeatCell {
+  _HeatCell(this.slug, this.x, this.y);
+  final String slug;
+  final double x;
+  final double y;
+  double weight = 0;
+  int interested = 0;
 }
 
 class _Zoom extends StatelessWidget {

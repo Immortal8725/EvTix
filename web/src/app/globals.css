@@ -185,6 +185,11 @@ h1, h2, h3, .font-display {
   border-radius: 1.5rem;
 }
 
+.day .day-outline {
+  border: 1px solid #7f867c;
+  color: #1f261d;
+}
+
 .day .card {
   background: #ffffff;
   color: #1f261d;

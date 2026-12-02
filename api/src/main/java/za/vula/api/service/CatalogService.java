@@ -251,6 +251,102 @@ public class CatalogService {
 				.toList();
 	}
 
+	/**
+	 * Every upcoming published event, as one small row each, for the all-locations map. The same visibility rules as
+	 * the event list apply (campus-only events stay hidden from people who are not verified for that campus).
+	 * Interest is a count only. Events with no point use the city centre, flagged precision=city, for the heat layer.
+	 */
+	public Map<String, Object> mapSpots(User viewer, OffsetDateTime now) {
+		List<Event> base = events
+				.findByStatusAndStartDateTimeGreaterThanEqualOrderByStartDateTimeAsc("published", now.minusDays(7)).stream()
+				.filter(e -> e.getCancelledAt() == null)
+				.filter(e -> canSee(e, viewer))
+				.filter(e -> e.getCountry() == null || "ZA".equalsIgnoreCase(e.getCountry()))
+				.filter(e -> za.vula.api.campus.EventMapRules.upcoming(e.getStartDateTime(), e.getEndDateTime(), now))
+				.toList();
+		Map<UUID, Long> counts = new HashMap<>();
+		if (!base.isEmpty()) {
+			for (Object[] r : interests.countByEventIds(base.stream().map(Event::getId).toList())) {
+				counts.put((UUID) r[0], (Long) r[1]);
+			}
+		}
+		Map<UUID, List<TicketType>> typesByEvent = new HashMap<>();
+		java.util.Set<UUID> mine = new java.util.HashSet<>();
+		if (!base.isEmpty()) {
+			List<UUID> ids = base.stream().map(Event::getId).toList();
+			for (TicketType t : types.findByEventIdIn(ids)) {
+				typesByEvent.computeIfAbsent(t.getEventId(), k -> new ArrayList<>()).add(t);
+			}
+			if (viewer != null) mine.addAll(interests.eventIdsForUser(viewer.getId(), ids));
+		}
+		List<Map<String, Object>> spots = new ArrayList<>();
+		Map<String, Map<String, Object>> cities = new java.util.TreeMap<>();
+		int exact = 0, approx = 0, unmapped = 0;
+		for (Event e : base) {
+			var place = za.vula.api.campus.EventMapRules.place(e.getLat(), e.getLng(), e.getCity(), e.getCountry());
+			String city = e.getCity() == null ? "" : e.getCity().trim();
+			Map<String, Object> c = cities.computeIfAbsent(city, k -> {
+				Map<String, Object> row = new java.util.LinkedHashMap<>();
+				row.put("city", k);
+				row.put("count", 0);
+				row.put("exact", 0);
+				row.put("approximate", 0);
+				double[] centre = za.vula.api.campus.CityCentroids.lookup(k);
+				row.put("lat", centre == null ? null : centre[0]);
+				row.put("lng", centre == null ? null : centre[1]);
+				return row;
+			});
+			c.put("count", (Integer) c.get("count") + 1);
+			if (!place.onMap()) {
+				unmapped++;
+				continue;
+			}
+			boolean isExact = za.vula.api.campus.EventMapRules.EXACT.equals(place.precision());
+			if (isExact) {
+				exact++;
+				c.put("exact", (Integer) c.get("exact") + 1);
+			} else {
+				approx++;
+				c.put("approximate", (Integer) c.get("approximate") + 1);
+			}
+			Map<String, Object> m = new java.util.LinkedHashMap<>();
+			m.put("id", e.getId());
+			m.put("slug", e.getSlug());
+			m.put("title", e.getTitle());
+			m.put("city", city);
+			m.put("venueName", e.getVenueName());
+			m.put("activity", e.getActivity() == null ? "" : e.getActivity());
+			m.put("campusOnly", e.isStudentGated());
+			m.put("campus", e.getCampus() == null ? "" : e.getCampus());
+			m.put("admission", admissionOf(e, typesByEvent.getOrDefault(e.getId(), List.of())));
+			m.put("interested", mine.contains(e.getId()));
+			m.put("startDateTime", e.getStartDateTime());
+			m.put("category", e.getCategory());
+			m.put("listingType", e.getListingType());
+			m.put("lat", place.lat());
+			m.put("lng", place.lng());
+			m.put("precision", place.precision());
+			m.put("interestedCount", counts.getOrDefault(e.getId(), 0L).intValue());
+			spots.add(m);
+		}
+		Map<String, Object> out = new java.util.LinkedHashMap<>();
+		out.put("spots", spots);
+		out.put("cities", new ArrayList<>(cities.values()));
+		out.put("total", base.size());
+		out.put("exact", exact);
+		out.put("approximate", approx);
+		out.put("unmapped", unmapped);
+		return out;
+	}
+
+	private static String admissionOf(Event e, List<TicketType> tt) {
+		if (za.vula.api.listing.ExternalListing.isExternal(e)) return "external";
+		if (tt.isEmpty()) return "paid";
+		boolean anyFree = tt.stream().anyMatch(t -> t.getPrice() != null && t.getPrice().signum() == 0);
+		boolean anyPaid = tt.stream().anyMatch(t -> t.getPrice() != null && t.getPrice().signum() > 0);
+		return anyFree && !anyPaid ? "free" : anyFree ? "free-and-paid" : "paid";
+	}
+
 	/** Browse filters, run on the server so phones only download one small page. */
 	public record BrowseQuery(String when, java.time.LocalDate from, java.time.LocalDate to, boolean free, boolean students,
 			String campus, String city, String category, Double lat, Double lng, Double radiusKm,
@@ -490,6 +586,7 @@ public class CatalogService {
 		m.put("city", e.getCity());
 		m.put("lat", e.getLat());
 		m.put("lng", e.getLng());
+		m.put("geoSource", e.getGeoSource());
 		m.put("ageRestriction", e.getAgeRestriction());
 		m.put("status", e.getStatus());
 		m.put("totalCapacity", e.getTotalCapacity());
@@ -594,6 +691,8 @@ public class CatalogService {
 						Double.parseDouble(body.get("lng").toString()));
 				e.setLat(new BigDecimal(Double.toString(pin[0])));
 				e.setLng(new BigDecimal(Double.toString(pin[1])));
+				e.setGeoSource("pin");
+				e.setGeoNote(null);
 			} catch (IllegalArgumentException ex) {
 				throw ApiException.bad("Drop one pin for the place");
 			}

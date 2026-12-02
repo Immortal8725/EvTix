@@ -36,6 +36,9 @@ public class Event {
 	private String city;
 	private BigDecimal lat;
 	private BigDecimal lng;
+	/** pin (an organiser dropped it) | geocoded (found from the venue by a backfill) | null (no point). */
+	private String geoSource;
+	private String geoNote;
 	private String ageRestriction = "none";
 	private String status = "draft";
 	private int totalCapacity;
