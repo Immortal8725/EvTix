@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "Azantix",
+    "icon": "./assets/azantix-icon.png",
     "slug": "vula-buyer",
     "version": "1.0.0",
     "scheme": "evtix",
@@ -9,6 +10,10 @@
       "associatedDomains": ["applinks:azantix.co.za"]
     },
     "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/azantix-adaptive-icon.png",
+        "backgroundColor": "#151513"
+      },
       "package": "za.co.azantix.expobuyer",
       "permissions": ["POST_NOTIFICATIONS"],
       "intentFilters": [

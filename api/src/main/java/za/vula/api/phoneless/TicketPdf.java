@@ -6,6 +6,7 @@ import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+import com.lowagie.text.Chunk;
 import com.lowagie.text.Document;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
@@ -14,6 +15,7 @@ import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.pdf.PdfWriter;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -33,11 +35,18 @@ public final class TicketPdf {
 			Font h1 = new Font(Font.HELVETICA, 22, Font.BOLD);
 			Font body = new Font(Font.HELVETICA, 12);
 			Font small = new Font(Font.HELVETICA, 9);
+			Image brand = brandIcon();
 			boolean first = true;
 			for (Page p : pages) {
 				if (!first) doc.newPage();
 				first = false;
-				doc.add(new Paragraph("AZANTIX TICKET", small));
+				Paragraph brandLine = new Paragraph("AZANTIX TICKET", small);
+				if (brand != null) {
+					brandLine = new Paragraph(20);
+					brandLine.add(new Chunk(brand, 0, -4));
+					brandLine.add(new Chunk("  AZANTIX TICKET", small));
+				}
+				doc.add(brandLine);
 				doc.add(new Paragraph(p.eventTitle(), h1));
 				doc.add(new Paragraph(p.when() + (p.venue() == null ? "" : " · " + p.venue()), body));
 				doc.add(new Paragraph(" "));
@@ -60,6 +69,18 @@ public final class TicketPdf {
 			return out.toByteArray();
 		} catch (Exception e) {
 			throw new IllegalStateException("Could not build the ticket PDF", e);
+		}
+	}
+
+	/** Decorative only: use the original text header if the bundled image cannot load. */
+	private static Image brandIcon() {
+		try (InputStream in = TicketPdf.class.getResourceAsStream("/branding/azantix-ticket-mark.png")) {
+			if (in == null) return null;
+			Image icon = Image.getInstance(in.readAllBytes());
+			icon.scaleAbsolute(17, 17);
+			return icon;
+		} catch (Exception ignored) {
+			return null;
 		}
 	}
 

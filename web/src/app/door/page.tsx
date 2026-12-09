@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -193,6 +194,10 @@ export default function DoorPage() {
               <p className="font-semibold">{money(sale.amount, sale.currency)} · {sale.status}</p>
               {(sale.tickets || []).map((ticket) => (
                 <div key={ticket.bookingReference} className="rounded-2xl border border-black/10 bg-white p-4 text-center">
+                  <p className="mb-2 flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-neutral-800 [color-scheme:light]">
+                    <Image src="/azantix-brand-icon.svg" alt="" width={28} height={28} className="shrink-0" unoptimized />
+                    Azantix ticket
+                  </p>
                   <p className="font-display text-2xl">{ticket.holderName}</p>
                   <p>{ticket.seatLabel}</p>
                   <p className="font-mono">{ticket.bookingReference}</p>

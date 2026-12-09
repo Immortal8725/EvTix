@@ -3,6 +3,7 @@
 import { seatText } from "@/lib/seat-plan";
 import { Banner } from "@/components/banner";
 import { QRCodeSVG } from "qrcode.react";
+import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LoadError, Skeleton } from "@/components/states";
@@ -123,6 +124,10 @@ export default function TicketView() {
 
   return (
     <div className="mx-auto max-w-md space-y-4 text-center">
+      <p className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted">
+        <Image src="/azantix-brand-icon.svg" alt="" width={28} height={28} className="shrink-0" unoptimized />
+        Azantix ticket
+      </p>
       <p className="text-xs uppercase tracking-[0.2em] text-gold">{ticket.bookingReference}</p>
       <div className="overflow-hidden rounded-2xl border border-line">
         <Banner src={ticket.event.bannerImageUrl} title={ticket.event.title} className="h-36" />
