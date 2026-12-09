@@ -37,7 +37,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={next}
-      className="rounded-full border border-line px-3 py-1.5 text-sm text-muted hover:border-gold"
+      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-line px-2.5 text-sm font-medium text-paper hover:border-gold sm:px-3"
       aria-label={`Theme: ${choice === "system" ? "same as device" : label[choice]}. Change theme`}
       title="Theme: device, light or dark"
     >

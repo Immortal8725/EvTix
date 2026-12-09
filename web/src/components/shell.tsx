@@ -169,7 +169,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     </>
                   )}
                   {menuLink("/refunds", "Refunds")}
-                  <div className="px-3 py-2"><ThemeToggle /></div>
                   {user && (
                     <button
                       type="button"
@@ -187,6 +186,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
+            <ThemeToggle />
             {!user && (
               <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-gold px-4 text-sm font-semibold text-ink" onClick={() => setMenu(null)}>
                 Sign in
