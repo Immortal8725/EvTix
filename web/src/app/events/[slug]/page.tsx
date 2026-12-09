@@ -13,6 +13,7 @@ import { EventGallery } from "@/components/event-gallery";
 import { EventReviews } from "@/components/event-reviews";
 import { EventSupport } from "@/components/event-support";
 import { Badge } from "@/components/ui";
+import { EventLikeButton } from "@/components/event-like-button";
 import { InterestCount } from "@/components/interest-count";
 import { EventShare } from "@/components/event-share";
 import { StickyTickets } from "@/components/sticky-tickets";
@@ -136,6 +137,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </div>
         <EventLineup eventId={event.id} />
         <FriendsGoing eventId={event.id} />
+        <EventLikeButton key={event.id} eventId={event.id} />
         <InterestCount eventId={event.id} slug={event.slug} count={event.interestedCount ?? 0} holders={event.holdersCount} />
         {/* External listings are posted by Azantix, not the event's organiser, so there is nobody here to follow. */}
         {!external && event.organizer && (
