@@ -81,7 +81,8 @@ public class AttendanceController {
 	/** Public: upcoming sessions of a series (GET /events/** is open). */
 	@GetMapping("/events/{id}/sessions")
 	public List<Map<String, Object>> publicSessions(@PathVariable UUID id) {
-		var e = events.findById(id).orElseThrow(() -> za.vula.api.common.ApiException.notFound("Event not found"));
+		var viewer = AuthUser.optional().filter(a -> !a.isStaff()).map(a -> auth.require(a.id())).orElse(null);
+		var e = catalog.publicEvent(id.toString(), viewer);
 		if (!"published".equals(e.getStatus()) || !SeriesService.isSeries(e)) return List.of();
 		return series.repo().findByEventIdAndStartsAtAfterOrderByStartsAtAsc(id, OffsetDateTime.now().minusHours(12)).stream()
 				.map(SeriesService::sessionView).toList();

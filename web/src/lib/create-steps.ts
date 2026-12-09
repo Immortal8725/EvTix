@@ -1,5 +1,5 @@
 /** The create-event wizard: five steps, each with its own checks. */
-export const STEPS = ["Basics", "When & where", "Tickets", "Preview", "Publish"] as const;
+export const STEPS = ["Basics", "When & where", "Entry & repeats", "Preview", "Publish"] as const;
 export type StepName = (typeof STEPS)[number];
 
 export type EventDraft = {

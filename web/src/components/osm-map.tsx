@@ -217,11 +217,11 @@ export function OsmMap({
         iconSize: [16, 16],
         iconAnchor: [8, 8],
       });
-      const marker = L.marker([pin.lat, pin.lng], { icon, zIndexOffset: 500 });
-      marker.bindTooltip(
-        many ? `${pin.title} · ${pin.events} events here` : `${pin.title} · ${pin.interested ?? 0} interested`,
-        { direction: "top" },
-      );
+      const labelText = many ? `${pin.title} · ${pin.events} events here` : `${pin.title} · ${pin.interested ?? 0} interested`;
+      const marker = L.marker([pin.lat, pin.lng], { icon, title: labelText, zIndexOffset: 500 });
+      const tooltip = document.createElement("span");
+      tooltip.textContent = labelText;
+      marker.bindTooltip(tooltip, { direction: "top" });
       marker.on("click", (event) => {
         if (event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
         if (many) {
@@ -241,8 +241,11 @@ export function OsmMap({
         iconSize: [size, size],
         iconAnchor: [size / 2, size / 2],
       });
-      const marker = L.marker([bubble.lat, bubble.lng], { icon, zIndexOffset: 400 });
-      marker.bindTooltip(`${bubble.city} · ${bubble.count} upcoming event${bubble.count === 1 ? "" : "s"}`, { direction: "top" });
+      const labelText = `${bubble.city} · ${bubble.count} upcoming event${bubble.count === 1 ? "" : "s"}`;
+      const marker = L.marker([bubble.lat, bubble.lng], { icon, title: labelText, zIndexOffset: 400 });
+      const tooltip = document.createElement("span");
+      tooltip.textContent = labelText;
+      marker.bindTooltip(tooltip, { direction: "top" });
       marker.on("click", (event) => {
         if (event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
         if (onCityRef.current) onCityRef.current(bubble.city);

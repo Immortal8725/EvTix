@@ -2,6 +2,9 @@ package za.vula.api.attendance;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.Arrays;
+import java.util.TreeSet;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -36,33 +39,70 @@ public class SeriesService {
 
 	@Transactional
 	public Map<String, Object> setRule(Event e, Map<String, Object> body) {
-		String rule = body.get("repeatRule") == null ? "none" : body.get("repeatRule").toString();
-		if (!SeriesRules.RULES.contains(rule)) throw ApiException.bad("Repeat must be none, daily, weekly or custom dates");
-		e.setRepeatRule(rule);
-		Object until = body.get("repeatUntil");
-		e.setRepeatUntil(until == null || until.toString().isBlank() ? null : LocalDate.parse(until.toString()));
-		Object dates = body.get("repeatDates");
-		if (dates instanceof Collection<?> c) {
-			List<String> clean = new ArrayList<>();
-			for (Object d : c) clean.add(LocalDate.parse(d.toString()).toString());
-			e.setRepeatDates(String.join(",", clean));
-		} else {
-			e.setRepeatDates(dates == null ? null : dates.toString());
+		e = lock(e);
+		if (za.vula.api.listing.ExternalListing.isDropIn(e) && "published".equals(e.getStatus())) {
+			throw ApiException.conflict("Edit individual dates, or cancel this series and make a new one to change the repeat pattern");
+		}
+		configure(e, body);
+		if (za.vula.api.listing.ExternalListing.isDropIn(e) && "draft".equals(e.getStatus())) {
+			// A draft is not public and has no registrations. Regenerate its preview without stale old dates.
+			sessions.deleteByEventId(e.getId());
+			sessions.flush();
 		}
 		events.save(e);
-		ensure(e);
+		ensureLocked(e);
 		return view(e);
+	}
+
+	/** Shared by the create wizard and the series editor. Dates are parsed before they reach storage. */
+	public static void configure(Event e, Map<String, Object> body) {
+		String rule = body.get("repeatRule") == null ? "none" : body.get("repeatRule").toString();
+		if (!SeriesRules.RULES.contains(rule)) throw ApiException.bad("Repeat must be none, daily, weekly or custom dates");
+		if (e.getStartDateTime() == null) throw ApiException.bad("Add a first start date to set repeats");
+		LocalDate first = e.getStartDateTime().atZoneSameInstant(SeriesRules.SAST).toLocalDate();
+		Object rawDates = body.get("repeatDates");
+		Collection<?> dates = rawDates instanceof Collection<?> c ? c : rawDates == null || rawDates.toString().isBlank()
+				? List.of() : Arrays.asList(rawDates.toString().split(","));
+		if (dates.size() > SeriesRules.MAX_SESSIONS) throw ApiException.bad("Choose no more than 120 custom dates");
+		TreeSet<String> clean = new TreeSet<>();
+		LocalDate until;
+		try {
+			Object rawUntil = body.get("repeatUntil");
+			until = rawUntil == null || rawUntil.toString().isBlank() ? null : LocalDate.parse(rawUntil.toString().trim());
+			if (!"none".equals(rule) && until != null && until.isBefore(first)) throw ApiException.bad("Repeat end cannot be before the first date");
+			if ("dates".equals(rule)) for (Object raw : dates) {
+				LocalDate date = LocalDate.parse(String.valueOf(raw).trim());
+				if (date.isBefore(first) || (until != null && date.isAfter(until))) {
+					throw ApiException.bad("Custom dates must be between the first date and the repeat end");
+				}
+				clean.add(date.toString());
+			}
+		} catch (DateTimeParseException ex) {
+			throw ApiException.bad("Use valid dates for the series");
+		}
+		e.setRepeatRule(rule);
+		e.setRepeatUntil("none".equals(rule) ? null : until);
+		e.setRepeatDates(clean.isEmpty() ? null : String.join(",", clean));
 	}
 
 	/** Idempotent: inserts any missing start in the window. Cancelled or moved slots stay put, so they never come back. */
 	@Transactional
 	public int ensure(Event e) {
 		if (!isSeries(e)) return 0;
+		return ensureLocked(lock(e));
+	}
+
+	private Event lock(Event e) {
+		return events.lockForSeries(e.getId()).orElseThrow(() -> ApiException.notFound("Event not found"));
+	}
+
+	private int ensureLocked(Event e) {
+		if (!isSeries(e) || "cancelled".equals(e.getStatus()) || "taken_down".equals(e.getStatus())) return 0;
 		OffsetDateTime now = OffsetDateTime.now();
 		List<OffsetDateTime> starts = SeriesRules.occurrences(e.getRepeatRule(), e.getStartDateTime(), e.getRepeatUntil(),
 				e.getRepeatDates(), now);
 		Set<java.time.Instant> have = new HashSet<>();
-		for (EventSession s : sessions.findByEventIdOrderByStartsAtAsc(e.getId())) have.add(s.getStartsAt().toInstant());
+		for (EventSession s : sessions.findByEventIdAndStartsAtAfterOrderByStartsAtAsc(e.getId(), now.minusDays(2))) have.add(s.getStartsAt().toInstant());
 		var len = SeriesRules.length(e.getStartDateTime(), e.getEndDateTime());
 		List<EventSession> add = new ArrayList<>();
 		for (OffsetDateTime t : starts) {
@@ -83,7 +123,10 @@ public class SeriesService {
 	@Transactional
 	public int rollAll() {
 		int n = 0;
-		for (Event e : events.findAllById(sessions.seriesEventIds())) n += ensure(e);
+		for (UUID id : sessions.seriesEventIds().stream().sorted().toList()) {
+			var current = events.lockForSeries(id);
+			if (current.isPresent()) n += ensureLocked(current.get());
+		}
 		return n;
 	}
 
@@ -104,6 +147,7 @@ public class SeriesService {
 	/** Cancel, restore, move or re-time one session. Moving cancels the old slot and adds an edited one. */
 	@Transactional
 	public Map<String, Object> editSession(Event e, UUID sessionId, Map<String, Object> body) {
+		e = lock(e);
 		EventSession s = owned(e, sessionId);
 		if (body.containsKey("status")) {
 			String st = body.get("status").toString();
@@ -117,6 +161,9 @@ public class SeriesService {
 					: OffsetDateTime.parse(body.get("endsAt").toString());
 			if (!ne.isAfter(ns)) throw ApiException.bad("A session must end after it starts");
 			if (!ns.toInstant().equals(s.getStartsAt().toInstant())) {
+				if (sessions.existsByEventIdAndStartsAt(e.getId(), ns)) {
+					throw ApiException.conflict("Another session already uses this start time");
+				}
 				s.setStatus("cancelled");
 				s.setNote("Moved");
 				sessions.save(s);
@@ -137,6 +184,8 @@ public class SeriesService {
 	/** Cancel the whole series from now on: future sessions cancelled, rule ends today. Past registers stay. */
 	@Transactional
 	public Map<String, Object> cancelSeries(Event e) {
+		e = lock(e);
+		ensureLocked(e);
 		OffsetDateTime now = OffsetDateTime.now();
 		List<EventSession> future = sessions.findByEventIdAndStartsAtAfterOrderByStartsAtAsc(e.getId(), now);
 		future.forEach(s -> s.setStatus("cancelled"));
@@ -163,6 +212,16 @@ public class SeriesService {
 		var day = OffsetDateTime.now().atZoneSameInstant(SeriesRules.SAST).toLocalDate();
 		OffsetDateTime from = day.atStartOfDay(SeriesRules.SAST).toOffsetDateTime();
 		for (EventSession s : sessions.between(eventIds, from, from.plusDays(1))) out.putIfAbsent(s.getEventId(), s);
+		return out;
+	}
+
+	public Map<UUID, EventSession> nextFor(Collection<UUID> eventIds) {
+		Map<UUID, EventSession> out = new HashMap<>();
+		if (eventIds.isEmpty()) return out;
+		OffsetDateTime now = OffsetDateTime.now();
+		for (EventSession s : sessions.upcoming(eventIds, now, now.plusWeeks(SeriesRules.WINDOW_WEEKS).plusDays(1))) {
+			out.putIfAbsent(s.getEventId(), s);
+		}
 		return out;
 	}
 

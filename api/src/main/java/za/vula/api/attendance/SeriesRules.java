@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -32,12 +33,16 @@ public final class SeriesRules {
 		List<OffsetDateTime> out = new ArrayList<>();
 		if (first == null || rule == null) return out;
 		ZonedDateTime start = first.atZoneSameInstant(SAST);
-		LocalDate horizon = now.atZoneSameInstant(SAST).toLocalDate().plusWeeks(WINDOW_WEEKS);
+		LocalDate today = now.atZoneSameInstant(SAST).toLocalDate();
+		LocalDate floor = today.minusDays(1);
+		LocalDate horizon = today.plusWeeks(WINDOW_WEEKS);
 		LocalDate last = until == null || until.isAfter(horizon) ? horizon : until;
 		switch (rule) {
 			case "daily", "weekly" -> {
 				int stepDays = "daily".equals(rule) ? 1 : 7;
-				for (ZonedDateTime t = start; !t.toLocalDate().isAfter(last) && out.size() < MAX_SESSIONS; t = t.plusDays(stepDays)) {
+				long age = Math.max(0, ChronoUnit.DAYS.between(start.toLocalDate(), floor));
+				long firstStep = (age + stepDays - 1) / stepDays;
+				for (ZonedDateTime t = start.plusDays(firstStep * stepDays); !t.toLocalDate().isAfter(last) && out.size() < MAX_SESSIONS; t = t.plusDays(stepDays)) {
 					out.add(t.toOffsetDateTime());
 				}
 			}
@@ -55,7 +60,7 @@ public final class SeriesRules {
 				}
 				for (LocalDate d : set) {
 					if (d.isAfter(last) || out.size() >= MAX_SESSIONS) break;
-					if (d.isBefore(start.toLocalDate())) continue;
+					if (d.isBefore(start.toLocalDate()) || d.isBefore(floor)) continue;
 					out.add(start.with(d).toOffsetDateTime());
 				}
 			}

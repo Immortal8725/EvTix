@@ -66,8 +66,9 @@ public class CampusPortalController {
 	}
 
 	@GetMapping("/campus/hub/{campus}")
-	public Map<String, Object> hub(@PathVariable String campus) {
-		return hub.hub(campus);
+	public org.springframework.http.ResponseEntity<Map<String, Object>> hub(@PathVariable String campus) {
+		return org.springframework.http.ResponseEntity.ok()
+				.cacheControl(org.springframework.http.CacheControl.noStore()).body(hub.hub(campus, me()));
 	}
 
 	@PutMapping("/campus/societies/{id}/events/{eventId}")

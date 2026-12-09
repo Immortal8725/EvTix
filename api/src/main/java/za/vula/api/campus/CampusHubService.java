@@ -9,8 +9,9 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import za.vula.api.common.ApiException;
+import za.vula.api.domain.User;
 
-/** Public campus hub: one page per university with its societies, church and free events, and attendance links. */
+/** Private university hub for students with that verified affiliation. */
 @Service
 public class CampusHubService {
 	private final NamedParameterJdbcTemplate db;
@@ -19,9 +20,13 @@ public class CampusHubService {
 		this.db = db;
 	}
 
-	public Map<String, Object> hub(String slug) {
-		String campus = CampusHubRules.campus(slug).orElseThrow(() -> ApiException.notFound("We don't have a hub for that campus yet"));
-		MapSqlParameterSource p = new MapSqlParameterSource("c", campus).addValue("like", "%" + campus + "%");
+	public Map<String, Object> hub(String slug, User viewer) {
+		String campus = CampusHubRules.campus(slug).orElse(null);
+		if (campus == null || !CampusAccess.allowsDiscovery(campus, viewer != null && viewer.isCampusVerified(),
+				viewer == null ? null : viewer.getCampus())) {
+			throw ApiException.notFound("Campus hub is not available to this account");
+		}
+		MapSqlParameterSource p = new MapSqlParameterSource("c", campus);
 		List<Map<String, Object>> societies = db.queryForList("""
 				SELECT s.id, s.name, s.slug, s.about, s.kind, s.logo_url AS "logoUrl", s.whatsapp_url AS "whatsappUrl", s.instagram, s.website,
 				  (SELECT COUNT(*) FROM society_members m WHERE m.society_id = s.id) AS members
@@ -31,8 +36,13 @@ public class CampusHubService {
 				  e.attendance_register AS "attendance", e.listing_type AS "listingType", s.name AS society, s.kind AS "societyKind",
 				  (SELECT MIN(t.price) FROM ticket_types t WHERE t.event_id = e.id AND t.is_active) AS "minPrice"
 				FROM events e LEFT JOIN campus_societies s ON s.id = e.society_id
-				WHERE e.status = 'published' AND e.end_date_time > NOW()
-				  AND (s.campus = :c OR e.venue_name ILIKE :like)
+				  AND s.status = 'approved' AND lower(trim(s.campus)) = lower(:c)
+				WHERE e.status = 'published' AND e.cancelled_at IS NULL AND e.end_date_time > NOW()
+				  AND (
+				    EXISTS (SELECT 1 FROM unnest(string_to_array(coalesce(e.campus, ''), ',')) AS tag(name)
+				      WHERE lower(trim(tag.name)) = lower(:c))
+				    OR (nullif(trim(e.campus), '') IS NULL AND s.status = 'approved' AND lower(trim(s.campus)) = lower(:c))
+				  )
 				ORDER BY e.start_date_time LIMIT 120""", p);
 		List<Map<String, Object>> society = new ArrayList<>(), faith = new ArrayList<>(), free = new ArrayList<>(), attendance = new ArrayList<>();
 		for (Map<String, Object> e : events) {
@@ -51,6 +61,7 @@ public class CampusHubService {
 		}
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("campus", campus);
+		out.put("events", events);
 		out.put("societies", societies);
 		out.put("societyEvents", society);
 		out.put("faithEvents", faith);
