@@ -10,6 +10,7 @@ import {
   eventJsonLd,
   eventTitle,
   isListable,
+  landingEvents,
   jsonLdScript,
   landingEvents,
   landingFor,
@@ -135,9 +136,19 @@ test("sitemap has landings, weeklies and only live events", () => {
   ).map((e) => e.url);
   assert.ok(list.includes("https://www.azantix.co.za/events/gospel-night-1a2b"));
   for (const bad of ["old", "lagos", "gone"]) assert.ok(!list.includes(`https://www.azantix.co.za/events/${bad}`));
-  for (const l of LANDINGS) assert.ok(list.includes(`https://www.azantix.co.za${l.path}`));
-  for (const w of WEEKLIES) assert.ok(list.includes(`https://www.azantix.co.za${w.path}`));
   assert.ok(list.every((u) => u.startsWith("https://www.azantix.co.za")));
+});
+
+test("sitemap leaves out empty (noindex) landings, but keeps them all when the feed is empty", () => {
+  const live = [ev()];
+  const list = sitemapEntries(live, NOW, CANONICAL_ORIGIN).map((e) => e.url);
+  for (const l of LANDINGS) {
+    const has = landingEvents(l, live, NOW).length > 0;
+    assert.equal(list.includes(`https://www.azantix.co.za${l.path}`), has, l.path);
+  }
+  const cold = sitemapEntries([], NOW, CANONICAL_ORIGIN).map((e) => e.url);
+  for (const l of LANDINGS) assert.ok(cold.includes(`https://www.azantix.co.za${l.path}`));
+  for (const w of WEEKLIES) assert.ok(cold.includes(`https://www.azantix.co.za${w.path}`));
 });
 
 test("robots blocks private areas", () => {

@@ -235,6 +235,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/terms" className="hover:text-gold">Terms of use</Link>
           <Link href="/account/delete" className="hover:text-gold">Delete my data</Link>
         </nav>
+        <p className="mt-4">
+          Made and powered by{" "}
+          <a href="https://cyberforgetech.co.za" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-gold">
+            CyberForgeTech.co.za
+          </a>
+        </p>
       </footer>
     </>
   );
