@@ -268,7 +268,7 @@ public class FollowService {
 			m.put("photoUrl", r.get("photo_url"));
 			profiles.add(m);
 		}
-		List<Map<String, Object>> evs = events("SELECT " + EVENT_COLS + " FROM events e WHERE e.status = 'published' AND e.start_date_time > now() AND ("
+		List<Map<String, Object>> evs = events("SELECT " + EVENT_COLS + " FROM events e WHERE e.status = 'published' AND coalesce(e.student_gated, false) = false AND e.start_date_time > now() AND ("
 				+ " e.organizer_id IN (SELECT organizer_id FROM organizer_follows WHERE user_id = :u)"
 				+ " OR e.id IN (SELECT ea.event_id FROM event_artists ea JOIN profile_follows f ON f.kind = 'artist' AND f.profile_id = ea.artist_id WHERE f.user_id = :u)"
 				+ " OR e.venue_slug IN (SELECT v.slug FROM venues v JOIN profile_follows f ON f.kind = 'venue' AND f.profile_id = v.id WHERE f.user_id = :u))"

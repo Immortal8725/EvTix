@@ -1,5 +1,5 @@
 /// Following artists, organisers and venues. One-way: fans follow and get alerts;
-/// only a profile's owner posts short videos to its wall. No comments, likes or DMs.
+/// only a profile's owner publishes posts. No comments, likes or DMs.
 library;
 
 import 'links.dart';
@@ -121,10 +121,21 @@ class FollowProfile {
   }
 }
 
+class FollowingPost {
+  const FollowingPost(this.post, this.profile);
+  final WallPost post;
+  final FollowedProfile profile;
+  factory FollowingPost.fromJson(Map<String, dynamic> j) => FollowingPost(
+        WallPost.fromJson(j),
+        FollowedProfile.fromJson(j['profile'] is Map ? Map<String, dynamic>.from(j['profile'] as Map) : const <String, dynamic>{}),
+      );
+}
+
 class Following {
-  const Following(this.profiles, this.events);
+  const Following(this.profiles, this.events, {this.posts = const []});
   final List<FollowedProfile> profiles;
   final List<ProfileEvent> events;
+  final List<FollowingPost> posts;
 }
 
 /// Thin client over the API's JSON routes (uses the app's signed-in caller).
@@ -135,7 +146,8 @@ class FollowApi {
   Future<Following> following() async {
     final d = await _call('GET', '/api/v1/following');
     List<Map<String, dynamic>> list(Object? v) => v is List ? v.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList() : const [];
-    return Following(list(d['profiles']).map(FollowedProfile.fromJson).toList(), list(d['events']).map(ProfileEvent.fromJson).toList());
+    return Following(list(d['profiles']).map(FollowedProfile.fromJson).toList(), list(d['events']).map(ProfileEvent.fromJson).toList(),
+        posts: list(d['posts']).map(FollowingPost.fromJson).where((p) => profileKinds.contains(p.profile.kind) && p.profile.slug.isNotEmpty).toList());
   }
 
   Future<FollowProfile> profile(String kind, String slug) async =>
