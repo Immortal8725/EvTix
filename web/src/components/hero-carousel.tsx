@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { EventLikeButton } from "@/components/event-like-button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HERO_INTERVAL_MS, canOptimise, heroDate, swipeDirection, wrap } from "@/lib/hero";
 
@@ -128,6 +129,11 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                     </span>
                   </span>
                 </Link>
+                {i === index && (
+                  <div className="absolute right-3 top-3 z-10 rounded-full bg-page">
+                    <EventLikeButton key={s.id} eventId={s.id} />
+                  </div>
+                )}
               </div>
             );
           })}
