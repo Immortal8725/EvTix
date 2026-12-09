@@ -3,6 +3,19 @@
 export const DATA_SAVER_KEY = "azantix-data-saver";
 export const WALLET_KEY = "azantix.wallet.v1";
 
+export function readOwnedWallet<T>(raw: string | null, ownerId: string | null,
+  isTicket: (value: unknown) => value is T): { at: number; tickets: T[] } | null {
+  if (!raw || !ownerId) return null;
+  try {
+    const saved = JSON.parse(raw);
+    if (saved?.ownerId !== ownerId || !Number.isFinite(saved.at) || !Array.isArray(saved.tickets)) return null;
+    const tickets = saved.tickets.filter(isTicket);
+    return tickets.length ? { at: saved.at, tickets } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** On when the person switched it on, or when the phone asks for less data and they haven't said no. */
 export function dataSaverOn(saved: string | null, saveDataHint: boolean | undefined): boolean {
   if (saved === "on") return true;

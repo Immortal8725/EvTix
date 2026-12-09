@@ -178,6 +178,13 @@ export function getStaffToken() {
   return localStorage.getItem(STAFF_TOKEN);
 }
 
+export class ApiHttpError extends Error {
+  constructor(public readonly status: number, message: string) {
+    super(message);
+    this.name = "ApiHttpError";
+  }
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json");
@@ -188,7 +195,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(friendlyError(res.status, data as { error?: string; readOnly?: boolean }));
+    throw new ApiHttpError(res.status, friendlyError(res.status, data as { error?: string; readOnly?: boolean }));
   }
   return data as T;
 }
