@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { money, when } from "@/lib/api";
 import type { Event } from "@/lib/server";
 import { Banner } from "@/components/banner";
@@ -11,8 +11,9 @@ import { distanceLabel, RADII, radiusLabel } from "@/lib/nearby";
 import { useT } from "@/lib/i18n";
 import { cardPriceText } from "@/lib/listing";
 
-export function EventBrowse({ events }: { events: Event[] }) {
+export function EventBrowse({ events, searchId }: { events: Event[]; searchId?: string }) {
   const { t } = useT();
+  const inputId = useId();
   const [cat, setCat] = useState("all");
   const [place, setPlace] = useState("all");
   const [q, setQ] = useState("");
@@ -46,22 +47,26 @@ export function EventBrowse({ events }: { events: Event[] }) {
   };
 
   return (
-    <>
+    <div className="space-y-4">
       <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("browse.search")}
-          aria-label={t("browse.searchLabel")}
-          className="w-full rounded-full border border-[var(--line)] bg-input px-5 py-2.5 outline-none focus:border-gold/70"
-        />
-          <Link href="/explore" className="shrink-0 rounded-full border border-line px-3 py-2.5 text-sm font-semibold text-gold">
-            Filters
-          </Link>
-          <Link href="/campus/nearby" className="shrink-0 rounded-full border border-line px-3 py-2.5 text-sm font-semibold text-gold">
-            Map
-          </Link>
+        <label htmlFor={searchId ?? inputId} className="font-display text-2xl">{t("browse.searchLabel")}</label>
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <input
+            id={searchId ?? inputId}
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t("browse.search")}
+            className="min-h-12 min-w-0 basis-full scroll-mt-24 rounded-xl border border-line bg-input px-4 py-2.5 text-base focus:border-gold/70 sm:flex-1"
+          />
+          <div className="flex items-center gap-2">
+            <Link href="/explore" className="inline-flex min-h-11 items-center rounded-xl border border-line px-3 text-sm font-semibold text-paper hover:border-gold">
+              Filters
+            </Link>
+            <Link href="/campus/nearby" className="inline-flex min-h-11 items-center rounded-xl border border-line px-3 text-sm font-semibold text-paper hover:border-gold">
+              Map
+            </Link>
+          </div>
         </div>
         <div className="chip-row" role="group" aria-label="Filters: where, distance and what">
           {PLACES.map((p) => (
@@ -122,7 +127,7 @@ export function EventBrowse({ events }: { events: Event[] }) {
           const from = (e.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price));
           const cur = e.currency || "ZAR";
           return (
-            <Link key={e.id} href={`/events/${e.slug}`} className="card overflow-hidden hover:border-gold/40">
+            <Link key={e.id} href={`/events/${e.slug}`} className="card group flex min-w-0 flex-col overflow-hidden hover:border-gold/70">
               <div className="relative h-36 bg-black/40 sm:h-44">
                 <Banner src={e.bannerImageUrl} title={e.title} className="h-full" />
                 <div className="absolute left-3 top-3 flex flex-wrap gap-2">
@@ -132,21 +137,24 @@ export function EventBrowse({ events }: { events: Event[] }) {
                   {e.soldOut && e.listingType !== "external" && <Badge tone="danger">{t("event.soldOut")}</Badge>}
                 </div>
               </div>
-              <div className="space-y-1 p-4">
-                <p className="text-xs text-gold">{when(e.startDateTime)}</p>
-                <h2 className="font-display text-2xl leading-tight">{e.title}</h2>
-                <p className="text-sm text-paper/70">
-                  {e.venueName} · {e.city}
+              <div className="flex flex-1 flex-col gap-2 p-4">
+                <time dateTime={e.startDateTime} className="text-sm font-semibold text-muted">{when(e.startDateTime)}</time>
+                <h2 className="font-display text-2xl leading-tight break-words">{e.title}</h2>
+                <p className="mb-2 break-words text-sm text-muted">
+                  {[e.venueName, e.city].filter(Boolean).join(" · ")}
+                  {e.distanceKm != null && <> · {distanceLabel(e.distanceKm)}</>}
                 </p>
-                {e.distanceKm != null && <p className="text-sm font-semibold text-gold">{distanceLabel(e.distanceKm)}</p>}
-                <p className="pt-2 text-sm font-semibold">
-                  {cardPriceText(e, from.length ? Math.min(...from) : null, (n) => money(n, cur))}
-                </p>
+                <div className="mt-auto flex items-baseline justify-between gap-3 border-t border-line pt-3 text-sm">
+                  <p className="font-bold text-paper">
+                    {cardPriceText(e, from.length ? Math.min(...from) : null, (n) => money(n, cur))}
+                  </p>
+                  <span aria-hidden="true" className="shrink-0 font-semibold text-muted group-hover:text-paper">View event →</span>
+                </div>
               </div>
             </Link>
           );
         })}
       </div>
-    </>
+    </div>
   );
 }

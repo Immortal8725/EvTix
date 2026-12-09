@@ -1,112 +1,99 @@
 @import "tailwindcss";
 
-/*
- * Azantix palette (approved 14 Oct 2026). Dark is lavender (hue 272); light is
- * near-black on light grey (hue 104). Dark is the default; light follows the
- * system (prefers-color-scheme) unless the visitor picks one with the header
- * toggle, which sets data-theme on <html>. Primary fills (bg-gold / bg-ember)
- * always take text-ink labels. Every text role passes WCAG AA on page and card;
- * cards keep a border because page and card colours are close.
- */
+/* Azantix: neutral light and dark surfaces, with amber for actions and emphasis. */
 :root,
 :root[data-theme="dark"],
 [data-theme="dark"] {
   --whatsapp: #25d366;
-  --bg: #0e0a12;
-  --card-bg: #151018;
-  --surface: #271d30;
-  --input-bg: #271d30;
-  --fg: #f2eafb;
-  --muted: #c9b9d8;
-  --line: #6e5c80;
-  --gold: #e7ccff;
-  --gold-2: #dac2f0;
-  --gold-hover: #f0ddff;
-  --ember: #e7ccff;
-  --ember-hover: #f0ddff;
-  --ink: #1a1020;
-  --paper: #f2eafb;
-  --gold-text: #dac2f0;
-  --gold-2-text: #e7ccff;
-  --ember-text: #e7ccff;
+  --bg: #151513;
+  --card-bg: #1e1d1a;
+  --surface: #282723;
+  --input-bg: #282723;
+  --fg: #f7f3ea;
+  --muted: #c8c1b3;
+  --line: #827c70;
+  --gold: #f5bf70;
+  --gold-2: #e8dbc6;
+  --gold-hover: #ffd597;
+  --ember: #f5bf70;
+  --ember-hover: #ffd597;
+  --ink: #1d160c;
+  --paper: #f7f3ea;
+  --gold-text: #f5bf70;
+  --gold-2-text: #e8dbc6;
+  --ember-text: #f5bf70;
   --success: #7fd49b;
   --danger: #ff8a80;
-  --glow-gold: rgba(231, 204, 255, 0.10);
-  --glow-ember: rgba(218, 194, 240, 0.07);
-  --ph-s: 34%;
-  --ph-l1: 17%;
-  --ph-l2: 9%;
-  --ph-fg: #e7ccff;
-  --ph-mark: #c9b9d8;
+  --ph-s: 6%;
+  --ph-l1: 19%;
+  --ph-l2: 12%;
+  --ph-fg: #f7f3ea;
+  --ph-mark: #c8c1b3;
   --ph-ring: rgba(231, 204, 255, 0.16);
-  --ph-spark: #ff8c5a;
+  --ph-spark: #f5bf70;
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-  --bg: #eceeeb;
-  --card-bg: #f5f5f5;
-  --surface: #e5e7e4;
-  --input-bg: #f5f5f5;
-  --fg: #1f261d;
-  --muted: #4a5247;
-  --line: #7f867c;
-  --gold: #1f261d;
-  --gold-2: #242c21;
-  --gold-hover: #2c3529;
-  --ember: #1f261d;
-  --ember-hover: #2c3529;
-  --ink: #ffffff;
-  --paper: #1f261d;
-  --gold-text: #242c21;
-  --gold-2-text: #1f261d;
-  --ember-text: #1f261d;
+  --bg: #f6f2ea;
+  --card-bg: #fffcf6;
+  --surface: #ece5d8;
+  --input-bg: #fffcf6;
+  --fg: #211d17;
+  --muted: #575046;
+  --line: #8a8073;
+  --gold: #81500e;
+  --gold-2: #5c4f3f;
+  --gold-hover: #6b4009;
+  --ember: #81500e;
+  --ember-hover: #6b4009;
+  --ink: #fff9e9;
+  --paper: #211d17;
+  --gold-text: #78480b;
+  --gold-2-text: #5c4f3f;
+  --ember-text: #78480b;
   --success: #1e6b3a;
   --danger: #b42318;
-  --glow-gold: transparent;
-  --glow-ember: transparent;
-  --ph-s: 9%;
-  --ph-l1: 88%;
-  --ph-l2: 80%;
-  --ph-fg: #1f261d;
-  --ph-mark: #4a5247;
+  --ph-s: 14%;
+  --ph-l1: 89%;
+  --ph-l2: 78%;
+  --ph-fg: #211d17;
+  --ph-mark: #575046;
   --ph-ring: rgba(31, 38, 29, 0.14);
-  --ph-spark: #d85a2a;
+  --ph-spark: #81500e;
   color-scheme: light;
   }
 }
 
 /* Same specificity as the media rule above and later, so an explicit choice wins. */
 :root[data-theme="light"] {
-  --bg: #eceeeb;
-  --card-bg: #f5f5f5;
-  --surface: #e5e7e4;
-  --input-bg: #f5f5f5;
-  --fg: #1f261d;
-  --muted: #4a5247;
-  --line: #7f867c;
-  --gold: #1f261d;
-  --gold-2: #242c21;
-  --gold-hover: #2c3529;
-  --ember: #1f261d;
-  --ember-hover: #2c3529;
-  --ink: #ffffff;
-  --paper: #1f261d;
-  --gold-text: #242c21;
-  --gold-2-text: #1f261d;
-  --ember-text: #1f261d;
+  --bg: #f6f2ea;
+  --card-bg: #fffcf6;
+  --surface: #ece5d8;
+  --input-bg: #fffcf6;
+  --fg: #211d17;
+  --muted: #575046;
+  --line: #8a8073;
+  --gold: #81500e;
+  --gold-2: #5c4f3f;
+  --gold-hover: #6b4009;
+  --ember: #81500e;
+  --ember-hover: #6b4009;
+  --ink: #fff9e9;
+  --paper: #211d17;
+  --gold-text: #78480b;
+  --gold-2-text: #5c4f3f;
+  --ember-text: #78480b;
   --success: #1e6b3a;
   --danger: #b42318;
-  --glow-gold: transparent;
-  --glow-ember: transparent;
-  --ph-s: 9%;
-  --ph-l1: 88%;
-  --ph-l2: 80%;
-  --ph-fg: #1f261d;
-  --ph-mark: #4a5247;
+  --ph-s: 14%;
+  --ph-l1: 89%;
+  --ph-l2: 78%;
+  --ph-fg: #211d17;
+  --ph-mark: #575046;
   --ph-ring: rgba(31, 38, 29, 0.14);
-  --ph-spark: #d85a2a;
+  --ph-spark: #81500e;
   color-scheme: light;
 }
 
@@ -140,9 +127,6 @@ body {
 body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
   font-weight: 500;
-  background-image:
-    radial-gradient(1200px 500px at 10% -10%, var(--glow-gold), transparent 50%),
-    radial-gradient(900px 400px at 100% 0%, var(--glow-ember), transparent 45%);
 }
 
 h1, h2, h3, .font-display {
@@ -180,28 +164,28 @@ h1, h2, h3, .font-display {
 
 /* A fixed light panel inside either theme (grey palette). */
 .day {
-  background: #f5f5f5;
-  color: #1f261d;
+  background: #fffcf6;
+  color: #211d17;
   border-radius: 1.5rem;
 }
 
 .day .day-outline {
-  border: 1px solid #7f867c;
-  color: #1f261d;
+  border: 1px solid #8a8073;
+  color: #211d17;
 }
 
 .day .card {
   background: #ffffff;
-  color: #1f261d;
-  border-color: #7f867c;
+  color: #211d17;
+  border-color: #8a8073;
 }
 
 .day input,
 .day textarea,
 .day select {
   background: #ffffff;
-  color: #1f261d;
-  border-color: #7f867c;
+  color: #211d17;
+  border-color: #8a8073;
 }
 
 .day .text-paper\/40,
@@ -212,17 +196,17 @@ h1, h2, h3, .font-display {
 .day .text-paper\/65,
 .day .text-paper\/70,
 .day .text-paper\/75 {
-  color: #1f261d;
+  color: #211d17;
 }
 
 .day .text-gold {
-  color: #242c21;
+  color: #5c4f3f;
 }
 
 .day input,
 .day textarea,
 .day select {
-  border-color: #7f867c;
+  border-color: #8a8073;
 }
 
 .leaflet-container {
@@ -249,9 +233,6 @@ h1, h2, h3, .font-display {
   border-radius: 1.25rem;
 }
 
-.grain {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E");
-}
 
 /* Accessibility (WCAG 2.2 AA): visible keyboard focus, skip link, comfortable targets, reduced motion. */
 :focus-visible {
