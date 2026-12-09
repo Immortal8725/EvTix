@@ -43,7 +43,11 @@ export function HomeSocialFeed() {
   useEffect(() => {
     const controller = new AbortController();
     setPhotoError(false);
-    api<Photos>("/api/v1/events/community-photo-feed", { cache: "no-store", signal: controller.signal })
+    fetch("/api/v1/events/community-photo-feed", { cache: "no-store", credentials: "omit", signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Event photos unavailable");
+        return response.json() as Promise<Photos>;
+      })
       .then((data) => {
         if (!Array.isArray(data.posts)) throw new Error("Invalid photo feed");
         if (!controller.signal.aborted) setPhotos(data.posts.filter((p) => PHOTO_PATH.test(p.photoUrl)).slice(0, 12));
