@@ -148,6 +148,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       </section>
                     ))}
                   </div>
+                  <section aria-label="From Azantix" className="mt-1 border-t border-line">
+                    <p className={groupLabel}>From Azantix</p>
+                    {menuLink("/blog", "Blog")}
+                  </section>
                 </div>
               )}
             </div>
@@ -189,7 +193,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <section aria-label="More from Azantix" className="mt-1 border-t border-line">
                     <p className={groupLabel}>More from Azantix</p>
                     {menuLink("/organizer", "For organisers")}
-                    {menuLink("/blog", "Blog")}
                   </section>
                   {user && (
                     <button
