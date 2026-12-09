@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EventLikeButton } from "@/components/event-like-button";
 import { useId, useMemo, useState } from "react";
 import { money, when } from "@/lib/api";
 import type { Event } from "@/lib/server";
@@ -127,7 +128,8 @@ export function EventBrowse({ events, searchId }: { events: Event[]; searchId?: 
           const from = (e.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price));
           const cur = e.currency || "ZAR";
           return (
-            <Link key={e.id} href={`/events/${e.slug}`} className="card group flex min-w-0 flex-col overflow-hidden hover:border-gold/70">
+            <article key={e.id} className="card flex min-w-0 flex-col overflow-hidden hover:border-gold/70">
+            <Link href={`/events/${e.slug}`} className="group flex flex-1 flex-col">
               <div className="relative h-36 bg-black/40 sm:h-44">
                 <Banner src={e.bannerImageUrl} title={e.title} className="h-full" />
                 <div className="absolute left-3 top-3 flex flex-wrap gap-2">
@@ -152,6 +154,10 @@ export function EventBrowse({ events, searchId }: { events: Event[]; searchId?: 
                 </div>
               </div>
             </Link>
+              <div className="flex justify-end px-4 pb-4">
+                <EventLikeButton eventId={e.id} />
+              </div>
+            </article>
           );
         })}
       </div>
