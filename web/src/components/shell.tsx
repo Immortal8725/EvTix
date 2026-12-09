@@ -14,7 +14,13 @@ import { LanguageSwitcher } from "@/lib/i18n";
 
 type Menu = "events" | "account" | "workspace";
 
-const panelClass = "absolute z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] max-h-[min(65dvh,28rem)] overflow-y-auto rounded-xl border border-line bg-card p-2 shadow-lg";
+const panelClass = "absolute inset-x-3 top-full z-40 mt-2 max-h-[min(68dvh,30rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-2 text-paper shadow-xl sm:inset-x-auto sm:w-72";
+const groupLabel = "px-3 pb-1 pt-2 text-xs font-semibold text-muted";
+const panelHeading = "mb-1 border-b border-line px-3 pb-3 pt-2";
+const discover = [
+  { title: "Discover", links: [["/explore", "All events"], ["/campus/nearby", "Map"], ["/campus", "Campus events"]] },
+  { title: "More ways to book", links: [["/campus/societies", "Societies"], ["/resale", "Ticket resale"], ["/stokvels", "Stokvels"]] },
+];
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -92,7 +98,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   );
   const menuLink = (href: string, label: string) => (
     <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => setMenu(null)}
-      className={`flex min-h-11 items-center rounded-lg px-3 py-2 text-sm hover:bg-input ${path === href ? "bg-input font-semibold" : ""}`}>
+      className={`flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium hover:bg-input focus-visible:bg-input ${path === href ? "bg-input font-semibold" : ""}`}>
       {label}
     </Link>
   );
@@ -100,8 +106,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <button type="button" aria-label={name} aria-expanded={menu === id}
       aria-controls={menu === id ? `az-menu-${id}` : undefined}
       onClick={() => setMenu((open) => open === id ? null : id)}
-      className={`min-h-11 whitespace-nowrap rounded-md text-sm text-muted hover:text-paper ${style}`}>
+      className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full text-sm font-semibold transition-colors hover:bg-input hover:text-paper ${menu === id ? "bg-input text-paper" : "text-muted"} ${style}`}>
       {label}
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={`h-3.5 w-3.5 shrink-0 motion-safe:transition-transform ${menu === id ? "rotate-180" : ""}`}>
+        <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </button>
   );
 
@@ -121,18 +130,24 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/" aria-label="Azantix home" className="col-start-1 row-start-1 inline-flex min-h-11 min-w-11 w-fit items-center justify-center text-paper" onClick={() => setMenu(null)}>
             <AzantixMark />
           </Link>
-          <nav aria-label="Main navigation" className="col-start-1 col-span-2 row-start-2 flex items-center gap-4 sm:gap-5">
-            <div className="relative flex items-center">
-              {navLink("/", "Events")}
-              {toggle("events", "⌄", "More ways to find events", "ml-1 min-h-11 min-w-11")}
+          <nav aria-label="Main navigation" className="col-start-1 col-span-2 row-start-2 flex items-center gap-3 sm:gap-4">
+            {navLink("/", "Events")}
+            <div className="sm:relative">
+              {toggle("events", "Explore", "Explore", "px-2.5")}
               {menu === "events" && (
-                <div id="az-menu-events" className={`${panelClass} left-0`}>
-                  {menuLink("/explore", "Explore")}
-                  {menuLink("/campus/nearby", "Map")}
-                  {menuLink("/campus", "Campus events")}
-                  {menuLink("/campus/societies", "Societies")}
-                  {menuLink("/resale", "Ticket resale")}
-                  {menuLink("/stokvels", "Stokvels")}
+                <div id="az-menu-events" className={`${panelClass} sm:left-0 sm:w-80`}>
+                  <div className={panelHeading}>
+                    <p className="font-semibold">Explore Azantix</p>
+                    <p className="mt-0.5 text-xs text-muted">Find events and more ways to book.</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-2">
+                    {discover.map((group) => (
+                      <section key={group.title} aria-label={group.title}>
+                        <p className={groupLabel}>{group.title}</p>
+                        {group.links.map(([href, label]) => menuLink(href, label))}
+                      </section>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -143,7 +158,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <div className="sm:relative">
                 {toggle("workspace", "Workspace", "Workspace", "px-2")}
                 {menu === "workspace" && (
-                  <div id="az-menu-workspace" className={`${panelClass} right-4 top-12 sm:right-0 sm:top-auto`}>
+                  <div id="az-menu-workspace" className={`${panelClass} sm:right-0`}>
+                    <p className={`${panelHeading} font-semibold`}>Your workspace</p>
                     {sections.map((section) => (
                       <section key={section.title} aria-label={section.title}>
                         <p className="px-3 py-2 text-xs font-semibold text-muted">{section.title}</p>
@@ -154,10 +170,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 )}
               </div>
             )}
-            <div className="relative">
+            <div className="sm:relative">
               {toggle("account", user ? "Account" : "More", user ? "Account" : "More options", "px-2")}
               {menu === "account" && (
-                <div id="az-menu-account" className={`${panelClass} right-0`}>
+                <div id="az-menu-account" className={`${panelClass} sm:right-0`}>
+                  <p className={`${panelHeading} font-semibold`}>{user ? "Your account" : "Azantix links"}</p>
                   {user && (
                     <>
                       <p className="truncate px-3 py-2 text-xs font-semibold text-muted" title={user.name}>{user.name}</p>
@@ -169,6 +186,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     </>
                   )}
                   {menuLink("/refunds", "Refunds")}
+                  <section aria-label="More from Azantix" className="mt-1 border-t border-line">
+                    <p className={groupLabel}>More from Azantix</p>
+                    {menuLink("/organizer", "For organisers")}
+                    {menuLink("/blog", "Blog")}
+                  </section>
                   {user && (
                     <button
                       type="button"
