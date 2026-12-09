@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Choice = "system" | "light" | "dark";
+import { themeStorageKey, type Choice } from "@/lib/theme";
 const order: Choice[] = ["system", "light", "dark"];
 const label: Record<Choice, string> = { system: "Theme", light: "Light", dark: "Dark" };
 
@@ -13,24 +13,31 @@ export function applyTheme(choice: Choice) {
   else root.setAttribute("data-theme", choice);
 }
 
-/** Runs before first paint (inlined in the layout) so a saved choice never flashes. */
-export const themeBootScript =
-  "try{var t=localStorage.getItem('azantix-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}";
-
 export function ThemeToggle() {
   const [choice, setChoice] = useState<Choice>("system");
 
   useEffect(() => {
-    const saved = localStorage.getItem("azantix-theme");
-    if (saved === "light" || saved === "dark") setChoice(saved);
+    function restore() {
+      let saved: string | null = null;
+      try { saved = localStorage.getItem(themeStorageKey); } catch { return; }
+      const restored = saved === "light" || saved === "dark" ? saved : "system";
+      applyTheme(restored);
+      setChoice(restored);
+    }
+    restore();
+    const sync = (e: StorageEvent) => { if (e.key === themeStorageKey || e.key === null) restore(); };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
   }, []);
 
   function next() {
     const n = order[(order.indexOf(choice) + 1) % order.length];
     setChoice(n);
-    if (n === "system") localStorage.removeItem("azantix-theme");
-    else localStorage.setItem("azantix-theme", n);
     applyTheme(n);
+    try {
+      if (n === "system") localStorage.removeItem(themeStorageKey);
+      else localStorage.setItem(themeStorageKey, n);
+    } catch { /* Keep the current page usable when browser storage is blocked. */ }
   }
 
   return (

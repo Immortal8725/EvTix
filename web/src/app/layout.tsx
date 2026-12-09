@@ -4,7 +4,7 @@ import { Fraunces, Outfit } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppToaster } from "@/components/toaster";
 import { Shell } from "@/components/shell";
-import { themeBootScript } from "@/components/theme-toggle";
+import { themeBootScript } from "@/lib/theme";
 import { RegisterSW } from "@/components/pwa";
 import { AreaCheck } from "@/components/area-check";
 import { dataSaverBootScript } from "@/lib/reach";
