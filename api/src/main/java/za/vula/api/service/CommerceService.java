@@ -528,11 +528,13 @@ public class CommerceService {
 	@Transactional
 	public Map<String, Object> joinWaitlist(User user, UUID ticketTypeId) {
 		TicketType tt = types.findById(ticketTypeId).orElseThrow(() -> ApiException.notFound("Ticket type not found"));
+		Event e = events.findById(tt.getEventId()).orElseThrow(() -> ApiException.notFound("Event not found"));
+		requireCampusAudience(user, e);
+		requireStudentProfile(user, e);
 		if (tt.getQuantityAvailable() > 0) {
 			throw ApiException.bad("Tickets are still available — buy instead of joining the waitlist");
 		}
-		if (!eventId.equals(tt.getEventId())) throw ApiException.bad("Ticket does not belong to this event");
-		if (tt.isStudentOnly() && !leader.isCampusVerified()) {
+		if (tt.isStudentOnly() && !user.isCampusVerified()) {
 			throw ApiException.forbidden("Student tickets need a verified university email");
 		}
 		waitlist.findByUserIdAndTicketTypeIdAndStatus(user.getId(), ticketTypeId, "waiting").ifPresent(w -> {
@@ -546,7 +548,6 @@ public class CommerceService {
 		w.setPosition(pos);
 		w.setStatus("waiting");
 		waitlist.save(w);
-		Event e = events.findById(tt.getEventId()).orElseThrow();
 		notify.whatsapp(user, "waitlist_joined",
 				"You're #" + pos + " on the waitlist for " + e.getTitle() + " (" + tt.getName() + "). We'll WhatsApp you if a ticket frees up.");
 		return Map.of("position", pos, "ticketTypeId", ticketTypeId, "status", "waiting");
@@ -574,7 +575,10 @@ public class CommerceService {
 		if (total < 2) throw ApiException.bad("Split pay needs at least 2 tickets");
 		TicketType tt = types.lockById(ticketTypeId).orElseThrow(() -> ApiException.notFound("Ticket type not found"));
 		if (!tt.isActive()) throw ApiException.bad("That ticket type is no longer on sale");
-		events.findById(tt.getEventId()).ifPresent(za.vula.api.listing.ExternalListing::requireSoldOnAzantix);
+		if (!eventId.equals(tt.getEventId())) throw ApiException.bad("Ticket does not belong to this event");
+		if (tt.isStudentOnly() && !leader.isCampusVerified()) {
+			throw ApiException.forbidden("Student tickets need a verified university email");
+		}
 		if (tt.getQuantityAvailable() < total) {
 			throw ApiException.conflict("Not enough tickets left for this group");
 		}
