@@ -56,6 +56,10 @@ public class HouseService {
 	@org.springframework.context.annotation.Lazy
 	private za.vula.api.phoneless.PhonelessService phoneless;
 
+	@org.springframework.beans.factory.annotation.Autowired
+	@org.springframework.context.annotation.Lazy
+	private CommerceService commerce;
+
 	static final String SEATED = "seated-section";
 
 	private final CatalogService catalog;
@@ -155,6 +159,7 @@ public class HouseService {
 	@Transactional
 	public Map<String, Object> joinQueue(User user, UUID eventId) {
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		CommerceService.requireCampusAudience(user, event);
 		return queue.join(user, event);
 	}
 
@@ -186,6 +191,7 @@ public class HouseService {
 	@SuppressWarnings("unchecked")
 	public Map<String, Object> saveSeatMap(User user, UUID eventId, Map<String, Object> body) {
 		Event event = catalog.owned(user, eventId);
+		requireNonDropIn(event);
 		if (seats.existsByEventIdAndStatus(event.getId(), "sold") || seats.existsByEventIdAndStatus(event.getId(), "held")) {
 			throw ApiException.bad("Seats are already held or sold");
 		}
@@ -437,6 +443,8 @@ public class HouseService {
 	@Transactional
 	public Map<String, Object> holdSeats(User user, UUID eventId, List<UUID> seatIds) {
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		CommerceService.requireCampusAudience(user, event);
+		if (event.isStudentGated()) commerce.requireStudentProfile(user, event);
 		if (!"published".equals(event.getStatus())) {
 			throw ApiException.bad("This event is not on sale");
 		}
@@ -786,7 +794,12 @@ public class HouseService {
 		return slips;
 	}
 
+	private static void requireNonDropIn(Event event) {
+		if (za.vula.api.listing.ExternalListing.isDropIn(event)) throw ApiException.bad("This is a drop-in activity. Tickets are not required.");
+	}
+
 	private Order newHeldOrder(User user, Event event, BigDecimal subtotal, int totalQty) {
+		requireNonDropIn(event);
 		boolean free = OrderTotals.claim(subtotal);
 		BigDecimal fee = free || event.isFeeAbsorbed()
 				? BigDecimal.ZERO

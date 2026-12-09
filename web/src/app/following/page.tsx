@@ -31,7 +31,10 @@ export default function FollowingPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="font-display text-4xl">Following</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-4xl">Following</h1>
+        <Link href="/artist/start" className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:bg-input">Create an artist profile</Link>
+      </div>
       <section aria-labelledby="following-updates">
         <h2 id="following-updates" className="font-display text-2xl">Latest posts</h2>
         {(data.posts?.length ?? 0) > 0 ? (

@@ -11,15 +11,12 @@ import { cardPriceText } from "@/lib/listing";
 import {
   activeCount,
   apiQuery,
-  CAMPUSES,
-  CITIES,
   EMPTY,
   type Filters,
   filtersToQuery,
   PRICE_MAX,
   PRICE_STEP,
   priceLabel,
-  RADII,
   resultLabel,
   setPrice,
   setWhen,
@@ -56,7 +53,7 @@ function Chip({ active, onClick, children, label }: { active: boolean; onClick: 
   );
 }
 
-export function ExploreBrowse({ initialFilters, initial }: { initialFilters: Filters; initial: Page | null }) {
+export function ExploreBrowse({ initialFilters, initial, cities }: { initialFilters: Filters; initial: Page | null; cities: string[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const [f, setF] = useState<Filters>(initialFilters);
@@ -65,9 +62,6 @@ export function ExploreBrowse({ initialFilters, initial }: { initialFilters: Fil
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(!initial);
   const [error, setError] = useState("");
-  const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
-  const [note, setNote] = useState("");
-  const [centre, setCentre] = useState<string | null>(null);
   const [panel, setPanel] = useState<"" | "price" | "dates" | "campus" | "more">("");
   const first = useRef(!!initial);
   const user = typeof window === "undefined" ? null : (getUser() as (ReturnType<typeof getUser> & { campus?: string; campusVerified?: boolean; city?: string }) | null);
@@ -76,18 +70,17 @@ export function ExploreBrowse({ initialFilters, initial }: { initialFilters: Fil
   // Keep the URL in step so the list can be shared.
   useEffect(() => {
     const q = filtersToQuery(f);
-    router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+    router.replace(q ? `${pathname}?view=filters&${q}` : `${pathname}?view=filters`, { scroll: false });
   }, [f, pathname, router]);
 
   const load = useCallback(
     async (p: number) => {
-      const filters = f.campus === "mine" ? { ...f, campus: myCampus || "mine" } : f;
-      const { query, centre: c } = apiQuery(filters, { here, savedCity: user?.city || null, page: p });
-      setCentre(c);
+      const filters = f;
+      const { query } = apiQuery(filters, { page: p });
       setLoading(true);
       setError("");
       try {
-        const token = getToken();
+        const token = f.campus === "mine" ? getToken() : null;
         const res = await fetch(`/api/v1/events/browse?${query}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error((body as { error?: string }).error || "Could not load events");
@@ -105,8 +98,7 @@ export function ExploreBrowse({ initialFilters, initial }: { initialFilters: Fil
         setLoading(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [f, here, myCampus],
+    [f],
   );
 
   useEffect(() => {
@@ -118,28 +110,13 @@ export function ExploreBrowse({ initialFilters, initial }: { initialFilters: Fil
     return () => clearTimeout(t);
   }, [load]);
 
-  const locate = () => {
-    if (f.near) return setF((x) => toggle(x, "near"));
-    setF((x) => toggle(x, "near"));
-    const geo = typeof navigator !== "undefined" ? navigator.geolocation : undefined;
-    if (!geo) return setNote("Location is off, so we use your city.");
-    geo.getCurrentPosition(
-      (pos) => {
-        setHere({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setNote("Your location is used for this visit only and never saved.");
-      },
-      () => setNote("Location is off, so we use your city."),
-      { enableHighAccuracy: false, maximumAge: 300000, timeout: 8000 },
-    );
-  };
-
   const count = activeCount(f);
   const events = useMemo(() => [...(data?.events || []), ...extra], [data, extra]);
   const total = data?.total ?? 0;
 
   return (
     <div className="space-y-4">
-      <div className="chip-row" role="group" aria-label="When">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="When">
         <Chip active={f.when === "tonight"} onClick={() => setF((x) => setWhen(x, "tonight"))}>Tonight</Chip>
         <Chip active={f.when === "weekend"} onClick={() => setF((x) => setWhen(x, "weekend"))}>This weekend</Chip>
         <Chip active={f.when === "dates"} onClick={() => { setF((x) => (x.when === "dates" ? x : setWhen(x, "dates"))); setPanel((p) => (p === "dates" ? "" : "dates")); }}>
@@ -151,20 +128,12 @@ export function ExploreBrowse({ initialFilters, initial }: { initialFilters: Fil
         <Chip active={!!f.campus} onClick={() => setPanel((p) => (p === "campus" ? "" : "campus"))}>
           {f.campus === "mine" ? `My campus${myCampus ? ` · ${myCampus}` : ""}` : f.campus || "My campus"}
         </Chip>
-        <Chip active={f.near} onClick={locate}>Near me{f.near ? ` · ${f.radius} km` : ""}</Chip>
+        <Link className="chip" href="/campus/nearby?view=near">Near me</Link>
         <Chip active={f.min != null || f.max != null} onClick={() => setPanel((p) => (p === "price" ? "" : "price"))}>{priceLabel(f)}</Chip>
         <Chip active={f.cat !== "all" || !!f.city} onClick={() => setPanel((p) => (p === "more" ? "" : "more"))}>
           {[CATS.find((c) => c.id === f.cat && c.id !== "all")?.label, f.city].filter(Boolean).join(" · ") || "Category & city"}
         </Chip>
       </div>
-
-      {f.near && (
-        <div className="chip-row" role="group" aria-label="Distance">
-          {RADII.map((r) => (
-            <Chip key={r} active={f.radius === r} onClick={() => setF((x) => ({ ...x, radius: r }))}>{r} km</Chip>
-          ))}
-        </div>
-      )}
 
       {panel === "dates" && (
         <div className="card flex flex-wrap items-end gap-3 p-4">
@@ -189,11 +158,8 @@ export function ExploreBrowse({ initialFilters, initial }: { initialFilters: Fil
 
       {panel === "campus" && (
         <div className="card space-y-2 p-4">
-          <div className="chip-row" role="group" aria-label="Campus">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Campus">
             {myCampus && <Chip active={f.campus === "mine"} onClick={() => setF((x) => ({ ...x, campus: x.campus === "mine" ? "" : "mine" }))}>My campus · {myCampus}</Chip>}
-            {CAMPUSES.map((c) => (
-              <Chip key={c} active={f.campus === c} onClick={() => setF((x) => ({ ...x, campus: x.campus === c ? "" : c }))}>{c}</Chip>
-            ))}
           </div>
           {!myCampus && <p className="text-xs text-paper/70"><Link href="/campus" className="text-gold underline">Verify your student email</Link> to get a one-tap My campus chip.</p>}
         </div>
@@ -201,24 +167,25 @@ export function ExploreBrowse({ initialFilters, initial }: { initialFilters: Fil
 
       {panel === "more" && (
         <div className="card space-y-2 p-4">
-          <div className="chip-row" role="group" aria-label="Category">
-            {CATS.map((c) => (
-              <Chip key={c.id} active={f.cat === c.id} onClick={() => setF((x) => ({ ...x, cat: c.id }))}>{c.label}</Chip>
-            ))}
-          </div>
-          <div className="chip-row" role="group" aria-label="City">
-            <Chip active={!f.city} onClick={() => setF((x) => ({ ...x, city: "" }))}>All cities</Chip>
-            {CITIES.map((c) => (
-              <Chip key={c} active={f.city === c} onClick={() => setF((x) => ({ ...x, city: c }))}>{c}</Chip>
-            ))}
-          </div>
+          <label className="block text-sm font-semibold">Category
+            <select className="mt-1 block min-h-12 w-full rounded-xl border border-line bg-input px-4" value={f.cat}
+              onChange={(e) => setF((x) => ({ ...x, cat: e.target.value }))}>
+              {CATS.map((c) => <option key={c.id} value={c.id}>{c.id === "all" ? "All categories" : c.label}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm font-semibold">City or town
+            <select className="mt-1 block min-h-12 w-full rounded-xl border border-line bg-input px-4" value={f.city}
+              onChange={(e) => setF((x) => ({ ...x, city: e.target.value }))}>
+              <option value="">All cities and towns</option>
+              {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
         </div>
       )}
 
       <div className="flex items-center justify-between gap-3 text-sm" aria-live="polite">
         <p className="font-semibold">
           {loading && !data ? "Loading…" : resultLabel(total)}
-          {f.near && centre ? <span className="font-normal text-paper/70"> within {f.radius} km of {centre}</span> : null}
         </p>
         {count > 0 && (
           <button type="button" onClick={() => { setF(EMPTY); setPanel(""); }} className="rounded-full border border-line px-3 py-1.5 font-semibold text-gold">
@@ -226,7 +193,6 @@ export function ExploreBrowse({ initialFilters, initial }: { initialFilters: Fil
           </button>
         )}
       </div>
-      {f.near && note && <p className="text-xs text-paper/70">{note}</p>}
       {error && <p className="text-sm text-danger">{error}</p>}
 
       {!loading && events.length === 0 && !error && (

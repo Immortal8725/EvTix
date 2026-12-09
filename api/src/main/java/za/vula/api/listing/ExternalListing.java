@@ -12,6 +12,7 @@ import za.vula.api.domain.Event;
 public final class ExternalListing {
 	public static final String AZANTIX = "azantix";
 	public static final String EXTERNAL = "external";
+	public static final String DROP_IN = "drop_in";
 	public static final String DEFAULT_LABEL = "Tickets on the official site";
 	public static final String NOT_SOLD_HERE = "Tickets for this event are sold by the organiser, not on Azantix";
 
@@ -22,11 +23,15 @@ public final class ExternalListing {
 		return e != null && EXTERNAL.equals(e.getListingType());
 	}
 
+	public static boolean isDropIn(Event e) {
+		return e != null && DROP_IN.equals(e.getListingType());
+	}
+
 	public static String type(String raw) {
 		if (raw == null || raw.isBlank()) return AZANTIX;
 		String t = raw.trim().toLowerCase(Locale.ROOT);
-		if (AZANTIX.equals(t) || EXTERNAL.equals(t)) return t;
-		throw ApiException.bad("Listing type must be azantix or external");
+		if (AZANTIX.equals(t) || EXTERNAL.equals(t) || DROP_IN.equals(t)) return t;
+		throw ApiException.bad("Listing type must be azantix, external or drop_in");
 	}
 
 	/** Only a plain https link to a real host. No javascript:, data:, http:, logins in the URL or bare paths. */
@@ -76,6 +81,7 @@ public final class ExternalListing {
 
 	/** Checkout, waiting list and split pay are refused: Azantix does not hold these tickets. */
 	public static void requireSoldOnAzantix(Event e) {
+		if (isDropIn(e)) throw ApiException.bad("This is a drop-in activity. Tickets are not required.");
 		if (isExternal(e)) throw ApiException.bad(NOT_SOLD_HERE);
 	}
 }

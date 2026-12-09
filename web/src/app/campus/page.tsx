@@ -18,6 +18,7 @@ export default function CampusPage() {
   const [notices, setNotices] = useState<string[]>([]);
   const [sent, setSent] = useState(false);
   const [authed, setAuthed] = useState(false);
+  const [verifiedCampus, setVerifiedCampus] = useState("");
 
   useEffect(() => {
     setAuthed(!!getToken());
@@ -25,8 +26,9 @@ export default function CampusPage() {
 
   useEffect(() => {
     if (!authed) return;
-    api<{ city?: string; affiliations?: string; whatsappOptIn?: boolean; cityNotices?: boolean }>("/api/v1/users/me")
+    api<{ campus?: string; campusVerified?: boolean; city?: string; affiliations?: string; whatsappOptIn?: boolean; cityNotices?: boolean }>("/api/v1/users/me")
       .then((me) => {
+        setVerifiedCampus(me.campusVerified ? me.campus?.trim() || "" : "");
         setCity(me.city || "");
         setPicked((me.affiliations || "").split(",").map((a) => a.trim()).filter(Boolean));
         setWhatsapp(!!me.whatsappOptIn);
@@ -50,7 +52,7 @@ export default function CampusPage() {
       <div className="day mx-auto max-w-lg space-y-4 p-6">
         <h1 className="font-display text-5xl">Campus</h1>
         <p>
-          <Link href="/login" className="font-semibold text-ink underline">
+          <Link href="/login?next=/campus" className="font-semibold text-ink underline">
             Sign in
           </Link>{" "}
           then confirm a university email. A typed address is not enough.
@@ -67,10 +69,14 @@ export default function CampusPage() {
     <div className="day mx-auto max-w-lg space-y-6 p-6">
       <p className="text-xs uppercase tracking-[0.2em] text-ink/70">University</p>
       <h1 className="font-display text-5xl">Campus</h1>
-      <p>
-        <Link href="/campus/societies" className="font-semibold text-ink underline">Student societies →</Link>
-        <Link href="/campus/hub/wits" className="ml-4 font-semibold text-ink underline">Campus hubs →</Link>
-      </p>
+      {verifiedCampus && (
+        <nav aria-label="Your campus" className="flex flex-wrap gap-4">
+          <Link href={`/campus/hub/${encodeURIComponent(verifiedCampus.toLowerCase())}`} className="font-semibold text-ink underline">
+            {verifiedCampus} events →
+          </Link>
+          <Link href="/campus/societies" className="font-semibold text-ink underline">Student societies →</Link>
+        </nav>
+      )}
       <p>
         You stay a buyer. Campus events open after a code is sent to a real university email. The code expires, and it
         is not stored in the log. If the message is quarantined, resend it.
@@ -85,8 +91,9 @@ export default function CampusPage() {
               method: "POST",
               body: JSON.stringify({ email }),
             });
-            setSent(true);
-            toast.success(r.message);
+            setSent(r.sent);
+            if (r.sent) toast.success(r.message);
+            else toast.error(r.message);
           } catch (err) {
             toast.error((err as Error).message);
           }
@@ -115,6 +122,9 @@ export default function CampusPage() {
                 method: "POST",
                 body: JSON.stringify({ code }),
               });
+              setVerifiedCampus(r.campus.trim());
+              setCode("");
+              setSent(false);
               toast.success(`Verified for ${r.campus}`);
             } catch (err) {
               toast.error((err as Error).message);

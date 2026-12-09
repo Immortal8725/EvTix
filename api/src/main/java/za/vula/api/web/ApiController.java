@@ -200,12 +200,6 @@ public class ApiController {
 			@RequestParam(required = false) java.math.BigDecimal maxPrice, @RequestParam(required = false) Integer page,
 			@RequestParam(required = false) Integer size) {
 		User viewer = viewer();
-		String campusName = campus;
-		if ("mine".equalsIgnoreCase(campus)) {
-			if (viewer == null || !viewer.isCampusVerified() || viewer.getCampus() == null)
-				throw ApiException.bad("Verify your student profile to use My campus, or pick a campus");
-			campusName = viewer.getCampus();
-		}
 		java.time.LocalDate dFrom, dTo;
 		try {
 			dFrom = from == null || from.isBlank() ? null : java.time.LocalDate.parse(from);
@@ -219,7 +213,7 @@ public class ApiController {
 		int p = page == null || page < 0 ? 0 : page;
 		int sz = za.vula.api.browse.BrowseRules.pageSize(size);
 		var q = new CatalogService.BrowseQuery(when, dFrom, dTo, Boolean.TRUE.equals(free), Boolean.TRUE.equals(students),
-				campusName, city, category, lat, lng, radiusKm, minPrice, maxPrice, p, sz);
+				campus, city, category, lat, lng, radiusKm, minPrice, maxPrice, p, sz);
 		var body = catalog.browse(q, viewer, java.time.OffsetDateTime.now());
 		boolean plain = when == null && dFrom == null && dTo == null && free == null && students == null && campus == null
 				&& city == null && (category == null || "all".equals(category)) && radiusKm == null && minPrice == null
@@ -260,9 +254,12 @@ public class ApiController {
 	}
 
 	@GetMapping("/events/{slug}")
-	public Map<String, Object> event(@PathVariable String slug) {
+	public org.springframework.http.ResponseEntity<Map<String, Object>> event(@PathVariable String slug) {
 		User viewer = viewer();
-		return catalog.eventView(catalog.publicEvent(slug, viewer), false, viewer == null ? null : viewer.getId());
+		var event = catalog.publicEvent(slug, viewer);
+		var result = catalog.eventView(event, false, viewer == null ? null : viewer.getId());
+		return org.springframework.http.ResponseEntity.ok().varyBy("Authorization")
+				.cacheControl(org.springframework.http.CacheControl.noStore()).body(result);
 	}
 
 	@PostMapping("/events/{id}/interest")

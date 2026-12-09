@@ -55,6 +55,7 @@ export default function EditPlace() {
   const [selfCheckin, setSelfCheckin] = useState<"default" | "on" | "off">("default");
   const [external, setExternal] = useState(false);
   const [savedExternal, setSavedExternal] = useState(false);
+  const [dropIn, setDropIn] = useState(false);
   const [extUrl, setExtUrl] = useState("");
   const [extLabel, setExtLabel] = useState("");
   const [extNote, setExtNote] = useState("");
@@ -84,6 +85,7 @@ export default function EditPlace() {
         setSelfCheckin(event.selfCheckin == null ? "default" : event.selfCheckin ? "on" : "off");
         setExternal(event.listingType === "external");
         setSavedExternal(event.listingType === "external");
+        setDropIn(event.listingType === "drop_in");
         setExtUrl(event.externalTicketUrl || "");
         setExtLabel(event.externalTicketLabel || "");
         setExtNote(event.externalSourceNote || "");
@@ -188,12 +190,12 @@ export default function EditPlace() {
       <h1 className="font-display text-4xl">Pin {title}</h1>
       <nav aria-label="Event sections">
         <ActionGrid>
-          <ActionLink href={`/organizer/events/${params.id}/live`} primary icon={<ScanLine size={18} />}>Live gate (add scanners)</ActionLink>
+          {!dropIn && <><ActionLink href={`/organizer/events/${params.id}/live`} primary icon={<ScanLine size={18} />}>Live gate (add scanners)</ActionLink>
           <ActionLink href={`/organizer/events/${params.id}/house`} icon={<Store size={18} />}>Shop, queue, seats</ActionLink>
           <ActionLink href={`/organizer/events/${params.id}/questions`} icon={<ListChecks size={18} />}>Checkout questions and attendee list</ActionLink>
           <ActionLink href={`/organizer/events/${params.id}/house#seats`} icon={<Armchair size={18} />}>Reserved seating planner</ActionLink>
           <ActionLink href={`/organizer/events/${params.id}/box-office`} icon={<Printer size={18} />}>Box office and printing</ActionLink>
-          <ActionLink href={`/organizer/crew?event=${params.id}`} icon={<Users size={18} />}>Crew</ActionLink>
+          <ActionLink href={`/organizer/crew?event=${params.id}`} icon={<Users size={18} />}>Crew</ActionLink></>}
           <ActionLink href={`/organizer/events/${params.id}/change`} icon={<CalendarClock size={18} />}>Move or cancel</ActionLink>
           <ActionLink href="/organizer" icon={<ArrowLeft size={18} />}>Organiser dashboard</ActionLink>
         </ActionGrid>
@@ -216,7 +218,7 @@ export default function EditPlace() {
         <BannerUpload value={banner} onChange={setBanner} eventId={params.id} />
         <Button variant="ghost" onClick={saveBannerLink}>Save poster link</Button>
       </div>
-      <div className="card space-y-4 p-5">
+      {!dropIn && <div className="card space-y-4 p-5">
         <h2 className="font-display text-2xl">Ticket seller</h2>
         <ExternalListingFields
           external={external}
@@ -230,8 +232,8 @@ export default function EditPlace() {
           locked={soldAny && !savedExternal}
         />
         <Button onClick={saveListing}>Save ticket seller</Button>
-      </div>
-      {!savedExternal && (
+      </div>}
+      {!dropIn && !savedExternal && (
       <div className="card space-y-4 p-5">
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={register} onChange={(e) => setRegister(e.target.checked)} />
@@ -255,15 +257,15 @@ export default function EditPlace() {
       </div>
       )}
       <div className="card space-y-4 p-5">
-        <SeriesEditor eventId={params.id} />
+        <SeriesEditor eventId={params.id} dropIn={dropIn} published={status === "published"} />
       </div>
-      {!savedExternal && (
+      {!dropIn && !savedExternal && (
         <div className="card space-y-4 p-5">
           <TicketTypesEditor tickets={tickets} onChange={setTickets} />
           <Button onClick={saveTickets}>Save tickets</Button>
         </div>
       )}
-      {slug && status === "published" && !savedExternal && <TicketButton slug={slug} title={title} />}
+      {slug && status === "published" && !dropIn && !savedExternal && <TicketButton slug={slug} title={title} />}
     </div>
   );
 }

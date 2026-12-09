@@ -134,6 +134,13 @@ public class CommerceService {
 	@org.springframework.beans.factory.annotation.Autowired(required = false)
 	private za.vula.api.repo.StudentProfileRepo studentProfiles;
 
+	static void requireCampusAudience(User user, Event event) {
+		if (!CampusAccess.visible(event.isStudentGated(), event.getCampus(), user != null && user.isCampusVerified(),
+				user == null ? null : user.getCampus())) {
+			throw ApiException.notFound("Event not found");
+		}
+	}
+
 	/** Students-only events: a verified student profile is required (server-side) before claiming or buying. */
 	void requireStudentProfile(User user, Event event) {
 		if (!event.isStudentGated()) return;
@@ -154,13 +161,11 @@ public class CommerceService {
 	public Map<String, Object> createOrder(User user, UUID eventId, List<Map<String, Object>> cart, UUID groupMemberId,
 			String trackingCode) {
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		requireCampusAudience(user, event);
 		if (!"published".equals(event.getStatus())) {
 			throw ApiException.bad("This event is not on sale");
 		}
 		za.vula.api.listing.ExternalListing.requireSoldOnAzantix(event);
-		if (!CampusAccess.visible(event.isStudentGated(), event.getCampus(), user.isCampusVerified(), user.getCampus())) {
-			throw ApiException.notFound("Event not found");
-		}
 		requireStudentProfile(user, event);
 		queue.requireAdmitted(user, event);
 		if (followerPresale != null) followerPresale.requireMayBuy(user, event);
@@ -526,7 +531,10 @@ public class CommerceService {
 		if (tt.getQuantityAvailable() > 0) {
 			throw ApiException.bad("Tickets are still available — buy instead of joining the waitlist");
 		}
-		events.findById(tt.getEventId()).ifPresent(za.vula.api.listing.ExternalListing::requireSoldOnAzantix);
+		if (!eventId.equals(tt.getEventId())) throw ApiException.bad("Ticket does not belong to this event");
+		if (tt.isStudentOnly() && !leader.isCampusVerified()) {
+			throw ApiException.forbidden("Student tickets need a verified university email");
+		}
 		waitlist.findByUserIdAndTicketTypeIdAndStatus(user.getId(), ticketTypeId, "waiting").ifPresent(w -> {
 			throw ApiException.conflict("You are already on this waitlist");
 		});
@@ -558,6 +566,11 @@ public class CommerceService {
 	@SuppressWarnings("unchecked")
 	public Map<String, Object> createGroup(User leader, UUID eventId, UUID ticketTypeId, int total, List<String> phones,
 			int deadlineHours) {
+		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		requireCampusAudience(leader, event);
+		if (!"published".equals(event.getStatus())) throw ApiException.bad("This event is not on sale");
+		za.vula.api.listing.ExternalListing.requireSoldOnAzantix(event);
+		requireStudentProfile(leader, event);
 		if (total < 2) throw ApiException.bad("Split pay needs at least 2 tickets");
 		TicketType tt = types.lockById(ticketTypeId).orElseThrow(() -> ApiException.notFound("Ticket type not found"));
 		if (!tt.isActive()) throw ApiException.bad("That ticket type is no longer on sale");
@@ -586,10 +599,10 @@ public class CommerceService {
 		while (invites.size() < total) {
 			invites.add("unassigned");
 		}
-		Event event = events.findById(eventId).orElseThrow();
 		BigDecimal due = shareDue(event, tt);
 		String url = WebOrigin.join(props.publicWeb(), "/split/" + g.getId());
-		String text = leader.displayName() + " invited you to split tickets for " + event.getTitle()
+		String text = leader.displayName() + " invited you to split tickets for "
+				+ (event.isStudentGated() ? "a campus event" : event.getTitle())
 				+ ". Your share is R" + Util.money(due) + ". Pay before "
 				+ g.getPaymentDeadline().format(HUMAN) + ": " + url;
 		for (int i = 0; i < total; i++) {
@@ -625,6 +638,8 @@ public class CommerceService {
 	@Transactional
 	public Map<String, Object> payGroupShare(User user, UUID groupId, UUID memberId) {
 		GroupBooking g = groups.findById(groupId).orElseThrow(() -> ApiException.notFound("Group not found"));
+		Event event = events.findById(g.getEventId()).orElseThrow(() -> ApiException.notFound("Event not found"));
+		requireCampusAudience(user, event);
 		GroupMember member = members.findByIdAndGroupBookingId(memberId, groupId)
 				.orElseThrow(() -> ApiException.notFound("Invite not found"));
 		if ("paid".equals(member.getStatus())) {
@@ -975,8 +990,9 @@ public class CommerceService {
 		if (viewer == null) {
 			throw ApiException.forbidden("Sign in to see this split");
 		}
+		Event e = events.findById(g.getEventId()).orElseThrow(() -> ApiException.notFound("Event not found"));
+		requireCampusAudience(viewer, e);
 		TicketType tt = types.findById(g.getTicketTypeId()).orElseThrow();
-		Event e = events.findById(g.getEventId()).orElseThrow();
 		List<GroupMember> rows = members.findByGroupBookingId(g.getId());
 		List<UUID> memberIds = new ArrayList<>();
 		List<String> phones = new ArrayList<>();

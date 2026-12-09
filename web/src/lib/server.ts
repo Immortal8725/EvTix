@@ -63,7 +63,7 @@ export type Event = {
   sealHoursBefore?: number | null;
   ticketTypes: TicketType[];
   /** "external": shown here, tickets sold by the organiser elsewhere (externalTicketUrl). */
-  listingType?: "azantix" | "external";
+  listingType?: "azantix" | "external" | "drop_in";
   externalTicketUrl?: string | null;
   externalTicketLabel?: string | null;
   externalSourceNote?: string | null;
@@ -109,6 +109,17 @@ export async function fetchEvent(slug: string) {
   const res = await fetch(`${API}/api/v1/events/${encodeURIComponent(slug)}`, { next: { revalidate: 30 } });
   if (!res.ok) return null;
   return (await res.json()) as Event;
+}
+
+export type ActivitySession = { id: string; startsAt: string; endsAt: string; status: string };
+
+export async function fetchActivitySessions(eventId: string): Promise<ActivitySession[] | null> {
+  try {
+    const res = await fetch(`${API}/api/v1/events/${encodeURIComponent(eventId)}/sessions`, { next: { revalidate: 30 } });
+    return res.ok ? await res.json() as ActivitySession[] : null;
+  } catch {
+    return null;
+  }
 }
 
 export type ResaleListing = {

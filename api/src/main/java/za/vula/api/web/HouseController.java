@@ -14,7 +14,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import za.vula.api.campus.CampusAccess;
 import za.vula.api.common.ApiException;
+import za.vula.api.domain.User;
 import za.vula.api.security.AuthUser;
 import za.vula.api.service.AuthService;
 import za.vula.api.service.HouseService;
@@ -75,7 +77,8 @@ public class HouseController {
 
 	@GetMapping("/events/{id}/queue")
 	public Map<String, Object> queueStatus(@PathVariable UUID id) {
-		return house.queueStatus(id, AuthUser.optional().map(AuthUser::id).orElse(null));
+		User viewer = seatViewer(id);
+		return house.queueStatus(id, viewer == null ? null : viewer.getId());
 	}
 
 	@PutMapping("/events/{id}/seal")
@@ -92,13 +95,25 @@ public class HouseController {
 
 	@GetMapping("/events/{id}/seats")
 	public Map<String, Object> seats(@PathVariable UUID id) {
+		seatViewer(id);
 		return house.seatMap(id);
 	}
 
 	@GetMapping("/events/{id}/seats/best")
 	public Map<String, Object> bestSeats(@PathVariable UUID id, @RequestParam(defaultValue = "2") int count,
 			@RequestParam(required = false) String section, @RequestParam(defaultValue = "false") boolean wheelchair) {
+		seatViewer(id);
 		return house.bestSeats(id, count, section, wheelchair);
+	}
+
+	private User seatViewer(UUID id) {
+		var event = eventRepo.findById(id).orElseThrow(() -> ApiException.notFound("Event not found"));
+		User viewer = AuthUser.optional().map(a -> auth.require(a.id())).orElse(null);
+		if (!CampusAccess.visible(event.isStudentGated(), event.getCampus(), viewer != null && viewer.isCampusVerified(),
+				viewer == null ? null : viewer.getCampus())) {
+			throw ApiException.notFound("Event not found");
+		}
+		return viewer;
 	}
 
 	@PutMapping("/events/{id}/seats/attributes")

@@ -6,7 +6,6 @@ import java.util.regex.Pattern;
 public final class HttpAccess {
 	public static final String[] PUBLIC_GET = {
 			"/api/v1/status",
-			"/api/v1/campus/hub/**",
 			"/api/v1/resale",
 			"/api/v1/resale/**",
 			"/api/v1/promos/validate",
