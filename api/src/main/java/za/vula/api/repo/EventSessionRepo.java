@@ -10,8 +10,14 @@ import za.vula.api.domain.EventSession;
 
 public interface EventSessionRepo extends JpaRepository<EventSession, UUID> {
 	List<EventSession> findByEventIdOrderByStartsAtAsc(UUID eventId);
+	boolean existsByEventIdAndStartsAt(UUID eventId, OffsetDateTime startsAt);
+	void deleteByEventId(UUID eventId);
 
 	List<EventSession> findByEventIdAndStartsAtAfterOrderByStartsAtAsc(UUID eventId, OffsetDateTime after);
+
+	@Query("select s from EventSession s where s.eventId in :ids and s.status = 'scheduled' and s.endsAt >= :now and s.startsAt < :horizon order by s.startsAt")
+	List<EventSession> upcoming(@Param("ids") java.util.Collection<UUID> ids,
+			@Param("now") OffsetDateTime now, @Param("horizon") OffsetDateTime horizon);
 
 	/** Sessions open for check-in around "now" (doors open early, late-comers allowed). */
 	@Query("select s from EventSession s where s.eventId = :eventId and s.status = 'scheduled' and s.startsAt <= :openBy and s.endsAt >= :closeAfter order by s.startsAt")
@@ -20,6 +26,6 @@ public interface EventSessionRepo extends JpaRepository<EventSession, UUID> {
 	@Query("select s from EventSession s where s.eventId in :ids and s.status = 'scheduled' and s.startsAt >= :from and s.startsAt < :to order by s.startsAt")
 	List<EventSession> between(@Param("ids") java.util.Collection<UUID> ids, @Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
 
-	@Query("select e.id from Event e where e.repeatRule <> 'none' and e.status <> 'cancelled'")
+	@Query("select e.id from Event e where e.repeatRule <> 'none' and e.status in ('published', 'draft')")
 	List<UUID> seriesEventIds();
 }

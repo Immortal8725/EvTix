@@ -18,12 +18,12 @@ import { StickyTickets } from "@/components/sticky-tickets";
 import { FollowOrganiser } from "@/components/follow-organiser";
 import { money, when } from "@/lib/api";
 import { EventLineup } from "@/components/event-lineup";
-import { fetchEvent } from "@/lib/server";
+import { fetchActivitySessions, fetchEvent } from "@/lib/server";
 import { LANDINGS, eventJsonLd, eventTitle, isPast, jsonLdScript, landingFor, shouldNoindex } from "@/lib/seo";
 import { ROBOTS_INDEX, ROBOTS_NOINDEX } from "@/lib/robots";
 import { T } from "@/lib/i18n";
 import { ExternalTickets } from "@/components/external-tickets";
-import { isExternal } from "@/lib/listing";
+import { isDropIn, isExternal } from "@/lib/listing";
 
 // Static at the edge: rebuilt at most every 30 s, so a rush of visitors is served by the CDN, not the API.
 export const revalidate = 30;
@@ -32,10 +32,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const event = await fetchEvent(slug);
   if (!event || event.status === "taken_down") return { title: "Event", robots: { index: false } };
-  const date = when(event.startDateTime);
+  const date = isDropIn(event) ? activityWhen(event.startDateTime) : when(event.startDateTime);
   const prices = isExternal(event) ? [] : (event.ticketTypes || []).map((t) => Number(t.price)).filter((n) => !Number.isNaN(n));
   const from = prices.length ? Math.min(...prices) : null;
-  const price = isExternal(event) ? "Tickets sold by the organiser" : from == null ? "" : from === 0 ? "Free" : `From ${money(from, event.currency || "ZAR")}`;
+  const price = isDropIn(event) ? "No tickets needed" : isExternal(event) ? "Tickets sold by the organiser" : from == null ? "" : from === 0 ? "Free" : `From ${money(from, event.currency || "ZAR")}`;
   const description = [date, `${event.venueName}, ${event.city}`, price].filter(Boolean).join(" · ");
   const canonical = `/events/${slug}`;
   // The poster is the share image. Every upload gets a new URL; ?v= also busts caches when it changes in place.
@@ -65,6 +65,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
+function activityWhen(value: string) {
+  return new Intl.DateTimeFormat("en-ZA", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Johannesburg" }).format(new Date(value));
+}
+
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const event = await fetchEvent(slug);
@@ -79,6 +83,10 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   // Bolt has no documented drop-off link, so we open Bolt and show the address to paste in.
   const bolt = `https://bolt.eu/en/`;
   const external = isExternal(event);
+  const dropIn = isDropIn(event);
+  const repeatingActivity = dropIn && !!event.repeatRule && event.repeatRule !== "none";
+  const dates = repeatingActivity ? await fetchActivitySessions(event.id) : [];
+  const dateLabel = dropIn ? activityWhen(event.startDateTime) : when(event.startDateTime);
   const prices = external ? [] : (event.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price));
   const from = prices.length ? Math.min(...prices) : null;
 
@@ -88,7 +96,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       <UtmCapture />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(eventJsonLd(event)) }} />
       <div>
-        {(past || event.status === "cancelled") && (
+        {((past && !repeatingActivity) || event.status === "cancelled") && (
           <div className="mb-5 rounded-2xl border border-gold/40 bg-card p-4 text-sm">
             <p className="font-semibold">{event.status === "cancelled" ? "This event was cancelled." : "This event has already happened."}</p>
             <p className="mt-1 text-paper/75">
@@ -107,13 +115,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)]">
           <Banner src={event.bannerImageUrl} title={event.title} size="hero" />
         </div>
-        <p className="mt-5 text-gold">{when(event.startDateTime)}</p>
+        <p className="mt-5 text-gold">{dateLabel}</p>
         <h1 className="mt-1 font-display text-5xl">{event.title}</h1>
         <p className="mt-2 text-muted">
           {event.venueName} · {event.venueAddress} · {event.city}
           {event.country && event.country !== "ZA" ? ` · ${event.country}` : ""}
         </p>
-        <EventShare slug={event.slug} title={event.title} whenLabel={when(event.startDateTime)} venue={`${event.venueName}, ${event.city}`} />
+        <EventShare slug={event.slug} title={event.title} whenLabel={dateLabel} venue={`${event.venueName}, ${event.city}`} />
         <div className="mt-3 flex flex-wrap gap-2">
           <Badge>{event.category}</Badge>
           <Badge tone="mute">{event.ageRestriction === "none" ? <T k="event.allAges" /> : event.ageRestriction}</Badge>
@@ -121,8 +129,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           {event.campus && <Badge>Campus · {event.campus}</Badge>}
           {event.activity && <Badge tone="moss">{event.activity}</Badge>}
           {event.studentGated && <Badge><T k="event.campusOnly" /></Badge>}
-          {!external && event.musicRights && <Badge tone="mute">SAMRO / SAMPRA on checkout</Badge>}
-          {!external && event.soldOut && <Badge tone="danger"><T k="event.soldOut" /></Badge>}
+          {dropIn && <Badge tone="moss">No tickets needed</Badge>}
+          {!external && !dropIn && event.musicRights && <Badge tone="mute">SAMRO / SAMPRA on checkout</Badge>}
+          {!external && !dropIn && event.soldOut && <Badge tone="danger"><T k="event.soldOut" /></Badge>}
         </div>
         <EventLineup eventId={event.id} />
         <FriendsGoing eventId={event.id} />
@@ -139,7 +148,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           />
         )}
         <p className="mt-6 max-w-2xl whitespace-pre-wrap text-paper/80">{event.description}</p>
-        {external ? (
+        {dropIn ? null : external ? (
           <p className="mt-6 text-sm text-muted"><T k="event.soldElsewhere" /> Refunds and entry rules are the seller&apos;s.</p>
         ) : (
         <div className="mt-6 text-sm text-muted">
@@ -168,7 +177,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <a className="text-gold underline" href={`https://maps.google.com/?q=${maps}`} target="_blank" rel="noreferrer">
             Directions
           </a>
-          {!external && (
+          {!external && !dropIn && (
             <Link href={`/stokvels/new?event=${event.slug}`} className="text-gold underline">
               Save with a stokvel
             </Link>
@@ -177,10 +186,23 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <EventGallery eventId={event.id} />
         <MemoryWall eventId={event.id} minors={event.ageRestriction === "none" || !event.ageRestriction} />
         <EventReviews eventId={event.id} />
-        {!external && <EventSupport eventId={event.id} organiser={event.organizer} />}
+        {!external && !dropIn && <EventSupport eventId={event.id} organiser={event.organizer} />}
       </div>
-      <div id="tickets">
-        {external ? (
+      <div id={dropIn ? "activity-dates" : "tickets"}>
+        {dropIn ? (
+          <section className="rounded-2xl border border-line bg-card p-5" aria-label="Activity dates">
+            <h2 className="font-display text-2xl">Activity dates</h2>
+            <p className="mt-2 text-sm text-muted">No booking or checkout. Times are shown in South African time.</p>
+            {event.status === "cancelled" ? <p className="mt-4">This activity was cancelled.</p> :
+              !repeatingActivity ? <p className="mt-4">{dateLabel}</p> :
+              dates === null ? <p className="mt-4">The schedule is temporarily unavailable. Check again before travelling.</p> :
+              dates.length ? (
+                <ul className="mt-4 space-y-2">
+                  {dates.map((d) => <li key={d.id}>{activityWhen(d.startsAt)}{d.status === "cancelled" && <strong> · Cancelled</strong>}</li>)}
+                </ul>
+              ) : <p className="mt-4">There aren’t any upcoming dates listed.</p>}
+          </section>
+        ) : external ? (
           <ExternalTickets
             title={event.title}
             listingType={event.listingType}
@@ -194,7 +216,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <SaleDesk event={event} />
         )}
       </div>
-      <StickyTickets
+      {!dropIn && <StickyTickets
         from={from}
         currency={event.currency || "ZAR"}
         status={event.status}
@@ -204,7 +226,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         listingType={event.listingType}
         externalTicketUrl={event.externalTicketUrl}
         externalTicketLabel={event.externalTicketLabel}
-      />
+      />}
     </div>
   );
 }

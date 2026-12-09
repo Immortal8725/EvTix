@@ -191,6 +191,7 @@ public class HouseService {
 	@SuppressWarnings("unchecked")
 	public Map<String, Object> saveSeatMap(User user, UUID eventId, Map<String, Object> body) {
 		Event event = catalog.owned(user, eventId);
+		requireNonDropIn(event);
 		if (seats.existsByEventIdAndStatus(event.getId(), "sold") || seats.existsByEventIdAndStatus(event.getId(), "held")) {
 			throw ApiException.bad("Seats are already held or sold");
 		}
@@ -793,7 +794,12 @@ public class HouseService {
 		return slips;
 	}
 
+	private static void requireNonDropIn(Event event) {
+		if (za.vula.api.listing.ExternalListing.isDropIn(event)) throw ApiException.bad("This is a drop-in activity. Tickets are not required.");
+	}
+
 	private Order newHeldOrder(User user, Event event, BigDecimal subtotal, int totalQty) {
+		requireNonDropIn(event);
 		boolean free = OrderTotals.claim(subtotal);
 		BigDecimal fee = free || event.isFeeAbsorbed()
 				? BigDecimal.ZERO

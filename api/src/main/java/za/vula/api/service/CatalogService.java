@@ -20,6 +20,8 @@ import za.vula.api.common.Util;
 import za.vula.api.domain.Event;
 import za.vula.api.domain.EventInterest;
 import za.vula.api.domain.Organizer;
+import za.vula.api.listing.ExternalListing;
+import za.vula.api.attendance.SeriesService;
 import za.vula.api.domain.Staff;
 import za.vula.api.domain.TicketType;
 import za.vula.api.domain.User;
@@ -119,6 +121,7 @@ public class CatalogService {
 		e.setOrganizerId(o.getId());
 		applyEvent(e, body);
 		requireEventBasics(e);
+		if (ExternalListing.isDropIn(e)) SeriesService.configure(e, body);
 		e.setStatus("draft");
 		e.setSlug(Util.slugify(e.getTitle()));
 		e = events.save(e);
@@ -150,8 +153,12 @@ public class CatalogService {
 	public Event updateEvent(User user, UUID id, Map<String, Object> body) {
 		Event e = owned(user, id);
 		String oldBanner = e.getBannerImageUrl();
-		boolean wasExternal = za.vula.api.listing.ExternalListing.isExternal(e);
+		boolean wasExternal = ExternalListing.isExternal(e);
+		boolean wasDropIn = ExternalListing.isDropIn(e);
 		applyEvent(e, body);
+		if (wasDropIn != ExternalListing.isDropIn(e)) {
+			throw ApiException.bad("Create a new listing to switch between drop-in and ticketed events");
+		}
 		if (!wasExternal && za.vula.api.listing.ExternalListing.isExternal(e)) {
 			retireTicketTypes(e);
 		}
@@ -166,7 +173,7 @@ public class CatalogService {
 		}
 		if ("published".equals(e.getStatus())) {
 			// External listings are not on sale on Azantix, so city subscribers get no "on Azantix" notice.
-			if (!za.vula.api.listing.ExternalListing.isExternal(e)) cityNotices.onChange(e);
+			if (!ExternalListing.isExternal(e) && !ExternalListing.isDropIn(e)) cityNotices.onChange(e);
 			indexNow.eventChanged(e);
 		}
 		return e;
@@ -176,8 +183,11 @@ public class CatalogService {
 	public Event publish(User user, UUID id) {
 		Event e = owned(user, id);
 		boolean fresh = !"published".equals(e.getStatus());
-		boolean external = za.vula.api.listing.ExternalListing.isExternal(e);
-		if (external) {
+		boolean external = ExternalListing.isExternal(e);
+		boolean dropIn = ExternalListing.isDropIn(e);
+		if (dropIn) {
+			requireEventBasics(e);
+		} else if (external) {
 			// Shown here, sold elsewhere: the official link replaces the ticket type, and every basic must be filled in.
 			requireEventBasics(e);
 			za.vula.api.listing.ExternalListing.requirePublishable(e);
@@ -194,9 +204,10 @@ public class CatalogService {
 		e.setStatus("published");
 		e.setPublishedAt(OffsetDateTime.now());
 		e = events.save(e);
+		if (dropIn && series != null) series.ensure(e);
 		indexNow.eventChanged(e);
-		if (external) {
-			// No follower, artist, venue or city alerts: they would read as tickets going on sale on Azantix.
+		if (external || dropIn) {
+			// No "tickets on sale" alerts for external and drop-in listings.
 			return e;
 		}
 		cityNotices.onChange(e);
@@ -540,6 +551,9 @@ public class CatalogService {
 			java.util.Set<UUID> seriesIds = new java.util.HashSet<>();
 			for (Event e : list) if (za.vula.api.attendance.SeriesService.isSeries(e) && e.getId() != null) seriesIds.add(e.getId());
 			lk.todaySession.putAll(series.todayFor(seriesIds));
+			java.util.Set<UUID> dropInIds = new java.util.HashSet<>();
+			for (Event e : list) if (ExternalListing.isDropIn(e) && SeriesService.isSeries(e) && e.getId() != null) dropInIds.add(e.getId());
+			lk.nextDropIn.putAll(series.nextFor(dropInIds));
 		}
 		List<Map<String, Object>> out = new ArrayList<>(list.size());
 		for (Event e : list) out.add(buildEventView(e, includeInternal, viewerId, lk));
@@ -556,6 +570,7 @@ public class CatalogService {
 		final Map<UUID, Long> followerCounts = new HashMap<>();
 		final java.util.Set<UUID> following = new java.util.HashSet<>();
 		final Map<UUID, za.vula.api.domain.EventSession> todaySession = new HashMap<>();
+		final Map<UUID, za.vula.api.domain.EventSession> nextDropIn = new HashMap<>();
 	}
 
 	private za.vula.api.attendance.SeriesService series;
@@ -581,8 +596,9 @@ public class CatalogService {
 		m.put("bannerImageUrl", e.getBannerImageUrl());
 		// Share previews: bumps whenever the poster (or anything else) changes, so crawlers re-fetch.
 		m.put("posterVersion", e.getUpdatedAt() == null ? null : e.getUpdatedAt().toEpochSecond());
-		m.put("startDateTime", e.getStartDateTime());
-		m.put("endDateTime", e.getEndDateTime());
+		var next = includeInternal || lk == null ? null : lk.nextDropIn.get(e.getId());
+		m.put("startDateTime", next == null ? e.getStartDateTime() : next.getStartsAt());
+		m.put("endDateTime", next == null ? e.getEndDateTime() : next.getEndsAt());
 		m.put("venueName", e.getVenueName());
 		m.put("venueAddress", e.getVenueAddress());
 		m.put("city", e.getCity());
@@ -655,11 +671,11 @@ public class CatalogService {
 			tix.add(tv);
 		}
 		boolean external = za.vula.api.listing.ExternalListing.isExternal(e);
-		m.put("listingType", external ? "external" : "azantix");
+		m.put("listingType", external ? "external" : ExternalListing.isDropIn(e) ? ExternalListing.DROP_IN : "azantix");
 		m.put("externalTicketUrl", external ? e.getExternalTicketUrl() : null);
 		m.put("externalTicketLabel", external ? za.vula.api.listing.ExternalListing.labelOrDefault(e) : null);
 		m.put("externalSourceNote", external ? e.getExternalSourceNote() : null);
-		m.put("ticketTypes", external ? List.of() : tix);
+		m.put("ticketTypes", external || ExternalListing.isDropIn(e) ? List.of() : tix);
 		java.util.Optional.ofNullable(e.getOrganizerId() == null ? null : lk.organizers.get(e.getOrganizerId())).ifPresent(o -> {
 			Map<String, Object> org = new HashMap<>();
 			org.put("id", o.getId());
@@ -729,10 +745,15 @@ public class CatalogService {
 		if (body.containsKey("country") && !body.containsKey("currency")) {
 			e.setCurrency(PaymentRails.currency(e.getCountry()));
 		}
-		if (body.containsKey("listingType")) e.setListingType(za.vula.api.listing.ExternalListing.type(opt(body, "listingType")));
+		if (body.containsKey("listingType")) e.setListingType(ExternalListing.type(opt(body, "listingType")));
 		if (body.containsKey("externalTicketUrl")) e.setExternalTicketUrl(za.vula.api.listing.ExternalListing.url(opt(body, "externalTicketUrl")));
 		if (body.containsKey("externalTicketLabel")) e.setExternalTicketLabel(za.vula.api.listing.ExternalListing.label(opt(body, "externalTicketLabel")));
 		if (body.containsKey("externalSourceNote")) e.setExternalSourceNote(za.vula.api.listing.ExternalListing.note(opt(body, "externalSourceNote")));
+		if (ExternalListing.isDropIn(e)) {
+			if (e.getExternalTicketUrl() != null) throw ApiException.bad("Drop-in activities cannot have an external ticket link");
+			e.setAttendanceRegister(false);
+			e.setSelfCheckin(false);
+		}
 		if (za.vula.api.listing.ExternalListing.isExternal(e) && e.getExternalTicketUrl() == null) {
 			throw ApiException.bad("Add the official ticket link that starts with https://");
 		}
@@ -761,6 +782,9 @@ public class CatalogService {
 		Object raw = body.get("ticketTypes");
 		if (!(raw instanceof List<?> list)) {
 			return;
+		}
+		if (ExternalListing.isDropIn(e) && !list.isEmpty()) {
+			throw ApiException.bad("Drop-in activities must not have tickets");
 		}
 		if (za.vula.api.listing.ExternalListing.isExternal(e) && !list.isEmpty()) {
 			throw ApiException.bad("Tickets for this event are sold elsewhere, so it can't have Azantix ticket types");
@@ -805,7 +829,7 @@ public class CatalogService {
 	private void refreshCapacity(Event e) {
 		int cap = types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId()).stream().mapToInt(TicketType::getQuantityTotal).sum();
 		e.setTotalCapacity(cap);
-		boolean soldOut = !za.vula.api.listing.ExternalListing.isExternal(e) && types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId()).stream()
+		boolean soldOut = !ExternalListing.isDropIn(e) && !ExternalListing.isExternal(e) && types.findByEventIdAndActiveTrueOrderBySortOrderAsc(e.getId()).stream()
 				.allMatch(t -> t.getQuantityAvailable() <= 0);
 		e.setSoldOut(soldOut);
 	}

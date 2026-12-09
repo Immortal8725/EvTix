@@ -37,6 +37,9 @@ export default function NewEvent() {
   const [tiers, setTiers] = useState<TicketDraft[]>([blankTicket()]);
   // Listing only: the organiser sells the tickets on another site and Azantix links out.
   const [external, setExternal] = useState(false);
+  const [dropIn, setDropIn] = useState(false);
+  const [repeatRule, setRepeat] = useState("none");
+  const [repeatUntil, setRepeatUntil] = useState("");
   const [externalTicketUrl, setExternalUrl] = useState("");
   const [externalTicketLabel, setExternalLabel] = useState("");
   const [externalSourceNote, setExternalNote] = useState("");
@@ -65,6 +68,9 @@ export default function NewEvent() {
       if (d.pin) setPin(d.pin);
       if (Array.isArray(d.tiers) && d.tiers.length) setTiers(d.tiers);
       setExternal(!!d.external);
+      setDropIn(!!d.dropIn);
+      setRepeat(d.repeatRule || "none");
+      setRepeatUntil(d.repeatUntil || "");
       setExternalUrl(d.externalTicketUrl || "");
       setExternalLabel(d.externalTicketLabel || "");
       setExternalNote(d.externalSourceNote || "");
@@ -73,9 +79,9 @@ export default function NewEvent() {
     }
   }, []);
   useEffect(() => {
-    const d = { title, description, category, venueName, venueAddress, city, startDateTime, endDateTime, ageRestriction, bannerImageUrl, audience, campus, activity, pin, tiers, external, externalTicketUrl, externalTicketLabel, externalSourceNote };
+    const d = { title, description, category, venueName, venueAddress, city, startDateTime, endDateTime, ageRestriction, bannerImageUrl, audience, campus, activity, pin, tiers, external, dropIn, repeatRule, repeatUntil, externalTicketUrl, externalTicketLabel, externalSourceNote };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
-  }, [title, description, category, venueName, venueAddress, city, startDateTime, endDateTime, ageRestriction, bannerImageUrl, audience, campus, activity, pin, tiers, external, externalTicketUrl, externalTicketLabel, externalSourceNote]);
+  }, [title, description, category, venueName, venueAddress, city, startDateTime, endDateTime, ageRestriction, bannerImageUrl, audience, campus, activity, pin, tiers, external, dropIn, repeatRule, repeatUntil, externalTicketUrl, externalTicketLabel, externalSourceNote]);
 
   const draft = { title, description, venueName, city, startDateTime, endDateTime };
   function next() {
@@ -87,14 +93,22 @@ export default function NewEvent() {
     setStep((n) => Math.min(STEPS.length - 1, n + 1));
   }
   function ticketCheck() {
+    if (dropIn) {
+      if (repeatRule !== "none" && repeatUntil && repeatUntil < startDateTime.slice(0, 10)) return ["Repeat end must be on or after the first activity date"];
+      return [];
+    }
     return external ? externalProblems(externalTicketUrl, externalTicketLabel) : ticketProblems(tiers);
   }
-  const prices = external ? [] : tiers.map((t) => Number(t.price)).filter((n) => !Number.isNaN(n));
+  const prices = external || dropIn ? [] : tiers.map((t) => Number(t.price)).filter((n) => !Number.isNaN(n));
   const from = prices.length ? Math.min(...prices) : null;
+
+  function activityDate(value: string) {
+    return dropIn ? new Date(`${value}+02:00`).toISOString() : new Date(value).toISOString();
+  }
 
   async function save(publish: boolean) {
     const venueCheck = publish && !venueAddress.trim() ? ["Add the venue address"] : [];
-    const problems = publish ? [...stepProblems(0, draft), ...stepProblems(1, draft), ...venueCheck, ...ticketCheck()] : ticketCheck();
+    const problems = publish || dropIn ? [...stepProblems(0, draft), ...stepProblems(1, draft), ...venueCheck, ...ticketCheck()] : ticketCheck();
     if (problems.length) {
       toast.error(problems[0]);
       return;
@@ -111,18 +125,18 @@ export default function NewEvent() {
           venueAddress,
           city,
           ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
-          startDateTime: new Date(startDateTime).toISOString(),
-          endDateTime: new Date(endDateTime).toISOString(),
+          startDateTime: activityDate(startDateTime),
+          endDateTime: activityDate(endDateTime),
           ageRestriction,
           bannerImageUrl,
           audience,
           campus: audience === "campus" ? campus : "",
-          attendanceRegister,
-          selfCheckin: selfCheckin === "default" ? null : selfCheckin === "on",
+          attendanceRegister: dropIn ? false : attendanceRegister,
+          selfCheckin: dropIn ? false : selfCheckin === "default" ? null : selfCheckin === "on",
           activity,
           country,
-          listingType: external ? "external" : "azantix",
-          ...(external
+          listingType: dropIn ? "drop_in" : external ? "external" : "azantix",
+          ...(dropIn ? { repeatRule, repeatUntil: repeatRule === "none" ? null : repeatUntil || null, ticketTypes: [] } : external
             ? { externalTicketUrl: externalTicketUrl.trim(), externalTicketLabel: externalTicketLabel.trim(), externalSourceNote: externalSourceNote.trim(), ticketTypes: [] }
             : { ticketTypes: toPayload(tiers) }),
         }),
@@ -271,7 +285,27 @@ export default function NewEvent() {
         )}
         {step === 2 && (
           <>
-            <ExternalListingFields
+            <label className="flex items-start gap-2 rounded-xl border border-line p-3 text-sm">
+              <input type="checkbox" className="mt-1" checked={dropIn} onChange={(e) => {
+                setDropIn(e.target.checked);
+                if (e.target.checked) setExternal(false);
+              }} />
+              <span><strong>Drop-in activity (no tickets)</strong><br />For services, choir practice, social sport and community meetups. People can see the schedule and show up without booking.</span>
+            </label>
+            {dropIn ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Repeat (South African time)">
+                  <Select value={repeatRule} onChange={(e) => setRepeat(e.target.value)}>
+                    <option value="none">Once</option>
+                    <option value="weekly">Every week</option>
+                    <option value="daily">Every day</option>
+                  </Select>
+                </Field>
+                {repeatRule !== "none" && <Field label="Last day (optional)">
+                  <Input type="date" min={startDateTime.slice(0, 10)} value={repeatUntil} onChange={(e) => setRepeatUntil(e.target.value)} />
+                </Field>}
+              </div>
+            ) : <ExternalListingFields
               external={external}
               onExternal={setExternal}
               url={externalTicketUrl}
@@ -280,8 +314,8 @@ export default function NewEvent() {
               onLabel={setExternalLabel}
               note={externalSourceNote}
               onNote={setExternalNote}
-            />
-            {!external && <TicketTypesEditor tickets={tiers} onChange={setTiers} />}
+            />}
+            {!dropIn && !external && <TicketTypesEditor tickets={tiers} onChange={setTiers} />}
           </>
         )}
         {(step === 3 || step === 4) && (
@@ -292,7 +326,9 @@ export default function NewEvent() {
               <p className="font-display text-3xl">{title || "Your event"}</p>
               <p className="text-sm text-muted">{[venueName, venueAddress, city].filter(Boolean).join(" · ")}</p>
               <p className="pt-2 text-sm text-paper/80 line-clamp-3">{description}</p>
-              {external ? (
+              {dropIn ? (
+                <p className="pt-2 font-semibold">No tickets needed{repeatRule !== "none" ? ` · Repeats ${repeatRule}` : ""}</p>
+              ) : external ? (
                 <p className="pt-2 text-sm">
                   <span className="font-semibold">{externalTicketLabel.trim() || "Tickets on the official site"} ↗</span>
                   <span className="block text-muted">Tickets are sold by the organiser, not on Azantix.</span>
@@ -300,7 +336,7 @@ export default function NewEvent() {
               ) : (
               <p className="pt-2 font-semibold">{from == null ? "" : from === 0 ? "Free" : `From ${money(from, "ZAR")}`}</p>
               )}
-              {!external && <ul className="pt-1 text-sm text-muted">
+              {!external && !dropIn && <ul className="pt-1 text-sm text-muted">
                 {tiers.map((t, i) => (
                   <li key={i}>
                     {t.name || "Ticket"} · {Number(t.price) === 0 ? "Free" : money(Number(t.price) || 0, "ZAR")}
