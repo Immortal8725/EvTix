@@ -3,25 +3,50 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { api, getToken, SESSION_EVENT } from "@/lib/api";
 import { shortDate } from "@/lib/campus-portal";
 import { HUB_TABS, Hub, HubEvent, SOCIETY_KINDS, priceLabel } from "@/lib/smart-campus";
 import { Badge } from "@/components/ui";
 
-/** Public campus hub: societies, church and free events, and attendance registers for one university. */
+/** Verified campus hub. The API checks the active account and exact requested institution. */
 export default function CampusHub() {
   const { campus } = useParams<{ campus: string }>();
   const [d, setD] = useState<Hub | null>(null);
   const [err, setErr] = useState("");
-  const [tab, setTab] = useState<(typeof HUB_TABS)[number]["key"]>("societyEvents");
+  const [tab, setTab] = useState<(typeof HUB_TABS)[number]["key"]>("events");
 
   useEffect(() => {
-    api<Hub>(`/api/v1/campus/hub/${encodeURIComponent(campus)}`).then(setD).catch((e) => setErr(e.message));
+    let pending: AbortController | undefined;
+    const refresh = () => {
+      pending?.abort();
+      setD(null);
+      setErr("");
+      const token = getToken();
+      if (!token) {
+        setErr("Sign in and verify your university email to open your campus hub.");
+        return;
+      }
+      const active = new AbortController();
+      pending = active;
+      api<Hub>(`/api/v1/campus/hub/${encodeURIComponent(campus)}`, { cache: "no-store", signal: active.signal })
+        .then((hub) => { if (!active.signal.aborted && getToken() === token) setD(hub); })
+        .catch(() => {
+          if (!active.signal.aborted) setErr("This campus hub is not available. Open Campus to check your verified university.");
+        });
+    };
+    refresh();
+    window.addEventListener(SESSION_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      pending?.abort();
+      window.removeEventListener(SESSION_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
   }, [campus]);
 
-  if (err) return <div className="card mx-auto max-w-lg p-5"><p>{err}</p><Link href="/campus" className="text-gold">Back to campus</Link></div>;
-  if (!d) return <p>Loading…</p>;
-  const list: HubEvent[] = d[tab];
+  if (err) return <div className="card mx-auto max-w-lg space-y-2 p-5"><p>{err}</p><Link href="/campus" className="text-gold">Open Campus</Link></div>;
+  if (!d || d.campus.trim().toLowerCase() !== campus.trim().toLowerCase()) return <p>Loading…</p>;
+  const list: HubEvent[] = d[tab] ?? [];
 
   return (
     <div className="mx-auto max-w-5xl space-y-10">

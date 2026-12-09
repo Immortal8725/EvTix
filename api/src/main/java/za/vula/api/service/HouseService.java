@@ -56,6 +56,10 @@ public class HouseService {
 	@org.springframework.context.annotation.Lazy
 	private za.vula.api.phoneless.PhonelessService phoneless;
 
+	@org.springframework.beans.factory.annotation.Autowired
+	@org.springframework.context.annotation.Lazy
+	private CommerceService commerce;
+
 	static final String SEATED = "seated-section";
 
 	private final CatalogService catalog;
@@ -155,6 +159,7 @@ public class HouseService {
 	@Transactional
 	public Map<String, Object> joinQueue(User user, UUID eventId) {
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		CommerceService.requireCampusAudience(user, event);
 		return queue.join(user, event);
 	}
 
@@ -437,6 +442,8 @@ public class HouseService {
 	@Transactional
 	public Map<String, Object> holdSeats(User user, UUID eventId, List<UUID> seatIds) {
 		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		CommerceService.requireCampusAudience(user, event);
+		if (event.isStudentGated()) commerce.requireStudentProfile(user, event);
 		if (!"published".equals(event.getStatus())) {
 			throw ApiException.bad("This event is not on sale");
 		}

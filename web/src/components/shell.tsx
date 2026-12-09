@@ -18,8 +18,8 @@ const panelClass = "absolute inset-x-3 top-full z-40 mt-2 max-h-[min(68dvh,30rem
 const groupLabel = "px-3 pb-1 pt-2 text-xs font-semibold text-muted";
 const panelHeading = "mb-1 border-b border-line px-3 pb-3 pt-2";
 const discover = [
-  { title: "Discover", links: [["/explore", "All events"], ["/campus/nearby", "Map"], ["/campus", "Campus events"]] },
-  { title: "More ways to book", links: [["/campus/societies", "Societies"], ["/resale", "Ticket resale"], ["/stokvels", "Stokvels"]] },
+  { title: "Discover", links: [["/explore", "Search events"], ["/explore?view=venue", "By venue"], ["/campus/nearby", "Map"], ["/campus/nearby?view=near", "Near me"]] },
+  { title: "Community", links: [["/campus", "My campus"], ["/following", "Following"], ["/campus/societies", "Societies"], ["/resale", "Ticket resale"], ["/stokvels", "Stokvels"]] },
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -138,7 +138,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <div id="az-menu-events" className={`${panelClass} sm:left-0 sm:w-80`}>
                   <div className={panelHeading}>
                     <p className="font-semibold">Explore Azantix</p>
-                    <p className="mt-0.5 text-xs text-muted">Find events and more ways to book.</p>
+                    <p className="mt-0.5 text-xs text-muted">Find local activities, events and communities.</p>
                   </div>
                   <div className="grid grid-cols-2 gap-x-2">
                     {discover.map((group) => (

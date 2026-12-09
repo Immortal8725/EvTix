@@ -237,12 +237,13 @@ public class CatalogService {
 
 	public List<Event> published(String city, String category, String q, String country, String campus, String community,
 			User viewer) {
+		String scopedCampus = requestedCampus(campus, viewer);
 		return events.findByStatusOrderByStartDateTimeAsc("published").stream()
 				.filter(e -> canSee(e, viewer))
 				.filter(e -> city == null || city.isBlank() || e.getCity().equalsIgnoreCase(city))
 				.filter(e -> category == null || category.isBlank() || e.getCategory().equalsIgnoreCase(category))
 				.filter(e -> country == null || country.isBlank() || (e.getCountry() != null && e.getCountry().equalsIgnoreCase(country)))
-				.filter(e -> campus == null || campus.isBlank() || (e.getCampus() != null && e.getCampus().equalsIgnoreCase(campus)))
+				.filter(e -> scopedCampus == null || CampusAccess.belongsTo(e.getCampus(), scopedCampus))
 				.filter(e -> community == null || community.isBlank()
 						|| (e.getCommunity() != null && e.getCommunity().equalsIgnoreCase(community)))
 				.filter(e -> q == null || q.isBlank()
@@ -354,6 +355,7 @@ public class CatalogService {
 	}
 
 	public Map<String, Object> browse(BrowseQuery f, User viewer, OffsetDateTime now) {
+		String scopedCampus = requestedCampus(f.campus(), viewer);
 		var win = za.vula.api.browse.BrowseRules.window(f.when(), f.from(), f.to(), now);
 		boolean geo = f.radiusKm() != null && za.vula.api.common.GeoRadius.validPoint(f.lat(), f.lng());
 		int km = za.vula.api.browse.BrowseRules.snapRadius(f.radiusKm());
@@ -366,7 +368,7 @@ public class CatalogService {
 				.filter(e -> f.city() == null || f.city().isBlank() || (e.getCity() != null && e.getCity().equalsIgnoreCase(f.city())))
 				.filter(e -> f.category() == null || f.category().isBlank() || "all".equals(f.category())
 						|| (e.getCategory() != null && e.getCategory().equalsIgnoreCase(f.category())))
-				.filter(e -> za.vula.api.browse.BrowseRules.onCampus(e, f.campus()))
+				.filter(e -> scopedCampus == null || CampusAccess.belongsTo(e.getCampus(), scopedCampus))
 				.toList();
 		Map<UUID, List<TicketType>> byEvent = new java.util.HashMap<>();
 		if (!base.isEmpty()) {
@@ -738,6 +740,15 @@ public class CatalogService {
 		if (e.getStartDateTime() != null && e.getEndDateTime() != null && !e.getEndDateTime().isAfter(e.getStartDateTime())) {
 			throw ApiException.bad("End time must be after start time");
 		}
+	}
+
+	private String requestedCampus(String requested, User viewer) {
+		if (requested == null || requested.isBlank()) return null;
+		if (!CampusAccess.allowsDiscovery(requested, viewer != null && viewer.isCampusVerified(),
+				viewer == null ? null : viewer.getCampus())) {
+			throw ApiException.forbidden("Campus discovery is available only for your verified university");
+		}
+		return viewer.getCampus().trim();
 	}
 
 	private boolean canSee(Event e, User viewer) {

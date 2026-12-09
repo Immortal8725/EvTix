@@ -4,6 +4,7 @@ import { TrackingPixels } from "@/components/tracking-pixels";
 import { UtmCapture } from "@/components/utm-capture";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CampusEventFallback } from "@/components/campus-event-fallback";
 import { Banner } from "@/components/banner";
 import { SaleDesk } from "@/components/sale-desk";
 import { MemoryWall } from "@/components/memory-wall";
@@ -67,7 +68,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const event = await fetchEvent(slug);
-  if (!event || event.status === "taken_down") notFound();
+  if (!event) return <CampusEventFallback slug={slug} />;
+  if (event.status === "taken_down") notFound();
   const past = isPast(event);
   const cityLanding = LANDINGS.find((l) => l.path.startsWith("/events/") && l.match(event)) || landingFor("/events/johannesburg");
   const maps = event.lat && event.lng ? `${event.lat},${event.lng}` : encodeURIComponent(`${event.venueName}, ${event.city}`);
