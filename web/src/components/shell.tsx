@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, captureReferral, captureSource, clearSession, getToken, getUser, saveUser, SESSION_EVENT, type User } from "@/lib/api";
 import { needsUserRefresh } from "@/lib/session";
 import { supportEmail } from "@/lib/site";
+import { AzantixMark } from "@/components/azantix-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { RoleSwitcher } from "@/components/role-switcher";
 import { sectionsFor } from "@/lib/roles";
@@ -117,8 +118,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <>
       <header ref={headerRef} className="sticky top-0 z-30 border-b border-line bg-page">
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 pb-1 pt-2 sm:flex sm:justify-between sm:gap-4 sm:py-2">
-          <Link href="/" className="col-start-1 row-start-1 w-fit font-display text-2xl tracking-tight" onClick={() => setMenu(null)}>
-            Azantix<span className="text-gold">.</span>
+          <Link href="/" aria-label="Azantix home" className="col-start-1 row-start-1 inline-flex min-h-11 min-w-11 w-fit items-center justify-center text-paper" onClick={() => setMenu(null)}>
+            <AzantixMark />
           </Link>
           <nav aria-label="Main navigation" className="col-start-1 col-span-2 row-start-2 flex items-center gap-4 sm:gap-5">
             <div className="relative flex items-center">
