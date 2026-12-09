@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.MediaType;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -58,8 +60,10 @@ public class EcosystemController {
 	}
 
 	@GetMapping("/events/{id}/memories")
-	public Map<String, Object> memories(@PathVariable UUID id) {
-		return Map.of("posts", eco.memories(id));
+	public ResponseEntity<Map<String, Object>> memories(@PathVariable UUID id) {
+		User viewer = AuthUser.optional().filter(u -> u.staffId() == null).map(u -> auth.require(u.id())).orElse(null);
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).varyBy("Authorization")
+				.body(Map.of("posts", eco.memories(id, viewer)));
 	}
 
 	@PostMapping("/events/{id}/memories")
@@ -69,8 +73,9 @@ public class EcosystemController {
 	}
 
 	@GetMapping(value = "/memories/{id}/photo", produces = MediaType.IMAGE_JPEG_VALUE)
-	public byte[] memoryPhoto(@PathVariable UUID id) {
-		return eco.memoryPhoto(id);
+	public ResponseEntity<byte[]> memoryPhoto(@PathVariable UUID id) {
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.IMAGE_JPEG)
+				.header("X-Content-Type-Options", "nosniff").body(eco.memoryPhoto(id));
 	}
 
 	@DeleteMapping("/events/{id}/memories/{postId}")

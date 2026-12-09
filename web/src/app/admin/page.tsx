@@ -20,6 +20,7 @@ export default function AdminDashboard() {
   if (!d) return <p className="text-paper/70">Loading…</p>;
   return (
     <div className="space-y-4">
+      {d.superAdmin && <Link href="/admin/artists/onboarding" className="inline-block text-gold underline">Review artist applications</Link>}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <Kpi label="Pending applications" value={`${d.pendingOrganisers}`} href="/admin/applications" alert={d.pendingOrganisers > 0} />
         <Kpi label="Open reports" value={`${d.openReports}`} href="/admin/reports" alert={d.openReports > 0} />

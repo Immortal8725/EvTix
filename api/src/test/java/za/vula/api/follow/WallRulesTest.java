@@ -58,6 +58,10 @@ class WallRulesTest {
 
 	@Test
 	void captionAndReports() {
+		assertEquals("At the park on Friday", WallRules.updateText(" At the park on Friday "));
+		assertThrows(ApiException.class, () -> WallRules.updateText(""));
+		assertThrows(ApiException.class, () -> WallRules.updateText(12));
+		assertThrows(ApiException.class, () -> WallRules.updateText("x".repeat(281)));
 		assertNull(WallRules.caption("  "));
 		assertThrows(ApiException.class, () -> WallRules.caption("x".repeat(281)));
 		assertEquals("spam", WallRules.reportReason(" Spam "));

@@ -60,7 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final reason = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Report this video'),
+        title: const Text('Report this post'),
         content: TextField(key: const Key('report-reason'), controller: ctrl, decoration: const InputDecoration(hintText: 'What\'s wrong with it?')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
@@ -126,7 +126,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 if (p.wall.isNotEmpty) ...[
                   const SizedBox(height: 20),
-                  Text('Videos', style: Theme.of(context).textTheme.titleLarge),
+                  Text('Posts', style: Theme.of(context).textTheme.titleLarge),
                   Text('Posted by ${p.name}. No comments; report anything that breaks the rules.', style: TextStyle(color: EvtixColors.paperMuted, fontSize: 12)),
                   for (final w in p.wall)
                     Card(
@@ -135,7 +135,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ListTile(
                           leading: Icon(Icons.play_circle_fill, color: EvtixColors.gold, size: 36),
                           title: Text(w.caption ?? 'Watch video'),
-                          subtitle: Text(switch (w.source) { 'youtube' => 'On YouTube', 'tiktok' => 'On TikTok', 'instagram' => 'On Instagram', _ => 'Video' }),
+                          subtitle: Text(switch (w.source) { 'youtube' => 'On YouTube', 'tiktok' => 'On TikTok', 'instagram' => 'On Instagram', 'update' => 'Update', _ => 'Video' }),
                           onTap: w.openUri == null ? null : () => open(w.openUri!),
                         ),
                         Row(children: [

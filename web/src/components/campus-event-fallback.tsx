@@ -7,6 +7,7 @@ import type { Event } from "@/lib/server";
 import { Banner } from "@/components/banner";
 import { ExternalTickets } from "@/components/external-tickets";
 import { SaleDesk } from "@/components/sale-desk";
+import { EventCommunityPhotos } from "@/components/event-community-photos";
 import { isExternal } from "@/lib/listing";
 
 /** Private details are never rendered from the anonymous SEO fetch or placed in a shared cache. */
@@ -59,6 +60,7 @@ export function CampusEventFallback({ slug }: { slug: string }) {
         <h1 className="font-display text-4xl">{event.title}</h1>
         <p className="text-muted">{[event.venueName, event.venueAddress, event.city].filter(Boolean).join(" · ")}</p>
         {event.description && <p className="whitespace-pre-line">{event.description}</p>}
+        {!isExternal(event) && event.status === "published" && <EventCommunityPhotos key={event.id} eventId={event.id} />}
       </section>
       <section aria-label="Tickets">
         {isExternal(event) ? <ExternalTickets {...event} sourceNote={event.externalSourceNote} ended={Date.parse(event.endDateTime) < Date.now()} /> : <SaleDesk event={event} />}

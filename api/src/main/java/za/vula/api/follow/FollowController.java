@@ -94,7 +94,10 @@ public class FollowController {
 
 	@GetMapping("/following")
 	public Map<String, Object> following() {
-		return follows.following(current());
+		User user = current();
+		Map<String, Object> result = new java.util.LinkedHashMap<>(follows.following(user));
+		result.put("posts", wall.followedUpdates(user));
+		return result;
 	}
 
 	/** Public line-up on the event page (covered by /api/v1/events/** in PUBLIC_GET). */
@@ -188,6 +191,11 @@ public class FollowController {
 	}
 
 	// Wall (owner posts; fans report)
+	@PostMapping("/profiles/{kind}/{id}/wall/updates")
+	public Map<String, Object> postUpdate(@PathVariable String kind, @PathVariable UUID id, @RequestBody Map<String, Object> body) {
+		return wall.addUpdate(current(), kind, id, body);
+	}
+
 	@PostMapping("/profiles/{kind}/{id}/wall")
 	public Map<String, Object> addEmbed(@PathVariable String kind, @PathVariable UUID id, @RequestBody Map<String, Object> body) {
 		return wall.addEmbed(current(), kind, id, body);

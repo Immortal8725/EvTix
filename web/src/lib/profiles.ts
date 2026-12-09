@@ -5,7 +5,7 @@ export const PROFILE_KINDS: ProfileKind[] = ["artist", "organiser", "venue"];
 
 export type WallPost = {
   id: string;
-  source: "youtube" | "tiktok" | "instagram" | "upload";
+  source: "youtube" | "tiktok" | "instagram" | "upload" | "update";
   embedUrl?: string;
   watchUrl?: string;
   videoUrl?: string;

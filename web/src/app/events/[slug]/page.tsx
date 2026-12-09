@@ -8,6 +8,7 @@ import { CampusEventFallback } from "@/components/campus-event-fallback";
 import { Banner } from "@/components/banner";
 import { SaleDesk } from "@/components/sale-desk";
 import { MemoryWall } from "@/components/memory-wall";
+import { EventCommunityPhotos } from "@/components/event-community-photos";
 import { EventGallery } from "@/components/event-gallery";
 import { EventReviews } from "@/components/event-reviews";
 import { EventSupport } from "@/components/event-support";
@@ -184,7 +185,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           )}
         </div>
         <EventGallery eventId={event.id} />
-        <MemoryWall eventId={event.id} minors={event.ageRestriction === "none" || !event.ageRestriction} />
+        {!external && event.status === "published" && <EventCommunityPhotos key={event.id} eventId={event.id} />}
+        <MemoryWall eventId={event.id} readOnly />
         <EventReviews eventId={event.id} />
         {!external && !dropIn && <EventSupport eventId={event.id} organiser={event.organizer} />}
       </div>
