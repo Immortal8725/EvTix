@@ -7,8 +7,12 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "SA event tickets that still scan when the signal dies",
     start_url: "/tickets",
     display: "standalone",
-    background_color: "#f6f3fb",
-    theme_color: "#6b4fbb",
-    icons: [{ src: "/favicon.ico", sizes: "any", type: "image/x-icon" }],
+    background_color: "#f6f2ea",
+    theme_color: "#151513",
+    icons: [
+      { src: "/azantix-icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/azantix-icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/azantix-icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
   };
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { WALLET_KEY, walletFrom, walletStamp } from "@/lib/reach";
 import { api, getToken, when } from "@/lib/api";
@@ -68,7 +69,10 @@ export default function TicketsPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="font-display text-4xl">{t("tickets.title")}</h1>
+      <h1 className="flex items-center gap-3 font-display text-4xl">
+        <Image src="/azantix-brand-icon.svg" alt="" width={32} height={32} className="shrink-0" unoptimized />
+        {t("tickets.title")}
+      </h1>
       {savedAt && <p className="rounded-2xl border border-gold/40 p-3 text-sm">No signal. Showing your offline wallet ({walletStamp(savedAt).toLowerCase()}). QR codes still work.</p>}
       <a className="text-xs text-gold underline" href="/account/lost-phone">{t("tickets.lostPhone")}</a>
       <div className="grid gap-4 md:grid-cols-2">
