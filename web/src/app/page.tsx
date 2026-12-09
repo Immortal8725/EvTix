@@ -1,4 +1,5 @@
 import { EventBrowse } from "@/components/event-browse";
+import { HomeSocialFeed } from "@/components/home-social-feed";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LoadError } from "@/components/states";
@@ -47,6 +48,7 @@ export default async function HomePage() {
           Search events
         </a>
       )}
+      <HomeSocialFeed />
       {hero.length > 0 && (
         <HeroCarousel
           slides={hero.map((e) => ({
