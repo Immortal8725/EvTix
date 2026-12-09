@@ -72,7 +72,7 @@ export default function CampusHub() {
           {HUB_TABS.map((t) => (
             <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
               className={`rounded-full px-4 py-2 text-sm ${tab === t.key ? "bg-gold text-ink" : "border border-paper/20"}`}>
-              {t.label} ({d[t.key].length})
+              {t.label} ({d[t.key]?.length ?? 0})
             </button>
           ))}
         </div>
