@@ -38,7 +38,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-full flex flex-col">
         <a href="#main" className="skip-link">Skip to main content</a>
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 grain opacity-40" />
         <StatusBanner />
         <LangProvider><Shell>{children}</Shell></LangProvider>
         <AppToaster />

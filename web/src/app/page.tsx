@@ -36,6 +36,17 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-6 md:space-y-10">
+      {!loadError && (
+        <a
+          href="#event-search"
+          className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line bg-input px-4 text-sm font-semibold text-paper md:hidden"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
+          </svg>
+          Search events
+        </a>
+      )}
       {hero.length > 0 && (
         <HeroCarousel
           slides={hero.map((e) => ({
@@ -59,7 +70,7 @@ export default async function HomePage() {
         </p>
       </section>
       <TrendingRow events={trending} />
-      {loadError ? <LoadError message={loadError} /> : <EventBrowse events={events} />}
+      {loadError ? <LoadError message={loadError} /> : <EventBrowse events={events} searchId="event-search" />}
       <section className="card p-5 text-sm text-paper/75">
         <h2 className="font-display text-xl text-paper">Why people use Azantix</h2>
         <ul className="mt-3 space-y-1.5">
