@@ -15,9 +15,9 @@ export const ROLE_LABEL: Record<AccountRole, string> = {
   scanner: "Gate",
 };
 
-export const ROLE_HOME: Record<AccountRole, "/" | "/explore" | "/gigs" | "/vendors" | "/gate"> = {
+export const ROLE_HOME: Record<AccountRole, "/" | "/explore" | "/gigs" | "/vendors" | "/gate" | "/plan"> = {
   buyer: "/",
-  organizer: "/explore",
+  organizer: "/plan",
   crew: "/gigs",
   vendor: "/vendors",
   scanner: "/gate",

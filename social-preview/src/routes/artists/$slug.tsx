@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Shell } from "@/components/azantix/shell";
 import { ProfileHeader } from "@/components/azantix/pieces";
+import { DemandReport } from "@/components/azantix/demand-report";
 import { artistBy, eventsForArtist, venueBy } from "@/lib/azantix/data";
 import { zar } from "@/lib/azantix/money";
-import { EMPTY_CLAIMS, PROFILE_PHOTO, useAz } from "@/lib/azantix/store";
+import { artistDemand } from "@/lib/azantix/demand";
+import { EMPTY_CLAIMS, PROFILE_PHOTO, sessionPerson, useAz } from "@/lib/azantix/store";
 
 export const Route = createFileRoute("/artists/$slug")({ component: ArtistPage });
 
@@ -15,6 +17,8 @@ function ArtistPage() {
   const key = `artist:${slug}`;
   const following = useAz((s) => !!s.follows[key]);
   const toggle = useAz((s) => s.toggleFollow);
+  const person = useAz(sessionPerson);
+  const crowd = artistDemand[slug];
 
   if (!seed && !claim) {
     return (
@@ -63,6 +67,17 @@ function ArtistPage() {
             );
           })}
         </ul>
+        {person && (person.superAdmin || person.roles.includes("organizer")) && crowd && (
+          <DemandReport
+            title="Where this crowd is"
+            note="Cities and rooms that buy this artist. Counts only."
+            kpis={[
+              { label: "Come back", value: `${crowd.repeat}%` },
+              { label: "Cities", value: String(crowd.cities.length) },
+            ]}
+            bars={[...crowd.cities, ...crowd.venues]}
+          />
+        )}
       </div>
     </Shell>
   );

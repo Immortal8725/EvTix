@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { Shell } from "@/components/azantix/shell";
 import { artists, events, venues } from "@/lib/azantix/data";
+import { sessionPerson, useAz } from "@/lib/azantix/store";
 
 export const Route = createFileRoute("/explore")({ component: Explore });
 
@@ -45,6 +46,8 @@ function Card({ row }: { row: Row }) {
 
 function Explore() {
   const [q, setQ] = useState("");
+  const person = useAz(sessionPerson);
+  const planner = !!person && (person.superAdmin || person.roles.includes("organizer"));
   const query = q.trim().toLowerCase();
   const list = useMemo(() => {
     const rows: Row[] = [
@@ -63,6 +66,13 @@ function Explore() {
           <p className="text-xs font-semibold tracking-widest text-gold uppercase">Discover</p>
           <h1 className="font-display text-4xl">Explore</h1>
         </div>
+        {planner && (
+          <Link to="/plan" className="block rounded-2xl border border-line bg-surface p-4">
+            <p className="text-xs font-semibold tracking-widest text-gold uppercase">Organiser</p>
+            <p className="mt-1 font-semibold">Where to play</p>
+            <p className="text-sm text-muted">Venues and anonymous buyer dots. No names, no streets, no IPs.</p>
+          </Link>
+        )}
         <label className="block">
           <span className="sr-only">Search events, artists, and venues</span>
           <input

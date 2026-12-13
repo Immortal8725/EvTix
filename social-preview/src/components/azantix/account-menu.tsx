@@ -102,9 +102,11 @@ export function AccountMenu({ placement }: { placement: "up" | "down" }) {
               ))}
             </ul>
           )}
-          <Link to="/tickets" onClick={go} className="flex min-h-11 items-center rounded-xl px-3 text-sm hover:bg-raised">
-            Tickets
-          </Link>
+          {(person.roles.includes("organizer") || person.superAdmin) && (
+            <Link to="/plan" onClick={go} className="flex min-h-11 items-center rounded-xl px-3 text-sm hover:bg-raised">
+              Where to play
+            </Link>
+          )}
           <Link to="/inbox" onClick={go} className="flex min-h-11 items-center rounded-xl px-3 text-sm hover:bg-raised">
             Notifications
           </Link>

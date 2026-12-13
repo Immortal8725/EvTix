@@ -17,6 +17,7 @@ import { Route as GateRouteImport } from './routes/gate'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MarketplaceRouteImport } from './routes/marketplace'
+import { Route as PlanRouteImport } from './routes/plan'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ProfilesRouteImport } from './routes/profiles'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -69,6 +70,11 @@ const LoginRoute = LoginRouteImport.update({
 const MarketplaceRoute = MarketplaceRouteImport.update({
   id: '/marketplace',
   path: '/marketplace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlanRoute = PlanRouteImport.update({
+  id: '/plan',
+  path: '/plan',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileRoute = ProfileRouteImport.update({
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
   '/marketplace': typeof MarketplaceRoute
+  '/plan': typeof PlanRoute
   '/profile': typeof ProfileRoute
   '/profiles': typeof ProfilesRoute
   '/settings': typeof SettingsRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
   '/marketplace': typeof MarketplaceRoute
+  '/plan': typeof PlanRoute
   '/profile': typeof ProfileRoute
   '/profiles': typeof ProfilesRoute
   '/settings': typeof SettingsRoute
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/inbox': typeof InboxRoute
   '/login': typeof LoginRoute
   '/marketplace': typeof MarketplaceRoute
+  '/plan': typeof PlanRoute
   '/profile': typeof ProfileRoute
   '/profiles': typeof ProfilesRoute
   '/settings': typeof SettingsRoute
@@ -218,6 +227,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/login'
     | '/marketplace'
+    | '/plan'
     | '/profile'
     | '/profiles'
     | '/settings'
@@ -241,6 +251,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/login'
     | '/marketplace'
+    | '/plan'
     | '/profile'
     | '/profiles'
     | '/settings'
@@ -264,6 +275,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/login'
     | '/marketplace'
+    | '/plan'
     | '/profile'
     | '/profiles'
     | '/settings'
@@ -288,6 +300,7 @@ export interface RootRouteChildren {
   InboxRoute: typeof InboxRoute
   LoginRoute: typeof LoginRoute
   MarketplaceRoute: typeof MarketplaceRoute
+  PlanRoute: typeof PlanRoute
   ProfileRoute: typeof ProfileRoute
   ProfilesRoute: typeof ProfilesRoute
   SettingsRoute: typeof SettingsRoute
@@ -359,6 +372,13 @@ declare module '@tanstack/react-router' {
       path: '/marketplace'
       fullPath: '/marketplace'
       preLoaderRoute: typeof MarketplaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/plan': {
+      id: '/plan'
+      path: '/plan'
+      fullPath: '/plan'
+      preLoaderRoute: typeof PlanRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -464,6 +484,7 @@ const rootRouteChildren: RootRouteChildren = {
   InboxRoute: InboxRoute,
   LoginRoute: LoginRoute,
   MarketplaceRoute: MarketplaceRoute,
+  PlanRoute: PlanRoute,
   ProfileRoute: ProfileRoute,
   ProfilesRoute: ProfilesRoute,
   SettingsRoute: SettingsRoute,

@@ -3,7 +3,9 @@ import { toast } from "sonner";
 import { Shell } from "@/components/azantix/shell";
 import { Attendance, FollowButton, Stars } from "@/components/azantix/pieces";
 import { ReviewBox } from "@/components/azantix/review-box";
+import { DemandReport } from "@/components/azantix/demand-report";
 import { artistBy, eventBy, gigs, seedReviews, venueBy } from "@/lib/azantix/data";
+import { eventDemand } from "@/lib/azantix/demand";
 import { ticketTotal, zar } from "@/lib/azantix/money";
 import { EMPTY_PASSES, sessionPerson, useAz } from "@/lib/azantix/store";
 
@@ -106,6 +108,26 @@ function EventPage() {
             ))}
             <ReviewBox target={`event:${event.slug}`} />
           </section>
+          {person && (person.superAdmin || person.roles.includes("organizer")) && eventDemand[event.slug] && (
+            <DemandReport
+              title="This night"
+              note="New, returning, and regulars. No name attached."
+              kpis={[
+                { label: "Tickets", value: String(eventDemand[event.slug].once + eventDemand[event.slug].returning + eventDemand[event.slug].regulars) },
+                {
+                  label: "Came before",
+                  value: `${Math.round(((eventDemand[event.slug].returning + eventDemand[event.slug].regulars) / (eventDemand[event.slug].once + eventDemand[event.slug].returning + eventDemand[event.slug].regulars)) * 100)}%`,
+                },
+              ]}
+              bars={[
+                { label: "First time here", value: eventDemand[event.slug].once },
+                { label: "Been before", value: eventDemand[event.slug].returning },
+                { label: "Regulars", value: eventDemand[event.slug].regulars },
+              ]}
+              trend={eventDemand[event.slug].trend}
+              trendLabel="Sales building"
+            />
+          )}
         </div>
       </article>
     </Shell>
