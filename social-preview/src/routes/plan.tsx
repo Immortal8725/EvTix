@@ -153,37 +153,40 @@ function OneSubject() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted">Pick one. Everything tied to it opens underneath. Still no names.</p>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="What to open">
-        {(["event", "artist", "venue"] as const).map((item) => (
-          <button
-            key={item}
-            type="button"
-            aria-pressed={kind === item}
-            onClick={() => {
-              setKind(item);
-              setSlug("");
-            }}
-            className={`min-h-11 rounded-full px-4 text-sm font-semibold capitalize ${kind === item ? "bg-gold text-ink" : "border border-line"}`}
-          >
-            {item}
-          </button>
-        ))}
-      </div>
-      <label className="block text-sm">
-        Select one
-        <select
-          value={current}
-          onChange={(event) => setSlug(event.target.value)}
-          className="mt-1 min-h-11 w-full rounded-xl border border-line bg-raised px-3"
-        >
-          {options.map((item) => (
-            <option key={item.slug} value={item.slug}>
-              {item.label}
-            </option>
+      <div className="rounded-2xl border border-line bg-surface p-3">
+        <p className="px-1 text-[11px] font-semibold tracking-wide text-muted uppercase">Report</p>
+        <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="What to open">
+          {(["event", "artist", "venue"] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={kind === item}
+              onClick={() => {
+                setKind(item);
+                setSlug("");
+              }}
+              className={`min-h-11 rounded-full px-4 text-sm font-semibold capitalize ${kind === item ? "bg-gold text-ink" : "border border-line"}`}
+            >
+              {item}
+            </button>
           ))}
-        </select>
-      </label>
+        </div>
+        <label className="mt-3 block text-sm">
+          <span className="sr-only">Select one</span>
+          <select
+            value={current}
+            onChange={(event) => setSlug(event.target.value)}
+            className="min-h-11 w-full rounded-xl border border-line bg-raised px-3"
+          >
+            {options.map((item) => (
+              <option key={item.slug} value={item.slug}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="mt-2 px-1 text-xs text-muted">Counts and rates only. No name, number, or IP.</p>
+      </div>
       {current && kind === "event" && <EventStack slug={current} />}
       {current && kind === "artist" && <ArtistStack slug={current} />}
       {current && kind === "venue" && <VenueStack slug={current} />}
