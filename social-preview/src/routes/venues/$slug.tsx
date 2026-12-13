@@ -2,9 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Shell } from "@/components/azantix/shell";
 import { ProfileHeader, Stars } from "@/components/azantix/pieces";
 import { ReviewBox } from "@/components/azantix/review-box";
+import { DemandReport } from "@/components/azantix/demand-report";
 import { eventsForVenue, seedReviews, venueBy } from "@/lib/azantix/data";
+import { frequencyFor } from "@/lib/azantix/demand";
 import { zar } from "@/lib/azantix/money";
-import { EMPTY_CLAIMS, PROFILE_PHOTO, useAz } from "@/lib/azantix/store";
+import { EMPTY_CLAIMS, PROFILE_PHOTO, sessionPerson, useAz } from "@/lib/azantix/store";
 
 export const Route = createFileRoute("/venues/$slug")({ component: VenuePage });
 
@@ -16,6 +18,8 @@ function VenuePage() {
   const key = `venue:${slug}`;
   const following = useAz((s) => !!s.follows[key]);
   const toggle = useAz((s) => s.toggleFollow);
+  const person = useAz(sessionPerson);
+  const freq = frequencyFor(slug);
 
   if (!seed && !claim) {
     return (
@@ -76,6 +80,23 @@ function VenuePage() {
           ))}
         </ul>
         <ReviewBox target={`venue:${slug}`} />
+        {person && (person.superAdmin || person.roles.includes("organizer")) && freq && (
+          <DemandReport
+            title="Regulars of this room"
+            note="How often people come back. No person on the chart."
+            kpis={[
+              { label: "Repeat", value: `${Math.round(((freq.returning + freq.regulars) / (freq.once + freq.returning + freq.regulars)) * 100)}%` },
+              { label: "Regulars", value: String(freq.regulars) },
+            ]}
+            bars={[
+              { label: "Once", value: freq.once },
+              { label: "2–3 times", value: freq.returning },
+              { label: "4+ regulars", value: freq.regulars },
+            ]}
+            trend={freq.nightsTrend}
+            trendLabel="Last 6 nights"
+          />
+        )}
       </div>
     </Shell>
   );
