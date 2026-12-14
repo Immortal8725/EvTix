@@ -4,14 +4,22 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, getToken } from "@/lib/api";
+import { OsmMap } from "@/components/osm-map";
+import { cityCenter } from "@/lib/nearby";
 
 type Bucket = { level: "city" | "province" | "other"; name: string; province: string | null; buyers: number };
 type Origins = { minBucket: number; buckets: Bucket[]; buyers: number; someHidden: boolean };
 
-// Rough province centres on a 0–100 box over South Africa, for the bubble map.
 const PROVINCES: Record<string, [number, number]> = {
-  Gauteng: [62, 30], Limpopo: [66, 12], Mpumalanga: [74, 30], "North west": [48, 30], "Free state": [54, 48],
-  "Kwazulu-natal": [78, 50], "Eastern cape": [60, 72], "Western cape": [22, 82], "Northern cape": [28, 52],
+  Gauteng: [-26.27, 28.11],
+  Limpopo: [-23.4, 29.42],
+  Mpumalanga: [-25.57, 30.53],
+  "North west": [-26.66, 25.28],
+  "Free state": [-28.45, 26.8],
+  "Kwazulu-natal": [-29.0, 30.5],
+  "Eastern cape": [-32.3, 26.4],
+  "Western cape": [-33.2, 19.0],
+  "Northern cape": [-29.0, 21.8],
 };
 
 export default function OriginsPage() {
@@ -24,11 +32,13 @@ export default function OriginsPage() {
     api<Origins>(`/api/v1/organizer/events/${id}/buyer-origins`).then(setData).catch((e) => setErr((e as Error).message));
   }, [id]);
 
-  const byProvince: Record<string, number> = {};
-  data?.buckets.forEach((b) => {
-    if (b.province) byProvince[b.province] = (byProvince[b.province] ?? 0) + b.buyers;
-  });
-  const top = Math.max(1, ...Object.values(byProvince));
+  const heat = (data?.buckets ?? [])
+    .map((bucket) => {
+      const at = bucket.level === "city" ? cityCenter(bucket.name) : PROVINCES[bucket.province || bucket.name];
+      if (!at) return null;
+      return { lat: at[0], lng: at[1], weight: bucket.buyers };
+    })
+    .filter((spot): spot is { lat: number; lng: number; weight: number } => !!spot);
 
   return (
     <main className="mx-auto max-w-3xl p-4 space-y-4">
@@ -42,18 +52,13 @@ export default function OriginsPage() {
       {data && data.buckets.length === 0 && <p>Not enough buyers yet to show this safely.</p>}
       {data && data.buckets.length > 0 && (
         <>
-          <svg viewBox="0 0 100 100" className="w-full max-w-md rounded-xl bg-white/5" role="img" aria-label="Map of buyers by province">
-            {Object.entries(byProvince).map(([p, n]) => {
-              const at = PROVINCES[p];
-              if (!at) return null;
-              return (
-                <g key={p}>
-                  <circle cx={at[0]} cy={at[1]} r={3 + 9 * Math.sqrt(n / top)} fill="#b8a6f0" fillOpacity={0.6} />
-                  <text x={at[0]} y={at[1] + 1} fontSize="3" textAnchor="middle">{n}</text>
-                </g>
-              );
-            })}
-          </svg>
+          <OsmMap
+            centerLat={heat[0]?.lat ?? -28.9}
+            centerLng={heat[0]?.lng ?? 24.7}
+            pins={[]}
+            heat={heat}
+            heightClass="h-80"
+          />
           <table className="w-full text-sm">
             <thead><tr><th className="text-left">Place</th><th className="text-left">Province</th><th className="text-right">Buyers</th></tr></thead>
             <tbody>

@@ -77,7 +77,7 @@ export default function OrganizerHome() {
         <ActionLink href="/organizer/crew" icon={<Users size={18} />}>Hire crew</ActionLink>
         <ActionLink href="/organizer/jobs" icon={<ClipboardList size={18} />}>Vendor briefs</ActionLink>
         <ActionLink href="/organizer/developers" icon={<Code size={18} />}>Website, embed and API</ActionLink>
-        <ActionLink href="/organizer/venues" icon={<Armchair size={18} />}>Saved venues</ActionLink>
+        <ActionLink href="/organizer/plan" icon={<MapPin size={18} />}>Where to play</ActionLink>
         <button
           type="button"
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-input px-4 py-2 text-sm font-semibold text-paper transition hover:border-gold"
