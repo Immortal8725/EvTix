@@ -339,3 +339,12 @@ html[data-saver="on"] [style*="background-image"]:not([data-keep]) {
   --ink: #1a1408;
   color-scheme: dark;
 }
+
+/* Home feed on phones: keep the first post's actions (like, reviews, share, save, Interested, Going)
+   above the fixed bottom tabs. Without this the tabs covered Interested / Going, and a tap on them
+   opened Explore or Gigs instead. 25rem = header + stories + post header + action rows + bottom tabs. */
+@media (max-width: 767px) {
+  .feed-post-photo {
+    max-height: calc(100svh - 25rem - env(safe-area-inset-bottom));
+  }
+}
