@@ -1,0 +1,53 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { feedOrder, feedTicketAction, storyEvents, type FeedEvent } from "../src/lib/home-feed";
+
+const fmt = (n: number) => `R${n}`;
+const base: FeedEvent = {
+  id: "1",
+  slug: "real-event",
+  title: "Real event",
+  startDateTime: "2027-01-02T18:00:00Z",
+  venueName: "A venue",
+  city: "Pretoria",
+};
+
+// Test fixtures only; no real events are named here.
+test("external listings in the feed link to the official seller, never Azantix checkout", () => {
+  const a = feedTicketAction(
+    { ...base, listingType: "external", externalTicketUrl: "https://seller.example/tickets", externalTicketLabel: "Tickets on Seller" },
+    fmt,
+  );
+  assert.equal(a.external, true);
+  assert.equal(a.href, "https://seller.example/tickets");
+  assert.match(a.label, /^Tickets on Seller/);
+  assert.equal(a.note, "Tickets sold elsewhere");
+});
+
+test("external listing with a missing or unsafe seller link falls back to the event page", () => {
+  for (const url of [null, "javascript:alert(1)", "http://insecure.example/x"]) {
+    const a = feedTicketAction({ ...base, listingType: "external", externalTicketUrl: url }, fmt);
+    assert.equal(a.external, false);
+    assert.equal(a.href, "/events/real-event");
+    assert.equal(a.note, "Tickets sold elsewhere");
+  }
+});
+
+test("Azantix events in the feed go to the event ticket section", () => {
+  const a = feedTicketAction({ ...base, listingType: "azantix", ticketTypes: [{ price: 150 }, { price: 90 }] }, fmt);
+  assert.equal(a.href, "/events/real-event#tickets");
+  assert.equal(a.label, "Get tickets");
+  assert.equal(a.note, "From R90");
+  const sold = feedTicketAction({ ...base, soldOut: true, ticketTypes: [{ price: 90 }] }, fmt);
+  assert.equal(sold.label, "Join waiting list");
+});
+
+test("stories only use events with a real poster, soonest first", () => {
+  const list = [
+    { id: "b", bannerImageUrl: "https://img.example/b.jpg", startDateTime: "2027-02-01T00:00:00Z" },
+    { id: "none", startDateTime: "2027-01-01T00:00:00Z" },
+    { id: "a", bannerImageUrl: "https://img.example/a.jpg", startDateTime: "2027-01-05T00:00:00Z" },
+  ];
+  assert.deepEqual(storyEvents(list).map((e) => e.id), ["a", "b"]);
+  assert.deepEqual(feedOrder(list).map((e) => e.id), ["none", "a", "b"]);
+});
