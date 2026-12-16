@@ -340,6 +340,24 @@ html[data-saver="on"] [style*="background-image"]:not([data-keep]) {
   color-scheme: dark;
 }
 
+/* Reaction burst on the story viewer (Instagram-style pop). Reduced-motion users just see it briefly. */
+.story-burst {
+  transform: translate(-50%, -50%);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .story-burst { animation: story-burst 0.8s ease-out forwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-burst { opacity: 1; }
+}
+@keyframes story-burst {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+  25% { transform: translate(-50%, -50%) scale(1.25); opacity: 1; }
+  70% { transform: translate(-50%, -70%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -95%) scale(0.9); opacity: 0; }
+}
+
 /* Home feed on phones: keep the first post's actions (like, reviews, share, save, Interested, Going)
    above the fixed bottom tabs. Without this the tabs covered Interested / Going, and a tap on them
    opened Explore or Gigs instead. 25rem = header + stories + post header + action rows + bottom tabs. */

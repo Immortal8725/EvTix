@@ -10,6 +10,8 @@ import { eventBlurb, nativeShare } from "@/lib/share";
 import { isExternal } from "@/lib/listing";
 import { feedOrder, feedTicketAction, storyEvents, type FeedEvent } from "@/lib/home-feed";
 import { Banner } from "@/components/banner";
+import { useLocalReaction, useSignedInId, useStoryLike, useStoryReplies } from "@/components/reactions";
+import { cleanReply, REACTIONS, reactionLabel, REPLY_MAX, type ReactionEmoji } from "@/lib/reactions";
 
 const PAGE = 8;
 function eventPath(e: { slug: string }) {
@@ -218,14 +220,156 @@ function TicketLink({ event }: { event: FeedEvent }) {
   );
 }
 
-/** Full-screen story viewer for real event posters. */
+/**
+ * Heart, the four emoji reactions and a reply box for one story, like the Azantix social preview.
+ * Everything is kept on this device only, per signed-in account, like feed likes. Signed-out visitors
+ * get a sign-in link instead, the same rule as LikeButton.
+ */
+function StoryReactions({ story }: { story: FeedEvent }) {
+  const userId = useSignedInId();
+  const like = useStoryLike(story.id);
+  const reaction = useLocalReaction("story", story.id);
+  const { replies, add } = useStoryReplies(story.id);
+  const [draft, setDraft] = useState("");
+  const [burst, setBurst] = useState<{ emoji: string; n: number } | null>(null);
+  const [status, setStatus] = useState("");
+  useEffect(() => {
+    setDraft("");
+    setStatus("");
+    setBurst(null);
+  }, [story.id]);
+  useEffect(() => {
+    if (!burst) return;
+    const t = window.setTimeout(() => setBurst(null), 800);
+    return () => window.clearTimeout(t);
+  }, [burst]);
+
+  if (userId === undefined) return <div className="min-h-[6.25rem]" aria-hidden="true" />;
+  if (!userId) {
+    return (
+      <Link
+        href={"/login?next=" + encodeURIComponent("/")}
+        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-semibold text-paper"
+        aria-label={"Sign in to react or reply to " + story.title}
+      >
+        <Heart className="size-5" aria-hidden="true" /> Sign in to react or reply
+      </Link>
+    );
+  }
+
+  const pop = (emoji: string) => setBurst((b) => ({ emoji, n: (b?.n ?? 0) + 1 }));
+  const react = (emoji: ReactionEmoji) => {
+    const next = reaction.pick(emoji);
+    if (next) pop(next);
+    setStatus(next ? "You reacted " + reactionLabel(next) : "Reaction removed");
+  };
+  const send = () => {
+    const text = cleanReply(draft);
+    if (!text) return;
+    if (add(text)) {
+      setDraft("");
+      setStatus("Reply saved on this device");
+    }
+  };
+  const last = replies[replies.length - 1];
+
+  return (
+    <div className="space-y-2">
+      {burst && (
+        <span key={burst.n} aria-hidden="true" className="story-burst pointer-events-none fixed left-1/2 top-1/2 z-[70] text-7xl">
+          {burst.emoji}
+        </span>
+      )}
+      <div className="flex items-center gap-2" role="group" aria-label={"React to " + story.title}>
+        <button
+          type="button"
+          aria-pressed={like.on}
+          aria-label={like.on ? "Remove love from this story" : "Love this story"}
+          onClick={() => {
+            if (like.toggle()) {
+              pop("❤️");
+              setStatus("You loved this story");
+            } else setStatus("Love removed");
+          }}
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-paper"
+        >
+          <Heart className={"size-6 " + (like.on ? "fill-gold text-gold" : "")} aria-hidden="true" />
+        </button>
+        {REACTIONS.map((item) => {
+          const on = reaction.value === item.emoji;
+          return (
+            <button
+              key={item.label}
+              type="button"
+              aria-pressed={on}
+              aria-label={on ? "Remove " + item.label + " reaction" : "React with " + item.label}
+              onClick={() => react(item.emoji)}
+              className={"inline-flex size-11 shrink-0 items-center justify-center rounded-full text-xl transition-transform active:scale-90 " + (on ? "bg-gold text-ink" : "bg-white/10")}
+            >
+              <span aria-hidden="true">{item.emoji}</span>
+            </button>
+          );
+        })}
+      </div>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <label className="sr-only" htmlFor={"story-reply-" + story.id}>
+          Reply to story
+        </label>
+        <input
+          id={"story-reply-" + story.id}
+          value={draft}
+          maxLength={REPLY_MAX}
+          enterKeyHint="send"
+          autoComplete="off"
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Reply to story"
+          className="min-h-11 min-w-0 flex-1 rounded-full border border-white/25 bg-transparent px-4 text-base text-paper placeholder:text-muted"
+        />
+        <button type="submit" disabled={!draft.trim()} className="min-h-11 shrink-0 rounded-full bg-gold px-4 text-sm font-semibold text-ink disabled:opacity-60">
+          Send
+        </button>
+      </form>
+      <p className="min-h-4 text-xs text-muted" aria-live="polite">
+        {status || (last ? "Your last reply: " + last.text : "Reactions and replies stay private on this device.")}
+      </p>
+    </div>
+  );
+}
+
+/** Keeps the story viewer inside the visible area when a phone keyboard opens. */
+function useVisibleHeight() {
+  const [h, setH] = useState<number | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => setH(Math.round(vv.height));
+    update();
+    vv.addEventListener("resize", update);
+    return () => vv.removeEventListener("resize", update);
+  }, []);
+  return h;
+}
+
+/** Full-screen story viewer for real event posters, with reactions and replies kept on this device. */
 function StoryViewer({ stories, index, onIndex, onClose }: { stories: FeedEvent[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
   const story = stories[index];
   const closeRef = useRef<HTMLButtonElement>(null);
+  const height = useVisibleHeight();
   useEffect(() => {
     closeRef.current?.focus();
+  }, []);
+  useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") onClose();
+      // While typing a reply, arrow keys move the cursor instead of changing story.
+      const typing = ev.target instanceof HTMLElement && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA");
+      if (typing) return;
       if (ev.key === "ArrowRight" && index < stories.length - 1) onIndex(index + 1);
       if (ev.key === "ArrowLeft" && index > 0) onIndex(index - 1);
     };
@@ -240,7 +384,13 @@ function StoryViewer({ stories, index, onIndex, onClose }: { stories: FeedEvent[
   if (!story) return null;
   const place = [story.venueName, story.city].filter(Boolean).join(" · ");
   return (
-    <div role="dialog" aria-modal="true" aria-label={"Story: " + story.title} className="ig-story fixed inset-0 z-[60] flex flex-col bg-black text-paper">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={"Story: " + story.title}
+      className="ig-story fixed inset-x-0 top-0 z-[60] flex h-dvh flex-col bg-black text-paper"
+      style={height ? { height } : undefined}
+    >
       <div className="mx-auto flex h-full w-full max-w-md flex-col">
         <div className="flex gap-1 px-3 pt-3" aria-hidden="true">
           {stories.map((s, i) => (
@@ -266,7 +416,7 @@ function StoryViewer({ stories, index, onIndex, onClose }: { stories: FeedEvent[
             </button>
           )}
         </div>
-        <div className="space-y-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="max-h-[55%] shrink-0 space-y-2 overflow-y-auto px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <p className="text-sm text-muted">
             <time dateTime={story.startDateTime}>{when(story.startDateTime)}</time>
             {place && <> · {place}</>}
@@ -277,6 +427,7 @@ function StoryViewer({ stories, index, onIndex, onClose }: { stories: FeedEvent[
               View event
             </Link>
           </div>
+          <StoryReactions story={story} />
         </div>
       </div>
     </div>

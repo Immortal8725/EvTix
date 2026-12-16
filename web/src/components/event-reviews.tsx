@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { api, getToken } from "@/lib/api";
 import { averageLabel, stars } from "@/lib/trust";
 import { Button, Textarea } from "@/components/ui";
+import { CommentReactions } from "@/components/reactions";
 
 type Review = { id: string; rating: number; comment?: string; name: string; createdAt: string; eventTitle?: string; eventSlug?: string };
 type Reviews = { average: number | null; count: number; reviews: Review[]; canReview?: boolean };
@@ -47,6 +48,7 @@ export function EventReviews({ eventId, organiserSlug }: { eventId?: string; org
   }
 
   if (!data) return null;
+  const returnPath = window.location.pathname + "#reviews-title";
 
   return (
     <section className="mt-8 space-y-3" aria-labelledby="reviews-title">
@@ -92,9 +94,11 @@ export function EventReviews({ eventId, organiserSlug }: { eventId?: string; org
               {r.eventTitle && <span className="text-paper/70"> · {r.eventTitle}</span>}
             </p>
             {r.comment && <p className="mt-1 whitespace-pre-wrap text-paper/85">{r.comment}</p>}
+            <CommentReactions id={r.id} about={r.name + "'s review"} returnPath={returnPath} />
           </li>
         ))}
       </ul>
+      {data.reviews.length > 0 && <p className="text-xs text-paper/70">Your reactions are private and kept on this device only. No counts are shown.</p>}
     </section>
   );
 }
