@@ -23,6 +23,13 @@ export function EventReviews({ eventId, organiserSlug }: { eventId?: string; org
     api<Reviews>(path).then(setData).catch(() => setData({ average: null, count: 0, reviews: [] }));
   }, [path]);
 
+  // The section only renders once reviews load, so a link to #reviews-title (the comment icon on the
+  // home feed) arrives before the anchor exists. Scroll to it once it is on the page.
+  useEffect(() => {
+    if (!data || window.location.hash !== "#reviews-title") return;
+    document.getElementById("reviews-title")?.scrollIntoView({ block: "start" });
+  }, [data]);
+
   async function submit() {
     if (!rating) {
       toast.error("Choose 1 to 5 stars");
@@ -44,7 +51,7 @@ export function EventReviews({ eventId, organiserSlug }: { eventId?: string; org
   return (
     <section className="mt-8 space-y-3" aria-labelledby="reviews-title">
       <div className="flex flex-wrap items-baseline gap-3">
-        <h2 id="reviews-title" className="font-display text-3xl">Reviews</h2>
+        <h2 id="reviews-title" className="scroll-mt-20 font-display text-3xl">Reviews</h2>
         <p className="text-sm text-paper/80">
           {data.count > 0 && <span className="mr-1 text-gold-2" aria-hidden>{stars(data.average ?? 0)}</span>}
           {averageLabel(data.average, data.count)}
