@@ -356,3 +356,22 @@ html[data-saver="on"] [style*="background-image"]:not([data-keep]) {
 .blog-body blockquote { border-left: 3px solid var(--gold); padding-left: 1em; color: var(--muted); font-style: italic; }
 .blog-body img { border-radius: 1rem; width: 100%; height: auto; }
 .blog-body code { background: var(--input-bg); border-radius: 0.35rem; padding: 0.1em 0.35em; font-size: 0.92em; }
+
+/* Instagram-style home (matches the social preview): warm near-black with gold, always dark on the home page only. */
+.ig-home[data-theme="dark"] {
+  --bg: #0c0b09;
+  --card-bg: #171410;
+  --surface: #221e18;
+  --input-bg: #221e18;
+  --fg: #f4efe6;
+  --paper: #f4efe6;
+  --muted: #a89b8c;
+  --line: #2e2820;
+  --gold: #d4a23a;
+  --gold-2: #e8c36a;
+  --gold-hover: #e8c36a;
+  --gold-text: #d4a23a;
+  --ink: #1a1408;
+  color-scheme: dark;
+  color: var(--fg);
+}

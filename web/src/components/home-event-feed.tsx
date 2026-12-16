@@ -1,31 +1,110 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { MessageCircle, Send, X, ChevronLeft, ChevronRight } from "lucide-react";
-import { money, when } from "@/lib/api";
+import { Bookmark, Building2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, X } from "lucide-react";
+import { api, getToken, getUser, money, rememberInterest, safeNext, SESSION_EVENT, when } from "@/lib/api";
 import { eventBlurb, nativeShare } from "@/lib/share";
 import { isExternal } from "@/lib/listing";
 import { feedOrder, feedTicketAction, storyEvents, type FeedEvent } from "@/lib/home-feed";
 import { Banner } from "@/components/banner";
-import { EventLikeButton } from "@/components/event-like-button";
-import { FollowOrganiser } from "@/components/follow-organiser";
 
 const PAGE = 8;
 function eventPath(e: { slug: string }) {
-  return `/events/${encodeURIComponent(e.slug)}`;
+  return "/events/" + encodeURIComponent(e.slug);
+}
+
+/**
+ * Private on-device choice (like, save, going). Stored in this browser only, per signed-in account
+ * when there is one. Nothing is sent to the server and no counts are shown.
+ */
+function useLocalFlag(prefix: string, eventId: string, perUser: boolean) {
+  const [state, setState] = useState<{ key: string | null; on: boolean }>();
+  useEffect(() => {
+    const refresh = () => {
+      try {
+        const userId = perUser ? getToken() && getUser()?.id : "device";
+        const key = userId ? prefix + ":" + userId + ":" + eventId : null;
+        setState({ key, on: key !== null && localStorage.getItem(key) === "1" });
+      } catch {
+        setState({ key: null, on: false });
+      }
+    };
+    refresh();
+    window.addEventListener(SESSION_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(SESSION_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [prefix, eventId, perUser]);
+  const toggle = () => {
+    if (!state?.key) return false;
+    try {
+      const next = localStorage.getItem(state.key) !== "1";
+      if (next) localStorage.setItem(state.key, "1");
+      else localStorage.removeItem(state.key);
+      setState({ key: state.key, on: next });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  return { ready: !!state, available: !!state?.key, on: !!state?.on, toggle };
+}
+
+const iconBtn = "inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-raised focus-visible:outline focus-visible:outline-2";
+
+function LikeButton({ event }: { event: FeedEvent }) {
+  const like = useLocalFlag("azantix.event-like.local.v1", event.id, true);
+  if (like.ready && !like.available) {
+    return (
+      <Link href={"/login?next=" + encodeURIComponent("/")} aria-label={"Sign in to like " + event.title} title="Sign in to like" className={iconBtn}>
+        <Heart className="size-6" aria-hidden="true" />
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={like.on}
+      aria-label={like.on ? "Unlike " + event.title : "Like " + event.title}
+      title="Private like on this browser"
+      onClick={like.toggle}
+      className={iconBtn}
+    >
+      <Heart className={"size-6 " + (like.on ? "fill-gold text-gold" : "")} aria-hidden="true" />
+    </button>
+  );
+}
+
+function SaveButton({ event }: { event: FeedEvent }) {
+  const saved = useLocalFlag("azantix.event-save.local.v1", event.id, false);
+  return (
+    <button
+      type="button"
+      aria-pressed={saved.on}
+      aria-label={saved.on ? "Remove " + event.title + " from saved on this device" : "Save " + event.title + " on this device"}
+      title="Saved on this device"
+      onClick={saved.toggle}
+      className={"ml-auto " + iconBtn}
+    >
+      <Bookmark className={"size-6 " + (saved.on ? "fill-fg" : "")} aria-hidden="true" />
+    </button>
+  );
 }
 
 function ShareButton({ event }: { event: FeedEvent }) {
   return (
     <button
       type="button"
-      aria-label={`Share ${event.title}`}
+      aria-label={"Share " + event.title}
       title="Share"
-      className="inline-flex size-11 items-center justify-center rounded-full hover:bg-input focus-visible:outline focus-visible:outline-2"
+      className={iconBtn}
       onClick={() => {
-        const url = `${window.location.origin}${eventPath(event)}`;
+        const url = window.location.origin + eventPath(event);
         nativeShare({ title: event.title, text: eventBlurb(event.title, when(event.startDateTime), url), url })
           .then((mode) => {
             if (mode === "copied") toast.success("Link copied");
@@ -33,17 +112,101 @@ function ShareButton({ event }: { event: FeedEvent }) {
           .catch(() => {});
       }}
     >
-      <Send className="size-6" aria-hidden="true" />
+      <Share2 className="size-6" aria-hidden="true" />
     </button>
   );
 }
 
-function TicketAction({ event, className = "" }: { event: FeedEvent; className?: string }) {
+/** Interested uses the real Azantix interest API, the same as the event page. No count is shown here. */
+function InterestedButton({ event }: { event: FeedEvent }) {
+  const router = useRouter();
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function mark() {
+    if (!getToken()) {
+      rememberInterest(event.id);
+      router.push("/login?next=" + encodeURIComponent(safeNext(eventPath(event))) + "&reason=interest");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await api<{ interested: boolean }>("/api/v1/events/" + event.id + "/interest", {
+        method: "POST",
+        body: JSON.stringify({ interested: !on }),
+      });
+      setOn(!!res.interested);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={busy}
+      aria-label={(on ? "Interested in " : "Mark interested: ") + event.title}
+      onClick={mark}
+      className={"min-h-11 flex-1 rounded-full border text-sm font-semibold " + (on ? "border-gold text-gold" : "border-line text-paper")}
+    >
+      {on ? "Interested ✓" : "Interested"}
+    </button>
+  );
+}
+
+/** Going is a private choice kept on this device only. There is no Going count on Azantix, so none is shown. */
+function GoingButton({ event }: { event: FeedEvent }) {
+  const going = useLocalFlag("azantix.event-going.local.v1", event.id, false);
+  return (
+    <button
+      type="button"
+      aria-pressed={going.on}
+      aria-label={(going.on ? "Going (saved on this device): " : "Going: ") + event.title}
+      title="Saved on this device"
+      onClick={going.toggle}
+      className={"min-h-11 flex-1 rounded-full text-sm font-semibold " + (going.on ? "bg-gold text-ink" : "border border-line text-paper")}
+    >
+      {going.on ? "Going ✓" : "Going"}
+    </button>
+  );
+}
+
+/** Gold Follow for a real Azantix organiser. External listings are posted by Azantix, so there is nobody to follow. */
+function FollowPill({ organizerId, name, returnPath }: { organizerId: string; name: string; returnPath: string }) {
+  const router = useRouter();
+  const [on, setOn] = useState(false);
+  async function toggle() {
+    if (!getToken()) {
+      router.push("/login?next=" + encodeURIComponent(safeNext(returnPath)) + "&reason=follow");
+      return;
+    }
+    try {
+      const res = await api<{ following: boolean }>("/api/v1/organizers/" + organizerId + "/follow", { method: on ? "DELETE" : "POST" });
+      setOn(res.following);
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={toggle}
+      className={"min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold " + (on ? "border border-line bg-raised text-paper" : "bg-gold text-ink")}
+    >
+      {on ? "Following" : "Follow"}
+      <span className="sr-only"> {name}</span>
+    </button>
+  );
+}
+
+function TicketLink({ event }: { event: FeedEvent }) {
   const action = feedTicketAction(event, (n) => money(n, event.currency || "ZAR"));
-  const cls = `inline-flex min-h-11 items-center justify-center rounded-full bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover ${className}`;
+  const cls = "inline-flex min-h-11 items-center text-sm font-semibold text-gold hover:underline";
   if (action.external) {
     return (
-      <a href={action.href} target="_blank" rel="noopener noreferrer nofollow" aria-label={`${action.label.replace(" ↗", "")} for ${event.title} (opens the official seller in a new tab)`} className={cls}>
+      <a href={action.href} target="_blank" rel="noopener noreferrer nofollow" aria-label={action.label.replace(" ↗", "") + " for " + event.title + " (opens the official seller in a new tab)"} className={cls}>
         {action.label}
       </a>
     );
@@ -77,44 +240,44 @@ function StoryViewer({ stories, index, onIndex, onClose }: { stories: FeedEvent[
   if (!story) return null;
   const place = [story.venueName, story.city].filter(Boolean).join(" · ");
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Story: ${story.title}`} className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3">
-      <div className="relative flex h-full max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-card">
+    <div role="dialog" aria-modal="true" aria-label={"Story: " + story.title} data-theme="dark" className="ig-home fixed inset-0 z-[60] flex flex-col bg-black text-paper">
+      <div className="mx-auto flex h-full w-full max-w-md flex-col">
         <div className="flex gap-1 px-3 pt-3" aria-hidden="true">
           {stories.map((s, i) => (
-            <span key={s.id} className={`h-0.5 flex-1 rounded-full ${i <= index ? "bg-gold" : "bg-line"}`} />
+            <span key={s.id} className={"h-0.5 flex-1 rounded-full " + (i <= index ? "bg-gold" : "bg-white/30")} />
           ))}
         </div>
         <div className="flex items-center justify-between gap-2 px-3 py-2">
-          <p className="min-w-0 truncate text-sm font-semibold text-paper">{story.title}</p>
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close story" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-input">
+          <p className="min-w-0 truncate text-sm font-semibold">{story.title}</p>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close story" className={iconBtn}>
             <X className="size-6" aria-hidden="true" />
           </button>
         </div>
-        <Link href={eventPath(story)} className="relative block min-h-0 flex-1 bg-input" onClick={onClose}>
+        <div className="relative min-h-0 flex-1 bg-black">
           <Banner src={story.bannerImageUrl} title={story.title} className="h-full" size="hero" fit="contain" />
-        </Link>
-        <div className="space-y-2 p-3">
+          {index > 0 && (
+            <button type="button" onClick={() => onIndex(index - 1)} aria-label="Previous story" className="absolute left-2 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white">
+              <ChevronLeft className="size-6" aria-hidden="true" />
+            </button>
+          )}
+          {index < stories.length - 1 && (
+            <button type="button" onClick={() => onIndex(index + 1)} aria-label="Next story" className="absolute right-2 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white">
+              <ChevronRight className="size-6" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <div className="space-y-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <p className="text-sm text-muted">
             <time dateTime={story.startDateTime}>{when(story.startDateTime)}</time>
             {place && <> · {place}</>}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <TicketAction event={story} />
+          <div className="flex flex-wrap items-center gap-3">
+            <TicketLink event={story} />
             <Link href={eventPath(story)} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-paper">
               View event
             </Link>
           </div>
         </div>
-        {index > 0 && (
-          <button type="button" onClick={() => onIndex(index - 1)} aria-label="Previous story" className="absolute left-2 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white">
-            <ChevronLeft className="size-6" aria-hidden="true" />
-          </button>
-        )}
-        {index < stories.length - 1 && (
-          <button type="button" onClick={() => onIndex(index + 1)} aria-label="Next story" className="absolute right-2 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white">
-            <ChevronRight className="size-6" aria-hidden="true" />
-          </button>
-        )}
       </div>
     </div>
   );
@@ -124,38 +287,44 @@ function FeedPost({ event }: { event: FeedEvent }) {
   const page = eventPath(event);
   const external = isExternal(event);
   const action = feedTicketAction(event, (n) => money(n, event.currency || "ZAR"));
-  const place = [event.venueName, event.city].filter(Boolean).join(" · ");
-  const organiser = !external && event.organizer?.businessName ? event.organizer : null;
+  const organiser = !external && event.organizer?.id && event.organizer.businessName ? event.organizer : null;
   return (
-    <article className="overflow-hidden border-y border-line bg-card sm:rounded-2xl sm:border" aria-label={event.title}>
+    <article className="border-b border-line pb-4" aria-label={event.title}>
       <header className="flex items-center gap-3 px-4 py-3">
-        <Link href={page} className="size-11 shrink-0 overflow-hidden rounded-full border-2 border-gold bg-input" aria-hidden="true" tabIndex={-1}>
+        <Link href={page} className="size-11 shrink-0 overflow-hidden rounded-full bg-raised" aria-hidden="true" tabIndex={-1}>
           <Banner src={event.bannerImageUrl} title={event.title} className="h-full" size="thumb" />
         </Link>
         <div className="min-w-0 flex-1">
           <Link href={page} className="block truncate font-semibold text-paper hover:underline">
             {event.title}
           </Link>
-          <p className="truncate text-sm text-muted">{place}</p>
+          <p className="flex min-w-0 items-center gap-1 truncate text-sm text-muted">
+            {event.venueName && (
+              <>
+                <span className="truncate">{event.venueName}</span>
+                <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
+              </>
+            )}
+            {event.city && <span className="truncate">· {event.city}</span>}
+          </p>
         </div>
-        {external && <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs text-muted">Listed only</span>}
+        {organiser?.id && <FollowPill organizerId={organiser.id} name={organiser.businessName} returnPath={page} />}
       </header>
-      <Link href={page} className="block bg-input" aria-label={`Open ${event.title}`}>
-        <Banner src={event.bannerImageUrl} title={event.title} className="aspect-[4/5] h-auto" size="hero" fit="contain" />
+      <Link href={page} className="block bg-raised" aria-label={"Open " + event.title}>
+        <Banner src={event.bannerImageUrl} title={event.title} className="aspect-[4/5] h-auto" size="hero" fit="cover" />
       </Link>
-      <div className="flex items-center gap-1 px-2 pt-1">
-        <Link href={`${page}#reviews-title`} aria-label={`Reviews for ${event.title}`} title="Reviews" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input">
+      <div className="flex items-center gap-1 px-2 pt-2">
+        <LikeButton event={event} />
+        <Link href={page + "#reviews-title"} aria-label={"Reviews for " + event.title} title="Reviews" className={iconBtn}>
           <MessageCircle className="size-6" aria-hidden="true" />
         </Link>
         <ShareButton event={event} />
-        <div className="ml-auto">
-          <TicketAction event={event} />
-        </div>
+        <SaveButton event={event} />
       </div>
-      <div className="space-y-2 px-4 pb-4 pt-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <EventLikeButton eventId={event.id} />
-          <span className="text-sm text-muted">{action.note}</span>
+      <div className="space-y-3 px-4">
+        <div className="flex gap-2">
+          <InterestedButton event={event} />
+          <GoingButton event={event} />
         </div>
         <p className="text-sm">
           <Link href={page} className="font-semibold text-paper hover:underline">
@@ -163,27 +332,21 @@ function FeedPost({ event }: { event: FeedEvent }) {
           </Link>{" "}
           <span className="text-muted">
             <time dateTime={event.startDateTime}>{when(event.startDateTime)}</time>
-            {place && <> · {place}</>}
           </span>
         </p>
-        {/* External listings are posted by Azantix, not the event's organiser, so there is nobody here to follow. */}
-        {organiser && (
-          <FollowOrganiser
-            organizerId={organiser.id}
-            slug={organiser.slug}
-            name={organiser.businessName}
-            count={organiser.followerCount}
-            returnPath={page}
-          />
-        )}
+        <p className="flex flex-wrap items-center gap-x-3 text-sm">
+          <TicketLink event={event} />
+          {external && <span className="text-muted">{action.note}</span>}
+          {!external && action.note && <span className="text-muted">{action.note}</span>}
+        </p>
       </div>
     </article>
   );
 }
 
 /**
- * Instagram-style home feed built from real upcoming events: a stories row of real posters,
- * then photo-first posts with like, reviews, share and ticket actions.
+ * Instagram-style home feed, laid out like the Azantix social preview, built from real upcoming events:
+ * a stories row of real posters, then photo-first posts with like, reviews, share, save, Interested and Going.
  */
 export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
   const posts = feedOrder(events);
@@ -194,23 +357,16 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
   if (posts.length === 0) return null;
 
   return (
-    <section id="event-feed" aria-labelledby="event-feed-title" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="event-feed-title" className="font-display text-3xl">What&apos;s on</h2>
-          <p className="text-sm text-muted">Upcoming events, soonest first. Tap a story or photo to open the event.</p>
-        </div>
-        <a className="text-sm font-semibold text-gold underline" href="#event-search">Search and filter</a>
-      </div>
-
+    <section id="event-feed" aria-label="Upcoming events feed" className="ig-home bg-page text-paper" data-theme="dark">
+      <h2 className="sr-only">Upcoming events</h2>
       {stories.length > 0 && (
-        <nav aria-label="Event stories" className="-mx-4 border-y border-line sm:mx-0 sm:rounded-2xl sm:border">
-          <ul className="flex gap-3 overflow-x-auto px-4 py-3">
+        <nav aria-label="Event stories" className="border-b border-line">
+          <ul className="mx-auto flex max-w-xl gap-3 overflow-x-auto px-4 py-4">
             {stories.map((s, i) => (
-              <li key={s.id} className="w-16 shrink-0 sm:w-20">
-                <button type="button" onClick={() => setOpen(i)} aria-label={`View story, ${s.title}`} className="flex w-full flex-col items-center gap-1">
+              <li key={s.id} className="w-16 shrink-0">
+                <button type="button" onClick={() => setOpen(i)} aria-label={"View story, " + s.title} className="flex w-full flex-col items-center gap-1">
                   <span className="block rounded-full bg-gold p-0.5">
-                    <span className="block size-14 overflow-hidden rounded-full border-2 border-card bg-input sm:size-16">
+                    <span className="block size-14 overflow-hidden rounded-full border-2 border-[var(--bg)] bg-raised">
                       <Banner src={s.bannerImageUrl} title={s.title} className="h-full" size="thumb" />
                     </span>
                   </span>
@@ -222,7 +378,7 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
         </nav>
       )}
 
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-4 sm:gap-6">
+      <div className="mx-auto flex w-full max-w-xl flex-col">
         {posts.slice(0, shown).map((e) => (
           <FeedPost key={e.id} event={e} />
         ))}
@@ -230,7 +386,7 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
           <button
             type="button"
             onClick={() => setShown((n) => n + PAGE)}
-            className="mx-auto inline-flex min-h-11 items-center rounded-full border border-line px-5 text-sm font-semibold text-paper hover:border-gold"
+            className="mx-auto my-5 inline-flex min-h-11 items-center rounded-full border border-line px-5 text-sm font-semibold text-paper hover:border-gold"
           >
             Show more events
           </button>

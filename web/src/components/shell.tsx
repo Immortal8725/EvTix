@@ -11,6 +11,8 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { RoleSwitcher } from "@/components/role-switcher";
 import { sectionsFor } from "@/lib/roles";
 import { LanguageSwitcher } from "@/lib/i18n";
+import { Bell } from "lucide-react";
+import { HomeBottomNav } from "@/components/home-bottom-nav";
 
 type Menu = "events" | "account" | "workspace";
 
@@ -29,6 +31,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const scan = path.startsWith("/scanner") || path.startsWith("/embed");
+  const home = path === "/";
 
   // Re-read the stored session whenever it changes (role switch, sign in, sign out), on any page.
   useEffect(() => {
@@ -125,12 +128,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <header ref={headerRef} className="sticky top-0 z-30 border-b border-line bg-page">
+      <header ref={headerRef} data-theme={home ? "dark" : undefined} className={`sticky top-0 z-30 border-b border-line bg-page ${home ? "ig-home text-paper" : ""}`}>
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 pb-1 pt-2 sm:flex sm:justify-between sm:gap-4 sm:py-2">
-          <Link href="/" aria-label="Azantix home" className="col-start-1 row-start-1 inline-flex min-h-11 min-w-11 w-fit items-center justify-center text-paper" onClick={() => setMenu(null)}>
+          <Link href="/" aria-label="Azantix home" className={`col-start-1 row-start-1 inline-flex min-h-11 min-w-11 w-fit items-center justify-center gap-2 text-paper ${home ? "font-display text-2xl" : ""}`} onClick={() => setMenu(null)}>
             <AzantixMark />
+            {home && <span>Azantix</span>}
           </Link>
-          <nav aria-label="Main navigation" className="col-start-1 col-span-2 row-start-2 flex items-center gap-3 sm:gap-4">
+          <nav aria-label="Main navigation" className={`col-start-1 col-span-2 row-start-2 items-center gap-3 sm:gap-4 ${home ? "hidden sm:flex" : "flex"}`}>
             {navLink("/", "Events")}
             <div className="sm:relative">
               {toggle("events", "Explore", "Explore", "px-2.5")}
@@ -158,6 +162,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {navLink("/tickets", "My tickets")}
           </nav>
           <div className="col-start-2 row-start-1 flex items-center gap-2">
+            {home && (
+              <Link href="/account/notifications" aria-label="Notifications" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
+                <Bell className="size-5" aria-hidden="true" />
+              </Link>
+            )}
             {sections.length > 0 && (
               <div className="sm:relative">
                 {toggle("workspace", "Workspace", "Workspace", "px-2")}
@@ -175,7 +184,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </div>
             )}
             <div className="sm:relative">
-              {toggle("account", user ? "Account" : "More", user ? "Account" : "More options", "px-2")}
+              {toggle("account", user || home ? "Account" : "More", user || home ? "Account" : "More options", home ? "px-2 !text-gold" : "px-2")}
               {menu === "account" && (
                 <div id="az-menu-account" className={`${panelClass} sm:right-0`}>
                   <p className={`${panelHeading} font-semibold`}>{user ? "Your account" : "Azantix links"}</p>
@@ -211,8 +220,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
-            <ThemeToggle />
-            {!user && (
+            {!home && <ThemeToggle />}
+            {!user && !home && (
               <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-gold px-4 text-sm font-semibold text-ink" onClick={() => setMenu(null)}>
                 Sign in
               </Link>
@@ -220,8 +229,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
-      <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-muted">
+      {home ? (
+        <main id="main" tabIndex={-1} data-theme="dark" className="ig-home w-full flex-1 bg-page pb-20 text-paper md:pb-0">{children}</main>
+      ) : (
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+      )}
+      <footer data-theme={home ? "dark" : undefined} className={`border-t border-[var(--line)] px-4 py-8 text-center text-xs text-muted ${home ? "ig-home bg-page pb-24 md:pb-8" : ""}`}>
         <p className="mx-auto max-w-md break-words">Azantix · Event tickets made in South Africa</p>
         <div className="mt-3"><LanguageSwitcher /></div>
         <nav aria-label="Footer" className="mx-auto mt-3 flex max-w-md flex-wrap justify-center gap-x-4 gap-y-2">
@@ -242,6 +255,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </a>
         </p>
       </footer>
+      <HomeBottomNav />
     </>
   );
 }
