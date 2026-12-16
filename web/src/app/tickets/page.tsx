@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Grid3x3, Heart, Ticket as TicketIcon, UserPlus, UserRound } from "lucide-react";
+import { Grid3x3, Heart, Ticket as TicketIcon, UserPlus } from "lucide-react";
 import { WALLET_KEY, walletFrom, walletStamp } from "@/lib/reach";
 import { api, getToken, getUser, safeNext, SESSION_EVENT, when, type User } from "@/lib/api";
 import { nativeShare } from "@/lib/share";
@@ -10,6 +10,7 @@ import { LoadError, Skeleton } from "@/components/states";
 import { Banner } from "@/components/banner";
 import { PhonelessTicket } from "@/components/phoneless-ticket";
 import { useT } from "@/lib/i18n";
+import { ProfileAvatar, RemoveProfilePicture } from "@/components/profile-avatar";
 import { KIND_LABEL, profilePath, type ProfileEvent, type ProfileKind } from "@/lib/profiles";
 
 type Ticket = {
@@ -101,11 +102,7 @@ export default function TicketsPage() {
     <div className="-mx-4 -mt-6 w-auto max-w-3xl md:mx-auto">
       <header className="px-4 pb-3 pt-3">
         <div className="flex items-center gap-5">
-          <span className="flex size-24 shrink-0 items-center justify-center rounded-full bg-gold p-[3px]" aria-hidden="true">
-            <span className="flex size-full items-center justify-center rounded-full border-[3px] border-[var(--bg)] bg-input text-2xl font-semibold text-paper">
-              {signedIn && user?.name && /[A-Z0-9]/i.test(user.name.trim().charAt(0)) ? user.name.trim().charAt(0).toUpperCase() : <UserRound className="size-10" />}
-            </span>
-          </span>
+          <ProfileAvatar />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base font-semibold text-paper">{signedIn ? user?.name || "Your profile" : "Your profile"}</h1>
             <div className="mt-2 flex gap-8 text-left">
@@ -128,6 +125,7 @@ export default function TicketsPage() {
           <ShareButton />
           <a href="#discover-people" aria-label="Discover people" className={button + " !flex-none w-11 px-0"}><UserPlus className="size-4" aria-hidden="true" /></a>
         </div>
+        <RemoveProfilePicture />
       </header>
 
       {signedIn && followed.length > 0 && (
@@ -223,11 +221,12 @@ function Count({ n, one, many }: { n: number | null; one: string; many: string }
 }
 
 function Avatar({ name, src, className }: { name: string; src?: string | null; className: string }) {
+  const [broken, setBroken] = useState(false);
   return (
     <span className={"flex shrink-0 items-center justify-center rounded-full bg-gold p-0.5 " + className} aria-hidden="true">
       <span className="flex size-full items-center justify-center overflow-hidden rounded-full border-2 border-[var(--bg)] bg-input text-lg font-semibold text-paper">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {src ? <img src={src} alt="" className="size-full object-cover" /> : name.trim().charAt(0).toUpperCase()}
+        {src && !broken ? <img src={src} alt="" className="size-full object-cover" onError={() => setBroken(true)} /> : name.trim().charAt(0).toUpperCase()}
       </span>
     </span>
   );
