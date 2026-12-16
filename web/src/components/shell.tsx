@@ -26,6 +26,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const scan = path.startsWith("/scanner") || path.startsWith("/embed");
+  // Social screens keep a slim footer so the feed, not the site links, fills the phone.
+  const social = path === "/jobs" || path === "/tickets";
 
   // Re-read the stored session whenever it changes (role switch, sign in, sign out), on any page.
   useEffect(() => {
@@ -195,7 +197,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main id="main" tabIndex={-1} className={`w-full flex-1 bg-page pb-20 text-paper md:pb-0 ${path === "/" ? "" : "mx-auto max-w-6xl px-4 py-6"}`}>{children}</main>
-      <footer className="border-t border-[var(--line)] bg-page px-4 py-8 pb-24 text-center text-xs text-muted md:pb-8">
+      <footer className={`border-t border-[var(--line)] bg-page px-4 pb-24 text-center text-xs text-muted ${social ? "py-4 md:pb-4" : "py-8 md:pb-8"}`}>
+        {social ? (
+          <nav aria-label="Footer" className="mx-auto flex max-w-md flex-wrap justify-center gap-x-4 gap-y-1">
+            <Link href="/help" className="hover:text-gold">Help</Link>
+            <Link href="/privacy" className="hover:text-gold">Privacy</Link>
+            <Link href="/terms" className="hover:text-gold">Terms</Link>
+          </nav>
+        ) : (
+        <>
         <p className="mx-auto max-w-md break-words">Azantix · Event tickets made in South Africa</p>
         <div className="mt-3"><LanguageSwitcher /></div>
         <nav aria-label="Footer" className="mx-auto mt-3 flex max-w-md flex-wrap justify-center gap-x-4 gap-y-2">
@@ -209,7 +219,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/terms" className="hover:text-gold">Terms of use</Link>
           <Link href="/account/delete" className="hover:text-gold">Delete my data</Link>
         </nav>
-        <p className="mx-auto mt-4 max-w-md break-words text-[11px] text-muted">
+        </>
+        )}
+        <p className={`mx-auto max-w-md ${social ? "mt-2" : "mt-4"} break-words text-[11px] text-muted`}>
           Made and powered by{" "}
           <a href="https://cyberforgetech.co.za" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-gold">
             Cyberforgetech.co.za
