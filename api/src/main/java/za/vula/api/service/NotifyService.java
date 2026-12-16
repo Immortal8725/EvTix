@@ -73,6 +73,60 @@ public class NotifyService {
 	}
 
 	/**
+	 * Asks Twilio Verify to send a code: SMS first, WhatsApp if SMS is refused.
+	 * Returns the channel that worked, or null. The code never passes through us.
+	 */
+	public String deliverOtpViaVerify(String phone) {
+		String channel = OtpPolicy.verifyChannel(za.vula.api.security.OtpDelivery.sendInOrder(c -> {
+			verifyPost("Verifications", phone, Map.of("Channel", c));
+			return true;
+		}));
+		NotificationLog logRow = new NotificationLog();
+		logRow.setChannel(channel == null ? "sms" : channel);
+		logRow.setTemplate("otp_verify");
+		logRow.setRecipient(phone);
+		logRow.setBody(channel == null ? "Twilio Verify could not send the code." : OtpPolicy.deliveryNotice());
+		logRow.setStatus(channel == null ? "failed" : "sent");
+		repo.save(logRow);
+		if (channel == null) {
+			log.warn("OTP delivery via Twilio Verify failed on all channels");
+		}
+		return channel;
+	}
+
+	/** Checks a code with Twilio Verify. True only when Twilio says it is approved. */
+	@SuppressWarnings("unchecked")
+	public boolean checkOtpViaVerify(String phone, String code) {
+		if (code == null || code.isBlank()) {
+			return false;
+		}
+		try {
+			String json = verifyPost("VerificationCheck", phone, Map.of("Code", code.trim()));
+			Map<String, Object> res = mapper.readValue(json, Map.class);
+			return "approved".equals(res.get("status"));
+		} catch (Exception e) {
+			// 404 means expired, used or too many attempts: treat as a wrong code.
+			return false;
+		}
+	}
+
+	private String verifyPost(String path, String phone, Map<String, String> extra) {
+		var tw = props.twilio();
+		LinkedMultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+		form.add("To", Util.e164(phone));
+		extra.forEach(form::add);
+		String auth = Base64.getEncoder().encodeToString(
+				(tw.accountSid() + ":" + tw.authToken()).getBytes(StandardCharsets.UTF_8));
+		return http.post()
+				.uri("https://verify.twilio.com/v2/Services/" + tw.verifySid() + "/" + path)
+				.header("Authorization", "Basic " + auth)
+				.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+				.body(form)
+				.retrieve()
+				.body(String.class);
+	}
+
+	/**
 	 * Sends the code to the carrier when Twilio is configured.
 	 * The stored notice and any log line never include the code.
 	 */
