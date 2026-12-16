@@ -36,11 +36,11 @@ export function Placeholder({ title, className = "h-72", size = "card" }: { titl
 }
 
 /** Event banner: the photo when there is one, otherwise the branded placeholder. */
-export function Banner({ src, title, className = "h-72", size = "card" }: { src?: string; title: string; className?: string; size?: Size }) {
+export function Banner({ src, title, className = "h-72", size = "card", fit = "cover" }: { src?: string; title: string; className?: string; size?: Size; fit?: "cover" | "contain" }) {
   const [broken, setBroken] = useState(false);
   if (!src || broken) return <Placeholder title={title} className={className} size={size} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={`${title} banner`} onError={() => setBroken(true)} className={`${className} w-full object-cover`} />
+    <img src={src} alt={`${title} banner`} onError={() => setBroken(true)} className={`${className} w-full ${fit === "contain" ? "object-contain" : "object-cover"}`} />
   );
 }

@@ -1,5 +1,7 @@
 import { EventBrowse } from "@/components/event-browse";
 import { HomeSocialFeed } from "@/components/home-social-feed";
+import { HomeEventFeed } from "@/components/home-event-feed";
+import type { FeedEvent } from "@/lib/home-feed";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LoadError } from "@/components/states";
@@ -47,6 +49,30 @@ export default async function HomePage() {
           </svg>
           Search events
         </a>
+      )}
+      {!loadError && (
+        <HomeEventFeed
+          events={events.map(
+            (e): FeedEvent => ({
+              id: e.id,
+              slug: e.slug,
+              title: e.title,
+              startDateTime: e.startDateTime,
+              venueName: e.venueName,
+              city: e.city,
+              bannerImageUrl: e.bannerImageUrl,
+              currency: e.currency,
+              soldOut: e.soldOut,
+              ticketTypes: (e.ticketTypes || []).map((t) => ({ price: t.price, soldOut: t.soldOut })),
+              listingType: e.listingType,
+              externalTicketUrl: e.externalTicketUrl,
+              externalTicketLabel: e.externalTicketLabel,
+              organizer: e.organizer
+                ? { id: e.organizer.id, businessName: e.organizer.businessName, slug: e.organizer.slug, followerCount: e.organizer.followerCount }
+                : null,
+            }),
+          )}
+        />
       )}
       <HomeSocialFeed />
       {hero.length > 0 && (
