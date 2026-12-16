@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dataSaverOn, shouldAutoSync, walletFrom, walletStamp, type WalletTicket } from "../src/lib/reach";
+import { dataSaverOn, readOwnedWallet, shouldAutoSync, walletFrom, walletStamp, type WalletTicket } from "../src/lib/reach";
 
 test("data saver follows the person, then the phone's hint", () => {
   assert.equal(dataSaverOn("on", false), true);
@@ -36,4 +36,15 @@ test("friends going line", () => {
   assert.equal(friendsLine(["Thandi"]), "Thandi is going");
   assert.equal(friendsLine(["Thandi", "Sipho"]), "Thandi and Sipho are going");
   assert.equal(friendsLine(["Thandi", "Sipho", "Lerato"]), "Thandi, Sipho and 1 other you know are going");
+});
+
+test("offline ticket cache is scoped to the current account", () => {
+  const isTicket = (v: unknown): v is { id: string } =>
+    Boolean(v && typeof (v as { id?: unknown }).id === "string");
+  const raw = JSON.stringify({ ownerId: "test-buyer", at: 111, tickets: [{ id: "demo-ticket" }, null] });
+  assert.deepEqual(readOwnedWallet(raw, "test-buyer", isTicket), { at: 111, tickets: [{ id: "demo-ticket" }] });
+  assert.equal(readOwnedWallet(raw, "other-buyer", isTicket), null);
+  assert.equal(readOwnedWallet(raw, null, isTicket), null);
+  assert.equal(readOwnedWallet("broken-json", "test-buyer", isTicket), null);
+  assert.equal(readOwnedWallet(JSON.stringify({ at: 111, tickets: [{ id: "unscoped" }] }), "test-buyer", isTicket), null);
 });
