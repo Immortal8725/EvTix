@@ -178,6 +178,22 @@ export function getStaffToken() {
   return localStorage.getItem(STAFF_TOKEN);
 }
 
+/** An error answered by the API, carrying the HTTP status so callers can tell a rejected session (401) from other failures. */
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+/** True when the API refused the stored session (401, or the API's "Sign in to continue" reply). Network failures and server errors are never this. */
+export function isSessionRejected(e: unknown): boolean {
+  if (e instanceof ApiError) return e.status === 401;
+  return e instanceof Error && e.message === "Sign in to continue";
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json");
@@ -188,7 +204,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(friendlyError(res.status, data as { error?: string; readOnly?: boolean }));
+    throw new ApiError(res.status, friendlyError(res.status, data as { error?: string; readOnly?: boolean }));
   }
   return data as T;
 }

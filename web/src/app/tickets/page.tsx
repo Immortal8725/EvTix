@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Grid3x3, Heart, Ticket as TicketIcon, UserPlus } from "lucide-react";
 import { WALLET_KEY, walletFrom, walletStamp } from "@/lib/reach";
-import { api, getToken, getUser, safeNext, SESSION_EVENT, when, type User } from "@/lib/api";
+import { api, clearSession, getToken, getUser, isSessionRejected, safeNext, SESSION_EVENT, when, type User } from "@/lib/api";
 import { nativeShare } from "@/lib/share";
-import { LoadError, Skeleton } from "@/components/states";
+import { Skeleton } from "@/components/states";
 import { Banner } from "@/components/banner";
 import { PhonelessTicket } from "@/components/phoneless-ticket";
 import { useT } from "@/lib/i18n";
@@ -64,9 +64,14 @@ export default function TicketsPage() {
     return () => { live = false; };
   }, []);
 
+  // The session whose tickets are on screen. A rejected session is cleared once, so a later sign-in is never wiped by an old reply.
+  const [sessionEnded, setSessionEnded] = useState(false);
+
   useEffect(() => {
     if (!signedIn) return;
     setError("");
+    setSessionEnded(false);
+    const sentWith = getToken();
     api<Following>("/api/v1/following").then(setFollowing).catch(() => setFollowing(null));
     api<{ tickets: Ticket[] }>("/api/v1/tickets/my")
       .then((d) => {
@@ -80,17 +85,29 @@ export default function TicketsPage() {
         }
       })
       .catch((e) => {
+        // The stored session was refused: drop it (only if it is still the one that was refused) and show the signed-out profile.
+        if (isSessionRejected(e)) {
+          // Someone signed in again while this request was out: keep the new session and load its tickets.
+          if (getToken() && getToken() !== sentWith) { setAttempt((n) => n + 1); return; }
+          if (getToken() === sentWith) clearSession();
+          setTickets(null);
+          setFollowing(null);
+          setSavedAt(null);
+          setSessionEnded(true);
+          return;
+        }
         const saved = JSON.parse(localStorage.getItem(WALLET_KEY) || "null") as { at: number; tickets: Ticket[] } | null;
         if (saved?.tickets?.length) {
           setTickets(saved.tickets);
           setSavedAt(saved.at);
-        } else setError((e as Error).message);
+        } else setError(e instanceof TypeError || !(e as Error).message ? "We couldn't reach Azantix. Check your connection and try again." : (e as Error).message);
       });
   }, [signedIn, attempt]);
 
   if (signedIn === null) return <Skeleton lines={3} label={t("tickets.loading")} />;
-  if (signedIn && error && !tickets) return <LoadError title="We couldn't load your tickets" message={error} onRetry={() => setAttempt((n) => n + 1)} />;
-  if (signedIn && !tickets) return <Skeleton lines={3} label={t("tickets.loading")} />;
+  // Tickets still loading with no error: keep the short loading state. A failed load keeps the Profile layout and shows the error inside it.
+  if (signedIn && !tickets && !error) return <Skeleton lines={3} label={t("tickets.loading")} />;
+  const ticketsFailed = !!signedIn && !!error && !tickets;
 
   const mine = signedIn ? tickets ?? [] : [];
   const followed = following?.profiles ?? [];
@@ -106,7 +123,7 @@ export default function TicketsPage() {
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base font-semibold text-paper">{signedIn ? user?.name || "Your profile" : "Your profile"}</h1>
             <div className="mt-2 flex gap-8 text-left">
-              <Count n={signedIn ? mine.length : null} one="ticket" many="tickets" />
+              <Count n={signedIn && !ticketsFailed ? mine.length : null} one="ticket" many="tickets" />
               {signedIn && following ? (
                 <Link href="/following"><Count n={followed.length} one="following" many="following" /></Link>
               ) : (
@@ -116,6 +133,9 @@ export default function TicketsPage() {
           </div>
         </div>
         <p className="mt-3 text-sm text-paper">{signedIn ? "Your tickets and the events from profiles you follow." : "Sign in to see your tickets, the profiles you follow and your alerts."}</p>
+        {!signedIn && sessionEnded && (
+          <p role="status" className="mt-2 text-sm text-muted">Your session has ended. Sign in again to see your tickets.</p>
+        )}
         <div className="mt-3 flex gap-2">
           {signedIn ? (
             <Link href="/account/notifications" className={button}>Notifications</Link>
@@ -170,7 +190,17 @@ export default function TicketsPage() {
 
       {!signedIn && <SignInGrid text={tab === "tickets" ? "Sign in to see your tickets here." : "Sign in to see events from profiles you follow."} />}
 
-      {signedIn && tab === "tickets" && (mine.length ? (
+      {ticketsFailed && tab === "tickets" && (
+        <div role="alert" className="mx-4 my-6 space-y-3 rounded-2xl border border-line bg-card p-5 text-center">
+          <p className="font-semibold text-paper">We couldn&apos;t load your tickets</p>
+          <p className="text-sm text-muted">{error}</p>
+          <button type="button" onClick={() => setAttempt((n) => n + 1)} className="inline-flex min-h-10 items-center justify-center rounded-lg bg-gold px-5 text-sm font-semibold text-ink">
+            Try again
+          </button>
+        </div>
+      )}
+
+      {signedIn && !ticketsFailed && tab === "tickets" && (mine.length ? (
         <>
           <div className="grid grid-cols-3 gap-0.5">
             {mine.map((tk) => (
