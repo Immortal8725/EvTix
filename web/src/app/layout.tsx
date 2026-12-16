@@ -4,7 +4,7 @@ import { Fraunces, Outfit } from "next/font/google";
 import type { ReactNode } from "react";
 import { AppToaster } from "@/components/toaster";
 import { Shell } from "@/components/shell";
-import { themeBootScript } from "@/lib/theme";
+import { modeBootScript } from "@/lib/theme";
 import { RegisterSW } from "@/components/pwa";
 import { AreaCheck } from "@/components/area-check";
 import { dataSaverBootScript } from "@/lib/reach";
@@ -32,9 +32,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-ZA" className={`${display.variable} ${sans.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="en-ZA" data-theme="dark" className={`${display.variable} ${sans.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootScript + ";" + dataSaverBootScript }} />
+        <script dangerouslySetInnerHTML={{ __html: modeBootScript + ";" + dataSaverBootScript }} />
       </head>
       <body className="min-h-full flex flex-col">
         <a href="#main" className="skip-link">Skip to main content</a>

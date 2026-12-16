@@ -7,23 +7,18 @@ import { api, captureReferral, captureSource, clearSession, getToken, getUser, s
 import { needsUserRefresh } from "@/lib/session";
 import { supportEmail } from "@/lib/site";
 import { AzantixMark } from "@/components/azantix-mark";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { ModeSwitch } from "@/components/theme-toggle";
 import { RoleSwitcher } from "@/components/role-switcher";
 import { sectionsFor } from "@/lib/roles";
 import { LanguageSwitcher } from "@/lib/i18n";
 import { Bell } from "lucide-react";
-import { HomeBottomNav } from "@/components/home-bottom-nav";
+import { HomeBottomNav, HOME_TABS, tabActive } from "@/components/home-bottom-nav";
 
 type Menu = "events" | "account" | "workspace";
 
 const panelClass = "absolute inset-x-3 top-full z-40 mt-2 max-h-[min(68dvh,30rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-2 text-paper shadow-xl sm:inset-x-auto sm:w-72";
 const groupLabel = "px-3 pb-1 pt-2 text-xs font-semibold text-muted";
 const panelHeading = "mb-1 border-b border-line px-3 pb-3 pt-2";
-const discover = [
-  { title: "Discover", links: [["/explore", "Search events"], ["/explore?view=venue", "By venue"], ["/campus/nearby", "Map"], ["/campus/nearby?view=near", "Near me"]] },
-  { title: "Community", links: [["/campus", "My campus"], ["/following", "Following"], ["/campus/societies", "Societies"], ["/resale", "Ticket resale"], ["/stokvels", "Stokvels"]] },
-];
-
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
@@ -31,7 +26,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const scan = path.startsWith("/scanner") || path.startsWith("/embed");
-  const home = path === "/";
 
   // Re-read the stored session whenever it changes (role switch, sign in, sign out), on any page.
   useEffect(() => {
@@ -91,14 +85,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => setMenu(null), [path]);
 
   const sections = sectionsFor(user?.role);
-  const matches = (href: string) => path === href || (href !== "/" && path.startsWith(`${href}/`));
-
-  const navLink = (href: string, label: string) => (
-    <Link href={href} aria-current={path === href ? "page" : undefined} onClick={() => setMenu(null)}
-      className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-md text-sm font-semibold ${matches(href) ? "text-paper" : "text-muted hover:text-paper"}`}>
-      {label}
-    </Link>
-  );
   const menuLink = (href: string, label: string) => (
     <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => setMenu(null)}
       className={`flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium hover:bg-input focus-visible:bg-input ${path === href ? "bg-input font-semibold" : ""}`}>
@@ -128,45 +114,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <header ref={headerRef} data-theme={home ? "dark" : undefined} className={`sticky top-0 z-30 border-b border-line bg-page ${home ? "ig-home text-paper" : ""}`}>
+      <header ref={headerRef} className="sticky top-0 z-30 border-b border-line bg-page text-paper">
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 pb-1 pt-2 sm:flex sm:justify-between sm:gap-4 sm:py-2">
-          <Link href="/" aria-label="Azantix home" className={`col-start-1 row-start-1 inline-flex min-h-11 min-w-11 w-fit items-center justify-center gap-2 text-paper ${home ? "font-display text-2xl" : ""}`} onClick={() => setMenu(null)}>
+          <Link href="/" aria-label="Azantix home" className="col-start-1 row-start-1 inline-flex min-h-11 min-w-11 w-fit items-center justify-center gap-2 font-display text-2xl text-paper" onClick={() => setMenu(null)}>
             <AzantixMark />
-            {home && <span>Azantix</span>}
+            <span>Azantix</span>
           </Link>
-          <nav aria-label="Main navigation" className={`col-start-1 col-span-2 row-start-2 items-center gap-3 sm:gap-4 ${home ? "hidden sm:flex" : "flex"}`}>
-            {navLink("/", "Events")}
-            <div className="sm:relative">
-              {toggle("events", "Explore", "Explore", "px-2.5")}
-              {menu === "events" && (
-                <div id="az-menu-events" className={`${panelClass} sm:left-0 sm:w-80`}>
-                  <div className={panelHeading}>
-                    <p className="font-semibold">Explore Azantix</p>
-                    <p className="mt-0.5 text-xs text-muted">Find local activities, events and communities.</p>
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-2">
-                    {discover.map((group) => (
-                      <section key={group.title} aria-label={group.title}>
-                        <p className={groupLabel}>{group.title}</p>
-                        {group.links.map(([href, label]) => menuLink(href, label))}
-                      </section>
-                    ))}
-                  </div>
-                  <section aria-label="From Azantix" className="mt-1 border-t border-line">
-                    <p className={groupLabel}>From Azantix</p>
-                    {menuLink("/blog", "Blog")}
-                  </section>
-                </div>
-              )}
-            </div>
-            {navLink("/tickets", "My tickets")}
+          <nav aria-label="Main tabs" className="hidden md:flex md:items-center md:gap-1">
+            {HOME_TABS.map(({ href, label, icon: Icon }) => {
+              const on = tabActive(path, href);
+              return (
+                <Link key={label} href={href} aria-current={on ? "page" : undefined} onClick={() => setMenu(null)}
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold hover:bg-input ${on ? "text-gold" : "text-paper"}`}>
+                  <Icon className="size-5" aria-hidden="true" />
+                  {label}
+                </Link>
+              );
+            })}
           </nav>
           <div className="col-start-2 row-start-1 flex items-center gap-2">
-            {home && (
-              <Link href="/account/notifications" aria-label="Notifications" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
-                <Bell className="size-5" aria-hidden="true" />
-              </Link>
-            )}
+            <Link href="/account/notifications" aria-label="Notifications" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
+              <Bell className="size-5" aria-hidden="true" />
+            </Link>
+            <ModeSwitch />
             {sections.length > 0 && (
               <div className="sm:relative">
                 {toggle("workspace", "Workspace", "Workspace", "px-2")}
@@ -184,7 +154,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </div>
             )}
             <div className="sm:relative">
-              {toggle("account", user || home ? "Account" : "More", user || home ? "Account" : "More options", home ? "px-2 !text-gold" : "px-2")}
+              {toggle("account", "Account", "Account menu", "px-2 !text-gold")}
               {menu === "account" && (
                 <div id="az-menu-account" className={`${panelClass} sm:right-0`}>
                   <p className={`${panelHeading} font-semibold`}>{user ? "Your account" : "Azantix links"}</p>
@@ -198,6 +168,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       {menuLink("/invite", "Invite friends")}
                     </>
                   )}
+                  {!user && menuLink("/login", "Sign in")}
                   {menuLink("/refunds", "Refunds")}
                   <section aria-label="More from Azantix" className="mt-1 border-t border-line">
                     <p className={groupLabel}>More from Azantix</p>
@@ -220,21 +191,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
-            {!home && <ThemeToggle />}
-            {!user && !home && (
-              <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-gold px-4 text-sm font-semibold text-ink" onClick={() => setMenu(null)}>
-                Sign in
-              </Link>
-            )}
           </div>
         </div>
       </header>
-      {home ? (
-        <main id="main" tabIndex={-1} data-theme="dark" className="ig-home w-full flex-1 bg-page pb-20 text-paper md:pb-0">{children}</main>
-      ) : (
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
-      )}
-      <footer data-theme={home ? "dark" : undefined} className={`border-t border-[var(--line)] px-4 py-8 text-center text-xs text-muted ${home ? "ig-home bg-page pb-24 md:pb-8" : ""}`}>
+      <main id="main" tabIndex={-1} className={`w-full flex-1 bg-page pb-20 text-paper md:pb-0 ${path === "/" ? "" : "mx-auto max-w-6xl px-4 py-6"}`}>{children}</main>
+      <footer className="border-t border-[var(--line)] bg-page px-4 py-8 pb-24 text-center text-xs text-muted md:pb-8">
         <p className="mx-auto max-w-md break-words">Azantix · Event tickets made in South Africa</p>
         <div className="mt-3"><LanguageSwitcher /></div>
         <nav aria-label="Footer" className="mx-auto mt-3 flex max-w-md flex-wrap justify-center gap-x-4 gap-y-2">

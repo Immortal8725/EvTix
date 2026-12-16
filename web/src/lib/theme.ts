@@ -1,6 +1,7 @@
-export type Choice = "system" | "light" | "dark";
+export type Mode = "dark" | "light";
 
-export const themeStorageKey = "azantix-theme";
+export const modeStorageKey = "azantix-theme";
 
-/** Plain module so the server layout receives a string, not a React client reference. */
-export const themeBootScript = `try{var t=localStorage.getItem('${themeStorageKey}');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
+/** Plain module so the server layout receives a string, not a React client reference.
+ *  Dark is the default; only a saved "light" choice switches the palette. */
+export const modeBootScript = `try{if(localStorage.getItem('${modeStorageKey}')==='light')document.documentElement.setAttribute('data-theme','light')}catch(e){}`;

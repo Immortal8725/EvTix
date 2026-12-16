@@ -1,99 +1,68 @@
 @import "tailwindcss";
 
-/* Azantix: neutral light and dark surfaces, with amber for actions and emphasis. */
+/* Azantix identity: one Instagram-style look for the whole platform, with two simple palettes.
+   Dark (warm near-black with gold) is the default. Light uses the same layout on a warm off-white. */
 :root,
 :root[data-theme="dark"],
 [data-theme="dark"] {
   --whatsapp: #25d366;
-  --bg: #151513;
-  --card-bg: #1e1d1a;
-  --surface: #282723;
-  --input-bg: #282723;
-  --fg: #f7f3ea;
-  --muted: #c8c1b3;
-  --line: #827c70;
-  --gold: #f5bf70;
-  --gold-2: #e8dbc6;
-  --gold-hover: #ffd597;
-  --ember: #f5bf70;
-  --ember-hover: #ffd597;
-  --ink: #1d160c;
-  --paper: #f7f3ea;
-  --gold-text: #f5bf70;
-  --gold-2-text: #e8dbc6;
-  --ember-text: #f5bf70;
+  --bg: #0c0b09;
+  --card-bg: #171410;
+  --surface: #221e18;
+  --input-bg: #221e18;
+  --fg: #f4efe6;
+  --muted: #a89b8c;
+  --line: #2e2820;
+  --gold: #d4a23a;
+  --gold-2: #e8c36a;
+  --gold-hover: #e8c36a;
+  --ember: #d4a23a;
+  --ember-hover: #e8c36a;
+  --ink: #1a1408;
+  --paper: #f4efe6;
+  --gold-text: #d4a23a;
+  --gold-2-text: #e8c36a;
+  --ember-text: #d4a23a;
   --success: #7fd49b;
   --danger: #ff8a80;
   --ph-s: 6%;
   --ph-l1: 19%;
   --ph-l2: 12%;
-  --ph-fg: #f7f3ea;
-  --ph-mark: #c8c1b3;
-  --ph-ring: rgba(231, 204, 255, 0.16);
-  --ph-spark: #f5bf70;
+  --ph-fg: #f4efe6;
+  --ph-mark: #a89b8c;
+  --ph-ring: rgba(232, 195, 106, 0.16);
+  --ph-spark: #d4a23a;
   color-scheme: dark;
 }
 
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-  --bg: #f6f2ea;
-  --card-bg: #fffcf6;
-  --surface: #ece5d8;
-  --input-bg: #fffcf6;
-  --fg: #211d17;
-  --muted: #575046;
-  --line: #8a8073;
-  --gold: #81500e;
-  --gold-2: #5c4f3f;
-  --gold-hover: #6b4009;
-  --ember: #81500e;
-  --ember-hover: #6b4009;
-  --ink: #fff9e9;
-  --paper: #211d17;
-  --gold-text: #78480b;
-  --gold-2-text: #5c4f3f;
-  --ember-text: #78480b;
+:root[data-theme="light"],
+[data-theme="light"] {
+  --bg: #faf8f4;
+  --card-bg: #ffffff;
+  --surface: #f1ece3;
+  --input-bg: #ffffff;
+  --fg: #14110d;
+  --muted: #5f564c;
+  --line: #ddd4c6;
+  --gold: #d4a23a;
+  --gold-2: #8a6414;
+  --gold-hover: #c4922a;
+  --ember: #d4a23a;
+  --ember-hover: #c4922a;
+  --ink: #1a1408;
+  --paper: #14110d;
+  --gold-text: #7a5310;
+  --gold-2-text: #6b4a0e;
+  --ember-text: #7a5310;
   --success: #1e6b3a;
   --danger: #b42318;
   --ph-s: 14%;
   --ph-l1: 89%;
   --ph-l2: 78%;
   --ph-fg: #211d17;
-  --ph-mark: #575046;
-  --ph-ring: rgba(31, 38, 29, 0.14);
-  --ph-spark: #81500e;
-  color-scheme: light;
-  }
-}
-
-/* Same specificity as the media rule above and later, so an explicit choice wins. */
-:root[data-theme="light"] {
-  --bg: #f6f2ea;
-  --card-bg: #fffcf6;
-  --surface: #ece5d8;
-  --input-bg: #fffcf6;
-  --fg: #211d17;
-  --muted: #575046;
-  --line: #8a8073;
-  --gold: #81500e;
-  --gold-2: #5c4f3f;
-  --gold-hover: #6b4009;
-  --ember: #81500e;
-  --ember-hover: #6b4009;
-  --ink: #fff9e9;
-  --paper: #211d17;
-  --gold-text: #78480b;
-  --gold-2-text: #5c4f3f;
-  --ember-text: #78480b;
-  --success: #1e6b3a;
-  --danger: #b42318;
-  --ph-s: 14%;
-  --ph-l1: 89%;
-  --ph-l2: 78%;
-  --ph-fg: #211d17;
-  --ph-mark: #575046;
-  --ph-ring: rgba(31, 38, 29, 0.14);
-  --ph-spark: #81500e;
+  --ph-mark: #5f564c;
+  --ph-ring: rgba(122, 83, 16, 0.14);
+  --ph-spark: #7a5310;
   color-scheme: light;
 }
 
@@ -357,23 +326,18 @@ html[data-saver="on"] [style*="background-image"]:not([data-keep]) {
 .blog-body img { border-radius: 1rem; width: 100%; height: auto; }
 .blog-body code { background: var(--input-bg); border-radius: 0.35rem; padding: 0.1em 0.35em; font-size: 0.92em; }
 
-/* Instagram-style home (matches the social preview): warm near-black with gold, always dark on the home page only. */
-.ig-home[data-theme="dark"] {
+/* Full-screen story viewer: always the dark palette, like Instagram stories, in both modes. */
+.ig-story {
   --bg: #0c0b09;
-  --card-bg: #171410;
   --surface: #221e18;
-  --input-bg: #221e18;
   --fg: #f4efe6;
   --paper: #f4efe6;
   --muted: #a89b8c;
   --line: #2e2820;
   --gold: #d4a23a;
-  --gold-2: #e8c36a;
-  --gold-hover: #e8c36a;
   --gold-text: #d4a23a;
   --ink: #1a1408;
   color-scheme: dark;
-  color: var(--fg);
 }
 
 /* Home feed on phones: keep the first post's actions (like, reviews, share, save, Interested, Going)

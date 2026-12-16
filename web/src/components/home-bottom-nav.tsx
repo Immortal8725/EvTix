@@ -5,10 +5,9 @@ import { usePathname } from "next/navigation";
 import { Briefcase, Compass, Home, Ticket, UserRound } from "lucide-react";
 
 /**
- * Bottom bar on the home page, matching the social preview's tabs
+ * Bottom bar on phones for every page, matching the social preview's tabs
  * (Home, Explore, Marketplace, Gigs, Profile), each mapped to a real production page.
- * There is no /profile or /account page on the site, so Profile opens My tickets,
- * which asks signed-out visitors to sign in.
+ * There is no /profile or /account page on the site, so Profile opens My tickets.
  */
 export const HOME_TABS = [
   { href: "/", label: "Home", icon: Home },
@@ -18,18 +17,24 @@ export const HOME_TABS = [
   { href: "/tickets", label: "Profile", icon: UserRound },
 ] as const;
 
+export function tabActive(path: string, href: string) {
+  if (href === "/") return path === "/";
+  if (href === "/explore") return path.startsWith("/explore") || path.startsWith("/events/");
+  if (href === "/tickets") return path.startsWith("/tickets") || path.startsWith("/account");
+  return path === href || path.startsWith(href + "/");
+}
+
 export function HomeBottomNav() {
   const path = usePathname();
-  if (path !== "/") return null;
+  if (path.startsWith("/scanner") || path.startsWith("/embed")) return null;
   return (
     <nav
-      aria-label="Home tabs"
-      data-theme="dark"
-      className="ig-home fixed inset-x-0 bottom-0 z-40 border-t border-line bg-page/95 text-paper backdrop-blur md:hidden"
+      aria-label="Main tabs"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-page/95 text-paper backdrop-blur md:hidden"
     >
       <ul className="mx-auto flex max-w-xl items-stretch justify-between px-2 pb-[env(safe-area-inset-bottom)]">
         {HOME_TABS.map((item) => {
-          const on = path === item.href;
+          const on = tabActive(path, item.href);
           const Icon = item.icon;
           return (
             <li key={item.label} className="flex-1">

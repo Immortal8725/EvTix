@@ -4,6 +4,7 @@ import { DiscoveryNav, DiscoveryUnavailable, PublicDiscovery } from "@/component
 import { fetchPublicDiscovery } from "@/lib/public-discovery-server";
 import { locationChoices } from "@/lib/public-discovery";
 import { ExploreBrowse, type ExploreEvent } from "@/components/explore-browse";
+import { ExploreGrid } from "@/components/explore-grid";
 import { apiQuery, parseFilters } from "@/lib/explore";
 
 const API = process.env.API_INTERNAL_URL || "http://127.0.0.1:18080";
@@ -37,6 +38,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
     const query = typeof raw.q === "string" ? raw.q.trim().slice(0, 140) : "";
     const cityQuery = typeof raw.city === "string" ? raw.city.trim().toLowerCase() : "";
     const city = events ? locationChoices(events).cities.find((name) => name.toLowerCase() === cityQuery) : undefined;
+    if (mode === "search") {
+      return events == null ? <DiscoveryUnavailable /> : <ExploreGrid events={events} />;
+    }
     return (
       <div className="space-y-5">
         <div>
