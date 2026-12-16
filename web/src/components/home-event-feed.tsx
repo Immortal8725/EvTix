@@ -240,7 +240,7 @@ function StoryViewer({ stories, index, onIndex, onClose }: { stories: FeedEvent[
   if (!story) return null;
   const place = [story.venueName, story.city].filter(Boolean).join(" · ");
   return (
-    <div role="dialog" aria-modal="true" aria-label={"Story: " + story.title} data-theme="dark" className="ig-home fixed inset-0 z-[60] flex flex-col bg-black text-paper">
+    <div role="dialog" aria-modal="true" aria-label={"Story: " + story.title} className="ig-story fixed inset-0 z-[60] flex flex-col bg-black text-paper">
       <div className="mx-auto flex h-full w-full max-w-md flex-col">
         <div className="flex gap-1 px-3 pt-3" aria-hidden="true">
           {stories.map((s, i) => (
@@ -357,7 +357,7 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
   if (posts.length === 0) return null;
 
   return (
-    <section id="event-feed" aria-label="Upcoming events feed" className="ig-home bg-page text-paper" data-theme="dark">
+    <section id="event-feed" aria-label="Upcoming events feed" className="bg-page text-paper">
       <h2 className="sr-only">Upcoming events</h2>
       {stories.length > 0 && (
         <nav aria-label="Event stories" className="border-b border-line">

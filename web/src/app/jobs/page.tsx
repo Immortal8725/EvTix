@@ -13,15 +13,15 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
   const [people, needs] = await Promise.all([fetchCrew(filter), fetchCrewNeeds(filter)]);
 
   return (
-    <div className="space-y-10">
+    <div className="mx-auto max-w-3xl space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs uppercase tracking-[0.2em] text-gold">Azantix roster</p>
-          <h1 className="font-display text-5xl">Crew belong to Azantix</h1>
-          <p className="mt-2 max-w-2xl text-paper/70">
+          <h1 className="text-2xl font-semibold">Gigs</h1>
+          <details className="mt-2 max-w-2xl text-sm text-paper/70"><summary className="min-h-8 cursor-pointer font-semibold text-gold">How crew gigs work</summary><p className="mt-1">
             Register as a person on the platform roster. When an organiser has a show, they hire you through Azantix or post a call.
             You bid, or show interest, for a role and a shift.
-          </p>
+          </p></details>
         </div>
         <div className="flex gap-2">
           <Link href="/jobs/profile" className="rounded-full border border-[var(--line)] px-5 py-2.5 text-sm font-semibold">
@@ -49,13 +49,13 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
       </div>
 
       <section className="space-y-3">
-        <h2 className="font-display text-3xl">Open calls</h2>
+        <h2 className="text-lg font-semibold">Open calls</h2>
         {needs.map((need) => (
           <Link key={need.id} href={`/jobs/needs/${need.id}`} className="card block p-5 hover:border-gold/40">
             <p className="text-xs uppercase text-gold">
               {crewLabel(need.role)} · {crewLabel(need.shift)}
             </p>
-            <h3 className="font-display text-3xl">{need.eventTitle}</h3>
+            <h3 className="text-base font-semibold">{need.eventTitle}</h3>
             <p className="mt-1 text-sm text-paper/70">{need.city}{need.note ? ` · ${need.note}` : ""}</p>
             <p className="mt-3 text-sm">
               {zar(need.rate)} offered · {need.filled}/{need.headcount} booked · {need.responseCount} response(s)
@@ -66,12 +66,12 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-display text-3xl">People on the roster</h2>
+        <h2 className="text-lg font-semibold">People on the roster</h2>
         <div className="grid gap-4 md:grid-cols-2">
           {people.map((person) => (
             <article key={person.id} className="card p-5">
               <p className="text-xs uppercase text-gold">{person.roster}</p>
-              <h3 className="font-display text-3xl">{person.name}</h3>
+              <h3 className="text-base font-semibold">{person.name}</h3>
               <p className="text-sm text-paper/70">
                 {person.city}
                 {person.dayRate != null ? ` · ${zar(person.dayRate)} / day` : ""}

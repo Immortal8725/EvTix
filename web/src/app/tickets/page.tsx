@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import { WALLET_KEY, walletFrom, walletStamp } from "@/lib/reach";
 import { api, getToken, when } from "@/lib/api";
-import { Badge } from "@/components/ui";
 import { LoadError, Skeleton } from "@/components/states";
 import { Banner } from "@/components/banner";
 import { PhonelessTicket } from "@/components/phoneless-ticket";
 import { useT } from "@/lib/i18n";
+import { getUser, SESSION_EVENT, type User } from "@/lib/api";
+import { Grid3x3, Ticket as TicketIcon, UserRound } from "lucide-react";
 
 type Ticket = {
   id: string;
@@ -26,6 +26,14 @@ export default function TicketsPage() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    const sync = () => setUser(getUser());
+    sync();
+    window.addEventListener(SESSION_EVENT, sync);
+    return () => window.removeEventListener(SESSION_EVENT, sync);
+  }, []);
 
   useEffect(() => {
     if (!getToken()) {
@@ -55,44 +63,83 @@ export default function TicketsPage() {
 
   if (needLogin) {
     return (
-      <p>
-        <Link href="/login" className="text-gold">{t("tickets.signIn")}</Link> {t("tickets.signInTail")}
-      </p>
+      <ProfileShell name="Your profile" subtitle="Sign in to see your tickets and saved events.">
+        <div className="flex flex-col items-center gap-4 px-6 py-14 text-center">
+          <span className="flex size-16 items-center justify-center rounded-full border-2 border-line"><TicketIcon className="size-8 text-muted" aria-hidden="true" /></span>
+          <p className="text-lg font-semibold text-paper">Your tickets live here</p>
+          <p className="max-w-xs text-sm text-muted">{t("tickets.signIn")} {t("tickets.signInTail")}</p>
+          <Link href="/login?next=%2Ftickets" className="inline-flex min-h-11 items-center rounded-full bg-gold px-8 text-sm font-semibold text-ink">Sign in</Link>
+        </div>
+      </ProfileShell>
     );
   }
 
   if (error && !tickets) return <LoadError title="We couldn't load your tickets" message={error} onRetry={() => setAttempt((n) => n + 1)} />;
   if (!tickets) return <Skeleton lines={3} label={t("tickets.loading")} />;
   if (!tickets.length) {
-    return <p className="text-paper/70">{t("tickets.empty")}</p>;
+    return (
+      <ProfileShell name={user?.name || "Your profile"} subtitle={t("tickets.empty")} count={0}>
+        <div className="flex flex-col items-center gap-4 px-6 py-14 text-center">
+          <span className="flex size-16 items-center justify-center rounded-full border-2 border-line"><TicketIcon className="size-8 text-muted" aria-hidden="true" /></span>
+          <p className="text-lg font-semibold text-paper">{t("tickets.empty")}</p>
+          <Link href="/explore" className="inline-flex min-h-11 items-center rounded-full bg-gold px-8 text-sm font-semibold text-ink">Explore events</Link>
+        </div>
+      </ProfileShell>
+    );
   }
 
   return (
-    <div className="space-y-5">
-      <h1 className="flex items-center gap-3 font-display text-4xl">
-        <Image src="/azantix-brand-icon.svg" alt="" width={32} height={32} className="shrink-0" unoptimized />
-        {t("tickets.title")}
-      </h1>
-      {savedAt && <p className="rounded-2xl border border-gold/40 p-3 text-sm">No signal. Showing your offline wallet ({walletStamp(savedAt).toLowerCase()}). QR codes still work.</p>}
-      <a className="text-xs text-gold underline" href="/account/lost-phone">{t("tickets.lostPhone")}</a>
-      <div className="grid gap-4 md:grid-cols-2">
+    <ProfileShell name={user?.name || t("tickets.title")} count={tickets.length}>
+      {savedAt && <p className="mx-4 rounded-2xl border border-gold/40 p-3 text-sm">No signal. Showing your offline wallet ({walletStamp(savedAt).toLowerCase()}). QR codes still work.</p>}
+      <div className="flex items-center justify-between border-b border-line px-4">
+        <p className="inline-flex min-h-11 items-center gap-2 border-b-2 border-paper text-sm font-semibold text-paper"><Grid3x3 className="size-4" aria-hidden="true" /> {t("tickets.title")}</p>
+        <a className="text-xs text-gold underline" href="/account/lost-phone">{t("tickets.lostPhone")}</a>
+      </div>
+      <div className="grid grid-cols-3 gap-0.5">
         {tickets.map((t) => (
-          <div key={t.id} className="card overflow-hidden hover:border-gold/40">
-          <Link href={`/tickets/${t.id}`} className="block">
-            <Banner src={t.event.bannerImageUrl} title={t.event.title} className="h-28" />
-            <div className="p-4">
-              <Badge tone={t.status === "valid" ? "moss" : "mute"}>{t.status}</Badge>
-              <h2 className="mt-2 font-display text-2xl">{t.event.title}</h2>
-              <p className="text-sm text-paper/70">
-                {t.ticketType} · {when(t.event.startDateTime)} · {t.event.venueName}
-              </p>
-              <p className="mt-2 font-mono text-xs text-gold">{t.bookingReference}</p>
-            </div>
-          </Link>
-          {t.status === "valid" && <PhonelessTicket ticketId={t.id} />}
+          <div key={t.id} className="min-w-0 bg-card">
+            <Link href={`/tickets/${t.id}`} className="relative block aspect-square overflow-hidden bg-input" aria-label={t.event.title}>
+              <Banner src={t.event.bannerImageUrl} title={t.event.title} className="h-full" size="thumb" />
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-1.5 pb-1 pt-5 text-[11px] font-semibold leading-tight text-white">
+                <span className="line-clamp-2">{t.event.title}</span>
+              </span>
+            </Link>
+            <p className="truncate px-1.5 pt-1 text-[11px] text-muted">{t.ticketType} · {when(t.event.startDateTime)}</p>
+            <p className="truncate px-1.5 font-mono text-[11px] text-gold">{t.bookingReference}</p>
+            {t.status === "valid" && <div className="px-1.5 pb-1"><PhonelessTicket ticketId={t.id} /></div>}
           </div>
         ))}
       </div>
+    </ProfileShell>
+  );
+}
+
+/** Profile-style header: avatar, name, ticket count, and links, then the ticket grid. */
+function ProfileShell({ name, subtitle, count, children }: { name: string; subtitle?: string; count?: number; children: React.ReactNode }) {
+  const initial = name.trim().charAt(0).toUpperCase();
+  return (
+    <div className="-mx-4 -my-6 w-auto max-w-3xl md:mx-auto">
+      <header className="px-4 pb-4 pt-2">
+        <div className="flex items-center gap-6">
+          <span className="flex size-20 shrink-0 items-center justify-center rounded-full bg-gold p-0.5" aria-hidden="true">
+            <span className="flex size-full items-center justify-center rounded-full border-2 border-[var(--bg)] bg-input text-2xl font-semibold text-paper">
+              {count != null && initial && /[A-Z0-9]/.test(initial) ? initial : <UserRound className="size-8" />}
+            </span>
+          </span>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-xl font-semibold text-paper">{name}</h1>
+            {count != null && (
+              <p className="mt-2 text-sm text-paper"><span className="font-semibold">{count}</span> <span className="text-muted">{count === 1 ? "ticket" : "tickets"}</span></p>
+            )}
+          </div>
+        </div>
+        {subtitle && <p className="mt-3 text-sm text-muted">{subtitle}</p>}
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <Link href="/following" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-input text-sm font-semibold text-paper">Following</Link>
+          <Link href="/account/notifications" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-input text-sm font-semibold text-paper">Notifications</Link>
+        </div>
+      </header>
+      {children}
     </div>
   );
 }

@@ -93,7 +93,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const from = prices.length ? Math.min(...prices) : null;
 
   return (
-    <div className="grid gap-8 pb-24 lg:grid-cols-[1.3fr_.7fr] md:pb-0">
+    <div className="grid gap-8 pb-44 lg:grid-cols-[1.3fr_.7fr] md:pb-0">
       {!past && <TrackingPixels eventId={event.id} />}
       <UtmCapture />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(eventJsonLd(event)) }} />
