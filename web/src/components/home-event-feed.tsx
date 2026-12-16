@@ -91,7 +91,7 @@ function SaveButton({ event }: { event: FeedEvent }) {
       onClick={saved.toggle}
       className={"ml-auto " + iconBtn}
     >
-      <Bookmark className={"size-6 " + (saved.on ? "fill-fg" : "")} aria-hidden="true" />
+      <Bookmark className={"size-6 " + (saved.on ? "fill-current" : "")} aria-hidden="true" />
     </button>
   );
 }
@@ -148,7 +148,7 @@ function InterestedButton({ event }: { event: FeedEvent }) {
       disabled={busy}
       aria-label={(on ? "Interested in " : "Mark interested: ") + event.title}
       onClick={mark}
-      className={"min-h-11 flex-1 rounded-full border text-sm font-semibold " + (on ? "border-gold text-gold" : "border-line text-paper")}
+      className={"min-h-11! flex-1 rounded-full border text-sm font-semibold " + (on ? "border-gold text-gold" : "border-line text-paper")}
     >
       {on ? "Interested ✓" : "Interested"}
     </button>
@@ -165,7 +165,7 @@ function GoingButton({ event }: { event: FeedEvent }) {
       aria-label={(going.on ? "Going (saved on this device): " : "Going: ") + event.title}
       title="Saved on this device"
       onClick={going.toggle}
-      className={"min-h-11 flex-1 rounded-full text-sm font-semibold " + (going.on ? "bg-gold text-ink" : "border border-line text-paper")}
+      className={"min-h-11! flex-1 rounded-full text-sm font-semibold " + (going.on ? "bg-gold text-ink" : "border border-line text-paper")}
     >
       {going.on ? "Going ✓" : "Going"}
     </button>
@@ -311,7 +311,8 @@ function FeedPost({ event }: { event: FeedEvent }) {
         {organiser?.id && <FollowPill organizerId={organiser.id} name={organiser.businessName} returnPath={page} />}
       </header>
       <Link href={page} className="block bg-raised" aria-label={"Open " + event.title}>
-        <Banner src={event.bannerImageUrl} title={event.title} className="aspect-[4/5] h-auto" size="hero" fit="cover" />
+        {/* On phones the photo is capped so the like row and Interested / Going sit above the fixed bottom tabs on first view. */}
+        <Banner src={event.bannerImageUrl} title={event.title} className="feed-post-photo aspect-[4/5] h-auto" size="hero" fit="cover" />
       </Link>
       <div className="flex items-center gap-1 px-2 pt-2">
         <LikeButton event={event} />
