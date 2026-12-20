@@ -10,7 +10,7 @@ import { eventBlurb, nativeShare } from "@/lib/share";
 import { isExternal } from "@/lib/listing";
 import { feedOrder, feedTicketAction, storyEvents, type FeedEvent } from "@/lib/home-feed";
 import { Banner } from "@/components/banner";
-import { useLocalReaction, useSignedInId, useStoryLike, useStoryReplies } from "@/components/reactions";
+import { useLocalReaction, usePostReplies, useSignedInId, useStoryLike, useStoryReplies } from "@/components/reactions";
 import { cleanReply, REACTIONS, reactionLabel, REPLY_MAX, type ReactionEmoji } from "@/lib/reactions";
 
 const PAGE = 8;
@@ -200,6 +200,65 @@ function FollowPill({ organizerId, name, returnPath }: { organizerId: string; na
       {on ? "Following" : "Follow"}
       <span className="sr-only"> {name}</span>
     </button>
+  );
+}
+
+function PostComments({ event, open, onOpen }: { event: FeedEvent; open: boolean; onOpen: () => void }) {
+  const { replies, add, signedIn, ready } = usePostReplies(event.id);
+  const [draft, setDraft] = useState("");
+  if (!ready) return null;
+  if (!signedIn) {
+    return (
+      <Link href={"/login?next=" + encodeURIComponent("/")} className="text-sm font-semibold text-gold">
+        Sign in to comment
+      </Link>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      {!open && (
+        <button type="button" onClick={onOpen} className="text-sm text-muted">
+          {replies.length === 0 ? "Add a comment" : replies.length + (replies.length === 1 ? " comment" : " comments")}
+        </button>
+      )}
+      {open && (
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (add(draft)) setDraft("");
+          }}
+        >
+          <ul className="space-y-1 text-sm">
+            {replies.map((reply, i) => (
+              <li key={reply.at + i}>
+                <span className="font-semibold">You</span> {reply.text}
+              </li>
+            ))}
+            {replies.length === 0 && <li className="text-muted">Be the first to comment.</li>}
+          </ul>
+          <div className="flex gap-2">
+            <label className="sr-only" htmlFor={"post-comment-" + event.id}>
+              Comment on {event.title}
+            </label>
+            <input
+              id={"post-comment-" + event.id}
+              value={draft}
+              maxLength={REPLY_MAX}
+              autoFocus
+              enterKeyHint="send"
+              autoComplete="off"
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Add a comment"
+              className="min-h-11 flex-1 rounded-full border border-line bg-raised px-4 text-sm text-paper"
+            />
+            <button type="submit" className="min-h-11 rounded-full px-3 text-sm font-semibold text-gold">
+              Post
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -440,6 +499,7 @@ function FeedPost({ event }: { event: FeedEvent }) {
   const action = feedTicketAction(event, (n) => money(n, event.currency || "ZAR"));
   const organiser = !external && event.organizer?.id && event.organizer.businessName ? event.organizer : null;
   const account = organiser?.businessName || event.title;
+  const [commentsOpen, setCommentsOpen] = useState(false);
   return (
     <article className="border-b border-line pb-4" aria-label={event.title}>
       <header className="flex items-center gap-3 px-4 py-3">
@@ -468,9 +528,9 @@ function FeedPost({ event }: { event: FeedEvent }) {
       </Link>
       <div className="flex items-center gap-1 px-2 pt-2">
         <LikeButton event={event} />
-        <Link href={page + "#reviews-title"} aria-label={"Reviews for " + event.title} title="Reviews" className={iconBtn}>
+        <button type="button" onClick={() => setCommentsOpen(true)} aria-label={"Comment on " + event.title} title="Comment" className={iconBtn}>
           <MessageCircle className="size-6" aria-hidden="true" />
-        </Link>
+        </button>
         <ShareButton event={event} />
         <SaveButton event={event} />
       </div>
@@ -492,6 +552,7 @@ function FeedPost({ event }: { event: FeedEvent }) {
           {external && <span className="text-muted">{action.note}</span>}
           {!external && action.note && <span className="text-muted">{action.note}</span>}
         </p>
+        <PostComments event={event} open={commentsOpen} onOpen={() => setCommentsOpen(true)} />
       </div>
     </article>
   );
