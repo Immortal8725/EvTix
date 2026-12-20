@@ -439,15 +439,16 @@ function FeedPost({ event }: { event: FeedEvent }) {
   const external = isExternal(event);
   const action = feedTicketAction(event, (n) => money(n, event.currency || "ZAR"));
   const organiser = !external && event.organizer?.id && event.organizer.businessName ? event.organizer : null;
+  const account = organiser?.businessName || event.title;
   return (
     <article className="border-b border-line pb-4" aria-label={event.title}>
       <header className="flex items-center gap-3 px-4 py-3">
-        <Link href={page} className="size-11 shrink-0 overflow-hidden rounded-full bg-raised" aria-hidden="true" tabIndex={-1}>
-          <Banner src={event.bannerImageUrl} title={event.title} className="h-full" size="thumb" />
+        <Link href={page} className="size-11 shrink-0 overflow-hidden rounded-full bg-gold p-0.5" aria-hidden="true" tabIndex={-1}>
+          <Banner src={event.bannerImageUrl} title={event.title} className="h-full rounded-full" size="thumb" />
         </Link>
         <div className="min-w-0 flex-1">
-          <Link href={page} className="block truncate font-semibold text-paper hover:underline">
-            {event.title}
+          <Link href={organiser?.slug ? "/o/" + organiser.slug : page} className="block truncate font-semibold text-paper hover:underline">
+            {account}
           </Link>
           <p className="flex min-w-0 items-center gap-1 truncate text-sm text-muted">
             {event.venueName && (
