@@ -41,6 +41,10 @@ export function storyReplyStorageKey(userId: string, eventId: string): string {
   return "azantix.story-replies.local.v1:" + userId + ":" + eventId;
 }
 
+export function postReplyStorageKey(userId: string, eventId: string): string {
+  return "azantix.post-replies.local.v1:" + userId + ":" + eventId;
+}
+
 export const REPLY_MAX = 500;
 const REPLIES_KEPT = 20;
 

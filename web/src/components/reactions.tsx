@@ -12,6 +12,7 @@ import {
   REACTIONS,
   storyLikeStorageKey,
   storyReplyStorageKey,
+  postReplyStorageKey,
   type ReactionEmoji,
   type ReactionTarget,
   type StoryReply,
@@ -96,8 +97,17 @@ export function useStoryLike(eventId: string) {
 
 /** Replies to a story, kept on this device only. Organisers do not receive them yet. */
 export function useStoryReplies(eventId: string) {
+  return useDeviceReplies(storyReplyStorageKey, eventId);
+}
+
+/** Comments on a feed post, kept on this device only. */
+export function usePostReplies(eventId: string) {
+  return useDeviceReplies(postReplyStorageKey, eventId);
+}
+
+function useDeviceReplies(keyFor: (userId: string, eventId: string) => string, eventId: string) {
   const userId = useSignedInId();
-  const key = userId ? storyReplyStorageKey(userId, eventId) : null;
+  const key = userId ? keyFor(userId, eventId) : null;
   const [replies, setReplies] = useState<StoryReply[]>([]);
   useEffect(() => {
     setReplies(parseReplies(readKey(key)));
@@ -109,7 +119,7 @@ export function useStoryReplies(eventId: string) {
     setReplies(next);
     return true;
   };
-  return { replies, add };
+  return { replies, add, signedIn: userId !== null && userId !== undefined, ready: userId !== undefined };
 }
 
 /**
