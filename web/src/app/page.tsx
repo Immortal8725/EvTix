@@ -64,17 +64,6 @@ export default async function HomePage() {
         />
       )}
       <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 md:space-y-10">
-      {!loadError && (
-        <a
-          href="#event-search"
-          className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line bg-input px-4 text-sm font-semibold text-paper md:hidden"
-        >
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
-          </svg>
-          Search events
-        </a>
-      )}
       <HomeSocialFeed />
       {hero.length > 0 && (
         <HeroCarousel
