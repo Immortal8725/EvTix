@@ -11,6 +11,8 @@ import { isExternal } from "@/lib/listing";
 import { feedOrder, feedTicketAction, storyEvents, type FeedEvent } from "@/lib/home-feed";
 import { Banner } from "@/components/banner";
 import { CommentReactions, useLocalReaction, usePostReplies, useSignedInId, useStoryLike, useStoryReplies } from "@/components/reactions";
+import { EventCard } from "@/components/events/EventCard";
+import type { Event } from "@/types/event";
 import { cleanReply, REACTIONS, reactionLabel, REPLY_MAX, type ReactionEmoji } from "@/lib/reactions";
 
 const PAGE = 8;
@@ -561,6 +563,29 @@ function FeedPost({ event }: { event: FeedEvent }) {
   );
 }
 
+function toCard(event: FeedEvent): Event {
+  const prices = (event.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price));
+  return {
+    id: event.id,
+    title: event.title,
+    flyerUrl: event.bannerImageUrl || "",
+    organizerName: event.organizer?.businessName || "[ORGANIZER NAME]",
+    startsAt: event.startDateTime,
+    venueName: event.venueName,
+    city: event.city,
+    priceFrom: prices.length ? Math.min(...prices) : null,
+    ticketUrl: "/events/" + encodeURIComponent(event.slug),
+    likes: 0,
+    comments: 0,
+    going: 0,
+    interested: 0,
+    isLiked: false,
+    isSaved: false,
+    isInterested: false,
+    isGoing: false,
+  };
+}
+
 /**
  * Instagram-style home feed, laid out like the Azantix social preview, built from real upcoming events:
  * a stories row of real posters, then photo-first posts with like, reviews, share, save, Interested and Going.
@@ -580,14 +605,14 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
         <nav aria-label="Event stories" className="border-b border-line">
           <ul className="mx-auto flex max-w-xl gap-3 overflow-x-auto px-4 py-4">
             {stories.map((s, i) => (
-              <li key={s.id} className="w-16 shrink-0">
+              <li key={s.id} className="w-20 shrink-0">
                 <button type="button" onClick={() => setOpen(i)} aria-label={"View story, " + s.title} className="flex w-full flex-col items-center gap-1">
                   <span className="block rounded-full bg-gold p-0.5">
                     <span className="block size-14 overflow-hidden rounded-full border-2 border-[var(--bg)] bg-raised">
                       <Banner src={s.bannerImageUrl} title={s.title} className="h-full" size="thumb" />
                     </span>
                   </span>
-                  <span className="w-full truncate text-center text-xs text-paper">{s.title}</span>
+                  <span className="w-full text-center text-xs leading-tight text-paper">{s.title}</span>
                 </button>
               </li>
             ))}
@@ -595,9 +620,9 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
         </nav>
       )}
 
-      <div className="mx-auto flex w-full max-w-xl flex-col">
+      <div className="mx-auto flex w-full max-w-[430px] flex-col gap-4 py-4">
         {posts.slice(0, shown).map((e) => (
-          <FeedPost key={e.id} event={e} />
+          <EventCard key={e.id} event={toCard(e)} />
         ))}
         {shown < posts.length && (
           <button
