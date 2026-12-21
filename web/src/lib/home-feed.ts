@@ -11,7 +11,7 @@ export type FeedEvent = ExternalFields & {
   bannerImageUrl?: string;
   currency?: string;
   soldOut?: boolean;
-  ticketTypes?: { price: number; soldOut?: boolean }[];
+  ticketTypes?: { id?: string; name?: string; price: number; soldOut?: boolean; quantityAvailable?: number }[];
   organizer?: { id?: string; businessName: string; slug?: string; followerCount?: number } | null;
 };
 
