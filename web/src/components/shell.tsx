@@ -138,7 +138,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/account/notifications" aria-label="Notifications" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
               <Bell className="size-5" aria-hidden="true" />
             </Link>
-            <ModeSwitch />
             {sections.length > 0 && (
               <div className="sm:relative">
                 {toggle("workspace", "Workspace", "Workspace", "px-2")}
@@ -160,6 +159,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {menu === "account" && (
                 <div id="az-menu-account" className={`${panelClass} sm:right-0`}>
                   <p className={`${panelHeading} font-semibold`}>{user ? "Your account" : "Azantix links"}</p>
+                  <div className="flex items-center justify-between px-3 py-2">
+                    <span className="text-sm text-muted">Theme</span>
+                    <ModeSwitch />
+                  </div>
                   {user && (
                     <>
                       <p className="truncate px-3 py-2 text-xs font-semibold text-muted" title={user.name}>{user.name}</p>
