@@ -498,6 +498,33 @@ function StoryViewer({ stories, index, onIndex, onClose }: { stories: FeedEvent[
   );
 }
 
+function TicketSelect({ event }: { event: FeedEvent }) {
+  const tickets = (event.ticketTypes || []).filter((ticket) => !ticket.soldOut);
+  const [id, setId] = useState(tickets[0]?.id || "");
+  if (tickets.length === 0) return null;
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block text-muted">Available tickets</span>
+      <select
+        value={id}
+        onChange={(e) => setId(e.target.value)}
+        aria-label={"Available tickets for " + event.title}
+        className="min-h-11 w-full rounded-2xl border border-line bg-input px-3 text-paper"
+      >
+        {tickets.map((ticket, index) => {
+          const price = Number(ticket.price);
+          const label = (ticket.name || "Ticket") + " · " + (price === 0 ? "Free" : "R" + price) + (ticket.quantityAvailable != null ? " · " + ticket.quantityAvailable + " left" : "");
+          return (
+            <option key={ticket.id || index} value={ticket.id || String(index)}>
+              {label}
+            </option>
+          );
+        })}
+      </select>
+    </label>
+  );
+}
+
 function FeedPost({ event }: { event: FeedEvent }) {
   const page = eventPath(event);
   const external = isExternal(event);
@@ -557,6 +584,7 @@ function FeedPost({ event }: { event: FeedEvent }) {
           {external && <span className="text-muted">{action.note}</span>}
           {!external && action.note && <span className="text-muted">{action.note}</span>}
         </p>
+        <TicketSelect event={event} />
         <PostComments event={event} open={commentsOpen} onOpen={() => setCommentsOpen(true)} />
       </div>
     </article>
@@ -628,9 +656,9 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
         </nav>
       )}
 
-      <div className="mx-auto flex w-full max-w-[430px] flex-col gap-4 py-4">
+      <div className="mx-auto flex w-full max-w-xl flex-col">
         {posts.slice(0, shown).map((e) => (
-          <EventCard key={e.id} event={toCard(e)} />
+          <FeedPost key={e.id} event={e} />
         ))}
         {shown < posts.length && (
           <button
