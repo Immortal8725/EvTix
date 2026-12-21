@@ -49,6 +49,9 @@ export function EventActions({ event }: { event: Event }) {
     await navigator.clipboard.writeText(url).catch(() => undefined);
   }
 
+  const available = event.tickets.filter((ticket) => !ticket.soldOut);
+  const [ticketId, setTicketId] = useState(available[0]?.id || "");
+  const chosen = available.find((ticket) => ticket.id === ticketId) || available[0];
   const price = event.priceFrom === 0 ? "Free entry" : event.priceFrom == null ? "Price on event page" : `Tickets from R${event.priceFrom}`;
 
   return (
@@ -80,9 +83,29 @@ export function EventActions({ event }: { event: Event }) {
         </li>
         <li className="flex items-center gap-2">
           <TicketIcon />
-          <span>{price}</span>
+          <span>{chosen ? money(chosen.price) : price}</span>
         </li>
       </ul>
+      {available.length > 0 ? (
+        <label className="block text-sm">
+          <span className="mb-1 block text-muted">Available tickets</span>
+          <select
+            value={ticketId}
+            onChange={(e) => setTicketId(e.target.value)}
+            aria-label={`Available tickets for ${event.title}`}
+            className="min-h-11 w-full rounded-[16px] border border-line bg-input px-3 text-paper"
+          >
+            {available.map((ticket) => (
+              <option key={ticket.id} value={ticket.id}>
+                {ticket.name} · {money(ticket.price)}
+                {ticket.available != null ? ` · ${ticket.available} left` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p className="text-sm text-muted">{price}</p>
+      )}
       <a href={event.ticketUrl} target="_blank" rel="noopener noreferrer" className="flex h-14 items-center justify-center rounded-[16px] bg-gold text-base font-semibold text-ink">
         Get tickets
       </a>
@@ -96,6 +119,10 @@ export function EventActions({ event }: { event: Event }) {
       </div>
     </div>
   );
+}
+
+function money(amount: number) {
+  return amount === 0 ? "Free" : `R${amount}`;
 }
 
 function when(iso: string) {

@@ -1,3 +1,11 @@
+export type TicketOption = {
+  id: string;
+  name: string;
+  price: number;
+  available: number | null;
+  soldOut: boolean;
+};
+
 export type Event = {
   id: string;
   title: string;
@@ -9,6 +17,7 @@ export type Event = {
   city: string;
   priceFrom: number | null;
   ticketUrl: string;
+  tickets: TicketOption[];
   likes: number;
   comments: number;
   going: number;

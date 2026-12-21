@@ -564,7 +564,14 @@ function FeedPost({ event }: { event: FeedEvent }) {
 }
 
 function toCard(event: FeedEvent): Event {
-  const prices = (event.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price));
+  const tickets = (event.ticketTypes || []).map((ticket, index) => ({
+    id: ticket.id || event.id + "-" + index,
+    name: ticket.name || "Ticket",
+    price: Number(ticket.price),
+    available: ticket.quantityAvailable ?? null,
+    soldOut: !!ticket.soldOut,
+  }));
+  const prices = tickets.filter((ticket) => !ticket.soldOut).map((ticket) => ticket.price);
   return {
     id: event.id,
     title: event.title,
@@ -575,6 +582,7 @@ function toCard(event: FeedEvent): Event {
     city: event.city,
     priceFrom: prices.length ? Math.min(...prices) : null,
     ticketUrl: "/events/" + encodeURIComponent(event.slug),
+    tickets,
     likes: 0,
     comments: 0,
     going: 0,
