@@ -10,7 +10,7 @@ import { eventBlurb, nativeShare } from "@/lib/share";
 import { isExternal } from "@/lib/listing";
 import { feedOrder, feedTicketAction, storyEvents, type FeedEvent } from "@/lib/home-feed";
 import { Banner } from "@/components/banner";
-import { useLocalReaction, usePostReplies, useSignedInId, useStoryLike, useStoryReplies } from "@/components/reactions";
+import { CommentReactions, useLocalReaction, usePostReplies, useSignedInId, useStoryLike, useStoryReplies } from "@/components/reactions";
 import { cleanReply, REACTIONS, reactionLabel, REPLY_MAX, type ReactionEmoji } from "@/lib/reactions";
 
 const PAGE = 8;
@@ -229,10 +229,13 @@ function PostComments({ event, open, onOpen }: { event: FeedEvent; open: boolean
             if (add(draft)) setDraft("");
           }}
         >
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-2 text-sm">
             {replies.map((reply, i) => (
               <li key={reply.at + i}>
-                <span className="font-semibold">You</span> {reply.text}
+                <p>
+                  <span className="font-semibold">You</span> {reply.text}
+                </p>
+                <CommentReactions id={"post:" + event.id + ":" + reply.at} about="this comment" returnPath="/" />
               </li>
             ))}
             {replies.length === 0 && <li className="text-muted">Be the first to comment.</li>}
