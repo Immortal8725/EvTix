@@ -44,16 +44,41 @@ export function feedTicketAction(e: FeedEvent, fmt: (n: number) => string): Feed
   return { href: `${page}#tickets`, label: "Get tickets", external: false, note };
 }
 
-/** Events for the stories row: upcoming events that have a real poster, soonest first. */
-export function storyEvents<T extends { bannerImageUrl?: string; startDateTime: string }>(events: T[], limit = 20): T[] {
-  return events
-    .filter((e) => !!e.bannerImageUrl)
-    .slice()
-    .sort((a, b) => a.startDateTime.localeCompare(b.startDateTime))
-    .slice(0, limit);
+type Dated = { startDateTime: string };
+
+function startsAt(e: Dated) {
+  return new Date(e.startDateTime).getTime();
 }
 
-/** Feed order: soonest first. */
-export function feedOrder<T extends { startDateTime: string }>(events: T[]): T[] {
-  return events.slice().sort((a, b) => a.startDateTime.localeCompare(b.startDateTime));
+/**
+ * Home order: events that have not started yet come first, soonest first. Events whose start date has
+ * already passed follow, most recent first, even when a long end date keeps them listed (for example a
+ * listing that started on 1 Dec but ends in February). When nothing is still ahead, the already-started
+ * events are kept so the row is not left empty.
+ */
+export function upcomingFirst<T extends Dated>(events: T[], now: Date = new Date()): T[] {
+  const t = now.getTime();
+  const ahead: T[] = [];
+  const started: T[] = [];
+  for (const e of events) {
+    const s = startsAt(e);
+    if (!Number.isNaN(s) && s < t) started.push(e);
+    else ahead.push(e);
+  }
+  ahead.sort((a, b) => a.startDateTime.localeCompare(b.startDateTime));
+  started.sort((a, b) => b.startDateTime.localeCompare(a.startDateTime));
+  return ahead.length ? [...ahead, ...started] : started;
+}
+
+/** Events for the stories row: upcoming events that have a real poster, not-yet-started first. */
+export function storyEvents<T extends Dated & { bannerImageUrl?: string }>(events: T[], limit = 20, now: Date = new Date()): T[] {
+  return upcomingFirst(
+    events.filter((e) => !!e.bannerImageUrl),
+    now,
+  ).slice(0, limit);
+}
+
+/** Feed order: not-yet-started events first, soonest first. */
+export function feedOrder<T extends Dated>(events: T[], now: Date = new Date()): T[] {
+  return upcomingFirst(events, now);
 }
