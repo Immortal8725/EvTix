@@ -11,6 +11,8 @@ export type DiscoveryEvent = {
   venueName?: string;
   venueAddress?: string;
   category?: string;
+  /** Organiser business name, used for interest-based Explore recommendations. */
+  organiserName?: string;
   listingType?: string | null;
   fromPrice?: number | null;
   currency?: string;
