@@ -32,7 +32,7 @@ export function ExploreGrid({
     <div className="-mx-4 -my-6 w-auto max-w-3xl md:mx-auto">
       <h1 className="sr-only">Explore events and people</h1>
 
-      <div role="tablist" aria-label="Explore" className="mx-4 mb-3 grid grid-cols-2 rounded-xl bg-[var(--surface)] p-1">
+      <div role="tablist" aria-label="Explore" className="mx-4 mb-3 grid grid-cols-3 rounded-xl bg-[var(--surface)] p-1">
         <button
           type="button"
           role="tab"
@@ -58,6 +58,12 @@ export function ExploreGrid({
           <Users className="size-3.5" aria-hidden="true" />
           <span>People</span>
         </button>
+        <Link
+          href="/communities"
+          className="inline-flex min-h-9 items-center justify-center rounded-lg text-sm font-semibold text-muted transition-colors hover:text-paper"
+        >
+          Clubs
+        </Link>
       </div>
 
       {tab === "people" ? (

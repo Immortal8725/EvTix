@@ -35,7 +35,8 @@ public class SocialService {
 			String bio,
 			String avatarUrl,
 			Boolean clearAvatar,
-			Boolean isPrivate) {}
+			Boolean isPrivate,
+			String attendanceVisibility) {}
 
 	/** Ensures the given user has a row in user_profiles, generating a unique default handle if needed. */
 	@Transactional
@@ -91,7 +92,7 @@ public class SocialService {
 	public Map<String, Object> updateMyProfile(UUID userId, UpdateProfileRequest req) {
 		ensureProfile(userId);
 		Map<String, Object> current = db.queryForMap(
-				"SELECT handle, display_name, bio, avatar_url, is_private FROM user_profiles WHERE user_id = :id",
+				"SELECT handle, display_name, bio, avatar_url, is_private, attendance_visibility FROM user_profiles WHERE user_id = :id",
 				Map.of("id", userId));
 
 		String nextHandle = req.handle() != null ? SocialRules.validateHandle(req.handle()) : (String) current.get("handle");
@@ -107,6 +108,9 @@ public class SocialService {
 		}
 		boolean wasPrivate = Boolean.TRUE.equals(current.get("is_private"));
 		boolean nextPrivate = req.isPrivate() != null ? req.isPrivate() : wasPrivate;
+		String nextVisibility = req.attendanceVisibility() != null
+				? SocialPhasesRules.validateAttendanceVisibility(req.attendanceVisibility())
+				: (String) current.getOrDefault("attendance_visibility", "FRIENDS");
 
 		Integer taken = db.queryForObject(
 				"SELECT count(*) FROM user_profiles WHERE lower(handle) = lower(:h) AND user_id <> :id",
@@ -124,6 +128,7 @@ public class SocialService {
 					    bio = :bio,
 					    avatar_url = :avatarUrl,
 					    is_private = :isPrivate,
+					    attendance_visibility = :attendanceVisibility,
 					    updated_at = NOW()
 					WHERE user_id = :id
 					""",
@@ -132,7 +137,8 @@ public class SocialService {
 							.addValue("displayName", nextDisplay)
 							.addValue("bio", nextBio)
 							.addValue("avatarUrl", nextAvatar)
-							.addValue("isPrivate", nextPrivate));
+							.addValue("isPrivate", nextPrivate)
+							.addValue("attendanceVisibility", nextVisibility));
 		} catch (DataIntegrityViolationException e) {
 			throw ApiException.conflict("That @handle is already taken. Please try another.");
 		}
@@ -163,6 +169,7 @@ public class SocialService {
 				  p.bio,
 				  p.avatar_url,
 				  p.is_private,
+				  p.attendance_visibility,
 				  p.created_at,
 				  (SELECT count(*) FROM user_follows f WHERE f.following_id = p.user_id AND f.status = 'ACCEPTED') AS follower_count,
 				  (SELECT count(*) FROM user_follows f WHERE f.follower_id = p.user_id AND f.status = 'ACCEPTED') AS following_count,
@@ -204,6 +211,7 @@ public class SocialService {
 				  p.bio,
 				  p.avatar_url,
 				  p.is_private,
+				  p.attendance_visibility,
 				  p.created_at,
 				  (SELECT count(*) FROM user_follows f WHERE f.following_id = p.user_id AND f.status = 'ACCEPTED') AS follower_count,
 				  (SELECT count(*) FROM user_follows f WHERE f.follower_id = p.user_id AND f.status = 'ACCEPTED') AS following_count,
@@ -434,6 +442,7 @@ public class SocialService {
 				  p.bio,
 				  p.avatar_url,
 				  p.is_private,
+				  p.attendance_visibility,
 				  p.created_at,
 				  (SELECT count(*) FROM user_follows f WHERE f.following_id = p.user_id AND f.status = 'ACCEPTED') AS follower_count,
 				  (SELECT count(*) FROM user_follows f WHERE f.follower_id = p.user_id AND f.status = 'ACCEPTED') AS following_count,
@@ -496,6 +505,7 @@ public class SocialService {
 		m.put("bio", rs.getString("bio"));
 		m.put("avatarUrl", rs.getString("avatar_url"));
 		m.put("isPrivate", isPrivate);
+		m.put("attendanceVisibility", rs.getString("attendance_visibility"));
 		m.put("followerCount", rs.getLong("follower_count"));
 		m.put("followingCount", rs.getLong("following_count"));
 		m.put("friendCount", rs.getLong("friend_count"));
@@ -505,5 +515,62 @@ public class SocialService {
 		m.put("isSelf", isSelf);
 		m.put("canViewDetails", SocialRules.canViewPrivateLists(isPrivate, isSelf, outgoing));
 		return m;
+	}
+
+	/** Parses @handle mentions from text, stores valid mentions in user_mentions, and creates in-app alerts. */
+	@Transactional
+	public void recordMentions(UUID authorId, String sourceType, String sourceId, String text) {
+		List<String> handles = SocialPhasesRules.extractMentions(text);
+		if (handles.isEmpty()) return;
+		String authorHandle = ensureProfile(authorId);
+		for (String h : handles) {
+			List<UUID> ids = db.queryForList(
+					"SELECT user_id FROM user_profiles WHERE lower(handle) = lower(:h)",
+					Map.of("h", h),
+					UUID.class);
+			if (ids.isEmpty()) continue;
+			UUID targetId = ids.get(0);
+			if (targetId.equals(authorId)) continue;
+			db.update("""
+					INSERT INTO user_mentions (author_id, mentioned_user_id, source_type, source_id)
+					VALUES (:author, :target, :stype, :sid)
+					""",
+					Map.of("author", authorId, "target", targetId, "stype", sourceType, "sid", sourceId));
+			users.findById(targetId).ifPresent(targetUser ->
+					notify.inApp(targetUser, "social_mention", "@" + authorHandle + " mentioned you."));
+		}
+	}
+
+	public Map<String, Object> socialNotifications(UUID userId) {
+		ensureProfile(userId);
+		List<Map<String, Object>> mentions = db.query("""
+				SELECT
+				  m.id,
+				  m.source_type,
+				  m.source_id,
+				  m.created_at,
+				  p.user_id AS author_id,
+				  p.handle AS author_handle,
+				  p.display_name AS author_name,
+				  p.avatar_url AS author_avatar
+				FROM user_mentions m
+				JOIN user_profiles p ON p.user_id = m.author_id
+				WHERE m.mentioned_user_id = :me
+				ORDER BY m.created_at DESC
+				LIMIT 40
+				""",
+				Map.of("me", userId),
+				(rs, rowNum) -> {
+					Map<String, Object> row = new LinkedHashMap<>();
+					row.put("id", rs.getObject("id", UUID.class));
+					row.put("sourceType", rs.getString("source_type"));
+					row.put("sourceId", rs.getString("source_id"));
+					row.put("createdAt", rs.getObject("created_at", OffsetDateTime.class));
+					row.put("authorHandle", rs.getString("author_handle"));
+					row.put("authorName", rs.getString("author_name"));
+					row.put("authorAvatar", rs.getString("author_avatar"));
+					return row;
+				});
+		return Map.of("mentions", mentions);
 	}
 }

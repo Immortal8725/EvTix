@@ -12,6 +12,7 @@ import { feedOrder, feedTicketAction, storyEvents, type FeedEvent } from "@/lib/
 import { Banner } from "@/components/banner";
 import { CommentReactions, useLocalReaction, usePostReplies, useSignedInId, useStoryLike, useStoryReplies } from "@/components/reactions";
 import { EventCard } from "@/components/events/EventCard";
+import { MentionText, SendEventButton } from "@/components/social-phases-ui";
 import type { Event } from "@/types/event";
 import { cleanReply, REACTIONS, reactionLabel, REPLY_MAX, type ReactionEmoji } from "@/lib/reactions";
 
@@ -400,7 +401,7 @@ function StoryReactions({ story }: { story: FeedEvent }) {
         </button>
       </form>
       <p className="min-h-4 text-xs text-muted" aria-live="polite">
-        {status || (last ? "Your last reply: " + last.text : "Reactions and replies stay private on this device.")}
+        {status ? status : last ? (<>Your last reply: <MentionText text={last.text} /></>) : "Reactions and replies stay private on this device."}
       </p>
     </div>
   );
@@ -564,6 +565,7 @@ function FeedPost({ event }: { event: FeedEvent }) {
           <MessageCircle className="size-6" aria-hidden="true" />
         </button>
         <ShareButton event={event} />
+              <SendEventButton eventId={event.id} eventTitle={event.title} returnPath="/" compact />
         <SaveButton event={event} />
       </div>
       <div className="space-y-3 px-4">
