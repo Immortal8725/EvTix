@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "Azantix Scanner",
+    "icon": "./assets/azantix-icon.png",
     "slug": "vula-scanner",
     "version": "1.1.6",
     "orientation": "portrait",
@@ -13,6 +14,10 @@
       "bundleIdentifier": "za.co.azantix.scanner"
     },
     "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/azantix-adaptive-icon.png",
+        "backgroundColor": "#151513"
+      },
       "permissions": [
         "android.permission.NFC",
         "android.permission.CAMERA",

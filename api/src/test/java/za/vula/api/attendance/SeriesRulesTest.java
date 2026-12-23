@@ -40,6 +40,21 @@ class SeriesRulesTest {
 	}
 
 	@Test
+	void anOldSeriesRollsForwardWithoutConsumingItsLimitOnHistory() {
+		OffsetDateTime oldWeekly = FIRST.minusYears(4);
+		OffsetDateTime oldDaily = FIRST.minusYears(4);
+		for (var rule : List.of("daily", "weekly")) {
+			OffsetDateTime first = "weekly".equals(rule) ? oldWeekly : oldDaily;
+			var days = SeriesRules.occurrences(rule, first, null, null, NOW);
+			assertFalse(days.isEmpty());
+			assertTrue(days.size() < SeriesRules.MAX_SESSIONS);
+			assertTrue(days.getFirst().isAfter(NOW.minusDays(2)));
+			assertTrue(days.stream().allMatch(t -> t.getHour() == 18));
+			if ("weekly".equals(rule)) assertTrue(days.stream().allMatch(t -> t.getDayOfWeek() == first.getDayOfWeek()));
+		}
+	}
+
+	@Test
 	void sessionLengthAndPercent() {
 		assertEquals(2, SeriesRules.length(FIRST, FIRST.plusHours(2)).toHours());
 		assertEquals(24, SeriesRules.length(FIRST, FIRST.plusWeeks(6)).toHours());

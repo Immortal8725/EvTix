@@ -98,7 +98,7 @@ public class Event {
 	private OffsetDateTime refundWindowUntil;
 	/** Fan resale ceiling above face value, in percent. 0 = face value only (the default); never more than 10. */
 	private java.math.BigDecimal resaleMaxMarkupPct = java.math.BigDecimal.ZERO;
-	/** azantix (we sell the tickets) | external (shown here, sold by the organiser elsewhere). */
+	/** azantix (we sell the tickets) | external (sold elsewhere) | drop_in (no tickets). */
 	@Column(name = "listing_type", nullable = false)
 	private String listingType = "azantix";
 	/** External listings only: the official seller's https link, the button label and where the details came from. */

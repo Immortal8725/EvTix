@@ -1,0 +1,677 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Bookmark, Building2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, X } from "lucide-react";
+import { api, getToken, getUser, money, rememberInterest, safeNext, SESSION_EVENT, when } from "@/lib/api";
+import { eventBlurb, nativeShare } from "@/lib/share";
+import { isExternal } from "@/lib/listing";
+import { feedOrder, feedTicketAction, storyEvents, type FeedEvent } from "@/lib/home-feed";
+import { Banner } from "@/components/banner";
+import { CommentReactions, useLocalReaction, usePostReplies, useSignedInId, useStoryLike, useStoryReplies } from "@/components/reactions";
+import { EventCard } from "@/components/events/EventCard";
+import type { Event } from "@/types/event";
+import { cleanReply, REACTIONS, reactionLabel, REPLY_MAX, type ReactionEmoji } from "@/lib/reactions";
+
+const PAGE = 8;
+function eventPath(e: { slug: string }) {
+  return "/events/" + encodeURIComponent(e.slug);
+}
+
+/**
+ * Private on-device choice (like, save, going). Stored in this browser only, per signed-in account
+ * when there is one. Nothing is sent to the server and no counts are shown.
+ */
+function useLocalFlag(prefix: string, eventId: string, perUser: boolean) {
+  const [state, setState] = useState<{ key: string | null; on: boolean }>();
+  useEffect(() => {
+    const refresh = () => {
+      try {
+        const userId = perUser ? getToken() && getUser()?.id : "device";
+        const key = userId ? prefix + ":" + userId + ":" + eventId : null;
+        setState({ key, on: key !== null && localStorage.getItem(key) === "1" });
+      } catch {
+        setState({ key: null, on: false });
+      }
+    };
+    refresh();
+    window.addEventListener(SESSION_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(SESSION_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [prefix, eventId, perUser]);
+  const toggle = () => {
+    if (!state?.key) return false;
+    try {
+      const next = localStorage.getItem(state.key) !== "1";
+      if (next) localStorage.setItem(state.key, "1");
+      else localStorage.removeItem(state.key);
+      setState({ key: state.key, on: next });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  return { ready: !!state, available: !!state?.key, on: !!state?.on, toggle };
+}
+
+const iconBtn = "inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-raised focus-visible:outline focus-visible:outline-2";
+
+function LikeButton({ event }: { event: FeedEvent }) {
+  const like = useLocalFlag("azantix.event-like.local.v1", event.id, true);
+  if (like.ready && !like.available) {
+    return (
+      <Link href={"/login?next=" + encodeURIComponent("/")} aria-label={"Sign in to like " + event.title} title="Sign in to like" className={iconBtn}>
+        <Heart className="size-6" aria-hidden="true" />
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={like.on}
+      aria-label={like.on ? "Unlike " + event.title : "Like " + event.title}
+      title="Private like on this browser"
+      onClick={like.toggle}
+      className={iconBtn}
+    >
+      <Heart className={"size-6 " + (like.on ? "fill-gold text-gold" : "")} aria-hidden="true" />
+    </button>
+  );
+}
+
+function SaveButton({ event }: { event: FeedEvent }) {
+  const saved = useLocalFlag("azantix.event-save.local.v1", event.id, false);
+  return (
+    <button
+      type="button"
+      aria-pressed={saved.on}
+      aria-label={saved.on ? "Remove " + event.title + " from saved on this device" : "Save " + event.title + " on this device"}
+      title="Saved on this device"
+      onClick={saved.toggle}
+      className={"ml-auto " + iconBtn}
+    >
+      <Bookmark className={"size-6 " + (saved.on ? "fill-current" : "")} aria-hidden="true" />
+    </button>
+  );
+}
+
+function ShareButton({ event }: { event: FeedEvent }) {
+  return (
+    <button
+      type="button"
+      aria-label={"Share " + event.title}
+      title="Share"
+      className={iconBtn}
+      onClick={() => {
+        const url = window.location.origin + eventPath(event);
+        nativeShare({ title: event.title, text: eventBlurb(event.title, when(event.startDateTime), url), url })
+          .then((mode) => {
+            if (mode === "copied") toast.success("Link copied");
+          })
+          .catch(() => {});
+      }}
+    >
+      <Share2 className="size-6" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** Interested uses the real Azantix interest API, the same as the event page. No count is shown here. */
+function InterestedButton({ event }: { event: FeedEvent }) {
+  const router = useRouter();
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function mark() {
+    if (!getToken()) {
+      rememberInterest(event.id);
+      router.push("/login?next=" + encodeURIComponent(safeNext(eventPath(event))) + "&reason=interest");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await api<{ interested: boolean }>("/api/v1/events/" + event.id + "/interest", {
+        method: "POST",
+        body: JSON.stringify({ interested: !on }),
+      });
+      setOn(!!res.interested);
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={busy}
+      aria-label={(on ? "Interested in " : "Mark interested: ") + event.title}
+      onClick={mark}
+      className={"min-h-11! flex-1 rounded-full border text-sm font-semibold " + (on ? "border-gold text-gold" : "border-line text-paper")}
+    >
+      {on ? "Interested ✓" : "Interested"}
+    </button>
+  );
+}
+
+/** Going is a private choice kept on this device only. There is no Going count on Azantix, so none is shown. */
+function GoingButton({ event }: { event: FeedEvent }) {
+  const going = useLocalFlag("azantix.event-going.local.v1", event.id, false);
+  return (
+    <button
+      type="button"
+      aria-pressed={going.on}
+      aria-label={(going.on ? "Going (saved on this device): " : "Going: ") + event.title}
+      title="Saved on this device"
+      onClick={going.toggle}
+      className={"min-h-11! flex-1 rounded-full text-sm font-semibold " + (going.on ? "bg-gold text-ink" : "border border-line text-paper")}
+    >
+      {going.on ? "Going ✓" : "Going"}
+    </button>
+  );
+}
+
+/** Gold Follow for a real Azantix organiser. External listings are posted by Azantix, so there is nobody to follow. */
+function FollowPill({ organizerId, name, returnPath }: { organizerId: string; name: string; returnPath: string }) {
+  const router = useRouter();
+  const [on, setOn] = useState(false);
+  async function toggle() {
+    if (!getToken()) {
+      router.push("/login?next=" + encodeURIComponent(safeNext(returnPath)) + "&reason=follow");
+      return;
+    }
+    try {
+      const res = await api<{ following: boolean }>("/api/v1/organizers/" + organizerId + "/follow", { method: on ? "DELETE" : "POST" });
+      setOn(res.following);
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={toggle}
+      className={"min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold " + (on ? "border border-line bg-raised text-paper" : "bg-gold text-ink")}
+    >
+      {on ? "Following" : "Follow"}
+      <span className="sr-only"> {name}</span>
+    </button>
+  );
+}
+
+function PostComments({ event, open, onOpen }: { event: FeedEvent; open: boolean; onOpen: () => void }) {
+  const { replies, add, signedIn, ready } = usePostReplies(event.id);
+  const [draft, setDraft] = useState("");
+  if (!ready) return null;
+  if (!signedIn) {
+    return (
+      <Link href={"/login?next=" + encodeURIComponent("/")} className="text-sm font-semibold text-gold">
+        Sign in to comment
+      </Link>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      {!open && (
+        <button type="button" onClick={onOpen} className="text-sm text-muted">
+          {replies.length === 0 ? "Add a comment" : replies.length + (replies.length === 1 ? " comment" : " comments")}
+        </button>
+      )}
+      {open && (
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (add(draft)) setDraft("");
+          }}
+        >
+          <ul className="space-y-2 text-sm">
+            {replies.map((reply, i) => (
+              <li key={reply.at + i}>
+                <p>
+                  <span className="font-semibold">You</span> {reply.text}
+                </p>
+                <CommentReactions id={"post:" + event.id + ":" + reply.at} about="this comment" returnPath="/" />
+              </li>
+            ))}
+            {replies.length === 0 && <li className="text-muted">Be the first to comment.</li>}
+          </ul>
+          <div className="flex gap-2">
+            <label className="sr-only" htmlFor={"post-comment-" + event.id}>
+              Comment on {event.title}
+            </label>
+            <input
+              id={"post-comment-" + event.id}
+              value={draft}
+              maxLength={REPLY_MAX}
+              autoFocus
+              enterKeyHint="send"
+              autoComplete="off"
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Add a comment"
+              className="min-h-11 flex-1 rounded-full border border-line bg-raised px-4 text-sm text-paper"
+            />
+            <button type="submit" className="min-h-11 rounded-full px-3 text-sm font-semibold text-gold">
+              Post
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function TicketLink({ event }: { event: FeedEvent }) {
+  const action = feedTicketAction(event, (n) => money(n, event.currency || "ZAR"));
+  const cls = "inline-flex min-h-11 items-center text-sm font-semibold text-gold hover:underline";
+  if (action.external) {
+    return (
+      <a href={action.href} target="_blank" rel="noopener noreferrer nofollow" aria-label={action.label.replace(" ↗", "") + " for " + event.title + " (opens the official seller in a new tab)"} className={cls}>
+        {action.label}
+      </a>
+    );
+  }
+  return (
+    <Link href={action.href} className={cls}>
+      {action.label}
+    </Link>
+  );
+}
+
+/**
+ * Heart, the four emoji reactions and a reply box for one story, like the Azantix social preview.
+ * Everything is kept on this device only, per signed-in account, like feed likes. Signed-out visitors
+ * get a sign-in link instead, the same rule as LikeButton.
+ */
+function StoryReactions({ story }: { story: FeedEvent }) {
+  const userId = useSignedInId();
+  const like = useStoryLike(story.id);
+  const reaction = useLocalReaction("story", story.id);
+  const { replies, add } = useStoryReplies(story.id);
+  const [draft, setDraft] = useState("");
+  const [burst, setBurst] = useState<{ emoji: string; n: number } | null>(null);
+  const [status, setStatus] = useState("");
+  useEffect(() => {
+    setDraft("");
+    setStatus("");
+    setBurst(null);
+  }, [story.id]);
+  useEffect(() => {
+    if (!burst) return;
+    const t = window.setTimeout(() => setBurst(null), 800);
+    return () => window.clearTimeout(t);
+  }, [burst]);
+
+  if (userId === undefined) return <div className="min-h-[6.25rem]" aria-hidden="true" />;
+  if (!userId) {
+    return (
+      <Link
+        href={"/login?next=" + encodeURIComponent("/")}
+        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-semibold text-paper"
+        aria-label={"Sign in to react or reply to " + story.title}
+      >
+        <Heart className="size-5" aria-hidden="true" /> Sign in to react or reply
+      </Link>
+    );
+  }
+
+  const pop = (emoji: string) => setBurst((b) => ({ emoji, n: (b?.n ?? 0) + 1 }));
+  const react = (emoji: ReactionEmoji) => {
+    const next = reaction.pick(emoji);
+    if (next) pop(next);
+    setStatus(next ? "You reacted " + reactionLabel(next) : "Reaction removed");
+  };
+  const send = () => {
+    const text = cleanReply(draft);
+    if (!text) return;
+    if (add(text)) {
+      setDraft("");
+      setStatus("Reply saved on this device");
+    }
+  };
+  const last = replies[replies.length - 1];
+
+  return (
+    <div className="space-y-2">
+      {burst && (
+        <span key={burst.n} aria-hidden="true" className="story-burst pointer-events-none fixed left-1/2 top-1/2 z-[70] text-7xl">
+          {burst.emoji}
+        </span>
+      )}
+      <div className="flex items-center gap-2" role="group" aria-label={"React to " + story.title}>
+        <button
+          type="button"
+          aria-pressed={like.on}
+          aria-label={like.on ? "Remove love from this story" : "Love this story"}
+          onClick={() => {
+            if (like.toggle()) {
+              pop("❤️");
+              setStatus("You loved this story");
+            } else setStatus("Love removed");
+          }}
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-white/10 text-paper"
+        >
+          <Heart className={"size-6 " + (like.on ? "fill-gold text-gold" : "")} aria-hidden="true" />
+        </button>
+        {REACTIONS.map((item) => {
+          const on = reaction.value === item.emoji;
+          return (
+            <button
+              key={item.label}
+              type="button"
+              aria-pressed={on}
+              aria-label={on ? "Remove " + item.label + " reaction" : "React with " + item.label}
+              onClick={() => react(item.emoji)}
+              className={"inline-flex size-11 shrink-0 items-center justify-center rounded-full text-xl transition-transform active:scale-90 " + (on ? "bg-gold text-ink" : "bg-white/10")}
+            >
+              <span aria-hidden="true">{item.emoji}</span>
+            </button>
+          );
+        })}
+      </div>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send();
+        }}
+      >
+        <label className="sr-only" htmlFor={"story-reply-" + story.id}>
+          Reply to story
+        </label>
+        <input
+          id={"story-reply-" + story.id}
+          value={draft}
+          maxLength={REPLY_MAX}
+          enterKeyHint="send"
+          autoComplete="off"
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Reply to story"
+          className="min-h-11 min-w-0 flex-1 rounded-full border border-white/25 bg-transparent px-4 text-base text-paper placeholder:text-muted"
+        />
+        <button type="submit" disabled={!draft.trim()} className="min-h-11 shrink-0 rounded-full bg-gold px-4 text-sm font-semibold text-ink disabled:opacity-60">
+          Send
+        </button>
+      </form>
+      <p className="min-h-4 text-xs text-muted" aria-live="polite">
+        {status || (last ? "Your last reply: " + last.text : "Reactions and replies stay private on this device.")}
+      </p>
+    </div>
+  );
+}
+
+/** Keeps the story viewer inside the visible area when a phone keyboard opens. */
+function useVisibleHeight() {
+  const [h, setH] = useState<number | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => setH(Math.round(vv.height));
+    update();
+    vv.addEventListener("resize", update);
+    return () => vv.removeEventListener("resize", update);
+  }, []);
+  return h;
+}
+
+/** Full-screen story viewer for real event posters, with reactions and replies kept on this device. */
+function StoryViewer({ stories, index, onIndex, onClose }: { stories: FeedEvent[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+  const story = stories[index];
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const height = useVisibleHeight();
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") onClose();
+      // While typing a reply, arrow keys move the cursor instead of changing story.
+      const typing = ev.target instanceof HTMLElement && (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA");
+      if (typing) return;
+      if (ev.key === "ArrowRight" && index < stories.length - 1) onIndex(index + 1);
+      if (ev.key === "ArrowLeft" && index > 0) onIndex(index - 1);
+    };
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [index, stories.length, onClose, onIndex]);
+  if (!story) return null;
+  const place = [story.venueName, story.city].filter(Boolean).join(" · ");
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={"Story: " + story.title}
+      className="ig-story fixed inset-x-0 top-0 z-[60] flex h-dvh flex-col bg-black text-paper"
+      style={height ? { height } : undefined}
+    >
+      <div className="mx-auto flex h-full w-full max-w-md flex-col">
+        <div className="flex gap-1 px-3 pt-3" aria-hidden="true">
+          {stories.map((s, i) => (
+            <span key={s.id} className={"h-0.5 flex-1 rounded-full " + (i <= index ? "bg-gold" : "bg-white/30")} />
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-2 px-3 py-2">
+          <p className="min-w-0 truncate text-sm font-semibold">{story.title}</p>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close story" className={iconBtn}>
+            <X className="size-6" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="relative min-h-0 flex-1 bg-black">
+          <Banner src={story.bannerImageUrl} title={story.title} className="h-full" size="hero" fit="contain" />
+          {index > 0 && (
+            <button type="button" onClick={() => onIndex(index - 1)} aria-label="Previous story" className="absolute left-2 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white">
+              <ChevronLeft className="size-6" aria-hidden="true" />
+            </button>
+          )}
+          {index < stories.length - 1 && (
+            <button type="button" onClick={() => onIndex(index + 1)} aria-label="Next story" className="absolute right-2 top-1/2 inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white">
+              <ChevronRight className="size-6" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <div className="max-h-[55%] shrink-0 space-y-2 overflow-y-auto px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <p className="text-sm text-muted">
+            <time dateTime={story.startDateTime}>{when(story.startDateTime)}</time>
+            {place && <> · {place}</>}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <TicketLink event={story} />
+            <Link href={eventPath(story)} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-paper">
+              View event
+            </Link>
+          </div>
+          <StoryReactions story={story} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TicketSelect({ event }: { event: FeedEvent }) {
+  const tickets = (event.ticketTypes || []).filter((ticket) => !ticket.soldOut);
+  const [id, setId] = useState(tickets[0]?.id || "");
+  if (tickets.length === 0) return null;
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block text-muted">Available tickets</span>
+      <select
+        value={id}
+        onChange={(e) => setId(e.target.value)}
+        aria-label={"Available tickets for " + event.title}
+        className="min-h-11 w-full rounded-2xl border border-line bg-input px-3 text-paper"
+      >
+        {tickets.map((ticket, index) => {
+          const price = Number(ticket.price);
+          const label = (ticket.name || "Ticket") + " · " + (price === 0 ? "Free" : "R" + price) + (ticket.quantityAvailable != null ? " · " + ticket.quantityAvailable + " left" : "");
+          return (
+            <option key={ticket.id || index} value={ticket.id || String(index)}>
+              {label}
+            </option>
+          );
+        })}
+      </select>
+    </label>
+  );
+}
+
+function FeedPost({ event }: { event: FeedEvent }) {
+  const page = eventPath(event);
+  const external = isExternal(event);
+  const action = feedTicketAction(event, (n) => money(n, event.currency || "ZAR"));
+  const organiser = !external && event.organizer?.id && event.organizer.businessName ? event.organizer : null;
+  const account = organiser?.businessName || event.title;
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  return (
+    <article className="border-b border-line pb-4" aria-label={event.title}>
+      <header className="flex items-center gap-3 px-4 py-3">
+        <Link href={page} className="size-11 shrink-0 overflow-hidden rounded-full bg-gold p-0.5" aria-hidden="true" tabIndex={-1}>
+          <Banner src={event.bannerImageUrl} title={event.title} className="h-full rounded-full" size="thumb" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <Link href={organiser?.slug ? "/o/" + organiser.slug : page} className="block truncate font-semibold text-paper hover:underline">
+            {account}
+          </Link>
+          <p className="flex min-w-0 items-center gap-1 truncate text-sm text-muted">
+            {event.venueName && (
+              <>
+                <span className="truncate">{event.venueName}</span>
+                <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
+              </>
+            )}
+            {event.city && <span className="truncate">· {event.city}</span>}
+          </p>
+        </div>
+        {organiser?.id && <FollowPill organizerId={organiser.id} name={organiser.businessName} returnPath={page} />}
+      </header>
+      <Link href={page} className="block bg-raised" aria-label={"Open " + event.title}>
+        {/* On phones the photo is capped so the like row and Interested / Going sit above the fixed bottom tabs on first view. */}
+        <Banner src={event.bannerImageUrl} title={event.title} className="feed-post-photo aspect-[4/5] h-auto" size="hero" fit="cover" />
+      </Link>
+      <div className="flex items-center gap-1 px-2 pt-2">
+        <LikeButton event={event} />
+        <button type="button" onClick={() => setCommentsOpen(true)} aria-label={"Comment on " + event.title} title="Comment" className={iconBtn}>
+          <MessageCircle className="size-6" aria-hidden="true" />
+        </button>
+        <ShareButton event={event} />
+        <SaveButton event={event} />
+      </div>
+      <div className="space-y-3 px-4">
+        <div className="flex gap-2">
+          <InterestedButton event={event} />
+          <GoingButton event={event} />
+        </div>
+        <p className="text-sm">
+          <Link href={page} className="font-semibold text-paper hover:underline">
+            {event.title}
+          </Link>{" "}
+          <span className="text-muted">
+            <time dateTime={event.startDateTime}>{when(event.startDateTime)}</time>
+          </span>
+        </p>
+        <p className="flex flex-wrap items-center gap-x-3 text-sm">
+          <TicketLink event={event} />
+          {external && <span className="text-muted">{action.note}</span>}
+          {!external && action.note && <span className="text-muted">{action.note}</span>}
+        </p>
+        <TicketSelect event={event} />
+        <PostComments event={event} open={commentsOpen} onOpen={() => setCommentsOpen(true)} />
+      </div>
+    </article>
+  );
+}
+
+function toCard(event: FeedEvent): Event {
+  const tickets = (event.ticketTypes || []).map((ticket, index) => ({
+    id: ticket.id || event.id + "-" + index,
+    name: ticket.name || "Ticket",
+    price: Number(ticket.price),
+    available: ticket.quantityAvailable ?? null,
+    soldOut: !!ticket.soldOut,
+  }));
+  const prices = tickets.filter((ticket) => !ticket.soldOut).map((ticket) => ticket.price);
+  return {
+    id: event.id,
+    title: event.title,
+    flyerUrl: event.bannerImageUrl || "",
+    organizerName: event.organizer?.businessName || "[ORGANIZER NAME]",
+    startsAt: event.startDateTime,
+    venueName: event.venueName,
+    city: event.city,
+    priceFrom: prices.length ? Math.min(...prices) : null,
+    ticketUrl: "/events/" + encodeURIComponent(event.slug),
+    tickets,
+    likes: 0,
+    comments: 0,
+    going: 0,
+    interested: 0,
+    isLiked: false,
+    isSaved: false,
+    isInterested: false,
+    isGoing: false,
+  };
+}
+
+/**
+ * Instagram-style home feed, laid out like the Azantix social preview, built from real upcoming events:
+ * a stories row of real posters, then photo-first posts with like, reviews, share, save, Interested and Going.
+ */
+export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
+  const posts = feedOrder(events);
+  const stories = storyEvents(events);
+  const [shown, setShown] = useState(PAGE);
+  const [open, setOpen] = useState<number | null>(null);
+
+  if (posts.length === 0) return null;
+
+  return (
+    <section id="event-feed" aria-label="Upcoming events feed" className="bg-page text-paper">
+      <h2 className="sr-only">Upcoming events</h2>
+      {stories.length > 0 && (
+        <nav aria-label="Event stories" className="border-b border-line">
+          <ul className="mx-auto flex max-w-xl gap-3 overflow-x-auto px-4 py-4">
+            {stories.map((s, i) => (
+              <li key={s.id} className="w-20 shrink-0">
+                <button type="button" onClick={() => setOpen(i)} aria-label={"View story, " + s.title} className="flex w-full flex-col items-center gap-1">
+                  <span className="block rounded-full bg-gold p-0.5">
+                    <span className="block size-14 overflow-hidden rounded-full border-2 border-[var(--bg)] bg-raised">
+                      <Banner src={s.bannerImageUrl} title={s.title} className="h-full" size="thumb" />
+                    </span>
+                  </span>
+                  <span className="w-full text-center text-xs leading-tight text-paper">{s.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
+      <div className="mx-auto flex w-full max-w-xl flex-col">
+        {posts.slice(0, shown).map((e) => (
+          <FeedPost key={e.id} event={e} />
+        ))}
+        {shown < posts.length && (
+          <button
+            type="button"
+            onClick={() => setShown((n) => n + PAGE)}
+            className="mx-auto my-5 inline-flex min-h-11 items-center rounded-full border border-line px-5 text-sm font-semibold text-paper hover:border-gold"
+          >
+            Show more events
+          </button>
+        )}
+      </div>
+
+      {open !== null && <StoryViewer stories={stories} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
+    </section>
+  );
+}

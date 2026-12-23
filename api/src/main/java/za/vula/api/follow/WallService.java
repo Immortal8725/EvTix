@@ -14,7 +14,7 @@ import za.vula.api.media.ImageProcessor;
 import za.vula.api.media.ImageStore;
 import za.vula.api.security.AccessPolicy;
 
-/** One-way profile wall: owners post short videos; fans view, share and report. No comments, no fan posts. */
+/** Owners post updates or short videos. Fans can view, share and report. */
 @Service
 public class WallService {
 	private final NamedParameterJdbcTemplate db;
@@ -30,8 +30,8 @@ public class WallService {
 	public List<Map<String, Object>> wall(String kind, UUID profileId) {
 		List<Map<String, Object>> out = new ArrayList<>();
 		for (Map<String, Object> r : db.queryForList("SELECT w.*, e.slug AS event_slug, e.title AS event_title FROM wall_posts w"
-				+ " LEFT JOIN events e ON e.id = w.event_id AND e.status = 'published'"
-				+ " WHERE w.kind = :k AND w.profile_id = :p AND w.status = 'live' ORDER BY w.created_at DESC LIMIT 30",
+				+ " LEFT JOIN events e ON e.id = w.event_id AND e.status = 'published' AND coalesce(e.student_gated, false) = false"
+				+ " WHERE w.kind = :k AND w.profile_id = :p AND w.status = 'live' AND (w.event_id IS NULL OR e.id IS NOT NULL) ORDER BY w.created_at DESC LIMIT 30",
 				FollowService.p().addValue("k", kind).addValue("p", profileId))) {
 			out.add(view(r));
 		}
@@ -43,7 +43,9 @@ public class WallService {
 		String source = (String) r.get("source");
 		m.put("id", r.get("id"));
 		m.put("source", source);
-		if (!"upload".equals(source)) {
+		if ("update".equals(source)) {
+			// Text-only: no embed URL or player.
+		} else if (!"upload".equals(source)) {
 			WallRules.Embed e = new WallRules.Embed(source, (String) r.get("embed_id"));
 			m.put("embedUrl", e.embedUrl());
 			m.put("watchUrl", e.watchUrl());
@@ -63,8 +65,55 @@ public class WallService {
 		UUID id = UUID.fromString(String.valueOf(raw));
 		boolean ok = follows.upcoming((String) profile.get("kind"), (UUID) profile.get("id"), (String) profile.get("slug"))
 				.stream().anyMatch(e -> id.equals(e.get("id")));
-		if (!ok) throw ApiException.bad("Link the video to one of this profile's upcoming events");
+		if (!ok) throw ApiException.bad("Link the post to one of this profile's upcoming public events");
 		return id;
+	}
+
+	/** Newest public posts from profiles currently followed by the signed-in fan. */
+	public List<Map<String, Object>> followedUpdates(User user) {
+		List<Map<String, Object>> out = new ArrayList<>();
+		String sql = """
+				WITH followed AS (
+				    SELECT 'organiser' AS kind, o.id, o.business_name AS name, o.slug
+				    FROM organizer_follows f JOIN organizers o ON o.id = f.organizer_id
+				    WHERE f.user_id = :u AND lower(o.status) = 'approved' AND o.slug IS NOT NULL
+				    UNION ALL
+				    SELECT 'artist', a.id, a.name, a.slug
+				    FROM profile_follows f JOIN artists a ON a.id = f.profile_id
+				    WHERE f.user_id = :u AND f.kind = 'artist' AND a.slug IS NOT NULL
+				    UNION ALL
+				    SELECT 'venue', v.id, v.name, v.slug
+				    FROM profile_follows f JOIN venues v ON v.id = f.profile_id
+				    WHERE f.user_id = :u AND f.kind = 'venue' AND v.slug IS NOT NULL
+				)
+				SELECT w.*, f.name AS profile_name, f.slug AS profile_slug, e.slug AS event_slug, e.title AS event_title
+				FROM followed f JOIN wall_posts w ON w.kind = f.kind AND w.profile_id = f.id
+				LEFT JOIN events e ON e.id = w.event_id AND e.status = 'published'
+				    AND coalesce(e.student_gated, false) = false
+				WHERE w.status = 'live' AND (w.event_id IS NULL OR e.id IS NOT NULL)
+				ORDER BY w.created_at DESC, w.id DESC LIMIT 30
+				""";
+		for (Map<String, Object> r : db.queryForList(sql, FollowService.p().addValue("u", user.getId()))) {
+			Map<String, Object> m = view(r);
+			m.put("profile", Map.of("kind", r.get("kind"), "name", r.get("profile_name"), "slug", r.get("profile_slug")));
+			out.add(m);
+		}
+		return out;
+	}
+
+	@Transactional
+	public Map<String, Object> addUpdate(User user, String kind, UUID profileId, Map<String, Object> body) {
+		Map<String, Object> profile = follows.resolveById(kind, profileId);
+		follows.requireManage(user, profile);
+		String text = WallRules.updateText(body.get("text"));
+		UUID eventId = linkedEvent(profile, body.get("eventId"));
+		UUID id = UUID.randomUUID();
+		db.update("INSERT INTO wall_posts(id, kind, profile_id, author_user_id, source, caption, event_id)"
+				+ " VALUES (:id, :k, :p, :u, 'update', :c, :e)",
+				FollowService.p().addValue("id", id).addValue("k", profile.get("kind")).addValue("p", profileId)
+						.addValue("u", user.getId()).addValue("c", text).addValue("e", eventId));
+		// Publishing to Following does not send an SMS, WhatsApp message, or email.
+		return one(id);
 	}
 
 	private String title(UUID eventId) {
@@ -117,7 +166,9 @@ public class WallService {
 	}
 
 	Map<String, Object> one(UUID id) {
-		return view(db.queryForMap("SELECT w.*, NULL AS event_slug, NULL AS event_title FROM wall_posts w WHERE w.id = :id",
+		return view(db.queryForMap("SELECT w.*, e.slug AS event_slug, e.title AS event_title FROM wall_posts w"
+				+ " LEFT JOIN events e ON e.id = w.event_id AND e.status = 'published' AND coalesce(e.student_gated, false) = false"
+				+ " WHERE w.id = :id",
 				FollowService.p().addValue("id", id)));
 	}
 

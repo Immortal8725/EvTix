@@ -207,6 +207,9 @@ export default function LoginPage() {
         {!sms && <p className="text-sm text-paper/70">Five wrong tries locks the passcode for 30 minutes. The SMS code always works.</p>}
       </div>
       <p className="text-sm text-paper/70">
+        Are you an artist? <Link href="/artist/start" className="text-gold hover:underline">Create or manage your artist profile</Link>.
+      </p>
+      <p className="text-sm text-paper/70">
         <Link href="/privacy" className="text-gold hover:underline">
           Privacy notice
         </Link>

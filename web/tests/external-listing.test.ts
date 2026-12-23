@@ -55,7 +55,7 @@ test("published external listings still appear in public lists", () => {
 });
 
 test("structured data points offers at the seller and doesn't name Azantix as organiser", () => {
-  const ld = eventJsonLd(ext as never, "https://www.azantix.co.za") as Record<string, unknown>;
+  const ld = eventJsonLd(ext as never, "https://www.azantix.co.za", now) as Record<string, unknown>;
   const offers = ld.offers as { url: string }[];
   assert.equal(offers.length, 1);
   assert.equal(offers[0].url, "https://www.ticketpro.co.za/");

@@ -22,7 +22,7 @@ function toLocalInput(iso: string) {
  * Recurring events: repeat daily, weekly or on chosen dates, with an end date or no end. Sessions are created
  * 8 weeks ahead and rolled forward nightly. One free series pass covers every session.
  */
-export function SeriesEditor({ eventId }: { eventId: string }) {
+export function SeriesEditor({ eventId, dropIn = false, published = false }: { eventId: string; dropIn?: boolean; published?: boolean }) {
   const [data, setData] = useState<Series | null>(null);
   const [rule, setRule] = useState("none");
   const [until, setUntil] = useState("");
@@ -98,11 +98,11 @@ export function SeriesEditor({ eventId }: { eventId: string }) {
     <div className="space-y-4" data-testid="series-editor">
       <div>
         <h2 className="font-display text-2xl">Repeats</h2>
-        <p className="text-sm text-muted">For weekly classes, society meetings, services or exhibitions. Students claim one free series pass and the register is kept per session.</p>
+        <p className="text-sm text-muted">{dropIn ? "No tickets or attendance pass. You can cancel or move individual upcoming dates below." : "For weekly classes, society meetings, services or exhibitions. Students claim one free series pass and the register is kept per session."}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Repeat">
-          <Select value={rule} onChange={(e) => setRule(e.target.value)}>
+          <Select value={rule} disabled={dropIn && published} onChange={(e) => setRule(e.target.value)}>
             <option value="none">Doesn&apos;t repeat</option>
             <option value="daily">Every day</option>
             <option value="weekly">Every week (same day and time)</option>
@@ -111,17 +111,18 @@ export function SeriesEditor({ eventId }: { eventId: string }) {
         </Field>
         {rule !== "none" && (
           <Field label="Last date (leave empty for no end)">
-            <Input type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+            <Input type="date" disabled={dropIn && published} value={until} onChange={(e) => setUntil(e.target.value)} />
           </Field>
         )}
       </div>
       {rule === "dates" && (
         <Field label="Dates (YYYY-MM-DD, separated by commas). Same start time as the first session.">
-          <Input value={dates} onChange={(e) => setDates(e.target.value)} placeholder="2026-11-05, 2026-11-19" />
+          <Input value={dates} disabled={dropIn && published} onChange={(e) => setDates(e.target.value)} placeholder="2026-11-05, 2026-11-19" />
         </Field>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={saveRule} disabled={busy}>{busy ? "Saving…" : "Save repeat"}</Button>
+        {dropIn && published && <p className="text-sm text-muted">To change the pattern, cancel this series and create another. You can still change individual dates.</p>}
+        <Button onClick={saveRule} disabled={busy || (dropIn && published)}>{busy ? "Saving…" : "Save repeat"}</Button>
         {data && data.repeatRule !== "none" && <Button variant="ghost" onClick={cancelSeries}>Cancel whole series</Button>}
       </div>
       {data && data.repeatRule !== "none" && (

@@ -5,9 +5,9 @@ import { toast } from "sonner";
 import { api, getToken, getUser, when } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
 
-type Post = { id: string; caption: string; imageUrl: string; name: string; at: string; status?: string; userId?: string };
+type Post = { id: string; caption: string; imageUrl: string; name: string; at: string; status?: string; userId?: string; owned?: boolean };
 
-export function MemoryWall({ eventId, minors }: { eventId: string; minors?: boolean }) {
+export function MemoryWall({ eventId, readOnly = false }: { eventId: string; minors?: boolean; readOnly?: boolean }) {
   const [posts, setPosts] = useState<Post[]>([]);
   const [queue, setQueue] = useState<Post[]>([]);
   const [caption, setCaption] = useState("");
@@ -37,12 +37,12 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
     load();
   }
 
+  if (readOnly && posts.length === 0 && queue.length === 0) return null;
   return (
     <section className="mt-10 space-y-4">
-      <h2 className="font-display text-3xl">Memory box</h2>
+      <h2 className="font-display text-2xl">{readOnly ? "Earlier memories" : "Memory box"}</h2>
       <p className="text-sm text-muted">
-        Ticket holders can add a photo after the night. Photos are stripped of location data. Names stay off the wall.
-        {minors ? " This event may include minors, so uploads stay hidden until the organiser approves them." : ""}
+        {readOnly ? "Photos previously shared at this event." : "Checked-in ticket holders can share photos after the event, with organiser approval."}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {posts.map((p) => (
@@ -54,7 +54,7 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
             <figcaption className="p-3 text-sm">
               <p>{p.caption}</p>
               <p className="mt-1 text-xs text-muted">{[p.name, when(p.at)].filter(Boolean).join(" · ")}</p>
-              {me && p.userId === me.id && (
+              {(p.owned || (me && p.userId === me.id)) && (
                 <button
                   className="mt-2 text-xs text-danger"
                   onClick={async () => {
@@ -69,7 +69,7 @@ export function MemoryWall({ eventId, minors }: { eventId: string; minors?: bool
           </figure>
         ))}
       </div>
-      {getToken() && (
+      {!readOnly && getToken() && (
         <form
           className="card space-y-3 p-4"
           onSubmit={async (e) => {

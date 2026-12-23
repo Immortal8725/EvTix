@@ -23,6 +23,16 @@ import za.vula.api.service.GrowthService;
 
 class ExternalListingTest {
 	@Test
+	void dropInsAreNotExternalAndCannotEnterTheSalesFlow() {
+		Event activity = new Event();
+		activity.setListingType(ExternalListing.type("drop_in"));
+		assertTrue(ExternalListing.isDropIn(activity));
+		assertFalse(ExternalListing.isExternal(activity));
+		var ex = assertThrows(ApiException.class, () -> ExternalListing.requireSoldOnAzantix(activity));
+		assertTrue(ex.getMessage().contains("Tickets are not required"));
+	}
+
+	@Test
 	void onlyHttpsLinksToARealHost() {
 		assertEquals("https://www.ticketpro.co.za/portal/web/index.php/event/123",
 				ExternalListing.url(" https://www.ticketpro.co.za/portal/web/index.php/event/123 "));
@@ -52,6 +62,21 @@ class ExternalListingTest {
 		e.setListingType("external");
 		ApiException ex = assertThrows(ApiException.class, () -> ExternalListing.requireSoldOnAzantix(e));
 		assertEquals(400, ex.getStatus().value());
+	}
+
+	@Test
+	void dropInPublishesWithoutTicketsOrSaleAlertsAndCannotBeConverted() {
+		Event e = basics();
+		e.setListingType("drop_in");
+		e.setRepeatRule("weekly");
+		Fixture f = fixture(e);
+		assertEquals("published", f.svc().publish(admin(), e.getId()).getStatus());
+		assertEquals(List.of(), f.svc().eventView(e, false).get("ticketTypes"));
+		assertEquals("drop_in", f.svc().eventView(e, false).get("listingType"));
+		verifyNoInteractions(f.city(), f.growth());
+		assertThrows(ApiException.class, () -> f.svc().updateEvent(admin(), e.getId(),
+				Map.of("ticketTypes", List.of(Map.of("name", "GA", "price", 100, "quantityTotal", 10)))));
+		assertThrows(ApiException.class, () -> f.svc().updateEvent(admin(), e.getId(), Map.of("listingType", "azantix")));
 	}
 
 	private record Fixture(CatalogService svc, EventRepo events, TicketTypeRepo types, GeoNoticeService city, GrowthService growth) {

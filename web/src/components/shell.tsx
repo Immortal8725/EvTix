@@ -2,21 +2,32 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, captureReferral, captureSource, clearSession, getToken, getUser, saveUser, SESSION_EVENT, type User } from "@/lib/api";
 import { needsUserRefresh } from "@/lib/session";
 import { supportEmail } from "@/lib/site";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { AzantixMark } from "@/components/azantix-mark";
+import { ModeSwitch } from "@/components/theme-toggle";
 import { RoleSwitcher } from "@/components/role-switcher";
 import { sectionsFor } from "@/lib/roles";
 import { LanguageSwitcher } from "@/lib/i18n";
+import { Bell } from "lucide-react";
+import { HomeBottomNav, HOME_TABS, tabActive } from "@/components/home-bottom-nav";
 
+type Menu = "events" | "account" | "workspace";
+
+const panelClass = "absolute inset-x-3 top-full z-40 mt-2 max-h-[min(68dvh,30rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-2 text-paper shadow-xl sm:inset-x-auto sm:w-72";
+const groupLabel = "px-3 pb-1 pt-2 text-xs font-semibold text-muted";
+const panelHeading = "mb-1 border-b border-line px-3 pb-3 pt-2";
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
-  const [more, setMore] = useState(false);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const scan = path.startsWith("/scanner") || path.startsWith("/embed");
+  // Social screens keep a slim footer so the feed, not the site links, fills the phone.
+  const social = path === "/jobs" || path === "/tickets";
 
   // Re-read the stored session whenever it changes (role switch, sign in, sign out), on any page.
   useEffect(() => {
@@ -48,6 +59,52 @@ export function Shell({ children }: { children: React.ReactNode }) {
     }
   }, [path]);
 
+  useEffect(() => {
+    if (!menu) return;
+    const pointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) setMenu(null);
+    };
+    const focus = (event: FocusEvent) => {
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) setMenu(null);
+    };
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      headerRef.current?.querySelector<HTMLButtonElement>(`[aria-controls="az-menu-${menu}"]`)?.focus();
+      setMenu(null);
+    };
+    document.addEventListener("pointerdown", pointer);
+    document.addEventListener("focusin", focus);
+    document.addEventListener("keydown", keyboard);
+    return () => {
+      document.removeEventListener("pointerdown", pointer);
+      document.removeEventListener("focusin", focus);
+      document.removeEventListener("keydown", keyboard);
+    };
+  }, [menu]);
+
+  // Close menus when navigation occurs outside the header (including history navigation).
+  useEffect(() => setMenu(null), [path]);
+
+  const sections = sectionsFor(user?.role);
+  const menuLink = (href: string, label: string) => (
+    <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => setMenu(null)}
+      className={`flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium hover:bg-input focus-visible:bg-input ${path === href ? "bg-input font-semibold" : ""}`}>
+      {label}
+    </Link>
+  );
+  const toggle = (id: Menu, label: string, name: string, style: string) => (
+    <button type="button" aria-label={name} aria-expanded={menu === id}
+      aria-controls={menu === id ? `az-menu-${id}` : undefined}
+      onClick={() => setMenu((open) => open === id ? null : id)}
+      className={`inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full text-sm font-semibold transition-colors hover:bg-input hover:text-paper ${menu === id ? "bg-input text-paper" : "text-muted"} ${style}`}>
+      {label}
+      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className={`h-3.5 w-3.5 shrink-0 motion-safe:transition-transform ${menu === id ? "rotate-180" : ""}`}>
+        <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+
   if (scan) {
     // The scanner and embeds stay dark (high-contrast / sunlight mode is a follow-up).
     return (
@@ -59,109 +116,122 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--bg)_82%,transparent)] backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <Link href="/" className="font-display text-2xl tracking-tight">
-            Azantix<span className="text-gold">.</span>
+      <header ref={headerRef} className="sticky top-0 z-30 border-b border-line bg-page text-paper">
+        <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 pb-1 pt-2 sm:flex sm:justify-between sm:gap-4 sm:py-2">
+          <Link href="/" aria-label="Azantix home" className="col-start-1 row-start-1 inline-flex min-h-11 min-w-11 w-fit items-center justify-center gap-2 font-display text-2xl text-paper" onClick={() => setMenu(null)}>
+            <AzantixMark />
+            <span>Azantix</span>
           </Link>
-          <nav className="hidden items-center gap-5 text-sm text-muted md:flex">
-            <Link href="/" className="hover:text-gold">Events</Link>
-            <Link href="/explore" className="hover:text-gold">Explore</Link>
-            <Link href="/campus/nearby" className="hover:text-gold">Map</Link>
-            <Link href="/tickets" className="hover:text-gold">My tickets</Link>
-            <Link href="/following" className="hover:text-gold">Following</Link>
-            <Link href="/blog" className="hover:text-gold">Blog</Link>
-            <Link href="/refunds" className="hover:text-gold">Refunds</Link>
-            <Link href="/account/marketing" className="hover:text-gold">Messages</Link>
-            <Link href="/invite" className="hover:text-gold">Invite</Link>
-            <details className="relative">
-              <summary className="cursor-pointer list-none hover:text-gold">More</summary>
-              <div className="absolute right-0 z-40 mt-2 w-48 rounded-2xl border border-line bg-card p-3">
-                <Link className="block py-1 hover:text-gold" href="/campus">Campus</Link>
-                <Link className="block py-1 hover:text-gold" href="/campus/societies">Societies</Link>
-                <Link className="block py-1 hover:text-gold" href="/resale">Resale</Link>
-                <Link className="block py-1 hover:text-gold" href="/stokvels">Stokvels</Link>
-                <Link className="block py-1 hover:text-gold" href="/jobs">Crew</Link>
-                <Link className="block py-1 hover:text-gold" href="/vendor">Vendors</Link>
-                <Link className="block py-1 hover:text-gold" href="/affiliate">Affiliates</Link>
-              </div>
-            </details>
-            <details className="relative">
-              <summary className="cursor-pointer list-none hover:text-gold">For organisers</summary>
-              <div className="absolute right-0 z-40 mt-2 w-48 rounded-2xl border border-line bg-card p-3">
-                <Link className="block py-1 hover:text-gold" href="/organizer">Organiser</Link>
-                <Link className="block py-1 hover:text-gold" href="/scanner">Scanner</Link>
-                <Link className="block py-1 hover:text-gold" href="/door">Door</Link>
-              </div>
-            </details>
-          </nav>
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <button className="text-sm text-muted md:hidden" onClick={() => setMore((v) => !v)} type="button">
-              Menu
-            </button>
-            {user ? (
-              <>
-                <div className="hidden md:block">
-                  <RoleSwitcher user={user} onSwitched={setUser} compact />
-                </div>
-                <Link href="/applications" className="hidden whitespace-nowrap text-sm text-muted hover:text-gold lg:inline" title="My applications">
-                  {user.name}
+          <nav aria-label="Main tabs" className="hidden md:flex md:items-center md:gap-1">
+            {HOME_TABS.map(({ href, label, icon: Icon }) => {
+              const on = tabActive(path, href);
+              return (
+                <Link key={label} href={href} aria-current={on ? "page" : undefined} onClick={() => setMenu(null)}
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold hover:bg-input ${on ? "text-gold" : "text-paper"}`}>
+                  <Icon className="size-5" aria-hidden="true" />
+                  {label}
                 </Link>
-                <button
-                  className="rounded-full border border-line px-3 py-1.5 text-sm hover:border-gold"
-                  onClick={() => {
-                    clearSession();
-                    setUser(null);
-                    router.push("/");
-                  }}
-                >
-                  Sign out
-                </button>
-              </>
-            ) : (
-              <Link href="/login" className="rounded-full bg-gold px-4 py-1.5 text-sm font-semibold text-ink">
-                Sign in
-              </Link>
+              );
+            })}
+          </nav>
+          <div className="col-start-2 row-start-1 flex items-center gap-2">
+            <Link href="/account/notifications" aria-label="Notifications" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
+              <Bell className="size-5" aria-hidden="true" />
+            </Link>
+            {sections.length > 0 && (
+              <div className="sm:relative">
+                {toggle("workspace", "Workspace", "Workspace", "px-2")}
+                {menu === "workspace" && (
+                  <div id="az-menu-workspace" className={`${panelClass} sm:right-0`}>
+                    <p className={`${panelHeading} font-semibold`}>Your workspace</p>
+                    {sections.map((section) => (
+                      <section key={section.title} aria-label={section.title}>
+                        <p className="px-3 py-2 text-xs font-semibold text-muted">{section.title}</p>
+                        {section.links.map(({ href, label }) => menuLink(href, label))}
+                      </section>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
+            <div className="sm:relative">
+              {toggle("account", "Account", "Account menu", "px-2 !text-gold")}
+              {menu === "account" && (
+                <div id="az-menu-account" className={`${panelClass} sm:right-0`}>
+                  <p className={`${panelHeading} font-semibold`}>{user ? "Your account" : "Azantix links"}</p>
+                  <div className="flex items-center justify-between px-3 py-2">
+                    <span className="text-sm text-muted">Theme</span>
+                    <ModeSwitch />
+                  </div>
+                  {user && (
+                    <>
+                      <p className="truncate px-3 py-2 text-xs font-semibold text-muted" title={user.name}>{user.name}</p>
+                      <RoleSwitcher user={user} onSwitched={(u) => { setUser(u); setMenu(null); }} />
+                      {menuLink("/following", "Following")}
+                      {menuLink("/account/marketing", "Message preferences")}
+                      {menuLink("/applications", "My applications")}
+                      {menuLink("/invite", "Invite friends")}
+                    </>
+                  )}
+                  {!user && menuLink("/login", "Sign in")}
+                  {menuLink("/refunds", "Refunds")}
+                  <section aria-label="More from Azantix" className="mt-1 border-t border-line">
+                    <p className={groupLabel}>More from Azantix</p>
+                    {menuLink("/organizer", "For organisers")}
+                  </section>
+                  {user && (
+                    <button
+                      type="button"
+                      className="block min-h-11 w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-input"
+                      onClick={() => {
+                        clearSession();
+                        setUser(null);
+                        setMenu(null);
+                        router.push("/");
+                      }}
+                    >
+                      Sign out
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
-        {more && (
-          <div className="grid gap-2 px-4 pb-4 text-sm md:hidden">
-            {user && <RoleSwitcher user={user} onSwitched={setUser} />}
-            {sectionsFor(user?.role).map((sec) => (
-              <div key={sec.title} className="grid gap-2 rounded-2xl border border-line p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted">{sec.title}</p>
-                {sec.links.map((l) => (
-                  <Link key={l.href} href={l.href} onClick={() => setMore(false)}>{l.label}</Link>
-                ))}
-              </div>
-            ))}
-            <Link href="/">Events</Link>
-            <Link href="/campus/nearby">Map</Link>
-            <Link href="/tickets">My tickets</Link>
-            <Link href="/following">Following</Link>
-            <Link href="/blog">Blog</Link>
-            <Link href="/refunds">Refunds</Link>
-            <Link href="/account/marketing">Messages</Link>
-            <Link href="/invite">Invite</Link>
-            <Link href="/applications">My applications</Link>
-            {!user || user.role === "buyer" ? <Link href="/organizer">For organisers</Link> : null}
-          </div>
-        )}
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
-      <footer className="border-t border-[var(--line)] px-4 py-8 text-center text-xs text-muted">
+      <main id="main" tabIndex={-1} className={`w-full flex-1 bg-page pb-20 text-paper md:pb-0 ${path === "/" ? "" : "mx-auto max-w-6xl px-4 py-6"}`}>{children}</main>
+      <footer className={`border-t border-[var(--line)] bg-page px-4 pb-24 text-center text-xs text-muted ${social ? "py-4 md:pb-4" : "py-8 md:pb-8"}`}>
+        {social ? (
+          <nav aria-label="Footer" className="mx-auto flex max-w-md flex-wrap justify-center gap-x-4 gap-y-1">
+            <Link href="/help" className="hover:text-gold">Help</Link>
+            <Link href="/privacy" className="hover:text-gold">Privacy</Link>
+            <Link href="/terms" className="hover:text-gold">Terms</Link>
+          </nav>
+        ) : (
+        <>
         <p className="mx-auto max-w-md break-words">Azantix · Event tickets made in South Africa</p>
         <div className="mt-3"><LanguageSwitcher /></div>
         <nav aria-label="Footer" className="mx-auto mt-3 flex max-w-md flex-wrap justify-center gap-x-4 gap-y-2">
           <a href={`mailto:${supportEmail}`} className="break-all hover:text-gold">{supportEmail}</a>
           <Link href="/blog" className="hover:text-gold">Blog</Link>
+          <Link href="/organizer" className="hover:text-gold">For organisers</Link>
+          <Link href="/jobs" className="hover:text-gold">Crew</Link>
+          <Link href="/vendor" className="hover:text-gold">Vendors</Link>
+          <Link href="/affiliate" className="hover:text-gold">Affiliates</Link>
           <Link href="/privacy" className="hover:text-gold">Privacy notice</Link>
           <Link href="/terms" className="hover:text-gold">Terms of use</Link>
           <Link href="/account/delete" className="hover:text-gold">Delete my data</Link>
         </nav>
+        </>
+        )}
+        <p className={`mx-auto max-w-md ${social ? "mt-2" : "mt-4"} break-words text-[11px] text-muted`}>
+          Made and powered by{" "}
+          <a href="https://cyberforgetech.co.za" target="_blank" rel="noopener" className="underline underline-offset-2 hover:text-gold">
+            Cyberforgetech.co.za
+          </a>
+        </p>
       </footer>
+      <HomeBottomNav />
     </>
   );
 }

@@ -105,6 +105,12 @@ public final class WallRules {
 		return c;
 	}
 
+	public static String updateText(Object raw) {
+		String text = raw instanceof String value ? caption(value) : null;
+		if (text == null) throw ApiException.bad("Write an update before posting");
+		return text;
+	}
+
 	/** Checks the upload by its bytes, not by what the browser says. Returns the content type. */
 	public static String videoType(byte[] head, long size) {
 		if (size <= 0) throw ApiException.bad("Choose a video");

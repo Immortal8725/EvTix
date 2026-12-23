@@ -58,6 +58,21 @@ class _FollowingScreenState extends State<FollowingScreen> {
             key: const Key('following-list'),
             padding: const EdgeInsets.all(16),
             children: [
+              Text('Latest posts', style: Theme.of(context).textTheme.titleLarge),
+              if (f.posts.isEmpty)
+                const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No posts from your follows yet.')),
+              for (final item in f.posts)
+                Card(
+                  child: ListTile(
+                    key: Key('following-post-${item.post.id}'),
+                    title: Text(item.profile.name),
+                    subtitle: Text([kindLabel(item.profile.kind), item.post.caption ?? (item.post.source == 'update' ? 'Update' : 'New video')]
+                        .where((text) => text.isNotEmpty).join('\n')),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+                        ProfileScreen(kind: item.profile.kind, slug: item.profile.slug))),
+                  ),
+                ),
+              const SizedBox(height: 16),
               Text('Coming up', style: Theme.of(context).textTheme.titleLarge),
               if (f.events.isEmpty)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('Nothing announced yet. We\'ll tell you first.', style: TextStyle(color: EvtixColors.paperMuted))),

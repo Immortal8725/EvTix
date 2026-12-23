@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" },
       { protocol: "https", hostname: "*.supabase.co" },
+      { protocol: "https", hostname: "flyers.example.com" },
     ],
   },
   // /embed is left out so the checkout widget can still be framed on organisers' own sites.

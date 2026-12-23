@@ -1,47 +1,45 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Moon, Sun } from "lucide-react";
 
-type Choice = "system" | "light" | "dark";
-const order: Choice[] = ["system", "light", "dark"];
-const label: Record<Choice, string> = { system: "Theme", light: "Light", dark: "Dark" };
+import { modeStorageKey, type Mode } from "@/lib/theme";
 
-/** Applies a saved choice. "system" removes data-theme so prefers-color-scheme decides. */
-export function applyTheme(choice: Choice) {
-  const root = document.documentElement;
-  if (choice === "system") root.removeAttribute("data-theme");
-  else root.setAttribute("data-theme", choice);
-}
-
-/** Runs before first paint (inlined in the layout) so a saved choice never flashes. */
-export const themeBootScript =
-  "try{var t=localStorage.getItem('azantix-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}";
-
-export function ThemeToggle() {
-  const [choice, setChoice] = useState<Choice>("system");
+/** One switch between the dark and light palettes of the Azantix identity. */
+export function ModeSwitch() {
+  const [mode, setMode] = useState<Mode>("dark");
 
   useEffect(() => {
-    const saved = localStorage.getItem("azantix-theme");
-    if (saved === "light" || saved === "dark") setChoice(saved);
+    function restore() {
+      let saved: string | null = null;
+      try { saved = localStorage.getItem(modeStorageKey); } catch { /* storage blocked */ }
+      const next: Mode = saved === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      setMode(next);
+    }
+    restore();
+    const sync = (e: StorageEvent) => { if (e.key === modeStorageKey || e.key === null) restore(); };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
   }, []);
 
-  function next() {
-    const n = order[(order.indexOf(choice) + 1) % order.length];
-    setChoice(n);
-    if (n === "system") localStorage.removeItem("azantix-theme");
-    else localStorage.setItem("azantix-theme", n);
-    applyTheme(n);
+  function flip() {
+    const next: Mode = mode === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    setMode(next);
+    try { localStorage.setItem(modeStorageKey, next); } catch { /* keep the page usable */ }
   }
 
+  const label = mode === "dark" ? "Switch to light mode" : "Switch to dark mode";
   return (
     <button
       type="button"
-      onClick={next}
-      className="rounded-full border border-line px-3 py-1.5 text-sm text-muted hover:border-gold"
-      aria-label={`Theme: ${choice === "system" ? "same as device" : label[choice]}. Change theme`}
-      title="Theme: device, light or dark"
+      onClick={flip}
+      aria-label={label}
+      title={label}
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-paper hover:bg-input"
     >
-      {label[choice]}
+      {mode === "dark" ? <Sun className="size-5" aria-hidden="true" /> : <Moon className="size-5" aria-hidden="true" />}
     </button>
   );
 }

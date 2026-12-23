@@ -126,6 +126,7 @@ export function eventDescription(e: SeoEvent, now = new Date()) {
   if (isPast(e, now)) price = "This event has already taken place.";
   else if (e.status === "cancelled") price = "This event was cancelled.";
   else if (external) price = "Tickets are sold by the organiser.";
+  else if (e.listingType === "drop_in") price = "No tickets needed.";
   else if (e.soldOut) price = "Sold out.";
   else if (from != null) price = from === 0 ? "Free entry." : `Tickets from ${rand(from, e.currency || "ZAR")}.`;
   const lead = [when && where ? `${when} at ${where}.` : when ? `${when}.` : where ? `${where}.` : "", price].filter(Boolean).join(" ");
@@ -153,7 +154,9 @@ export function eventJsonLd(e: SeoEvent, origin = canonicalOrigin(), now = new D
   const status = e.status || "published";
   const external = e.listingType === "external";
   const past = isPast(e, now);
-  const types = external ? [] : e.ticketTypes || [];
+  const dropIn = e.listingType === "drop_in";
+  // Drop-in activities have no tickets or checkout, so they carry no offers.
+  const types = external || dropIn ? [] : e.ticketTypes || [];
   // External listing: the only offer is the official seller's page, and Azantix is not named as organiser.
   const sellerUrl = external && e.externalTicketUrl?.startsWith("https://") ? e.externalTicketUrl : undefined;
   // A finished event has nothing left to buy, so it carries no offers rather than a stale "in stock".
@@ -170,7 +173,7 @@ export function eventJsonLd(e: SeoEvent, origin = canonicalOrigin(), now = new D
             status === "cancelled" || t.soldOut || e.soldOut ? "https://schema.org/SoldOut" : "https://schema.org/InStock",
           url: `${url}#tickets`,
         }));
-  const free = !external && types.length > 0 && types.every((t) => Number(t.price) === 0);
+  const free = dropIn || (!external && types.length > 0 && types.every((t) => Number(t.price) === 0));
   const data: Record<string, unknown> = {
     "@context": "https://schema.org",
     "@type": "Event",

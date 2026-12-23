@@ -42,14 +42,16 @@ export function Placeholder({ title, className = "h-72", size = "card" }: { titl
  * The hero (event page) is the largest thing on screen, so it goes through the image optimiser and is preloaded.
  * Cards are plain lazy images: a list can hold hundreds, and only the ones scrolled into view should download.
  */
-export function Banner({ src, title, className = "h-72", size = "card" }: { src?: string; title: string; className?: string; size?: Size }) {
+export function Banner({ src, title, className = "h-72", size = "card", fit = "cover" }: { src?: string; title: string; className?: string; size?: Size; fit?: "cover" | "contain" }) {
   const [broken, setBroken] = useState(false);
   if (!src || broken) return <Placeholder title={title} className={className} size={size} />;
   const alt = `Poster for ${title}`;
+  const fitClass = fit === "contain" ? "object-contain" : "object-cover";
+  const cls = `${className} w-full ${fitClass}`;
   if (size === "hero" && canOptimise(src)) {
     return (
       <div className={`${className} relative w-full overflow-hidden`}>
-        <Image src={src} alt={alt} fill sizes="(min-width: 1024px) 760px, 100vw" className="object-cover" preload fetchPriority="high" onError={() => setBroken(true)} />
+        <Image src={src} alt={alt} fill sizes="(min-width: 1024px) 760px, 100vw" className={fitClass} preload fetchPriority="high" onError={() => setBroken(true)} />
       </div>
     );
   }
@@ -62,7 +64,7 @@ export function Banner({ src, title, className = "h-72", size = "card" }: { src?
       decoding="async"
       fetchPriority={size === "hero" ? "high" : undefined}
       onError={() => setBroken(true)}
-      className={`${className} w-full object-cover`}
+      className={cls}
     />
   );
 }

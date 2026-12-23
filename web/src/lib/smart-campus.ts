@@ -5,7 +5,7 @@ export type HubEvent = {
 };
 export type HubSociety = { id: string; name: string; slug: string; about?: string; kind?: string; logoUrl?: string; whatsappUrl?: string; instagram?: string; website?: string; members: number };
 export type Hub = {
-  campus: string; societies: HubSociety[]; societyEvents: HubEvent[]; faithEvents: HubEvent[]; freeEvents: HubEvent[];
+  campus: string; events?: HubEvent[]; societies: HubSociety[]; societyEvents: HubEvent[]; faithEvents: HubEvent[]; freeEvents: HubEvent[];
   attendance: { id: string; title: string; startDateTime: string; link: string }[];
 };
 export type SocietyProfile = { kind: string; about?: string; logoUrl?: string; whatsappUrl?: string; instagram?: string; website?: string };
@@ -13,6 +13,7 @@ export type SocietyProfile = { kind: string; about?: string; logoUrl?: string; w
 export const SOCIETY_KINDS: Record<string, string> = { society: "Society", church: "Church or fellowship", organisation: "Organisation", sport: "Sport club" };
 
 export const HUB_TABS = [
+  { key: "events", label: "All campus events" },
   { key: "societyEvents", label: "Society events" },
   { key: "faithEvents", label: "Church and gospel" },
   { key: "freeEvents", label: "Free" },

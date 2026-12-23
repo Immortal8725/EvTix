@@ -110,7 +110,7 @@ public class CampusService {
 	}
 
 	public List<Map<String, Object>> nearby(User user) {
-		if (!user.isCampusVerified()) {
+		if (!CampusAccess.allowsDiscovery("mine", user.isCampusVerified(), user.getCampus())) {
 			throw ApiException.forbidden("Verify a university email first");
 		}
 		if (user.getCity() == null || user.getCity().isBlank()) {
@@ -125,7 +125,7 @@ public class CampusService {
 			if (!ActivityMatch.matches(event.getActivity(), user.getAffiliations())) {
 				continue;
 			}
-			if (!CampusAccess.visible(event.isStudentGated(), event.getCampus(), true, user.getCampus())) {
+			if (!CampusAccess.belongsTo(event.getCampus(), user.getCampus())) {
 				continue;
 			}
 			picked.add(event);

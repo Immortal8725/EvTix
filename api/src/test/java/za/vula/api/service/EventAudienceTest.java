@@ -10,6 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import za.vula.api.attendance.*;
 import za.vula.api.campus.CampusAccess;
+import za.vula.api.campus.CampusHubService;
+import za.vula.api.common.HttpAccess;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import za.vula.api.common.ApiException;
 import za.vula.api.config.VulaProperties;
 import za.vula.api.domain.*;
@@ -104,6 +107,46 @@ class EventAudienceTest {
 		// Complete verified profile: allowed.
 		p.setStudentNumber("u20201234");
 		assertDoesNotThrow(() -> c.requireStudentProfile(user, event));
+	}
+
+	@Test
+	void campusDiscoveryRequiresTheVerifiedInstitutionButGeneralDiscoveryDoesNot() {
+		assertFalse(HttpAccess.openGet("/api/v1/campus/hub/tut"));
+		assertTrue(CampusAccess.allowsDiscovery("mine", true, "TUT"));
+		assertTrue(CampusAccess.allowsDiscovery(" TUT ", true, "tut"));
+		assertFalse(CampusAccess.allowsDiscovery("UP", true, "TUT"));
+		assertFalse(CampusAccess.allowsDiscovery("UP", false, "UP"));
+		assertFalse(CampusAccess.allowsDiscovery("mine", true, ""));
+		assertTrue(CampusAccess.belongsTo("Wits, TUT", "tut"));
+		assertFalse(CampusAccess.belongsTo("UP", "TUT"));
+		assertFalse(CampusAccess.belongsTo("", "TUT"));
+		assertTrue(CampusAccess.visible(false, "UP", false, null));
+	}
+
+	@Test
+	void campusHubDeniesOtherUniversityBeforeReadingAnyRecords() {
+		var db = mock(NamedParameterJdbcTemplate.class);
+		var hub = new CampusHubService(db);
+		user.setCampus("TUT");
+		user.setCampusVerified(true);
+		assertThrows(ApiException.class, () -> hub.hub("up", user));
+		assertThrows(ApiException.class, () -> hub.hub("tut", null));
+		verifyNoInteractions(db);
+	}
+
+	@Test
+	void bookingAudienceUsesVerificationAndCampusBeforeStudentProfile() {
+		event.setCampus("UP");
+		event.setStudentGated(true);
+		user.setCampus("TUT");
+		user.setCampusVerified(true);
+		assertThrows(ApiException.class, () -> CommerceService.requireCampusAudience(user, event));
+		assertThrows(ApiException.class, () -> CommerceService.requireCampusAudience(null, event));
+		event.setCampus("TUT");
+		assertDoesNotThrow(() -> CommerceService.requireCampusAudience(user, event));
+		event.setCampus("UP");
+		event.setStudentGated(false);
+		assertDoesNotThrow(() -> CommerceService.requireCampusAudience(user, event));
 	}
 
 	@Test

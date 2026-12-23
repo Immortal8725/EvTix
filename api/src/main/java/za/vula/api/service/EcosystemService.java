@@ -389,10 +389,22 @@ public class EcosystemService {
 		return members.findByStokvelId(s.getId()).stream().map(m -> nz(m.getContributed())).reduce(BigDecimal.ZERO, BigDecimal::add);
 	}
 
-	public List<Map<String, Object>> memories(UUID eventId) {
+	/** Legacy memory URLs are public-event only; new campus uploads use protected event photos. */
+	private Event publicMemoryEvent(UUID eventId) {
+		Event e = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
+		if (!"published".equals(e.getStatus()) || e.isStudentGated()) throw ApiException.notFound("Event not found");
+		return e;
+	}
+
+	public List<Map<String, Object>> memories(UUID eventId, User viewer) {
+		publicMemoryEvent(eventId);
 		return memories.findByEventIdAndStatusOrderByCreatedAtDesc(eventId, "approved").stream()
 				.filter(p -> p.getImageBytes() != null && p.getImageBytes().length > 0)
-				.map(p -> memoryCard(p, false)).toList();
+				.map(p -> {
+					Map<String, Object> row = memoryCard(p, false);
+					row.put("owned", viewer != null && viewer.getId().equals(p.getUserId()));
+					return row;
+				}).toList();
 	}
 
 	public List<Map<String, Object>> moderateQueue(User user, UUID eventId) {
@@ -404,11 +416,11 @@ public class EcosystemService {
 	public Map<String, Object> postMemory(User user, UUID eventId, String caption, String imageBase64, boolean consent, String imageUrl) {
 		MemoryRules.rejectRemote(imageUrl);
 		MemoryRules.requireConsent(consent);
-		Event event = events.findById(eventId).orElseThrow(() -> ApiException.notFound("Event not found"));
-		if (event.getStartDateTime() == null || event.getStartDateTime().isAfter(OffsetDateTime.now())) {
+		Event event = publicMemoryEvent(eventId);
+		if (event.getEndDateTime() == null || event.getEndDateTime().isAfter(OffsetDateTime.now())) {
 			throw ApiException.bad("The memory box opens after the event");
 		}
-		boolean holder = tickets.existsByEventIdAndUserIdAndStatusIn(eventId, user.getId(), List.of("valid", "used"));
+		boolean holder = tickets.existsByEventIdAndUserIdAndStatusIn(eventId, user.getId(), List.of("used"));
 		if (!holder) {
 			throw ApiException.forbidden("Only ticket holders can add a photo");
 		}
@@ -421,7 +433,7 @@ public class EcosystemService {
 		p.setDisplayLabel(MemoryRules.publicLabel(user.getFirstName()));
 		p.setImageBytes(jpeg);
 		p.setImageUrl(null);
-		p.setStatus(MemoryRules.initialStatus(MemoryRules.minors(event.getAgeRestriction())));
+		p.setStatus("pending");
 		p = memories.save(p);
 		return memoryCard(p, true);
 	}
@@ -431,6 +443,7 @@ public class EcosystemService {
 		if (!"approved".equals(p.getStatus()) || p.getImageBytes() == null) {
 			throw ApiException.notFound("Photo not found");
 		}
+		publicMemoryEvent(p.getEventId());
 		return p.getImageBytes();
 	}
 
@@ -484,9 +497,9 @@ public class EcosystemService {
 		row.put("caption", p.getCaption() == null ? "" : p.getCaption());
 		row.put("imageUrl", p.getImageBytes() == null ? "" : "/api/v1/memories/" + p.getId() + "/photo");
 		row.put("at", p.getCreatedAt());
-		row.put("name", p.getDisplayLabel() == null ? "" : p.getDisplayLabel());
-		row.put("userId", p.getUserId());
 		if (staff) {
+			row.put("name", p.getDisplayLabel() == null ? "" : p.getDisplayLabel());
+			row.put("userId", p.getUserId());
 			row.put("status", p.getStatus());
 		}
 		return row;

@@ -1,4 +1,7 @@
 import { EventBrowse } from "@/components/event-browse";
+import { HomeSocialFeed } from "@/components/home-social-feed";
+import { HomeEventFeed } from "@/components/home-event-feed";
+import type { FeedEvent } from "@/lib/home-feed";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LoadError } from "@/components/states";
@@ -32,7 +35,39 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const trending = await trendingPromise;
 
   return (
-    <div className="space-y-6 md:space-y-10">
+    <div>
+      {!loadError && (
+        <HomeEventFeed
+          events={events.map(
+            (e): FeedEvent => ({
+              id: e.id,
+              slug: e.slug,
+              title: e.title,
+              startDateTime: e.startDateTime,
+              venueName: e.venueName,
+              city: e.city,
+              bannerImageUrl: e.bannerImageUrl,
+              currency: e.currency,
+              soldOut: e.soldOut,
+              ticketTypes: (e.ticketTypes || []).map((t) => ({
+                id: t.id,
+                name: t.name,
+                price: t.price,
+                soldOut: t.soldOut,
+                quantityAvailable: t.quantityAvailable,
+              })),
+              listingType: e.listingType,
+              externalTicketUrl: e.externalTicketUrl,
+              externalTicketLabel: e.externalTicketLabel,
+              organizer: e.organizer
+                ? { id: e.organizer.id, businessName: e.organizer.businessName, slug: e.organizer.slug, followerCount: e.organizer.followerCount }
+                : null,
+            }),
+          )}
+        />
+      )}
+      <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 md:space-y-10">
+      <HomeSocialFeed />
       {hero.length > 0 && (
         <HeroCarousel
           slides={hero.map((e) => ({
@@ -56,7 +91,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </p>
       </section>
       <TrendingRow events={trending} />
-      {loadError ? <LoadError message={loadError} /> : <EventBrowse events={events} initialQuery={initialQuery} />}
+      {loadError ? <LoadError message={loadError} /> : <EventBrowse events={events} initialQuery={initialQuery} searchId="event-search" />}
       <section className="card p-5 text-sm text-paper/75">
         <h2 className="font-display text-xl text-paper">Why people use Azantix</h2>
         <ul className="mt-3 space-y-1.5">
@@ -79,6 +114,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           ))}
         </ul>
       </nav>
+      </div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(organizationJsonLd()) }} />
     </div>
   );
