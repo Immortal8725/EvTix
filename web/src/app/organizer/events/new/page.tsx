@@ -12,6 +12,8 @@ import { DRAFT_KEY, STEPS, externalProblems, stepProblems } from "@/lib/create-s
 import { ExternalListingFields } from "@/components/external-listing-fields";
 import { money, when } from "@/lib/api";
 import { Banner } from "@/components/banner";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { blankTicket, ticketProblems, toPayload, type TicketDraft } from "@/lib/tickets";
 
 
@@ -155,8 +157,13 @@ export default function NewEvent() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      <h1 className="font-display text-4xl">Create event</h1>
+    <div className="-mx-4 -mt-6 w-auto max-w-2xl md:mx-auto">
+      {/* Azantix identity: a slim top bar and story-style progress segments, then the form. */}
+      <div className="flex min-h-12 items-center gap-1 border-b border-line px-2">
+        <Link href="/organizer" aria-label="Back to organiser dashboard" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-input"><ChevronLeft className="size-6" aria-hidden="true" /></Link>
+        <h1 className="text-base font-semibold text-paper">Create event</h1>
+      </div>
+      <div className="space-y-5 px-4 pt-4">
       <nav aria-label="Progress">
         <p className="text-sm text-muted" data-testid="step-label">
           Step {step + 1} of {STEPS.length}: {STEPS[step]}
@@ -169,13 +176,13 @@ export default function NewEvent() {
                 onClick={() => i < step && setStep(i)}
                 aria-current={i === step ? "step" : undefined}
                 aria-label={`${name}${i < step ? ", done. Go back" : ""}`}
-                className={`block h-2 w-full rounded-full ${i <= step ? "bg-gold" : "bg-paper/15"}`}
+                className={`block h-1 w-full rounded-full ${i <= step ? "bg-gold" : "bg-line"}`}
               />
             </li>
           ))}
         </ol>
       </nav>
-      <div className="card space-y-4 p-5">
+      <div className="space-y-4 rounded-2xl border border-line bg-card p-5">
         {step === 0 && (
           <>
             <Field label="Title">
@@ -378,6 +385,7 @@ export default function NewEvent() {
           {from != null ? ` · ${from === 0 ? "Free" : `From ${money(from, "ZAR")}`}` : ""}
         </aside>
       )}
+    </div>
     </div>
   );
 }

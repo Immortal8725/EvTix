@@ -1,32 +1,38 @@
 "use client";
 
 import Link from "next/link";
+import { Ticket } from "lucide-react";
 import { Banner } from "@/components/banner";
 import { zar, when } from "@/lib/api";
 import type { ResaleListing } from "@/lib/server";
 
+/** Resale listings as an Explore-style poster grid in the Azantix identity. */
 export function Marketplace({ listings }: { listings: ResaleListing[] }) {
   if (!listings.length) {
-    return <p className="text-paper/70">No listings right now. Check back after a sold-out night, or list your own.</p>;
+    return (
+      <div className="border-t border-line px-6 py-12 text-center">
+        <span className="mx-auto flex size-16 items-center justify-center rounded-full border-2 border-paper" aria-hidden="true"><Ticket className="size-7" /></span>
+        <p className="mt-3 font-semibold text-paper">No listings right now</p>
+        <p className="mt-1 text-sm text-muted">Check back after a sold-out night, or list your own.</p>
+      </div>
+    );
   }
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <ul className="grid grid-cols-2 gap-0.5 border-t border-line md:grid-cols-3" aria-label="Resale listings">
       {listings.map((l) => (
-        <Link key={l.id} href={`/resale/${l.id}`} className="block min-w-0 overflow-hidden rounded-xl border border-line bg-card hover:border-gold/40">
-          <span className="relative block aspect-square overflow-hidden bg-input">
-            <Banner src={l.event.bannerImageUrl} title={l.event.title} className="h-full" size="thumb" />
-            <span className="absolute bottom-1.5 left-1.5 rounded-full bg-gold px-2 py-0.5 text-xs font-semibold text-ink">{zar(l.askingPrice)}</span>
-          </span>
-          <div className="p-3">
-            <p className="text-xs uppercase tracking-[0.16em] text-gold">{l.ticketType}</p>
-            <h2 className="mt-1 line-clamp-2 text-sm font-semibold">{l.event.title}</h2>
-            <p className="text-sm text-paper/70">
-              {when(l.event.startDateTime)} · {l.event.venueName}, {l.event.city}
-            </p>
-            <p className="mt-2 text-xs text-paper/70">Face {zar(l.faceValue)} · cap {zar(l.maxAsk)}</p>
-          </div>
-        </Link>
+        <li key={l.id}>
+          <Link href={`/resale/${l.id}`} className="group relative block aspect-[4/5] overflow-hidden bg-input" aria-label={`${l.event.title}, ${l.ticketType}, ${zar(l.askingPrice)}`}>
+            <Banner src={l.event.bannerImageUrl} title={l.event.title} className="h-full transition-transform group-hover:scale-[1.02]" size="thumb" />
+            <span className="absolute left-1.5 top-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white">{l.ticketType}</span>
+            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent px-2 pb-2 pt-10 text-white">
+              <span className="line-clamp-2 text-xs font-semibold leading-tight">{l.event.title}</span>
+              <span className="mt-0.5 block text-sm font-semibold">{zar(l.askingPrice)}</span>
+              <span className="block truncate text-[11px] text-white/80">{when(l.event.startDateTime)} · {l.event.venueName}, {l.event.city}</span>
+              <span className="block text-[11px] text-white/80">Face {zar(l.faceValue)} · cap {zar(l.maxAsk)}</span>
+            </span>
+          </Link>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
