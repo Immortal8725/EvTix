@@ -71,6 +71,8 @@ public class RewardsService {
 				    WHERE m1.user_id = :u
 				  UNION SELECT g.leader_user_id FROM group_bookings g JOIN group_booking_members m ON m.group_booking_id = g.id WHERE m.user_id = :u
 				  UNION SELECT m.user_id FROM group_bookings g JOIN group_booking_members m ON m.group_booking_id = g.id WHERE g.leader_user_id = :u
+				  UNION SELECT f1.following_id FROM user_follows f1 JOIN user_follows f2 ON f2.follower_id = f1.following_id AND f2.following_id = f1.follower_id
+				    WHERE f1.follower_id = :u AND f1.status = 'ACCEPTED' AND f2.status = 'ACCEPTED'
 				)
 				SELECT DISTINCT u.first_name FROM friends f JOIN users u ON u.id = f.f
 				JOIN tickets t ON t.user_id = u.id AND t.event_id = :e AND t.status IN ('valid','used')

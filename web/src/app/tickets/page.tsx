@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Grid3x3, Heart, Ticket as TicketIcon, UserPlus } from "lucide-react";
+import { Bell, Grid3x3, Heart, Lock, QrCode, Ticket as TicketIcon, UserPlus } from "lucide-react";
 import { WALLET_KEY, walletFrom, walletStamp } from "@/lib/reach";
 import { api, clearSession, getToken, getUser, isSessionRejected, safeNext, SESSION_EVENT, when, type User } from "@/lib/api";
 import { nativeShare } from "@/lib/share";
@@ -12,6 +12,8 @@ import { PhonelessTicket } from "@/components/phoneless-ticket";
 import { useT } from "@/lib/i18n";
 import { ProfileAvatar, RemoveProfilePicture } from "@/components/profile-avatar";
 import { KIND_LABEL, profilePath, type ProfileEvent, type ProfileKind } from "@/lib/profiles";
+import { ConnectionsModal, EditProfileModal, ShareProfileModal } from "@/components/social-ui";
+import { fetchMyProfile, updateMyProfile, type SocialProfile } from "@/lib/social";
 
 type Ticket = {
   id: string;
@@ -27,11 +29,12 @@ type Tab = "tickets" | "following";
 
 const LOGIN = "/login?next=" + encodeURIComponent("/tickets");
 
-/** The Profile tab, laid out like an Instagram profile: avatar and counts, bio, actions, discover people, tabs, and a poster grid. */
+/** The Profile tab in the Azantix identity: avatar and counts, @handle and bio, actions, discover people, tabs, and a poster grid. */
 export default function TicketsPage() {
   const { t } = useT();
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [user, setUser] = useState<User | null>(null);
+  const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null);
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [following, setFollowing] = useState<Following | null>(null);
   const [discover, setDiscover] = useState<Suggestion[]>([]);
@@ -39,6 +42,9 @@ export default function TicketsPage() {
   const [attempt, setAttempt] = useState(0);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>("tickets");
+  const [editOpen, setEditOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [listMode, setListMode] = useState<"followers" | "following" | null>(null);
 
   useEffect(() => {
     const sync = () => {
@@ -49,6 +55,12 @@ export default function TicketsPage() {
     window.addEventListener(SESSION_EVENT, sync);
     return () => window.removeEventListener(SESSION_EVENT, sync);
   }, []);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("edit") === "1" && socialProfile) {
+      setEditOpen(true);
+    }
+  }, [socialProfile]);
 
   // Discover people: the public organiser, venue and artist profiles listed in the profile sitemap.
   useEffect(() => {
@@ -64,14 +76,17 @@ export default function TicketsPage() {
     return () => { live = false; };
   }, []);
 
-  // The session whose tickets are on screen. A rejected session is cleared once, so a later sign-in is never wiped by an old reply.
   const [sessionEnded, setSessionEnded] = useState(false);
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (!signedIn) {
+      setSocialProfile(null);
+      return;
+    }
     setError("");
     setSessionEnded(false);
     const sentWith = getToken();
+    fetchMyProfile().then(setSocialProfile).catch(() => setSocialProfile(null));
     api<Following>("/api/v1/following").then(setFollowing).catch(() => setFollowing(null));
     api<{ tickets: Ticket[] }>("/api/v1/tickets/my")
       .then((d) => {
@@ -85,13 +100,12 @@ export default function TicketsPage() {
         }
       })
       .catch((e) => {
-        // The stored session was refused: drop it (only if it is still the one that was refused) and show the signed-out profile.
         if (isSessionRejected(e)) {
-          // Someone signed in again while this request was out: keep the new session and load its tickets.
           if (getToken() && getToken() !== sentWith) { setAttempt((n) => n + 1); return; }
           if (getToken() === sentWith) clearSession();
           setTickets(null);
           setFollowing(null);
+          setSocialProfile(null);
           setSavedAt(null);
           setSessionEnded(true);
           return;
@@ -105,7 +119,6 @@ export default function TicketsPage() {
   }, [signedIn, attempt]);
 
   if (signedIn === null) return <Skeleton lines={3} label={t("tickets.loading")} />;
-  // Tickets still loading with no error: keep the short loading state. A failed load keeps the Profile layout and shows the error inside it.
   if (signedIn && !tickets && !error) return <Skeleton lines={3} label={t("tickets.loading")} />;
   const ticketsFailed = !!signedIn && !!error && !tickets;
 
@@ -115,16 +128,44 @@ export default function TicketsPage() {
   const followedIds = new Set(followed.map((p) => p.kind + p.id));
   const suggestions = discover.filter((p) => !followedIds.has(p.kind + p.id));
 
+  const displayName = signedIn ? socialProfile?.displayName || user?.name || "Your profile" : "Your profile";
+  const pendingCount = socialProfile?.pendingRequestCount ?? 0;
+
   return (
     <div className="-mx-4 -mt-6 w-auto max-w-3xl md:mx-auto">
       <header className="px-4 pb-3 pt-3">
         <div className="flex items-center gap-5">
-          <ProfileAvatar />
+          <ProfileAvatar
+            serverSrc={socialProfile?.avatarUrl ?? null}
+            onUploaded={async (dataUrl) => {
+              const updated = await updateMyProfile({ avatarUrl: dataUrl });
+              setSocialProfile(updated);
+            }}
+          />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base font-semibold text-paper">{signedIn ? user?.name || "Your profile" : "Your profile"}</h1>
-            <div className="mt-2 flex gap-8 text-left">
+            <div className="flex items-center gap-1.5">
+              <h1 className="truncate text-base font-semibold text-paper">{displayName}</h1>
+              {socialProfile?.isPrivate && <Lock className="size-3.5 shrink-0 text-gold" aria-label="Private account" />}
+            </div>
+            {signedIn && socialProfile?.handle && (
+              <Link href={"/u/" + encodeURIComponent(socialProfile.handle)} className="block truncate text-xs font-medium text-gold hover:underline">
+                @{socialProfile.handle}
+              </Link>
+            )}
+            <div className="mt-2 flex gap-6 text-left">
               <Count n={signedIn && !ticketsFailed ? mine.length : null} one="ticket" many="tickets" />
-              {signedIn && following ? (
+              {signedIn && socialProfile ? (
+                <button type="button" onClick={() => setListMode("followers")} className="text-left hover:opacity-80">
+                  <Count n={socialProfile.followerCount} one="follower" many="followers" />
+                </button>
+              ) : (
+                <Count n={null} one="follower" many="followers" />
+              )}
+              {signedIn && socialProfile ? (
+                <button type="button" onClick={() => setListMode("following")} className="text-left hover:opacity-80">
+                  <Count n={socialProfile.followingCount} one="following" many="following" />
+                </button>
+              ) : signedIn && following ? (
                 <Link href="/following"><Count n={followed.length} one="following" many="following" /></Link>
               ) : (
                 <Count n={null} one="following" many="following" />
@@ -132,20 +173,54 @@ export default function TicketsPage() {
             </div>
           </div>
         </div>
-        <p className="mt-3 text-sm text-paper">{signedIn ? "Your tickets and the events from profiles you follow." : "Sign in to see your tickets, the profiles you follow and your alerts."}</p>
+        <p className="mt-3 whitespace-pre-line text-sm text-paper">
+          {signedIn
+            ? socialProfile?.bio || "Your tickets and the events from profiles you follow."
+            : "Sign in to see your tickets, connect with friends and manage your Azantix profile."}
+        </p>
         {!signedIn && sessionEnded && (
           <p role="status" className="mt-2 text-sm text-muted">Your session has ended. Sign in again to see your tickets.</p>
         )}
         <div className="mt-3 flex gap-2">
           {signedIn ? (
-            <Link href="/account/notifications" className={button}>Notifications</Link>
+            <>
+              <button type="button" onClick={() => setEditOpen(true)} disabled={!socialProfile} className={button}>
+                Edit profile
+              </button>
+              <button type="button" onClick={() => setShareOpen(true)} disabled={!socialProfile} className={button + " gap-1.5"}>
+                <QrCode className="size-3.5 text-gold" aria-hidden="true" />
+                <span>Share profile</span>
+              </button>
+              <Link href="/account/notifications" aria-label="Notifications" className={button + " relative !flex-none w-11 px-0"}>
+                <Bell className="size-4" aria-hidden="true" />
+                {pendingCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-ink">
+                    {pendingCount}
+                  </span>
+                )}
+              </Link>
+              <Link href="/explore?view=people" aria-label="Find people" className={button + " !flex-none w-11 px-0"}>
+                <UserPlus className="size-4" aria-hidden="true" />
+              </Link>
+            </>
           ) : (
-            <Link href={LOGIN} className={button + " !bg-gold !text-ink"}>Sign in</Link>
+            <>
+              <Link href={LOGIN} className={button + " !bg-gold !text-ink"}>Sign in</Link>
+              <ShareFallbackButton />
+              <Link href="/explore?view=people" aria-label="Find people" className={button + " !flex-none w-11 px-0"}>
+                <UserPlus className="size-4" aria-hidden="true" />
+              </Link>
+            </>
           )}
-          <ShareButton />
-          <a href="#discover-people" aria-label="Discover people" className={button + " !flex-none w-11 px-0"}><UserPlus className="size-4" aria-hidden="true" /></a>
         </div>
-        <RemoveProfilePicture />
+        <RemoveProfilePicture
+          hasServerPhoto={!!socialProfile?.avatarUrl}
+          onRemoved={async () => {
+            if (!socialProfile) return;
+            const updated = await updateMyProfile({ clearAvatar: true });
+            setSocialProfile(updated);
+          }}
+        />
       </header>
 
       {signedIn && followed.length > 0 && (
@@ -163,7 +238,7 @@ export default function TicketsPage() {
         <section id="discover-people" aria-labelledby="discover-people-h" className="scroll-mt-16 pb-3">
           <div className="flex items-center justify-between px-4 pb-2">
             <h2 id="discover-people-h" className="text-sm font-semibold text-paper">Discover people</h2>
-            <Link href="/explore" className="text-sm font-semibold text-gold">See all</Link>
+            <Link href="/explore?view=people" className="text-sm font-semibold text-gold">See all</Link>
           </div>
           <ul className="flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {suggestions.map((p) => (
@@ -233,14 +308,37 @@ export default function TicketsPage() {
             </Link>
           ))}
         </div>
-      ) : <EmptyGrid icon={<Heart className="size-7" aria-hidden="true" />} text="No events from your follows yet." href="/explore" cta="Find people to follow" />)}
+      ) : <EmptyGrid icon={<Heart className="size-7" aria-hidden="true" />} text="No events from your follows yet." href="/explore?view=people" cta="Find people to follow" />)}
+
+      {socialProfile && (
+        <>
+          <EditProfileModal
+            open={editOpen}
+            onClose={() => setEditOpen(false)}
+            profile={socialProfile}
+            onSaved={setSocialProfile}
+          />
+          <ShareProfileModal
+            open={shareOpen}
+            onClose={() => setShareOpen(false)}
+            handle={socialProfile.handle}
+            displayName={socialProfile.displayName}
+            avatarUrl={socialProfile.avatarUrl}
+          />
+          <ConnectionsModal
+            open={listMode !== null}
+            mode={listMode || "followers"}
+            handle={socialProfile.handle}
+            onClose={() => setListMode(null)}
+          />
+        </>
+      )}
     </div>
   );
 }
 
-const button = "inline-flex min-h-9 flex-1 items-center justify-center rounded-lg bg-[var(--surface)] px-3 text-sm font-semibold text-paper hover:opacity-90";
+const button = "inline-flex min-h-9 flex-1 items-center justify-center rounded-lg bg-[var(--surface)] px-3 text-sm font-semibold text-paper hover:opacity-90 disabled:opacity-50";
 
-/** A count with its label. null means the number is not known (signed out), shown as a dash rather than a made-up number. */
 function Count({ n, one, many }: { n: number | null; one: string; many: string }) {
   return (
     <p className="text-sm leading-tight">
@@ -262,7 +360,7 @@ function Avatar({ name, src, className }: { name: string; src?: string | null; c
   );
 }
 
-function ShareButton() {
+function ShareFallbackButton() {
   const [copied, setCopied] = useState(false);
   return (
     <button type="button" className={button} onClick={async () => {
@@ -270,7 +368,7 @@ function ShareButton() {
         const r = await nativeShare({ title: "Azantix", text: "Azantix · Event tickets made in South Africa", url: window.location.origin + "/" });
         if (r === "copied") { setCopied(true); setTimeout(() => setCopied(false), 2000); }
       } catch { /* share cancelled */ }
-    }}>{copied ? "Link copied" : "Share profile"}</button>
+    }}>{copied ? "Link copied" : "Share"}</button>
   );
 }
 

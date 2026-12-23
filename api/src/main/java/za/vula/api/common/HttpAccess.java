@@ -12,6 +12,7 @@ public final class HttpAccess {
 			"/api/v1/meta",
 			"/api/v1/venues/**",
 			"/api/v1/profiles/**",
+			"/api/v1/users/**",
 			"/api/v1/blog",
 			"/api/v1/blog/**",
 			"/api/v1/organiser-reviews/*",
