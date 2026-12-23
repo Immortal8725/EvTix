@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bell, UserCheck, UserPlus } from "lucide-react";
+import { AtSign, Bell, UserCheck, UserPlus } from "lucide-react";
 import { DigestCard } from "@/components/nearby-digest";
 import { FollowActionButton, SocialAvatar } from "@/components/social-ui";
 import { api, getToken, when } from "@/lib/api";
 import { DIGEST_TEMPLATE } from "@/lib/nearby-alerts";
+import { fetchSocialNotifications, type MentionNotification } from "@/lib/social-phases";
 import {
   acceptFollowRequest,
   declineFollowRequest,
@@ -22,6 +23,7 @@ export default function NotificationsPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [requests, setRequests] = useState<FollowRequestItem[] | null>(null);
   const [followers, setFollowers] = useState<FollowNotificationItem[] | null>(null);
+  const [mentions, setMentions] = useState<MentionNotification[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [authed, setAuthed] = useState<boolean | null>(null);
 
@@ -38,6 +40,9 @@ export default function NotificationsPage() {
     fetchFollowNotifications()
       .then((r) => setFollowers(r.followers || []))
       .catch(() => setFollowers([]));
+    fetchSocialNotifications()
+      .then((r) => setMentions(r.mentions || []))
+      .catch(() => setMentions([]));
   }, []);
 
   async function handleAccept(item: FollowRequestItem) {
@@ -87,7 +92,7 @@ export default function NotificationsPage() {
   }
 
   const loading = rows === null || requests === null || followers === null;
-  const hasAnything = (requests?.length ?? 0) > 0 || (followers?.length ?? 0) > 0 || (rows?.length ?? 0) > 0;
+  const hasAnything = (requests?.length ?? 0) > 0 || (followers?.length ?? 0) > 0 || mentions.length > 0 || (rows?.length ?? 0) > 0;
 
   return (
     <div className="mx-auto max-w-lg space-y-6">
@@ -177,6 +182,30 @@ export default function NotificationsPage() {
                     );
                   }}
                 />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {mentions.length > 0 && (
+        <section aria-labelledby="mentions-h" className="space-y-3">
+          <h2 id="mentions-h" className="flex items-center gap-2 text-sm font-semibold text-paper">
+            <AtSign className="size-4 text-gold" aria-hidden="true" />
+            <span>Mentions</span>
+          </h2>
+          <ul className="space-y-2">
+            {mentions.map((m) => (
+              <li key={m.id} className="card flex items-center gap-3 p-3.5">
+                <Link href={"/u/" + encodeURIComponent(m.authorHandle)} className="flex min-w-0 flex-1 items-center gap-3">
+                  <SocialAvatar name={m.authorName} src={m.authorAvatar} size="sm" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-paper">{m.authorName}</p>
+                    <p className="truncate text-xs text-muted">
+                      @{m.authorHandle} tagged you{m.createdAt ? " · " + when(m.createdAt) : ""}
+                    </p>
+                  </div>
+                </Link>
               </li>
             ))}
           </ul>

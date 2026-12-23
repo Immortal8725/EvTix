@@ -13,6 +13,7 @@ import { useT } from "@/lib/i18n";
 import { ProfileAvatar, RemoveProfilePicture } from "@/components/profile-avatar";
 import { KIND_LABEL, profilePath, type ProfileEvent, type ProfileKind } from "@/lib/profiles";
 import { ConnectionsModal, EditProfileModal, ShareProfileModal } from "@/components/social-ui";
+import { CloseFriendsModal } from "@/components/social-phases-ui";
 import { fetchMyProfile, updateMyProfile, type SocialProfile } from "@/lib/social";
 
 type Ticket = {
@@ -45,6 +46,7 @@ export default function TicketsPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [listMode, setListMode] = useState<"followers" | "following" | null>(null);
+  const [closeFriendsOpen, setCloseFriendsOpen] = useState(false);
 
   useEffect(() => {
     const sync = () => {
@@ -213,6 +215,14 @@ export default function TicketsPage() {
             </>
           )}
         </div>
+        {signedIn && (
+          <div className="mt-2.5 flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <Link href="/messages" className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper hover:border-gold">Messages</Link>
+            <Link href="/squads" className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper hover:border-gold">Squads</Link>
+            <Link href="/communities" className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper hover:border-gold">Clubs</Link>
+            <button type="button" onClick={() => setCloseFriendsOpen(true)} className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-gold/40 bg-gold/10 px-3 text-xs font-semibold text-gold hover:bg-gold/20">Close Friends</button>
+          </div>
+        )}
         <RemoveProfilePicture
           hasServerPhoto={!!socialProfile?.avatarUrl}
           onRemoved={async () => {
@@ -331,6 +341,7 @@ export default function TicketsPage() {
             handle={socialProfile.handle}
             onClose={() => setListMode(null)}
           />
+          <CloseFriendsModal open={closeFriendsOpen} onClose={() => setCloseFriendsOpen(false)} />
         </>
       )}
     </div>
