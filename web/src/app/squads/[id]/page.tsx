@@ -20,6 +20,8 @@ import {
   type SquadDetail,
 } from "@/lib/social-phases";
 import { SocialAvatar } from "@/components/social-ui";
+import { OutgoingTicks } from "@/components/chat-ticks";
+import type { DmMessage } from "@/lib/social-phases";
 import { MentionText, SharedEventPreview } from "@/components/social-phases-ui";
 
 export default function SquadRoomPage() {
@@ -75,11 +77,18 @@ ${joinUrl}`;
   async function sendChat(e: React.FormEvent) {
     e.preventDefault();
     if (!draft.trim() || !squad) return;
+    const body = draft.trim();
+    const pendingId = "pending-" + Date.now();
+    // Optimistic bubble with one muted tick until the server confirms the send.
+    const optimistic: DmMessage = { id: pendingId, senderId: "", senderHandle: "", senderName: "", isMine: true, body, createdAt: new Date().toISOString(), pending: true };
+    setSquad((prev) => (prev ? { ...prev, messages: [...prev.messages, optimistic] } : prev));
+    setDraft("");
     try {
-      const res = await postSquadMessage(squad.id, { body: draft.trim() });
-      setSquad((prev) => (prev ? { ...prev, messages: res.messages } : prev));
-      setDraft("");
+      const res = await postSquadMessage(squad.id, { body });
+      setSquad((prev) => (prev ? { ...prev, messages: [...res.messages, ...prev.messages.filter((m) => m.pending && m.id !== pendingId)] } : prev));
     } catch (err) {
+      setSquad((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== pendingId) } : prev));
+      setDraft((cur) => cur || body);
       toast.error((err as Error).message || "Could not send message.");
     }
   }
@@ -204,7 +213,10 @@ ${joinUrl}`;
                     {m.body ? <p className="whitespace-pre-wrap">{m.isMine ? m.body : <MentionText text={m.body} />}</p> : null}
                     {m.sharedEvent && <SharedEventPreview card={m.sharedEvent} />}
                   </div>
-                  <span className="mt-1 px-1 text-[10px] text-muted">{when(m.createdAt)}</span>
+                  <span className="mt-1 inline-flex items-center gap-1 px-1 text-[10px] text-muted">
+                    <span>{when(m.createdAt)}</span>
+                    <OutgoingTicks message={m} />
+                  </span>
                 </div>
               ))}
             </div>

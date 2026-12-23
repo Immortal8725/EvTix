@@ -9,6 +9,8 @@ import { when } from "@/lib/api";
 import { acceptDmRequest, declineDmRequest, fetchDmThread, sendDmMessage, type DmThreadDetail } from "@/lib/social-phases";
 import { SocialAvatar } from "@/components/social-ui";
 import { MentionText, SharedEventPreview } from "@/components/social-phases-ui";
+import { OutgoingTicks } from "@/components/chat-ticks";
+import type { DmMessage } from "@/lib/social-phases";
 
 export default function MessageThreadPage() {
   const params = useParams<{ id: string }>();
@@ -24,15 +26,41 @@ export default function MessageThreadPage() {
     fetchDmThread(threadId).then(setThread).catch(() => setThread(null));
   }, [threadId]);
 
+  // Keep ticks current: re-read the thread quietly so delivered ticks turn gold once the other person reads.
+  useEffect(() => {
+    if (!threadId) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      fetchDmThread(threadId).then((fresh) => setThread((prev) => (prev ? { ...fresh, messages: [...fresh.messages, ...prev.messages.filter((m) => m.pending)] } : fresh))).catch(() => {});
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [threadId]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!draft.trim() || !thread) return;
+    const body = draft.trim();
+    const pendingId = "pending-" + Date.now();
+    // Optimistic bubble with one muted tick until the server confirms the send.
+    const optimistic: DmMessage = {
+      id: pendingId,
+      senderId: "",
+      senderHandle: "",
+      senderName: "",
+      isMine: true,
+      body,
+      createdAt: new Date().toISOString(),
+      pending: true,
+    };
+    setThread((prev) => (prev ? { ...prev, messages: [...prev.messages, optimistic] } : prev));
+    setDraft("");
     setSending(true);
     try {
-      const updated = await sendDmMessage(thread.id, { body: draft.trim() });
-      setThread(updated);
-      setDraft("");
+      const updated = await sendDmMessage(thread.id, { body });
+      setThread((prev) => ({ ...updated, messages: [...updated.messages, ...(prev?.messages.filter((m) => m.pending && m.id !== pendingId) ?? [])] }));
     } catch (err) {
+      setThread((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== pendingId) } : prev));
+      setDraft((cur) => cur || body);
       toast.error((err as Error).message || "Could not send message.");
     } finally {
       setSending(false);
@@ -109,7 +137,10 @@ export default function MessageThreadPage() {
                 ) : null}
                 {m.sharedEvent && <SharedEventPreview card={m.sharedEvent} />}
               </div>
-              <span className="mt-1 px-1 text-[10px] text-muted">{when(m.createdAt)}</span>
+              <span className="mt-1 inline-flex items-center gap-1 px-1 text-[10px] text-muted">
+                <span>{when(m.createdAt)}</span>
+                <OutgoingTicks message={m} />
+              </span>
             </div>
           ))
         )}

@@ -8,6 +8,7 @@ import { getToken, when } from "@/lib/api";
 import { searchPeople, type SocialProfile } from "@/lib/social";
 import { fetchDmThreads, startDmThread, type DmThreadSummary } from "@/lib/social-phases";
 import { SocialAvatar } from "@/components/social-ui";
+import { ChatTicks } from "@/components/chat-ticks";
 
 export default function MessagesInboxPage() {
   const router = useRouter();
@@ -156,7 +157,10 @@ export default function MessagesInboxPage() {
                     {t.updatedAt && <span className="shrink-0 text-[11px] text-muted">{when(t.updatedAt)}</span>}
                   </div>
                   <p className="truncate text-xs text-muted">@{t.peer.handle}</p>
-                  <p className="mt-0.5 truncate text-xs text-paper/80">{t.lastMessage || "Say hello…"}</p>
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-paper/80">
+                    {t.lastMessageMine && t.lastMessageTick ? <ChatTicks state={t.lastMessageTick} /> : null}
+                    <span className="truncate">{t.lastMessage || "Say hello…"}</span>
+                  </p>
                 </div>
                 {t.unreadCount > 0 && (
                   <span className="flex min-w-6 items-center justify-center rounded-full bg-gold px-1.5 py-0.5 text-[11px] font-bold text-ink">

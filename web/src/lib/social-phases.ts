@@ -1,3 +1,4 @@
+import type { TickState } from "./chat-ticks";
 import { api } from "./api";
 import type { SocialProfile } from "./social";
 
@@ -31,6 +32,10 @@ export type DmThreadSummary = {
   lastMessage: string;
   updatedAt: string;
   unreadCount: number;
+  /** True when the latest message in the thread was sent by me. */
+  lastMessageMine?: boolean;
+  /** Tick for my own latest message (DELIVERED or READ), null when the latest message is theirs. */
+  lastMessageTick?: TickState | null;
 };
 
 export type DmMessage = {
@@ -42,6 +47,11 @@ export type DmMessage = {
   body: string;
   createdAt: string;
   sharedEvent?: SharedEventCard | null;
+  readAt?: string | null;
+  /** Outgoing tick state from the server: DELIVERED or READ. Null for incoming messages. */
+  tickState?: TickState | null;
+  /** Client-only: optimistic message not yet confirmed by the server (one tick). */
+  pending?: boolean;
 };
 
 export type DmThreadDetail = {

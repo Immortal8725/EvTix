@@ -24,6 +24,10 @@ public final class SocialPhasesRules {
 	private static final String INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 	private static final SecureRandom RNG = new SecureRandom();
 
+	public static final String TICK_SENT = "SENT";
+	public static final String TICK_DELIVERED = "DELIVERED";
+	public static final String TICK_READ = "READ";
+
 	private SocialPhasesRules() {}
 
 	/** Canonical ordering for a 1-on-1 DM pair so UNIQUE(user_a_id, user_b_id) holds regardless of who starts. */
@@ -145,5 +149,14 @@ public final class SocialPhasesRules {
 			}
 		}
 		return List.copyOf(found);
+	}
+
+	/**
+	 * WhatsApp-style tick for a message saved on the server: READ once it has been seen
+	 * (1-on-1: read_at set; squad: every other member opened the chat after it), otherwise DELIVERED.
+	 * SENT is only the optimistic client state before the server confirms the send.
+	 */
+	public static String tickState(boolean seen) {
+		return seen ? TICK_READ : TICK_DELIVERED;
 	}
 }

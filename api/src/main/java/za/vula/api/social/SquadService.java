@@ -114,6 +114,7 @@ public class SquadService {
 
 	public Map<String, Object> getSquad(UUID me, UUID squadId) {
 		requireSquadMember(me, squadId);
+		markSquadRead(me, squadId);
 		Map<String, Object> s = db.queryForMap("""
 				SELECT s.id, s.name, s.description, s.invite_code, s.creator_id, s.event_id, s.created_at,
 				       u.referral_code AS creator_referral_code,
@@ -265,6 +266,7 @@ public class SquadService {
 
 	public Map<String, Object> listMessages(UUID me, UUID squadId) {
 		requireSquadMember(me, squadId);
+		markSquadRead(me, squadId);
 		List<Map<String, Object>> messages = db.query("""
 				SELECT
 				  m.id,
@@ -272,6 +274,9 @@ public class SquadService {
 				  m.body,
 				  m.shared_event_id,
 				  m.created_at,
+				  (SELECT count(*) FROM squad_members om WHERE om.squad_id = m.squad_id AND om.user_id <> m.sender_id) AS other_count,
+				  (SELECT count(*) FROM squad_members om WHERE om.squad_id = m.squad_id AND om.user_id <> m.sender_id
+				     AND om.last_read_at IS NOT NULL AND om.last_read_at >= m.created_at) AS seen_count,
 				  p.handle AS sender_handle,
 				  p.display_name AS sender_name,
 				  e.slug AS event_slug,
@@ -296,6 +301,11 @@ public class SquadService {
 					row.put("isMine", me.equals(senderId));
 					row.put("body", rs.getString("body"));
 					row.put("createdAt", rs.getObject("created_at", OffsetDateTime.class));
+					long others = rs.getLong("other_count");
+					long seen = rs.getLong("seen_count");
+					row.put("seenCount", seen);
+					row.put("otherCount", others);
+					row.put("tickState", me.equals(senderId) ? SocialPhasesRules.tickState(others > 0 && seen >= others) : null);
 					UUID evId = rs.getObject("shared_event_id", UUID.class);
 					if (evId != null) {
 						Map<String, Object> ev = new LinkedHashMap<>();
@@ -412,6 +422,12 @@ public class SquadService {
 			out.put("options", options);
 			return out;
 		}).toList();
+	}
+
+	/** Records that this member has opened the squad chat, which turns their squad-mates' outgoing ticks gold. */
+	private void markSquadRead(UUID me, UUID squadId) {
+		db.update("UPDATE squad_members SET last_read_at = NOW() WHERE squad_id = :sid AND user_id = :me",
+				Map.of("sid", squadId, "me", me));
 	}
 
 	private void requireSquadMember(UUID me, UUID squadId) {

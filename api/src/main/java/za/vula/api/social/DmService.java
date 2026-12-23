@@ -48,6 +48,8 @@ public class DmService {
 				  (SELECT m.shared_event_id FROM dm_messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_shared_event_id,
 				  (SELECT m.shared_story_event_id FROM dm_messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_shared_story_id,
 				  (SELECT m.created_at FROM dm_messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_at,
+				  (SELECT m.sender_id FROM dm_messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_sender_id,
+				  (SELECT m.read_at FROM dm_messages m WHERE m.thread_id = t.id ORDER BY m.created_at DESC LIMIT 1) AS last_read_at,
 				  (SELECT count(*) FROM dm_messages m WHERE m.thread_id = t.id AND m.sender_id <> :me AND m.read_at IS NULL) AS unread_count
 				FROM dm_threads t
 				JOIN user_profiles peer ON peer.user_id = CASE WHEN t.user_a_id = :me THEN t.user_b_id ELSE t.user_a_id END
@@ -79,6 +81,10 @@ public class DmService {
 					OffsetDateTime updatedAt = rs.getObject("updated_at", OffsetDateTime.class);
 					m.put("updatedAt", lastAt != null ? lastAt : updatedAt);
 					m.put("unreadCount", rs.getLong("unread_count"));
+					UUID lastSender = rs.getObject("last_sender_id", UUID.class);
+					boolean lastMine = lastSender != null && me.equals(lastSender);
+					m.put("lastMessageMine", lastMine);
+					m.put("lastMessageTick", lastMine ? SocialPhasesRules.tickState(rs.getObject("last_read_at") != null) : null);
 					return m;
 				});
 
@@ -188,6 +194,7 @@ public class DmService {
 				  m.sender_id,
 				  m.body,
 				  m.created_at,
+				  m.read_at,
 				  m.shared_event_id,
 				  m.shared_story_event_id,
 				  sp.handle AS sender_handle,
@@ -215,6 +222,9 @@ public class DmService {
 					row.put("isMine", me.equals(senderId));
 					row.put("body", rs.getString("body"));
 					row.put("createdAt", rs.getObject("created_at", OffsetDateTime.class));
+					OffsetDateTime readAt = rs.getObject("read_at", OffsetDateTime.class);
+					row.put("readAt", readAt);
+					row.put("tickState", me.equals(senderId) ? SocialPhasesRules.tickState(readAt != null) : null);
 					UUID evId = rs.getObject("shared_event_id", UUID.class);
 					UUID storyId = rs.getObject("shared_story_event_id", UUID.class);
 					if (evId != null || storyId != null) {

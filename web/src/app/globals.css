@@ -6,6 +6,8 @@
 :root[data-theme="dark"],
 [data-theme="dark"] {
   --whatsapp: #25d366;
+  /* Chat read ticks: crisp gold in dark mode; light mode sets a richer amber-gold below. */
+  --tick-read: #e8c36a;
   --bg: #0c0b09;
   --card-bg: #171410;
   --surface: #221e18;
@@ -37,6 +39,7 @@
 
 :root[data-theme="light"],
 [data-theme="light"] {
+  --tick-read: #8a5a06;
   --bg: #faf8f4;
   --card-bg: #ffffff;
   --surface: #f1ece3;
