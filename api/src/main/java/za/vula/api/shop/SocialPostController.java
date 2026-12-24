@@ -37,6 +37,27 @@ public class SocialPostController {
 		return posts.createPost(user.id(), user.role(), req);
 	}
 
+	@PostMapping("/repost")
+	public Map<String, Object> repost(@RequestBody SocialPostService.RepostRequest req) {
+		AuthUser user = AuthUser.current();
+		return posts.repost(user.id(), user.role(), req);
+	}
+
+	@PostMapping("/{id}/repost")
+	public Map<String, Object> repostById(
+			@PathVariable UUID id,
+			@RequestBody(required = false) SocialPostService.RepostRequest body) {
+		AuthUser user = AuthUser.current();
+		SocialPostService.RepostRequest merged = new SocialPostService.RepostRequest(
+				id,
+				null,
+				null,
+				body == null ? null : body.caption(),
+				body == null ? null : body.postAs(),
+				body == null ? null : body.asShopId());
+		return posts.repost(user.id(), user.role(), merged);
+	}
+
 	@PostMapping("/{id}/like")
 	public Map<String, Object> toggleLike(@PathVariable UUID id) {
 		AuthUser user = AuthUser.current();

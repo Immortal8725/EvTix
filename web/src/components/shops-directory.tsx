@@ -146,7 +146,7 @@ export function ShopsDirectory() {
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover"
           >
             <Store className="size-4" aria-hidden="true" />
-            Open / Manage Shop
+            List your Shop
           </Link>
         </div>
       </div>

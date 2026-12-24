@@ -13,6 +13,7 @@ import { sectionsFor } from "@/lib/roles";
 import { LanguageSwitcher } from "@/lib/i18n";
 import { Bell, Send } from "lucide-react";
 import { HomeBottomNav, HOME_TABS, tabActive } from "@/components/home-bottom-nav";
+import { CreateSheet, CreateTriggerButton } from "@/components/create-sheet";
 
 type Menu = "events" | "account" | "workspace";
 
@@ -24,6 +25,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
+  const [desktopCreateOpen, setDesktopCreateOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   const scan = path.startsWith("/scanner") || path.startsWith("/embed");
   // Social screens keep a slim footer so the feed, not the site links, fills the phone.
@@ -141,6 +143,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
           <div className="col-start-2 row-start-1 flex items-center gap-2">
+            <span className="hidden md:inline-flex">
+              <CreateTriggerButton onClick={() => { setMenu(null); setDesktopCreateOpen(true); }} />
+            </span>
             <Link href="/messages" aria-label="Messages" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
               <Send className="size-5" aria-hidden="true" />
             </Link>
@@ -244,6 +249,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </p>
       </footer>
       <HomeBottomNav />
+      <CreateSheet open={desktopCreateOpen} onClose={() => setDesktopCreateOpen(false)} />
     </>
   );
 }

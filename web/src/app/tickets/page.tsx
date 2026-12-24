@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Bell, Grid3x3, Heart, Lock, QrCode, Ticket as TicketIcon, UserPlus } from "lucide-react";
+import { Bell, Grid3x3, Heart, Lock, QrCode, Repeat2, Ticket as TicketIcon, UserPlus } from "lucide-react";
+import { WallPostCard } from "@/components/wall-post-card";
+import { fetchUserWall, togglePostLike, type UserWallResponse } from "@/lib/shops";
 import { WALLET_KEY, walletFrom, walletStamp } from "@/lib/reach";
 import { api, clearSession, getToken, getUser, isSessionRejected, safeNext, SESSION_EVENT, when, type User } from "@/lib/api";
 import { nativeShare } from "@/lib/share";
@@ -26,7 +28,7 @@ type Ticket = {
 type FollowedProfile = { kind: ProfileKind; id: string; name: string; slug: string; photoUrl?: string | null };
 type Following = { profiles: FollowedProfile[]; events: ProfileEvent[] };
 type Suggestion = { kind: ProfileKind; id: string; slug: string; name: string; photoUrl?: string | null; followerCount: number; city?: string | null; verified?: boolean };
-type Tab = "tickets" | "following";
+type Tab = "wall" | "tickets" | "following";
 
 const LOGIN = "/login?next=" + encodeURIComponent("/tickets");
 
@@ -43,6 +45,7 @@ export default function TicketsPage() {
   const [attempt, setAttempt] = useState(0);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>("tickets");
+  const [myWall, setMyWall] = useState<UserWallResponse | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [listMode, setListMode] = useState<"followers" | "following" | null>(null);
@@ -268,14 +271,53 @@ export default function TicketsPage() {
         </section>
       )}
 
-      <div role="tablist" aria-label="Profile" className="grid grid-cols-2 border-y border-line">
+      <div role="tablist" aria-label="Profile" className="grid grid-cols-3 border-y border-line">
+        <TabButton active={tab === "wall"} onClick={() => setTab("wall")} label="My Wall"><Repeat2 className="size-5" aria-hidden="true" /></TabButton>
         <TabButton active={tab === "tickets"} onClick={() => setTab("tickets")} label="Tickets"><Grid3x3 className="size-5" aria-hidden="true" /></TabButton>
         <TabButton active={tab === "following"} onClick={() => setTab("following")} label="Events from profiles you follow"><Heart className="size-5" aria-hidden="true" /></TabButton>
       </div>
 
       {savedAt && tab === "tickets" && <p className="mx-4 mt-3 rounded-2xl border border-gold/40 p-3 text-sm">No signal. Showing your offline wallet ({walletStamp(savedAt).toLowerCase()}). QR codes still work.</p>}
 
-      {!signedIn && <SignInGrid text={tab === "tickets" ? "Sign in to see your tickets here." : "Sign in to see events from profiles you follow."} />}
+      {!signedIn && <SignInGrid text={tab === "wall" ? "Sign in to see your posts and reposts on your Wall." : tab === "tickets" ? "Sign in to see your tickets here." : "Sign in to see events from profiles you follow."} />}
+
+      {signedIn && tab === "wall" && (
+        <div className="space-y-4 px-4 py-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-paper">My Wall (Posts &amp; Reposts)</h2>
+            <Link href="/posts?compose=1" className="inline-flex min-h-8 items-center rounded-full bg-gold px-3 text-xs font-semibold text-ink hover:bg-gold-hover">
+              + New Post
+            </Link>
+          </div>
+          {myWall && myWall.posts.length > 0 ? (
+            <div className="space-y-3">
+              {myWall.posts.map((post) => (
+                <WallPostCard
+                  key={post.id}
+                  post={post}
+                  onLike={async (postId) => {
+                    try {
+                      const res = await togglePostLike(postId);
+                      setMyWall((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              posts: prev.posts.map((p) =>
+                                p.id === postId ? { ...p, likedByMe: res.liked, likeCount: res.likeCount } : p,
+                              ),
+                            }
+                          : prev,
+                      );
+                    } catch { /* ignore */ }
+                  }}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyGrid icon={<Repeat2 className="size-7" aria-hidden="true" />} text="Your Wall is empty — share a post or repost a shop or event." href="/posts" cta="Go to Posts" />
+          )}
+        </div>
+      )}
 
       {ticketsFailed && tab === "tickets" && (
         <div role="alert" className="mx-4 my-6 space-y-3 rounded-2xl border border-line bg-card p-5 text-center">
