@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CalendarPlus, ChevronRight, PenSquare, Plus, Send, Store, Ticket, X } from "lucide-react";
 import { toast } from "sonner";
+import { PhotoPicker } from "@/components/photo-picker";
 import { getToken, getUser } from "@/lib/api";
 import {
   availablePostAsOptions,
@@ -33,6 +34,7 @@ export function CreateSheet({
   const [imageUrl, setImageUrl] = useState("");
   const [city, setCity] = useState("");
   const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -255,14 +257,14 @@ export function CreateSheet({
               className="w-full rounded-xl border border-line bg-input p-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none"
             />
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <input
-                type="url"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="Photo URL (optional)"
-                className="min-h-10 rounded-xl border border-line bg-input px-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none"
-              />
+            <PhotoPicker
+              label="Photo (optional)"
+              value={imageUrl}
+              onChange={setImageUrl}
+              onBusyChange={setPhotoBusy}
+            />
+
+            <div className="grid grid-cols-1 gap-2">
               <input
                 type="text"
                 value={city}
@@ -290,7 +292,7 @@ export function CreateSheet({
                 </Link>
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={busy || photoBusy}
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
                 >
                   <Send className="size-4" aria-hidden="true" />

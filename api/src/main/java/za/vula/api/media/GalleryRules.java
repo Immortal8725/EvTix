@@ -43,7 +43,7 @@ public final class GalleryRules {
 
 	/** Keys are built by the server only; reject anything else on the public media route. */
 	public static boolean safeKey(String key) {
-		return key != null && key.matches("(banner|gallery|portfolio)/[0-9a-f-]{36}(/[0-9a-f-]{36})?(_t)?\\.jpg");
+		return key != null && key.matches("(banner|gallery|portfolio|post)/[0-9a-f-]{36}(/[0-9a-f-]{36})?(_t)?\\.jpg");
 	}
 
 	/** Pasted banner links stay supported: https, or our own media route (http only in local dev). Blank clears it. */

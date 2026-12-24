@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Flame, Plus, Send, Store, Trash2 } from "lucide-react";
 import { getToken } from "@/lib/api";
+import { PhotoPicker } from "@/components/photo-picker";
 import {
   addShopItem,
   createShop,
@@ -43,6 +44,9 @@ export default function ManageShopPage() {
   const [urgentMaxGuests, setUrgentMaxGuests] = useState("");
   const [urgentLeadTimeHours, setUrgentLeadTimeHours] = useState("");
   const [savingShop, setSavingShop] = useState(false);
+  const [logoUrl, setLogoUrl] = useState("");
+  const [coverUrl, setCoverUrl] = useState("");
+  const [shopPhotoBusy, setShopPhotoBusy] = useState(false);
 
   // New item form
   const [itemCategory, setItemCategory] = useState("Menu");
@@ -53,11 +57,14 @@ export default function ManageShopPage() {
   const [itemDuration, setItemDuration] = useState("");
   const [addons, setAddons] = useState<AddonDraft[]>([{ name: "", priceRands: "" }]);
   const [savingItem, setSavingItem] = useState(false);
+  const [itemPhotoUrl, setItemPhotoUrl] = useState("");
+  const [itemPhotoBusy, setItemPhotoBusy] = useState(false);
 
   // Quick post form
   const [postCaption, setPostCaption] = useState("");
   const [postImageUrl, setPostImageUrl] = useState("");
   const [posting, setPosting] = useState(false);
+  const [postPhotoBusy, setPostPhotoBusy] = useState(false);
 
   const activeShop = shops.find((s) => s.id === activeId) ?? null;
 
@@ -75,6 +82,8 @@ export default function ManageShopPage() {
       setUrgentAvailable(false);
       setUrgentMaxGuests("");
       setUrgentLeadTimeHours("");
+      setLogoUrl("");
+      setCoverUrl("");
       return;
     }
     setName(shop.name || "");
@@ -89,6 +98,8 @@ export default function ManageShopPage() {
     setUrgentAvailable(!!shop.urgentAvailable);
     setUrgentMaxGuests(shop.urgentMaxGuests != null ? String(shop.urgentMaxGuests) : "");
     setUrgentLeadTimeHours(shop.urgentLeadTimeHours != null ? String(shop.urgentLeadTimeHours) : "");
+    setLogoUrl(shop.logoUrl || "");
+    setCoverUrl(shop.coverUrl || "");
   }, []);
 
   const load = useCallback(async () => {
@@ -127,6 +138,8 @@ export default function ManageShopPage() {
       name,
       shopType,
       bio,
+      logoUrl: logoUrl || null,
+      coverUrl: coverUrl || null,
       city,
       serviceAreas,
       whatsappOrPhone: whatsappOrPhone || null,
@@ -175,6 +188,7 @@ export default function ManageShopPage() {
         priceCents,
         pricingUnit: itemUnit,
         durationMinutes: itemDuration ? parseInt(itemDuration, 10) : null,
+        photoUrl: itemPhotoUrl || null,
         addons: parsedAddons,
         available: true,
       });
@@ -183,6 +197,7 @@ export default function ManageShopPage() {
       setItemPriceRands("");
       setItemDuration("");
       setAddons([{ name: "", priceRands: "" }]);
+      setItemPhotoUrl("");
       setNotice("Item added to your menu / price list.");
       await load();
     } catch (err) {
@@ -310,6 +325,24 @@ export default function ManageShopPage() {
           </label>
         </div>
 
+        <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
+          <PhotoPicker
+            label="Shop logo"
+            hint="Square works best"
+            preview="square"
+            value={logoUrl}
+            onChange={setLogoUrl}
+            onBusyChange={setShopPhotoBusy}
+          />
+          <PhotoPicker
+            label="Cover photo"
+            hint="Wide photo for your storefront"
+            value={coverUrl}
+            onChange={setCoverUrl}
+            onBusyChange={setShopPhotoBusy}
+          />
+        </div>
+
         <label className="block">
           <span className="text-xs font-semibold text-muted">About your shop / service definition</span>
           <textarea rows={3} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="What do you make or offer, and what sets you apart?" className={inputCls} />
@@ -378,7 +411,7 @@ export default function ManageShopPage() {
 
         <button
           type="submit"
-          disabled={savingShop}
+          disabled={savingShop || shopPhotoBusy}
           className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold px-5 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
         >
           {savingShop ? "Saving…" : activeShop ? "Save shop changes" : "Activate Shop Role"}
@@ -433,6 +466,12 @@ export default function ManageShopPage() {
                 <input required value={itemName} onChange={(e) => setItemName(e.target.value)} placeholder="e.g. Shisanyama Buffet or Skin Fade" className={inputCls} />
               </label>
             </div>
+            <PhotoPicker
+              label={activeShop.shopType === "SERVICES" ? "Service photo (optional)" : "Menu / item photo (optional)"}
+              value={itemPhotoUrl}
+              onChange={setItemPhotoUrl}
+              onBusyChange={setItemPhotoBusy}
+            />
             <label className="block">
               <span className="text-xs font-semibold text-muted">Definition / description</span>
               <textarea rows={2} value={itemDescription} onChange={(e) => setItemDescription(e.target.value)} placeholder="Describe what is included" className={inputCls} />
@@ -493,7 +532,7 @@ export default function ManageShopPage() {
 
             <button
               type="submit"
-              disabled={savingItem}
+              disabled={savingItem || itemPhotoBusy}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
             >
               <Plus className="size-4" aria-hidden="true" />
@@ -518,16 +557,15 @@ export default function ManageShopPage() {
             placeholder="Share today's specials, menu photos, or urgent catering availability…"
             className={inputCls}
           />
-          <input
-            type="url"
+          <PhotoPicker
+            label="Post photo (optional)"
             value={postImageUrl}
-            onChange={(e) => setPostImageUrl(e.target.value)}
-            placeholder="Optional photo URL (https://…)"
-            className={inputCls}
+            onChange={setPostImageUrl}
+            onBusyChange={setPostPhotoBusy}
           />
           <button
             type="submit"
-            disabled={posting}
+            disabled={posting || postPhotoBusy}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
           >
             <Send className="size-4" aria-hidden="true" />
