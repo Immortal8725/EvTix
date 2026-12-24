@@ -248,6 +248,36 @@ public class MediaService {
 		return Map.of("url", s.url(), "thumbUrl", s.thumbUrl());
 	}
 
+	public static final String POST_PURPOSE = "post";
+	/** Signed-in members, shops and organisers can upload this many post/shop photos per rolling day. */
+	public static final int POST_UPLOADS_PER_DAY = 150;
+
+	/**
+	 * Any signed-in member (not just organisers) uploads a photo for a post, a shop logo/cover, or a menu/service item.
+	 * The bytes are checked by magic bytes (JPG, PNG or WebP, up to 5 MB), EXIF/GPS is stripped, and the image is
+	 * re-encoded to a web-sized JPEG. The returned URL is saved in social_posts.image_url, shops.logo_url, etc.
+	 */
+	@Transactional
+	public Map<String, Object> uploadPostImage(byte[] raw) {
+		AuthUser au = me();
+		Long recent = db.queryForObject(
+				"SELECT COUNT(*) FROM media_objects WHERE owner_user_id = :u AND purpose = :p AND created_at > NOW() - INTERVAL '1 day'",
+				new MapSqlParameterSource("u", au.id()).addValue("p", POST_PURPOSE), Long.class);
+		if (recent != null && recent >= POST_UPLOADS_PER_DAY) {
+			throw ApiException.bad("You have uploaded a lot of photos today. Please try again tomorrow.");
+		}
+		Stored s = save(au.id(), POST_PURPOSE, null, ImageProcessor.processPoster(raw));
+		// Database fallback: keep our own media path relative so it loads through the website's /api proxy on any host.
+		return Map.of("url", siteRelative(s.url()), "thumbUrl", siteRelative(s.thumbUrl()), "width", s.width(), "height", s.height());
+	}
+
+	/** Turns http://host/api/v1/media/... (database fallback) into /api/v1/media/...; Supabase https URLs stay as they are. */
+	static String siteRelative(String url) {
+		if (url == null || url.startsWith("https://")) return url;
+		int i = url.indexOf("/api/v1/media/");
+		return i >= 0 ? url.substring(i) : url;
+	}
+
 	/** Serves the database fallback store. Supabase objects are served by Supabase directly. */
 	public byte[] read(String key) {
 		if (!GalleryRules.safeKey(key) || !(store instanceof DbImageStore dbs)) throw ApiException.notFound("Photo not found");

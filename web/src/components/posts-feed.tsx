@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Send, Sparkles, Store } from "lucide-react";
 import { getToken, getUser } from "@/lib/api";
 import { WallPostCard } from "@/components/wall-post-card";
+import { PhotoPicker } from "@/components/photo-picker";
 import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
 import {
   availablePostAsOptions,
@@ -57,6 +58,7 @@ export function PostsFeed() {
   const [selectedShopId, setSelectedShopId] = useState(isPreview ? PREVIEW_SAMPLE_SHOPS[0].id : "");
   const [posting, setPosting] = useState(false);
   const [composerMsg, setComposerMsg] = useState("");
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   // Repost & Share modals
   const [repostTarget, setRepostTarget] = useState<RepostTarget | null>(null);
@@ -252,15 +254,15 @@ export function PostsFeed() {
           className="w-full rounded-xl border border-line bg-input p-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none disabled:opacity-60"
         />
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <input
-            type="url"
-            value={imageUrl}
-            onChange={(e) => setImageUrl(e.target.value)}
-            disabled={!signedIn && !isPreview}
-            placeholder="Photo URL (optional, https://…)"
-            className="min-h-10 rounded-xl border border-line bg-input px-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none disabled:opacity-60"
-          />
+        <PhotoPicker
+          label="Photo (optional)"
+          value={imageUrl}
+          onChange={setImageUrl}
+          disabled={!signedIn && !isPreview}
+          onBusyChange={setPhotoBusy}
+        />
+
+        <div className="grid grid-cols-1 gap-2.5">
           <input
             type="text"
             value={postCity}
@@ -277,7 +279,7 @@ export function PostsFeed() {
           </p>
           <button
             type="submit"
-            disabled={posting || (!signedIn && !isPreview)}
+            disabled={posting || photoBusy || (!signedIn && !isPreview)}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-50"
           >
             <Send className="size-4" aria-hidden="true" />

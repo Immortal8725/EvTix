@@ -86,6 +86,15 @@ public class MediaController {
 		return media.addPortfolioPhoto(bytes(file), caption);
 	}
 
+	/**
+	 * Post, shop logo/cover and menu/service item photos from any signed-in member's phone gallery or files.
+	 * Returns { url } to store in the post or shop. Door staff sign-ins are refused in the service.
+	 */
+	@PostMapping(value = "/uploads/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public Map<String, Object> uploadImage(@RequestParam("file") MultipartFile file) {
+		return media.uploadPostImage(bytes(file, ImageProcessor.POSTER_MAX_BYTES));
+	}
+
 	@GetMapping("/media/**")
 	public ResponseEntity<byte[]> read(HttpServletRequest req) {
 		String key = req.getRequestURI().substring(req.getRequestURI().indexOf("/api/v1/media/") + "/api/v1/media/".length());
