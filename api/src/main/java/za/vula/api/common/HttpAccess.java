@@ -12,6 +12,10 @@ public final class HttpAccess {
 			"/api/v1/meta",
 			"/api/v1/venues/**",
 			"/api/v1/profiles/**",
+			"/api/v1/users/**",
+			"/api/v1/communities",
+			"/api/v1/communities/**",
+			"/api/v1/squads/join/**",
 			"/api/v1/blog",
 			"/api/v1/blog/**",
 			"/api/v1/organiser-reviews/*",
@@ -27,7 +31,10 @@ public final class HttpAccess {
 			"/api/v1/memories/*/photo",
 			"/api/v1/media/**",
 			"/api/v1/o/**",
-			"/api/v1/transfers/*"
+			"/api/v1/transfers/*",
+			"/api/v1/shops",
+			"/api/v1/shops/*",
+			"/api/v1/posts"
 	};
 
 	private HttpAccess() {}

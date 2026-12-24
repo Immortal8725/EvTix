@@ -11,8 +11,8 @@ import { apiQuery, parseFilters } from "@/lib/explore";
 const API = process.env.API_INTERNAL_URL || "http://127.0.0.1:18080";
 
 export const metadata: Metadata = pageMeta({
-  title: "Explore events in South Africa: tonight, this weekend, free and student events | Azantix",
-  description: "Filter events by tonight, this weekend, free RSVP, student-only, your campus, near you, price, category and city.",
+  title: "Explore events and people in South Africa | Azantix",
+  description: "Search upcoming South African events and find friends on Azantix.",
   path: "/explore",
 });
 
@@ -32,15 +32,21 @@ async function firstPage(query: string): Promise<Page | null> {
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams;
   if (raw.near === "1") redirect("/campus/nearby?view=near");
+  const query = typeof raw.q === "string" ? raw.q.trim().slice(0, 140) : "";
+
+  if (raw.view === "people") {
+    const events = await fetchPublicDiscovery();
+    return <ExploreGrid events={events ?? []} initialTab="people" initialQuery={query} />;
+  }
+
   const advanced = raw.view === "filters" || Object.keys(raw).some((key) => ["when", "from", "to", "near", "free", "min", "max", "campus", "students", "cat"].includes(key));
   if (!advanced) {
     const mode = raw.view === "venue" ? "venue" : "search";
     const events = await fetchPublicDiscovery();
-    const query = typeof raw.q === "string" ? raw.q.trim().slice(0, 140) : "";
     const cityQuery = typeof raw.city === "string" ? raw.city.trim().toLowerCase() : "";
     const city = events ? locationChoices(events).cities.find((name) => name.toLowerCase() === cityQuery) : undefined;
     if (mode === "search") {
-      return events == null ? <DiscoveryUnavailable /> : <ExploreGrid events={events} />;
+      return events == null ? <DiscoveryUnavailable /> : <ExploreGrid events={events} initialQuery={query} />;
     }
     return (
       <div className="space-y-5">
@@ -58,7 +64,6 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   for (const [k, v] of Object.entries(raw)) if (typeof v === "string") params.set(k, v);
   const parsed = parseFilters(params);
   const filters = { ...parsed, near: false, campus: parsed.campus === "mine" ? "mine" : "" };
-  // The explicit My Campus view needs an authenticated browser; public pre-render never has a viewer.
   const [initial, catalog] = await Promise.all([filters.campus === "mine" ? null : firstPage(apiQuery(filters).query), fetchPublicDiscovery()]);
   return (
     <div className="space-y-5">

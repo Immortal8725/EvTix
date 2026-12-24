@@ -11,7 +11,7 @@ import { ModeSwitch } from "@/components/theme-toggle";
 import { RoleSwitcher } from "@/components/role-switcher";
 import { sectionsFor } from "@/lib/roles";
 import { LanguageSwitcher } from "@/lib/i18n";
-import { Bell } from "lucide-react";
+import { Bell, Send } from "lucide-react";
 import { HomeBottomNav, HOME_TABS, tabActive } from "@/components/home-bottom-nav";
 
 type Menu = "events" | "account" | "workspace";
@@ -27,7 +27,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const headerRef = useRef<HTMLElement>(null);
   const scan = path.startsWith("/scanner") || path.startsWith("/embed");
   // Social screens keep a slim footer so the feed, not the site links, fills the phone.
-  const social = path === "/jobs" || path === "/tickets";
+  // The remaining screens brought onto the Azantix identity share the slim social footer.
+  const social =
+    path === "/jobs" || path === "/tickets" || path === "/login" ||
+    path === "/resale" || path.startsWith("/resale/") ||
+    path === "/account/notifications" ||
+    (path.startsWith("/events/") && path.split("/").length === 3) ||
+    path === "/organizer" || path.startsWith("/organizer/");
 
   // Re-read the stored session whenever it changes (role switch, sign in, sign out), on any page.
   useEffect(() => {
@@ -135,6 +141,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
           <div className="col-start-2 row-start-1 flex items-center gap-2">
+            <Link href="/messages" aria-label="Messages" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
+              <Send className="size-5" aria-hidden="true" />
+            </Link>
             <Link href="/account/notifications" aria-label="Notifications" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
               <Bell className="size-5" aria-hidden="true" />
             </Link>
@@ -167,6 +176,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     <>
                       <p className="truncate px-3 py-2 text-xs font-semibold text-muted" title={user.name}>{user.name}</p>
                       <RoleSwitcher user={user} onSwitched={(u) => { setUser(u); setMenu(null); }} />
+                      {menuLink("/messages", "Messages")}
+                      {menuLink("/squads", "Squads")}
+                      {menuLink("/communities", "Communities")}
                       {menuLink("/following", "Following")}
                       {menuLink("/account/marketing", "Message preferences")}
                       {menuLink("/applications", "My applications")}

@@ -6,6 +6,7 @@ import { api, getToken } from "@/lib/api";
 import { averageLabel, stars } from "@/lib/trust";
 import { Button, Textarea } from "@/components/ui";
 import { CommentReactions } from "@/components/reactions";
+import { MentionText } from "@/components/social-phases-ui";
 
 type Review = { id: string; rating: number; comment?: string; name: string; createdAt: string; eventTitle?: string; eventSlug?: string };
 type Reviews = { average: number | null; count: number; reviews: Review[]; canReview?: boolean };
@@ -93,7 +94,7 @@ export function EventReviews({ eventId, organiserSlug }: { eventId?: string; org
               <span className="font-semibold">{r.name}</span> <span className="text-paper/70">· {dateLabel(r.createdAt)}</span>
               {r.eventTitle && <span className="text-paper/70"> · {r.eventTitle}</span>}
             </p>
-            {r.comment && <p className="mt-1 whitespace-pre-wrap text-paper/85">{r.comment}</p>}
+            {r.comment && <p className="mt-1 whitespace-pre-wrap text-paper/85"><MentionText text={r.comment} /></p>}
             <CommentReactions id={r.id} about={r.name + "'s review"} returnPath={returnPath} />
           </li>
         ))}

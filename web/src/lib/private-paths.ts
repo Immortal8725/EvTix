@@ -12,6 +12,8 @@ export const NOINDEX_ONLY_PATHS = [
   "/tickets", "/organizer", "/scanner", "/door", "/login", "/following", "/invite", "/applications", "/checkin", "/lifts",
   "/jobs/profile", "/jobs/register", "/jobs/needs", "/vendor", "/affiliate", "/ambassador", "/support",
   "/stokvels/new", "/refunds",
+  // Signed-in social screens added later: direct messages, private squads and the shop manager.
+  "/messages", "/squads", "/shops/manage",
 ];
 
 /** Every private prefix, blocked or noindex-only. */

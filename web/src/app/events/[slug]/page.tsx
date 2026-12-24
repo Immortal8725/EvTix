@@ -11,6 +11,7 @@ import { MemoryWall } from "@/components/memory-wall";
 import { EventCommunityPhotos } from "@/components/event-community-photos";
 import { EventGallery } from "@/components/event-gallery";
 import { EventReviews } from "@/components/event-reviews";
+import { PlanWithFriendsButton, SendEventButton } from "@/components/social-phases-ui";
 import { EventSupport } from "@/components/event-support";
 import { Badge } from "@/components/ui";
 import { EventLikeButton } from "@/components/event-like-button";
@@ -94,7 +95,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const from = prices.length ? Math.min(...prices) : null;
 
   return (
-    <div className="grid gap-8 pb-44 lg:grid-cols-[1.3fr_.7fr] md:pb-0">
+    <div className="-mx-4 -mt-6 grid w-auto gap-6 pb-44 md:mx-auto md:max-w-5xl md:grid-cols-[1.25fr_.75fr] md:gap-8 md:px-4 md:pt-6 md:pb-0">
       {!past && <TrackingPixels eventId={event.id} />}
       <UtmCapture />
       {jsonLd.map((d, i) => (
@@ -112,7 +113,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </ol>
         </nav>
         {((past && !repeatingActivity) || event.status === "cancelled") && (
-          <div className="mb-5 rounded-2xl border border-gold/40 bg-card p-4 text-sm">
+          <div className="mx-4 mb-3 mt-3 rounded-2xl border border-gold/40 bg-card p-4 text-sm md:mx-0 md:mt-0">
             <p className="font-semibold">{event.status === "cancelled" ? "This event was cancelled." : "This event has already happened."}</p>
             <p className="mt-1 text-paper/75">
               See what&apos;s coming up:{" "}
@@ -127,12 +128,29 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             </p>
           </div>
         )}
-        <div className="overflow-hidden rounded-[1.4rem] border border-[var(--line)]">
+        {/* Azantix identity: the event as a social post. The organiser sits in a post header with a gold story ring, the poster runs edge to edge on phones. */}
+        {!external && event.organizer && (
+          <div className="flex items-center gap-3 px-4 py-3 md:px-0 md:pt-0">
+            <Link href={event.organizer.slug ? `/o/${event.organizer.slug}` : "#"} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gold p-0.5" aria-hidden="true" tabIndex={-1}>
+              <span className="flex size-full items-center justify-center rounded-full border-2 border-[var(--bg)] bg-input text-xs font-semibold text-paper">{event.organizer.businessName.trim().charAt(0).toUpperCase()}</span>
+            </Link>
+            <div className="min-w-0">
+              {event.organizer.slug ? (
+                <Link href={`/o/${event.organizer.slug}`} className="block truncate text-sm font-semibold text-paper hover:text-gold">{event.organizer.businessName}</Link>
+              ) : (
+                <p className="truncate text-sm font-semibold text-paper">{event.organizer.businessName}</p>
+              )}
+              <p className="truncate text-xs text-muted">{event.venueName}, {event.city}</p>
+            </div>
+          </div>
+        )}
+        <div className="overflow-hidden bg-input md:rounded-2xl md:border md:border-[var(--line)]">
           <Banner src={event.bannerImageUrl} title={event.title} size="hero" />
         </div>
-        <p className="mt-5 text-gold">{dropIn ? dateLabel : sastDateTime(event.startDateTime)}</p>
-        <h1 className="mt-1 font-display text-5xl">{event.title}</h1>
-        <p className="mt-2 text-muted">
+        <div className="px-4 md:px-0">
+        <p className="mt-4 text-sm font-semibold text-gold">{dropIn ? dateLabel : sastDateTime(event.startDateTime)}</p>
+        <h1 className="mt-1 font-display text-3xl md:text-4xl">{event.title}</h1>
+        <p className="mt-2 text-sm text-muted">
           {event.venueName} · {event.venueAddress} · {event.city}
           {event.country && event.country !== "ZA" ? ` · ${event.country}` : ""}
         </p>
@@ -198,14 +216,17 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               Save with a stokvel
             </Link>
           )}
+          <PlanWithFriendsButton eventId={event.id} eventTitle={event.title} eventSlug={event.slug} />
+          <SendEventButton eventId={event.id} eventTitle={event.title} returnPath={"/events/" + event.slug} />
         </div>
         <EventGallery eventId={event.id} />
         {!external && event.status === "published" && <EventCommunityPhotos key={event.id} eventId={event.id} />}
         <MemoryWall eventId={event.id} readOnly />
         <EventReviews eventId={event.id} />
         {!external && !dropIn && <EventSupport eventId={event.id} organiser={event.organizer} />}
+        </div>
       </div>
-      <div id={dropIn ? "activity-dates" : "tickets"}>
+      <div id={dropIn ? "activity-dates" : "tickets"} className="px-4 md:px-0">
         {dropIn ? (
           <section className="rounded-2xl border border-line bg-card p-5" aria-label="Activity dates">
             <h2 className="font-display text-2xl">Activity dates</h2>
