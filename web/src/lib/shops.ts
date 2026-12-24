@@ -76,6 +76,8 @@ export type SocialPost = {
   authorName?: string | null;
   authorAvatarUrl?: string | null;
   authorRoleBadge: RoleBadge;
+  organizerTier?: string | null;
+  organizerEmblem?: string | null;
   shopId?: string | null;
   shopSlug?: string | null;
   shopName?: string | null;

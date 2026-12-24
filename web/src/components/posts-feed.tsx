@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Heart, MapPin, Send, Sparkles, Store } from "lucide-react";
 import { getToken } from "@/lib/api";
+import { OrganiserTierBadge } from "@/components/organiser-tier-badge";
 import {
   createSocialPost,
   fetchMyShops,
@@ -289,6 +290,9 @@ export function PostsFeed() {
                         >
                           {badge.label}
                         </span>
+                        {post.authorRoleBadge === "ORGANIZER" && (
+                          <OrganiserTierBadge tier={post.organizerTier} size="sm" compact />
+                        )}
                         {post.isPreviewSample && (
                           <span className="rounded-full border border-line bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-muted">
                             Preview sample
