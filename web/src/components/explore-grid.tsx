@@ -280,6 +280,12 @@ export function ExploreGrid({
           <span>People</span>
         </button>
         <Link
+          href="/market"
+          className="inline-flex min-h-9 items-center justify-center rounded-lg text-sm font-semibold text-muted transition-colors hover:text-paper"
+        >
+          Market
+        </Link>
+        <Link
           href="/shops"
           className="inline-flex min-h-9 items-center justify-center rounded-lg text-sm font-semibold text-muted transition-colors hover:text-paper"
         >

@@ -135,6 +135,13 @@ export function ShopsDirectory() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
+            href="/market"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-gold/40 bg-gold/10 px-3.5 text-sm font-semibold text-[var(--gold-text)] hover:bg-gold/20"
+          >
+            <Sparkles className="size-4" aria-hidden="true" />
+            Market categories
+          </Link>
+          <Link
             href="/posts"
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-[var(--surface)] px-3.5 text-sm font-semibold text-paper hover:border-gold"
           >

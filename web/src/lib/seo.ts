@@ -441,7 +441,7 @@ export function weekendEvents<T extends SeoEvent>(w: Weekly, events: T[], now = 
 
 // ---- Sitemap -------------------------------------------------------------
 
-export const STATIC_PATHS = ["/", "/explore", "/campus", "/campus/societies", "/campus/nearby", "/resale", "/help", "/privacy", "/terms"];
+export const STATIC_PATHS = ["/", "/explore", "/market", "/campus", "/campus/societies", "/campus/nearby", "/resale", "/help", "/privacy", "/terms"];
 
 export function sitemapEntries(events: SeoEvent[], now = new Date(), origin = canonicalOrigin()) {
   const live = events.filter((e) => isListable(e, now));
