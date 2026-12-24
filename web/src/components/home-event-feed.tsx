@@ -13,6 +13,7 @@ import { Banner } from "@/components/banner";
 import { CommentReactions, useLocalReaction, usePostReplies, useSignedInId, useStoryLike, useStoryReplies } from "@/components/reactions";
 import { EventCard } from "@/components/events/EventCard";
 import { MentionText, SendEventButton } from "@/components/social-phases-ui";
+import { HomeCommunityPosts } from "@/components/home-community-posts";
 import type { Event } from "@/types/event";
 import { cleanReply, REACTIONS, reactionLabel, REPLY_MAX, type ReactionEmoji } from "@/lib/reactions";
 
@@ -634,7 +635,7 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<number | null>(null);
 
-  if (posts.length === 0) return null;
+  if (posts.length === 0) return <HomeCommunityPosts />;
 
   return (
     <section id="event-feed" aria-label="Upcoming events feed" className="bg-page text-paper">
@@ -657,6 +658,8 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
           </ul>
         </nav>
       )}
+
+      <HomeCommunityPosts />
 
       <div className="mx-auto flex w-full max-w-xl flex-col">
         {posts.slice(0, shown).map((e) => (

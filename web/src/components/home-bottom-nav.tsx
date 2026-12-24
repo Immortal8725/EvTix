@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Briefcase, Compass, Home, Plus, Ticket, UserRound } from "lucide-react";
 import { CreateSheet } from "@/components/create-sheet";
+import { getToken, SESSION_EVENT } from "@/lib/api";
+import { fetchMyProfile } from "@/lib/social";
 
 /**
  * Main navigation tabs used in the desktop header (Home, Explore, Marketplace, Gigs, Profile).
@@ -15,7 +17,7 @@ export const HOME_TABS = [
   { href: "/explore", label: "Explore", icon: Compass },
   { href: "/resale", label: "Marketplace", icon: Ticket },
   { href: "/jobs", label: "Gigs", icon: Briefcase },
-  { href: "/tickets", label: "Profile", icon: UserRound },
+  { href: "/profile", label: "Profile", icon: UserRound },
 ] as const;
 
 const MOBILE_LEFT = [
@@ -25,19 +27,23 @@ const MOBILE_LEFT = [
 
 const MOBILE_RIGHT = [
   { href: "/resale", label: "Market", icon: Ticket },
-  { href: "/tickets", label: "Profile", icon: UserRound },
+  { href: "/profile", label: "Profile", icon: UserRound },
 ] as const;
 
 export function tabActive(path: string, href: string) {
   if (href === "/") return path === "/";
   if (href === "/explore") return path.startsWith("/explore") || path.startsWith("/events/") || path.startsWith("/posts") || path.startsWith("/shops");
-  if (href === "/tickets") return path.startsWith("/tickets") || path.startsWith("/account");
+  if (href === "/profile" || href === "/tickets") {
+    return path === "/profile" || path.startsWith("/u/") || path.startsWith("/tickets") || path.startsWith("/account");
+  }
   return path === href || path.startsWith(href + "/");
 }
 
 export function HomeBottomNav() {
   const path = usePathname();
   const [createOpen, setCreateOpen] = useState(false);
+  const [myAvatar, setMyAvatar] = useState<string | null>(null);
+  const [myName, setMyName] = useState<string>("Profile");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -47,6 +53,33 @@ export function HomeBottomNav() {
       }
     }
   }, [path]);
+
+  useEffect(() => {
+    let live = true;
+    const syncAvatar = () => {
+      if (!getToken()) {
+        if (live) {
+          setMyAvatar(null);
+          setMyName("Profile");
+        }
+        return;
+      }
+      fetchMyProfile()
+        .then((p) => {
+          if (live) {
+            setMyAvatar(p.avatarUrl || null);
+            setMyName(p.displayName || p.handle || "Profile");
+          }
+        })
+        .catch(() => {});
+    };
+    syncAvatar();
+    window.addEventListener(SESSION_EVENT, syncAvatar);
+    return () => {
+      live = false;
+      window.removeEventListener(SESSION_EVENT, syncAvatar);
+    };
+  }, []);
 
   if (path.startsWith("/scanner") || path.startsWith("/embed")) return null;
 
@@ -88,6 +121,7 @@ export function HomeBottomNav() {
           {MOBILE_RIGHT.map((item) => {
             const on = tabActive(path, item.href);
             const Icon = item.icon;
+            const isProfile = item.href === "/profile";
             return (
               <li key={item.label} className="flex-1">
                 <Link
@@ -95,7 +129,19 @@ export function HomeBottomNav() {
                   aria-current={on ? "page" : undefined}
                   className={"flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold " + (on ? "text-gold" : "text-muted")}
                 >
-                  <Icon className="size-5" aria-hidden="true" />
+                  {isProfile && myAvatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={myAvatar}
+                      alt={myName}
+                      className={
+                        "size-6 rounded-full object-cover " +
+                        (on ? "ring-2 ring-gold" : "ring-1 ring-line")
+                      }
+                    />
+                  ) : (
+                    <Icon className="size-5" aria-hidden="true" />
+                  )}
                   {item.label}
                 </Link>
               </li>
@@ -103,6 +149,7 @@ export function HomeBottomNav() {
           })}
         </ul>
       </nav>
+
       <CreateSheet open={createOpen} onClose={() => setCreateOpen(false)} />
     </>
   );
