@@ -12,6 +12,7 @@ import {
   Plus, Printer, Rocket, Sparkles, ScanLine, Store, Tag, UserPlus, Users,
   Code,
   Armchair,
+  LayoutGrid,
 } from "lucide-react";
 
 type Dash = {
@@ -38,12 +39,17 @@ export default function OrganizerHome() {
   }, []);
 
   if (err === "login") {
-    return <Link href="/login" className="text-gold">Sign in</Link>;
+    return (
+      <div className="mx-auto max-w-sm py-10 text-center">
+        <p className="font-semibold text-paper">Sign in to open your organiser dashboard</p>
+        <Link href={"/login?next=" + encodeURIComponent("/organizer")} className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-gold px-6 text-sm font-semibold text-ink">Sign in</Link>
+      </div>
+    );
   }
   if (err && !dash) {
     return (
-      <div className="space-y-4">
-        <h1 className="font-display text-4xl">Become an organiser</h1>
+      <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-line bg-card p-6">
+        <h1 className="font-display text-3xl">Become an organiser</h1>
         <p className="text-paper/70">{err}</p>
         <div className="flex gap-2">
           <Link href="/organizer/apply">
@@ -56,18 +62,37 @@ export default function OrganizerHome() {
       </div>
     );
   }
-  if (!dash) return <p>Loading dashboard…</p>;
+  if (!dash) return <p className="py-10 text-center text-sm text-muted">Loading dashboard…</p>;
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-gold">{dash.organizer?.businessName}</p>
-          <h1 className="font-display text-5xl">Sales, scans, payouts</h1>
+    <div className="-mx-4 -mt-6 w-auto max-w-4xl md:mx-auto">
+      {/* Azantix identity: the organiser dashboard as a profile. Name and counts up top, tools as a story-style row, events as posts. */}
+      <header className="px-4 pb-3 pt-3">
+        <div className="flex items-center gap-5">
+          <span className="flex size-20 shrink-0 items-center justify-center rounded-full bg-gold p-0.5" aria-hidden="true">
+            <span className="flex size-full items-center justify-center rounded-full border-2 border-[var(--bg)] bg-input font-display text-3xl text-paper">{(dash.organizer?.businessName || "O").trim().charAt(0).toUpperCase()}</span>
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-base font-semibold text-paper">{dash.organizer?.businessName || "Organiser"}</h1>
+              {dash.organizer?.status && <Badge>{dash.organizer.status}</Badge>}
+            </div>
+            <div className="mt-2 flex justify-between gap-3 text-left sm:justify-start sm:gap-8">
+              <p className="text-sm"><span className="block text-lg font-semibold text-paper">{dash.events.length}</span><span className="text-muted">{dash.events.length === 1 ? "event" : "events"}</span></p>
+              <p className="text-sm"><span className="block text-lg font-semibold text-paper">{dash.totalSold}</span><span className="text-muted">tickets sold</span></p>
+              <p className="text-sm"><span className="block text-lg font-semibold text-paper">{zar(dash.paidOut)}</span><span className="text-muted">paid out</span></p>
+            </div>
+          </div>
         </div>
-      </div>
+        <p className="mt-3 text-sm text-paper">Sales, scans, payouts</p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Link href="/organizer/events/new" className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-gold text-sm font-semibold text-ink hover:bg-gold-2"><Plus size={16} aria-hidden="true" />Create event</Link>
+          <Link href="/organizer/plan" className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[var(--surface)] text-sm font-semibold text-paper hover:opacity-90"><MapPin size={16} aria-hidden="true" />Where to play</Link>
+        </div>
+      </header>
+
+      <section aria-label="Organiser tools" className="px-4 pb-1">
       <ActionGrid>
-        <ActionLink href="/organizer/events/new" primary icon={<Plus size={18} />}>Create event</ActionLink>
         <ActionLink href="/organizer/launch-kit" icon={<Rocket size={18} />}>Launch kit</ActionLink>
         <ActionLink href="/organizer/assistant" icon={<Sparkles size={18} />}>Assistant</ActionLink>
         <ActionLink href="/organizer/payouts" icon={<Banknote size={18} />}>Payouts</ActionLink>
@@ -77,7 +102,6 @@ export default function OrganizerHome() {
         <ActionLink href="/organizer/crew" icon={<Users size={18} />}>Hire crew</ActionLink>
         <ActionLink href="/organizer/jobs" icon={<ClipboardList size={18} />}>Vendor briefs</ActionLink>
         <ActionLink href="/organizer/developers" icon={<Code size={18} />}>Website, embed and API</ActionLink>
-        <ActionLink href="/organizer/plan" icon={<MapPin size={18} />}>Where to play</ActionLink>
         <button
           type="button"
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-input px-4 py-2 text-sm font-semibold text-paper transition hover:border-gold"
@@ -94,30 +118,42 @@ export default function OrganizerHome() {
           Ticket factoring
         </button>
       </ActionGrid>
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="card p-5">
-          <p className="text-xs uppercase text-paper/70">Tickets sold</p>
-          <p className="font-display text-4xl">{dash.totalSold}</p>
+      </section>
+
+      <div className="mx-4 mt-3 grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-card">
+        <div className="px-3 py-3">
+          <p className="text-xs text-muted">Tickets sold</p>
+          <p className="text-lg font-semibold text-paper">{dash.totalSold}</p>
         </div>
-        <div className="card p-5">
-          <p className="text-xs uppercase text-paper/70">Pending 24h payout</p>
-          <p className="font-display text-4xl">{zar(dash.pendingPayout)}</p>
+        <div className="px-3 py-3">
+          <p className="text-xs text-muted">Pending 24h payout</p>
+          <p className="text-lg font-semibold text-paper">{zar(dash.pendingPayout)}</p>
         </div>
-        <div className="card p-5">
-          <p className="text-xs uppercase text-paper/70">Already paid out</p>
-          <p className="font-display text-4xl">{zar(dash.paidOut)}</p>
+        <div className="px-3 py-3">
+          <p className="text-xs text-muted">Already paid out</p>
+          <p className="text-lg font-semibold text-paper">{zar(dash.paidOut)}</p>
         </div>
       </div>
-      <div className="space-y-3">
+
+      <div className="mt-4 flex items-center gap-2 border-y border-line px-4 py-2.5 text-sm font-semibold text-paper">
+        <LayoutGrid className="size-4" aria-hidden="true" /> Your events
+      </div>
+      {dash.events.length === 0 && (
+        <div className="px-6 py-10 text-center">
+          <p className="font-semibold text-paper">No events yet</p>
+          <p className="mt-1 text-sm text-muted">Create your first event and it shows up here.</p>
+        </div>
+      )}
+      <div className="divide-y divide-line">
         {dash.events.map((e) => (
-          <div key={e.id} className="card space-y-4 p-4">
+          <div key={e.id} className="space-y-3 px-4 py-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="block h-14 w-14 shrink-0 overflow-hidden rounded-xl">
+                <span className="block h-14 w-14 shrink-0 overflow-hidden rounded-lg">
                   <Banner src={e.bannerImageUrl} title={e.title} className="h-14" size="thumb" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate font-display text-2xl">{e.title}</p>
+                  <p className="truncate text-base font-semibold text-paper">{e.title}</p>
                   <p className="text-sm text-paper/70">
                     {e.city} · {e.sold}/{e.capacity} sold
                   </p>

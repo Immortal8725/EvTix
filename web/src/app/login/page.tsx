@@ -15,8 +15,33 @@ import {
   type User,
 } from "@/lib/api";
 import { Button, Field, Input } from "@/components/ui";
+import { AzantixMark } from "@/components/azantix-mark";
+
+import type React from "react";
 
 type Step = "phone" | "otp" | "register" | "roles";
+
+/** Azantix identity sign-in frame: the mark in a gold story ring, a short title and a quiet line under it, like an app sign-in. */
+function SignInFrame({ title, intro, children, footer }: { title: string; intro?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
+  return (
+    <div className="mx-auto w-full max-w-sm pb-6 pt-4 sm:pt-10">
+      <div className="rounded-2xl border border-line bg-card px-6 pb-6 pt-8 sm:px-8">
+        <div className="flex flex-col items-center text-center">
+          <span className="flex size-20 items-center justify-center rounded-full bg-gold p-0.5" aria-hidden="true">
+            <span className="flex size-full items-center justify-center rounded-full border-2 border-[var(--card-bg)] bg-input text-paper">
+              <AzantixMark />
+            </span>
+          </span>
+          <h1 className="mt-4 font-display text-3xl text-paper">{title}</h1>
+          {intro && <p className="mt-2 text-sm text-muted">{intro}</p>}
+        </div>
+        <div className="mt-6 space-y-4">{children}</div>
+      </div>
+      {footer && <div className="mt-3 space-y-2 rounded-2xl border border-line bg-card px-6 py-4 text-center text-sm text-muted">{footer}</div>}
+    </div>
+  );
+}
+
 
 /**
  * Sign in or register. The website offers the SMS code or the 6-digit passcode;
@@ -112,109 +137,103 @@ export default function LoginPage() {
 
   if (step === "register") {
     return (
-      <div className="mx-auto max-w-md space-y-6">
-        <p className="text-xs font-bold uppercase tracking-widest text-gold">Register</p>
-        <h1 className="font-display text-4xl">Welcome to Azantix</h1>
-        <p className="text-muted">Your number {user?.phone} is verified. Your full name stays linked to this number.</p>
-        <div className="card space-y-4 p-5">
-          <Field label="Full name (required)">
-            <Input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" placeholder="First name and surname" />
-          </Field>
-          <Field label="Email (optional)">
-            <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" />
-          </Field>
-          <Field label="SA ID or passport number (optional)">
-            <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
-          </Field>
-          <p className="text-sm text-paper/70">
-            Stored encrypted under POPIA. Only used to verify age-restricted tickets and disputes. We only ever show the last 3 characters.
-          </p>
-          <Button disabled={busy} onClick={register} className="w-full">
-            Create my account
-          </Button>
-        </div>
-      </div>
+      <SignInFrame title="Welcome to Azantix" intro={<>Your number {user?.phone} is verified. Your full name stays linked to this number.</>}>
+        <Field label="Full name (required)">
+          <Input value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" placeholder="First name and surname" />
+        </Field>
+        <Field label="Email (optional)">
+          <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" autoComplete="email" />
+        </Field>
+        <Field label="SA ID or passport number (optional)">
+          <Input value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
+        </Field>
+        <p className="text-sm text-paper/70">
+          Stored encrypted under POPIA. Only used to verify age-restricted tickets and disputes. We only ever show the last 3 characters.
+        </p>
+        <Button disabled={busy} onClick={register} className="w-full !rounded-lg">
+          Create my account
+        </Button>
+      </SignInFrame>
     );
   }
 
   if (step === "roles") {
     const roles = user?.roles ?? ["buyer"];
     return (
-      <div className="mx-auto max-w-md space-y-6">
-        <h1 className="font-display text-4xl">How are you using Azantix today?</h1>
-        <p className="text-muted">One number, {roles.length} roles. Only roles a super admin has granted to you are shown.</p>
-        <div className="space-y-3">
+      <SignInFrame title="How are you using Azantix today?" intro={<>One number, {roles.length} roles. Only roles a super admin has granted to you are shown.</>}>
+        <div className="space-y-2">
           {roles.map((r) => (
             <button
               key={r}
               disabled={busy}
               onClick={() => pick(r)}
-              className={`card flex w-full items-center justify-between p-4 text-left hover:border-gold ${r === user?.role ? "border-gold" : ""}`}
+              className={`flex min-h-12 w-full items-center justify-between rounded-xl border bg-[var(--surface)] px-4 py-3 text-left hover:border-gold ${r === user?.role ? "border-gold" : "border-line"}`}
             >
               <span className="font-semibold">{roleLabel(r)}</span>
               {r === user?.role ? <span className="text-xs font-bold text-gold">CURRENT</span> : <span aria-hidden>›</span>}
             </button>
           ))}
         </div>
-      </div>
+      </SignInFrame>
     );
   }
 
   const sms = method === "sms";
   return (
-    <div className="mx-auto max-w-md space-y-6">
-      <h1 className="font-display text-4xl">Sign in or register with your phone</h1>
-      <p className="text-muted">
-        New here? Your number and an SMS code create your account. Registered? Use the SMS code or your 6-digit passcode.
-      </p>
+    <SignInFrame
+      title="Sign in or register"
+      intro="New here? Your number and an SMS code create your account. Registered? Use the SMS code or your 6-digit passcode."
+      footer={
+        <>
+          <p>
+            Are you an artist? <Link href="/artist/start" className="font-semibold text-gold hover:underline">Create or manage your artist profile</Link>.
+          </p>
+          <p>
+            <Link href="/privacy" className="text-gold hover:underline">
+              Privacy notice
+            </Link>
+          </p>
+        </>
+      }
+    >
       <Reason />
-      <div className="card space-y-4 p-5">
-        <div role="tablist" className="grid grid-cols-2 gap-2">
-          {(["sms", "passcode"] as const).map((m) => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={method === m}
-              onClick={() => setMethod(m)}
-              className={`rounded-full border px-3 py-2 text-sm font-semibold ${method === m ? "border-gold bg-gold text-ink" : "border-line"}`}
-            >
-              {m === "sms" ? "SMS code" : "Passcode"}
-            </button>
-          ))}
-        </div>
-        <Field label="Mobile number">
-          <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08X XXX XXXX" autoComplete="tel" />
-        </Field>
-        {sms && step === "otp" && (
-          <Field label="One-time code">
-            <Input value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" autoComplete="one-time-code" />
-          </Field>
-        )}
-        {!sms && (
-          <Field label="6-digit passcode">
-            <Input
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-              type="password"
-              inputMode="numeric"
-              autoComplete="current-password"
-            />
-          </Field>
-        )}
-        <Button disabled={busy} onClick={!sms ? withPasscode : step === "phone" ? requestOtp : verify} className="w-full">
-          {!sms ? "Sign in" : step === "phone" ? "Send code" : "Verify and continue"}
-        </Button>
-        {!sms && <p className="text-sm text-paper/70">Five wrong tries locks the passcode for 30 minutes. The SMS code always works.</p>}
+      <div role="tablist" className="grid grid-cols-2 border-b border-line">
+        {(["sms", "passcode"] as const).map((m) => (
+          <button
+            key={m}
+            role="tab"
+            aria-selected={method === m}
+            onClick={() => setMethod(m)}
+            className={`min-h-11 border-b-2 text-sm font-semibold ${method === m ? "border-paper text-paper" : "border-transparent text-muted"}`}
+          >
+            {m === "sms" ? "SMS code" : "Passcode"}
+          </button>
+        ))}
       </div>
-      <p className="text-sm text-paper/70">
-        Are you an artist? <Link href="/artist/start" className="text-gold hover:underline">Create or manage your artist profile</Link>.
-      </p>
-      <p className="text-sm text-paper/70">
-        <Link href="/privacy" className="text-gold hover:underline">
-          Privacy notice
-        </Link>
-      </p>
-    </div>
+      <Field label="Mobile number">
+        <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08X XXX XXXX" autoComplete="tel" />
+      </Field>
+      {sms && step === "otp" && (
+        <Field label="One-time code">
+          <Input value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" autoComplete="one-time-code" />
+        </Field>
+      )}
+      {!sms && (
+        <Field label="6-digit passcode">
+          <Input
+            value={passcode}
+            onChange={(e) => setPasscode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            type="password"
+            inputMode="numeric"
+            autoComplete="current-password"
+          />
+        </Field>
+      )}
+      <Button disabled={busy} onClick={!sms ? withPasscode : step === "phone" ? requestOtp : verify} className="w-full !rounded-lg">
+        {!sms ? "Sign in" : step === "phone" ? "Send code" : "Verify and continue"}
+      </Button>
+      {!sms && <p className="text-sm text-paper/70">Five wrong tries locks the passcode for 30 minutes. The SMS code always works.</p>}
+    </SignInFrame>
   );
 }
 

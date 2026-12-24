@@ -27,7 +27,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const headerRef = useRef<HTMLElement>(null);
   const scan = path.startsWith("/scanner") || path.startsWith("/embed");
   // Social screens keep a slim footer so the feed, not the site links, fills the phone.
-  const social = path === "/jobs" || path === "/tickets";
+  // The remaining screens brought onto the Azantix identity share the slim social footer.
+  const social =
+    path === "/jobs" || path === "/tickets" || path === "/login" ||
+    path === "/resale" || path.startsWith("/resale/") ||
+    path === "/account/notifications" ||
+    (path.startsWith("/events/") && path.split("/").length === 3) ||
+    path === "/organizer" || path.startsWith("/organizer/");
 
   // Re-read the stored session whenever it changes (role switch, sign in, sign out), on any page.
   useEffect(() => {
