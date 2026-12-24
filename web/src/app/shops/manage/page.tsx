@@ -18,6 +18,13 @@ import {
   type ShopSummary,
   type ShopType,
 } from "@/lib/shops";
+import {
+  SHOP_MARKET_CATEGORIES,
+  defaultMarketCategoryForShopType,
+  formatItemMarketCategory,
+  marketCategory,
+  type MarketCategorySlug,
+} from "@/lib/market-categories";
 
 type AddonDraft = { name: string; priceRands: string };
 
@@ -46,6 +53,10 @@ export default function ManageShopPage() {
 
   // New item form
   const [itemCategory, setItemCategory] = useState("Menu");
+  // Market taxonomy picker for new items; "custom" falls back to free text.
+  const [itemMarketCat, setItemMarketCat] = useState<MarketCategorySlug | "custom">("catering");
+  const [itemMarketSub, setItemMarketSub] = useState("");
+  const [itemCustomCategory, setItemCustomCategory] = useState("");
   const [itemName, setItemName] = useState("");
   const [itemDescription, setItemDescription] = useState("");
   const [itemPriceRands, setItemPriceRands] = useState("");
@@ -79,6 +90,8 @@ export default function ManageShopPage() {
     }
     setName(shop.name || "");
     setShopType(shop.shopType || "FOOD_MENU");
+    setItemMarketCat(defaultMarketCategoryForShopType(shop.shopType));
+    setItemMarketSub("");
     setBio(shop.bio || "");
     setCity(shop.city || "");
     setServiceAreas(shop.serviceAreas || "");
@@ -169,7 +182,10 @@ export default function ManageShopPage() {
       }));
     try {
       await addShopItem(activeShop.id, {
-        category: itemCategory || "General",
+        category:
+          itemMarketCat === "custom"
+            ? itemCustomCategory.trim() || "General"
+            : formatItemMarketCategory(itemMarketCat, itemMarketSub) || itemCategory || "General",
         name: itemName,
         description: itemDescription,
         priceCents,
@@ -424,10 +440,47 @@ export default function ManageShopPage() {
           <form onSubmit={handleAddItem} className="space-y-3 border-t border-line pt-4">
             <h3 className="text-sm font-bold text-paper">Add new item or service</h3>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block">
-                <span className="text-xs font-semibold text-muted">Category</span>
-                <input value={itemCategory} onChange={(e) => setItemCategory(e.target.value)} placeholder="e.g. Platters, Haircuts, Tailoring" className={inputCls} />
-              </label>
+              <div className="block">
+                <span className="text-xs font-semibold text-muted">Market category</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    aria-label="Market category"
+                    value={itemMarketCat}
+                    onChange={(e) => {
+                      setItemMarketCat(e.target.value as MarketCategorySlug | "custom");
+                      setItemMarketSub("");
+                    }}
+                    className={inputCls}
+                  >
+                    {SHOP_MARKET_CATEGORIES.map((c) => (
+                      <option key={c.slug} value={c.slug}>{c.label}</option>
+                    ))}
+                    <option value="custom">Other (type your own)</option>
+                  </select>
+                  {itemMarketCat === "custom" ? (
+                    <input
+                      aria-label="Custom category"
+                      value={itemCustomCategory}
+                      onChange={(e) => setItemCustomCategory(e.target.value)}
+                      placeholder="e.g. Platters, Haircuts"
+                      className={inputCls}
+                    />
+                  ) : (
+                    <select
+                      aria-label="Market subcategory"
+                      value={itemMarketSub}
+                      onChange={(e) => setItemMarketSub(e.target.value)}
+                      className={inputCls}
+                    >
+                      <option value="">Any subcategory</option>
+                      {(marketCategory(itemMarketCat)?.subcategories ?? []).map((sub) => (
+                        <option key={sub.slug} value={sub.slug}>{sub.label}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <span className="mt-1 block text-[11px] text-muted">Helps buyers find this item in the right Azantix Market category.</span>
+              </div>
               <label className="block">
                 <span className="text-xs font-semibold text-muted">Item or service name</span>
                 <input required value={itemName} onChange={(e) => setItemName(e.target.value)} placeholder="e.g. Shisanyama Buffet or Skin Fade" className={inputCls} />
