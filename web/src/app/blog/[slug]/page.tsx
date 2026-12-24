@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fetchBlogPost } from "@/lib/server";
 import { articleJsonLd, blogDate, blogPath, jsonLdString, plainSummary, readingMinutes, renderMarkdown } from "@/lib/blog";
-import { canonicalOrigin } from "@/lib/seo";
+import { breadcrumbJsonLd, canonicalOrigin } from "@/lib/seo";
 import { ROBOTS_INDEX } from "@/lib/robots";
 
 export const revalidate = 60;
@@ -12,14 +12,14 @@ export const revalidate = 60;
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const p = await fetchBlogPost(slug);
-  if (!p) return { title: "Story not found · Azantix" };
+  if (!p) return { title: "Story not found · Azantix", robots: { index: false, follow: false } };
   const description = plainSummary(p);
   const url = blogPath(p.slug);
   const images = p.coverUrl ? [{ url: p.coverUrl, width: 1200, height: 630, alt: p.title }] : undefined;
   return {
     title: `${p.title} · Azantix Stories`,
     description,
-    alternates: { canonical: url },
+    alternates: { canonical: url, languages: { "en-ZA": url, "x-default": url } },
     robots: ROBOTS_INDEX,
     // WhatsApp, Facebook and X all read these Open Graph tags for the link preview.
     openGraph: {
@@ -47,6 +47,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   return (
     <div className="mx-auto max-w-3xl">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(articleJsonLd(p, origin)) }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Stories", path: "/blog" }, { name: p.title, path: blogPath(p.slug) }], origin)) }}
+      />
       <Link href="/blog" className="text-sm text-muted hover:text-gold">← All stories</Link>
       <header className="mt-4">
         {p.tags.length ? (
@@ -63,7 +67,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       </header>
       {p.coverUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={p.coverUrl} alt="" className="mt-6 w-full rounded-2xl object-cover" />
+        <img src={p.coverUrl} alt={p.title} fetchPriority="high" decoding="async" className="mt-6 w-full rounded-2xl object-cover" />
       ) : null}
       <article className="blog-body mt-8" dangerouslySetInnerHTML={{ __html: renderMarkdown(p.body || "") }} />
       <AdSlot />
@@ -73,7 +77,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             <Link href={`/events/${encodeURIComponent(p.event.slug)}`} className="flex gap-3 rounded-2xl border border-line bg-card p-3 hover:border-gold">
               {p.event.bannerUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.event.bannerUrl} alt="" className="h-20 w-20 rounded-xl object-cover" />
+                <img src={p.event.bannerUrl} alt={`Poster for ${p.event.title}`} loading="lazy" className="h-20 w-20 rounded-xl object-cover" />
               ) : null}
               <div>
                 <p className="text-xs uppercase text-gold">Event</p>
@@ -87,7 +91,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             <Link href={`/artist/${encodeURIComponent(p.artist.slug)}`} className="flex gap-3 rounded-2xl border border-line bg-card p-3 hover:border-gold">
               {p.artist.photoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={p.artist.photoUrl} alt="" className="h-20 w-20 rounded-full object-cover" />
+                <img src={p.artist.photoUrl} alt={p.artist.name} loading="lazy" className="h-20 w-20 rounded-full object-cover" />
               ) : null}
               <div>
                 <p className="text-xs uppercase text-gold">Artist</p>

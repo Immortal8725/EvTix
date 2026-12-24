@@ -12,12 +12,12 @@ import { distanceLabel, RADII, radiusLabel } from "@/lib/nearby";
 import { useT } from "@/lib/i18n";
 import { cardPriceText } from "@/lib/listing";
 
-export function EventBrowse({ events, searchId }: { events: Event[]; searchId?: string }) {
+export function EventBrowse({ events, initialQuery = "", searchId }: { events: Event[]; initialQuery?: string; searchId?: string }) {
   const { t } = useT();
   const inputId = useId();
   const [cat, setCat] = useState("all");
   const [place, setPlace] = useState("all");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const [radius, setRadius] = useState<number | null>(null);
   // Live position stays in memory for this visit only. It is never saved or sent.
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);

@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { privateHeaderSources } from "./src/lib/private-paths";
 
 const nextConfig: NextConfig = {
   htmlLimitedBots: /WhatsApp|facebookexternalhit|Facebot|Twitterbot|Slackbot|LinkedInBot|Discordbot|TelegramBot|Googlebot/i,
@@ -13,6 +14,8 @@ const nextConfig: NextConfig = {
   // /embed is left out so the checkout widget can still be framed on organisers' own sites.
   async headers() {
     return [
+      // Private pages are kept out of search results with a header too, so client-only pages are covered without a layout each.
+      ...privateHeaderSources().map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] })),
       {
         source: "/((?!embed).*)",
         headers: [

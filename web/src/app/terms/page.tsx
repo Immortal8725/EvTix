@@ -1,9 +1,14 @@
+import { pageMeta } from "@/lib/page-meta";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { LegalDraftNotice } from "@/components/legal-draft";
 import { supportEmail } from "@/lib/site";
 
-export const metadata: Metadata = { title: "Terms of use · Azantix" };
+export const metadata: Metadata = pageMeta({
+  title: "Terms of use | Azantix",
+  description: "The terms for using Azantix to buy, sell, resell and scan event tickets in South Africa.",
+  path: "/terms",
+});
 
 const sections: { h: string; p: string[] }[] = [
   {

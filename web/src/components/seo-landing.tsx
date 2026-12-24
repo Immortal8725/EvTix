@@ -5,7 +5,9 @@ import { fetchEvents, type Event } from "@/lib/server";
 import {
   LANDINGS,
   WEEKLIES,
+  breadcrumbJsonLd,
   faqJsonLd,
+  itemListJsonLd,
   jsonLdScript,
   landingEvents,
   landingFor,
@@ -14,7 +16,7 @@ import {
   type Landing,
   type Weekly,
 } from "@/lib/seo";
-import { ROBOTS_INDEX, ROBOTS_NOINDEX } from "@/lib/robots";
+import { pageMeta } from "@/lib/page-meta";
 
 async function safeEvents(): Promise<Event[]> {
   try {
@@ -49,6 +51,16 @@ function EventList({ events, empty }: { events: Event[]; empty: string }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function Ld({ data }: { data: unknown[] }) {
+  return (
+    <>
+      {data.map((d, i) => (
+        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(d) }} />
+      ))}
+    </>
   );
 }
 
@@ -94,14 +106,8 @@ function MoreLinks({ current }: { current: string }) {
 export async function landingMetadata(path: string): Promise<Metadata> {
   const l = landingFor(path) as Landing;
   const events = landingEvents(l, await safeEvents());
-  return {
-    title: { absolute: l.title },
-    description: l.description,
-    alternates: { canonical: l.path },
-    // An empty listing is thin content: noindex until events arrive, links still followed.
-    robots: events.length ? ROBOTS_INDEX : ROBOTS_NOINDEX,
-    openGraph: { title: l.title, description: l.description, url: l.path, type: "website", siteName: "Azantix", locale: "en_ZA" },
-  };
+  // An empty listing is thin content: noindex until events arrive, links still followed.
+  return pageMeta({ title: l.title, description: l.description, path: l.path, index: events.length > 0 });
 }
 
 export async function LandingPage({ path }: { path: string }) {
@@ -109,6 +115,7 @@ export async function LandingPage({ path }: { path: string }) {
   const events = landingEvents(l, await safeEvents());
   return (
     <div className="space-y-10">
+      <Ld data={[breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: l.name, path: l.path }]), ...(events.length ? [itemListJsonLd(events)] : [])]} />
       <header>
         <p className="text-xs uppercase tracking-[0.28em] text-gold">South African event tickets</p>
         <h1 className="mt-3 font-display text-5xl">{l.name}</h1>
@@ -135,13 +142,7 @@ export async function weeklyMetadata(path: string): Promise<Metadata> {
   const title = `What's on in ${w.city} this weekend (${weekendLabel()}) | Azantix`;
   const description = `Events in ${w.city} this weekend: parties, church, campus and community events, with tickets on Azantix.`;
   const events = weekendEvents(w, await safeEvents());
-  return {
-    title: { absolute: title },
-    description,
-    alternates: { canonical: w.path },
-    robots: events.length ? ROBOTS_INDEX : ROBOTS_NOINDEX,
-    openGraph: { title, description, url: w.path, type: "website", siteName: "Azantix", locale: "en_ZA" },
-  };
+  return pageMeta({ title, description, path: w.path, index: events.length > 0 });
 }
 
 export async function WeeklyPage({ path }: { path: string }) {
@@ -149,6 +150,7 @@ export async function WeeklyPage({ path }: { path: string }) {
   const events = weekendEvents(w, await safeEvents());
   return (
     <div className="space-y-10">
+      <Ld data={[breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: `${w.city} this weekend`, path: w.path }]), ...(events.length ? [itemListJsonLd(events)] : [])]} />
       <header>
         <p className="text-xs uppercase tracking-[0.28em] text-gold">{weekendLabel()}</p>
         <h1 className="mt-3 font-display text-5xl">What&apos;s on in {w.city} this weekend</h1>

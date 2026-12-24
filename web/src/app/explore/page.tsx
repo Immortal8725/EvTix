@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/page-meta";
 import { redirect } from "next/navigation";
 import { DiscoveryNav, DiscoveryUnavailable, PublicDiscovery } from "@/components/public-discovery";
 import { fetchPublicDiscovery } from "@/lib/public-discovery-server";
@@ -9,11 +10,11 @@ import { apiQuery, parseFilters } from "@/lib/explore";
 
 const API = process.env.API_INTERNAL_URL || "http://127.0.0.1:18080";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Explore events and people in South Africa | Azantix",
   description: "Search upcoming South African events and find friends on Azantix.",
-  alternates: { canonical: "/explore" },
-};
+  path: "/explore",
+});
 
 type Page = { events: ExploreEvent[]; total: number; hasMore: boolean };
 

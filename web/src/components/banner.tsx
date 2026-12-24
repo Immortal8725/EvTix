@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
+import { canOptimise } from "@/lib/hero";
 import { placeholderAlt, placeholderInitials, placeholderTint } from "@/lib/placeholder";
 
 type Size = "hero" | "card" | "thumb";
@@ -35,12 +37,34 @@ export function Placeholder({ title, className = "h-72", size = "card" }: { titl
   );
 }
 
-/** Event banner: the photo when there is one, otherwise the branded placeholder. */
+/**
+ * Event banner: the photo when there is one, otherwise the branded placeholder.
+ * The hero (event page) is the largest thing on screen, so it goes through the image optimiser and is preloaded.
+ * Cards are plain lazy images: a list can hold hundreds, and only the ones scrolled into view should download.
+ */
 export function Banner({ src, title, className = "h-72", size = "card", fit = "cover" }: { src?: string; title: string; className?: string; size?: Size; fit?: "cover" | "contain" }) {
   const [broken, setBroken] = useState(false);
   if (!src || broken) return <Placeholder title={title} className={className} size={size} />;
+  const alt = `Poster for ${title}`;
+  const fitClass = fit === "contain" ? "object-contain" : "object-cover";
+  const cls = `${className} w-full ${fitClass}`;
+  if (size === "hero" && canOptimise(src)) {
+    return (
+      <div className={`${className} relative w-full overflow-hidden`}>
+        <Image src={src} alt={alt} fill sizes="(min-width: 1024px) 760px, 100vw" className={fitClass} preload fetchPriority="high" onError={() => setBroken(true)} />
+      </div>
+    );
+  }
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={`${title} banner`} onError={() => setBroken(true)} className={`${className} w-full ${fit === "contain" ? "object-contain" : "object-cover"}`} />
+    <img
+      src={src}
+      alt={alt}
+      loading={size === "hero" ? "eager" : "lazy"}
+      decoding="async"
+      fetchPriority={size === "hero" ? "high" : undefined}
+      onError={() => setBroken(true)}
+      className={cls}
+    />
   );
 }

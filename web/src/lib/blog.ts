@@ -115,17 +115,23 @@ export function readingMinutes(body?: string) {
 }
 
 export function articleJsonLd(p: BlogPost, origin: string) {
+  const url = origin + blogPath(p.slug);
+  const words = (p.body || "").trim().split(/\s+/).filter(Boolean).length;
   return {
     "@context": "https://schema.org",
-    "@type": "Article",
-    headline: p.title,
+    "@type": "BlogPosting",
+    "@id": `${url}#post`,
+    headline: p.title.slice(0, 110),
     description: plainSummary(p),
     image: p.coverUrl ? [p.coverUrl] : undefined,
     datePublished: p.publishedAt || undefined,
     dateModified: p.updatedAt || p.publishedAt || undefined,
+    inLanguage: "en-ZA",
     author: { "@type": p.authorName ? "Person" : "Organization", name: p.authorName || "Azantix" },
-    publisher: { "@type": "Organization", name: "Azantix", url: origin },
-    mainEntityOfPage: origin + blogPath(p.slug),
+    publisher: { "@type": "Organization", "@id": `${origin}/#organization`, name: "Azantix", url: origin, logo: { "@type": "ImageObject", url: `${origin}/brand/logo.png` } },
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    url,
+    wordCount: words || undefined,
     keywords: p.tags.length ? p.tags.join(", ") : undefined,
   };
 }

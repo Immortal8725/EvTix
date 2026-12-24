@@ -5,19 +5,32 @@ import { BlogCard } from "@/components/blog-card";
 import { AdSlot, AdsConsent } from "@/components/ad-slot";
 import { listAdPositions } from "@/lib/adsense";
 import { Fragment } from "react";
-import { ROBOTS_INDEX } from "@/lib/robots";
+import { ROBOTS_INDEX, ROBOTS_NOINDEX } from "@/lib/robots";
 
 export const revalidate = 60;
 
-export const metadata: Metadata = {
-  title: "Stories · Azantix blog",
-  description: "Event news, artist stories and going-out guides from Azantix, made in South Africa.",
-  alternates: { canonical: "/blog", types: { "application/rss+xml": "/blog/rss.xml" } },
-  robots: ROBOTS_INDEX,
-  openGraph: { title: "Azantix Stories", description: "Event news, artist stories and going-out guides.", url: "/blog", type: "website", siteName: "Azantix" },
-};
+type Search = { tag?: string; page?: string };
 
-export default async function BlogIndex({ searchParams }: { searchParams: Promise<{ tag?: string; page?: string }> }) {
+/** Empty index = thin page: noindex (links still followed) until the first story is published. Pages 2+ and tag views get their own canonical. */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
+  const sp = await searchParams;
+  const tag = sp.tag?.slice(0, 40) || undefined;
+  const page = Math.max(0, Number.parseInt(sp.page || "0", 10) || 0);
+  const data = await fetchBlog(tag, page);
+  const q = new URLSearchParams({ ...(tag ? { tag } : {}), ...(page ? { page: String(page) } : {}) }).toString();
+  const path = q ? `/blog?${q}` : "/blog";
+  const title = tag ? `${tag} stories · Azantix blog` : page ? `Stories, page ${page + 1} · Azantix blog` : "Stories · Azantix blog";
+  const description = "Event news, artist stories and going-out guides from Azantix, made in South Africa.";
+  return {
+    title,
+    description,
+    alternates: { canonical: path, types: { "application/rss+xml": "/blog/rss.xml" } },
+    robots: data.posts.length ? ROBOTS_INDEX : ROBOTS_NOINDEX,
+    openGraph: { title, description, url: path, type: "website", siteName: "Azantix", locale: "en_ZA" },
+  };
+}
+
+export default async function BlogIndex({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const tag = sp.tag?.slice(0, 40) || undefined;
   const page = Math.max(0, Number.parseInt(sp.page || "0", 10) || 0);

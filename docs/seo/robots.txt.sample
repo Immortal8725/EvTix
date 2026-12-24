@@ -1,0 +1,15 @@
+User-Agent: *
+Allow: /
+Disallow: /api
+Disallow: /admin
+Disallow: /account
+Disallow: /checkout
+Disallow: /orders
+Disallow: /pay
+Disallow: /split
+Disallow: /claim
+Disallow: /embed
+Disallow: /blog/write
+
+Host: https://www.azantix.co.za
+Sitemap: https://www.azantix.co.za/sitemap.xml

@@ -19,14 +19,14 @@ import { InterestCount } from "@/components/interest-count";
 import { EventShare } from "@/components/event-share";
 import { StickyTickets } from "@/components/sticky-tickets";
 import { FollowOrganiser } from "@/components/follow-organiser";
-import { money, when } from "@/lib/api";
+import { when } from "@/lib/api";
 import { EventLineup } from "@/components/event-lineup";
 import { fetchActivitySessions, fetchEvent } from "@/lib/server";
-import { LANDINGS, eventJsonLd, eventTitle, isPast, jsonLdScript, landingFor, shouldNoindex } from "@/lib/seo";
+import { LANDINGS, breadcrumbJsonLd, eventCrumbs, eventDescription, eventJsonLd, eventTitle, isPast, jsonLdScript, landingFor, pageAlternates, sastDateTime, shouldNoindex } from "@/lib/seo";
 import { ROBOTS_INDEX, ROBOTS_NOINDEX } from "@/lib/robots";
 import { T } from "@/lib/i18n";
 import { ExternalTickets } from "@/components/external-tickets";
-import { isDropIn, isExternal } from "@/lib/listing";
+import { isDropIn, isExternal, isJunk } from "@/lib/listing";
 
 // Static at the edge: rebuilt at most every 30 s, so a rush of visitors is served by the CDN, not the API.
 export const revalidate = 30;
@@ -35,11 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const event = await fetchEvent(slug);
   if (!event || event.status === "taken_down") return { title: "Event", robots: { index: false } };
-  const date = isDropIn(event) ? activityWhen(event.startDateTime) : when(event.startDateTime);
-  const prices = isExternal(event) ? [] : (event.ticketTypes || []).map((t) => Number(t.price)).filter((n) => !Number.isNaN(n));
-  const from = prices.length ? Math.min(...prices) : null;
-  const price = isDropIn(event) ? "No tickets needed" : isExternal(event) ? "Tickets sold by the organiser" : from == null ? "" : from === 0 ? "Free" : `From ${money(from, event.currency || "ZAR")}`;
-  const description = [date, `${event.venueName}, ${event.city}`, price].filter(Boolean).join(" · ");
+  const description = eventDescription(event);
   const canonical = `/events/${slug}`;
   // The poster is the share image. Every upload gets a new URL; ?v= also busts caches when it changes in place.
   const v = event.posterVersion ? `v=${event.posterVersion}` : "";
@@ -49,14 +45,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: { absolute: eventTitle(event) },
     description,
-    alternates: { canonical },
-    robots: shouldNoindex(event) ? ROBOTS_NOINDEX : ROBOTS_INDEX,
+    alternates: pageAlternates(canonical),
+    // Test entries ("one" at a venue called "gen") stay reachable but out of search results.
+    robots: shouldNoindex(event) || isJunk(event) ? ROBOTS_NOINDEX : ROBOTS_INDEX,
     openGraph: {
       title: eventTitle(event).replace(/ \| Azantix$/, ""),
       description,
       url: canonical,
       type: "website",
       siteName: "Azantix",
+      locale: "en_ZA",
       images: [{ url: image, width: 1200, height: 630, alt: event.title }],
     },
     twitter: {
@@ -78,6 +76,9 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   if (!event) return <CampusEventFallback slug={slug} />;
   if (event.status === "taken_down") notFound();
   const past = isPast(event);
+  const crumbs = eventCrumbs(event);
+  // Event data is left out (not faked) when the start date is unusable; the breadcrumb always goes in.
+  const jsonLd = [eventJsonLd(event), breadcrumbJsonLd(crumbs)].filter(Boolean);
   const cityLanding = LANDINGS.find((l) => l.path.startsWith("/events/") && l.match(event)) || landingFor("/events/johannesburg");
   const maps = event.lat && event.lng ? `${event.lat},${event.lng}` : encodeURIComponent(`${event.venueName}, ${event.city}`);
   const uber =
@@ -97,8 +98,20 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
     <div className="-mx-4 -mt-6 grid w-auto gap-6 pb-44 md:mx-auto md:max-w-5xl md:grid-cols-[1.25fr_.75fr] md:gap-8 md:px-4 md:pt-6 md:pb-0">
       {!past && <TrackingPixels eventId={event.id} />}
       <UtmCapture />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(eventJsonLd(event)) }} />
+      {jsonLd.map((d, i) => (
+        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(d) }} />
+      ))}
       <div>
+        <nav aria-label="Breadcrumb" className="mb-4 text-sm text-muted">
+          <ol className="flex flex-wrap items-center gap-x-2">
+            {crumbs.map((c, i) => (
+              <li key={c.path} className="flex items-center gap-x-2">
+                {i > 0 && <span aria-hidden="true">/</span>}
+                {i === crumbs.length - 1 ? <span aria-current="page" className="text-paper/80">{c.name}</span> : <Link href={c.path} className="hover:text-gold">{c.name}</Link>}
+              </li>
+            ))}
+          </ol>
+        </nav>
         {((past && !repeatingActivity) || event.status === "cancelled") && (
           <div className="mx-4 mb-3 mt-3 rounded-2xl border border-gold/40 bg-card p-4 text-sm md:mx-0 md:mt-0">
             <p className="font-semibold">{event.status === "cancelled" ? "This event was cancelled." : "This event has already happened."}</p>
@@ -135,7 +148,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <Banner src={event.bannerImageUrl} title={event.title} size="hero" />
         </div>
         <div className="px-4 md:px-0">
-        <p className="mt-4 text-sm font-semibold text-gold">{dateLabel}</p>
+        <p className="mt-4 text-sm font-semibold text-gold">{dropIn ? dateLabel : sastDateTime(event.startDateTime)}</p>
         <h1 className="mt-1 font-display text-3xl md:text-4xl">{event.title}</h1>
         <p className="mt-2 text-sm text-muted">
           {event.venueName} · {event.venueAddress} · {event.city}
