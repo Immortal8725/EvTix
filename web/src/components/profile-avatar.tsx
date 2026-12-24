@@ -3,17 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, UserRound } from "lucide-react";
 import { getToken, getUser } from "@/lib/api";
+import { compressAvatarFile } from "@/lib/social";
 
 const PREFIX = "azantix.profile-picture.v1:";
 const CHANGED = "azantix:profile-picture";
-const SIZE = 256;
 
 function pictureKey() {
   const id = getToken() && getUser()?.id;
   return id ? PREFIX + id : null;
 }
 
-/** The signed-in user's own picture on this device, or null when signed out or none chosen. */
+/** The signed-in user's local fallback picture on this device, or null when none chosen. */
 function useProfilePicture() {
   const [state, setState] = useState<{ key: string | null; src: string | null }>({ key: null, src: null });
   useEffect(() => {
@@ -37,66 +37,110 @@ function useProfilePicture() {
 }
 
 /**
- * Profile avatar in the home story-ring style. A signed-in user can add a picture with the plus badge.
- * The picture is kept on this device only, per user: buyer accounts have no server photo field yet.
+ * Profile avatar in the Azantix story-ring style. When signed in, choosing a photo compresses it to 256x256 JPEG,
+ * caches locally, and invokes onUploaded so it syncs to the user's server-side profile across devices.
  */
-export function ProfileAvatar() {
+export function ProfileAvatar({
+  serverSrc,
+  onUploaded,
+}: {
+  serverSrc?: string | null;
+  onUploaded?: (dataUrl: string) => Promise<void> | void;
+} = {}) {
   const input = useRef<HTMLInputElement>(null);
-  const { key, src } = useProfilePicture();
+  const { key, src: localSrc } = useProfilePicture();
   const [note, setNote] = useState("");
+  const [uploading, setUploading] = useState(false);
+
+  const src = serverSrc ?? localSrc;
 
   async function choose(file?: File) {
     const k = pictureKey();
     if (!file || !k) return;
-    if (!file.type.startsWith("image/")) return setNote("Choose an image file.");
+    setNote("");
     try {
-      const bitmap = await createImageBitmap(file);
-      const side = Math.min(bitmap.width, bitmap.height);
-      const canvas = document.createElement("canvas");
-      canvas.width = SIZE;
-      canvas.height = SIZE;
-      canvas.getContext("2d")?.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, SIZE, SIZE);
-      localStorage.setItem(k, canvas.toDataURL("image/jpeg", 0.85));
-      window.dispatchEvent(new Event(CHANGED));
-      setNote("");
-    } catch {
-      setNote("That picture could not be saved on this device.");
+      const dataUrl = await compressAvatarFile(file, 256);
+      try {
+        localStorage.setItem(k, dataUrl);
+        window.dispatchEvent(new Event(CHANGED));
+      } catch {
+        /* localStorage full; server sync still runs */
+      }
+      if (onUploaded) {
+        setUploading(true);
+        await onUploaded(dataUrl);
+      }
+    } catch (e) {
+      setNote((e as Error).message || "Could not use that image.");
+    } finally {
+      setUploading(false);
     }
   }
 
   return (
-    <div className="relative size-24 shrink-0">
-      <span className="flex size-full items-center justify-center rounded-full bg-gold p-0.5">
-        <span className="flex size-full items-center justify-center overflow-hidden rounded-full border-2 border-[var(--bg)] bg-input text-paper">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {src ? <img src={src} alt="Your profile picture" className="size-full object-cover" /> : <UserRound className="size-10" aria-hidden="true" />}
+    <div className="shrink-0">
+      <div className="relative size-20">
+        <span className="flex size-full items-center justify-center rounded-full bg-gold p-0.5">
+          <span className="flex size-full items-center justify-center overflow-hidden rounded-full border-2 border-[var(--bg)] bg-input text-muted">
+            {src ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={src} alt="Your profile picture" className="size-full object-cover" />
+            ) : (
+              <UserRound className="size-9" aria-hidden="true" />
+            )}
+          </span>
         </span>
-      </span>
-      {key && (
-        <>
-          <button type="button" onClick={() => input.current?.click()} aria-label={src ? "Change profile picture" : "Add profile picture"}
-            className="absolute bottom-0 right-0 flex size-7 items-center justify-center rounded-full border-2 border-[var(--bg)] bg-gold text-ink hover:opacity-90">
-            <Plus className="size-4" aria-hidden="true" />
-          </button>
-          <input ref={input} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true"
-            onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }} />
-        </>
-      )}
-      {note && <p role="status" className="absolute left-0 top-full mt-1 w-44 text-[11px] text-danger">{note}</p>}
+        {key && (
+          <>
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => input.current?.click()}
+              aria-label={src ? "Change profile picture" : "Add profile picture"}
+              className="absolute -bottom-0.5 -right-0.5 flex size-7 items-center justify-center rounded-full border-2 border-[var(--bg)] bg-gold text-ink shadow-sm hover:opacity-90 disabled:opacity-60"
+            >
+              <Plus className="size-4 stroke-[2.75]" aria-hidden="true" />
+            </button>
+            <input
+              ref={input}
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => {
+                choose(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </>
+        )}
+      </div>
+      {note && <p role="alert" className="mt-1 max-w-28 text-[11px] text-danger">{note}</p>}
     </div>
   );
 }
 
-/** Small "Remove picture" link, shown only when the signed-in user has chosen a picture on this device. */
-export function RemoveProfilePicture() {
+export function RemoveProfilePicture({
+  hasServerPhoto,
+  onRemoved,
+}: {
+  hasServerPhoto?: boolean;
+  onRemoved?: () => Promise<void> | void;
+} = {}) {
   const { key, src } = useProfilePicture();
-  if (!key || !src) return null;
+  if (!key || (!src && !hasServerPhoto)) return null;
   return (
-    <button type="button" className="mt-2 text-xs text-muted underline hover:text-gold" onClick={() => {
-      try {
-        localStorage.removeItem(key);
-        window.dispatchEvent(new Event(CHANGED));
-      } catch { /* storage blocked */ }
-    }}>Remove picture</button>
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          localStorage.removeItem(key);
+          window.dispatchEvent(new Event(CHANGED));
+        } catch { /* ignore */ }
+        if (onRemoved) await onRemoved();
+      }}
+      className="mt-2 text-xs text-muted underline hover:text-paper"
+    >
+      Remove profile picture
+    </button>
   );
 }

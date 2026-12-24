@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { likeEvent, saveEvent, setGoing, setInterested } from "@/app/actions/events";
 import type { Event } from "@/types/event";
+import { SendEventButton } from "@/components/social-phases-ui";
 
 export function EventActions({ event }: { event: Event }) {
   const [liked, setLiked] = useState(event.isLiked);
@@ -76,6 +77,7 @@ export function EventActions({ event }: { event: Event }) {
         <button type="button" aria-label={`Share ${event.title}`} onClick={share} className="inline-flex size-11 items-center justify-center text-paper">
           <ShareIcon />
         </button>
+        <SendEventButton eventId={event.id} eventTitle={event.title} returnPath="/" compact />
         <button type="button" aria-pressed={saved} aria-label={saved ? `Remove ${event.title} from saved` : `Save ${event.title}`} onClick={toggleSave} className="ml-auto inline-flex size-11 items-center justify-center">
           <Bookmark filled={saved} />
         </button>
