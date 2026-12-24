@@ -1,0 +1,538 @@
+import { api } from "./api";
+
+export type ShopType = "FOOD_MENU" | "CATERING" | "SERVICES" | "PRODUCTS";
+export type PricingUnit = "PER_ITEM" | "PER_PERSON" | "PER_PLATTER" | "PER_SESSION" | "STARTING_FROM";
+export type RoleBadge = "SHOP" | "CATERING" | "SERVICES" | "ORGANIZER" | "MEMBER";
+
+export type ShopAddon = {
+  name: string;
+  priceCents: number;
+};
+
+export type ShopItem = {
+  id: string;
+  shopId: string;
+  category: string;
+  name: string;
+  description: string;
+  priceCents: number;
+  pricingUnit: PricingUnit;
+  durationMinutes?: number | null;
+  photoUrl?: string | null;
+  addons: ShopAddon[];
+  available: boolean;
+  sortOrder: number;
+  createdAt?: string;
+};
+
+export type ShopRating = {
+  id: string;
+  shopId: string;
+  userId: string;
+  stars: number;
+  comment: string;
+  onTimeVerified: boolean;
+  reviewerHandle?: string | null;
+  reviewerName?: string | null;
+  reviewerAvatarUrl?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+export type ShopSummary = {
+  id: string;
+  ownerUserId: string;
+  ownerHandle?: string | null;
+  ownerName?: string | null;
+  slug: string;
+  name: string;
+  shopType: ShopType;
+  bio: string;
+  logoUrl?: string | null;
+  coverUrl?: string | null;
+  city: string;
+  serviceAreas: string;
+  whatsappOrPhone?: string | null;
+  active: boolean;
+  minGuests?: number | null;
+  maxGuests?: number | null;
+  leadTimeHours?: number | null;
+  urgentAvailable: boolean;
+  urgentMaxGuests?: number | null;
+  urgentLeadTimeHours?: number | null;
+  urgentMatch?: boolean;
+  ratingAvg: number;
+  ratingCount: number;
+  minPriceCents?: number | null;
+  itemCount?: number;
+  items?: ShopItem[];
+  isPreviewSample?: boolean;
+};
+
+export type SocialPost = {
+  id: string;
+  authorUserId: string;
+  authorHandle?: string | null;
+  authorName?: string | null;
+  authorAvatarUrl?: string | null;
+  authorRoleBadge: RoleBadge;
+  shopId?: string | null;
+  shopSlug?: string | null;
+  shopName?: string | null;
+  shopType?: ShopType | null;
+  caption: string;
+  imageUrl?: string | null;
+  city: string;
+  likeCount: number;
+  likedByMe: boolean;
+  createdAt?: string;
+  isPreviewSample?: boolean;
+};
+
+export type ShopDetailResponse = {
+  shop: ShopSummary;
+  isOwner: boolean;
+  items: ShopItem[];
+  ratings: ShopRating[];
+  posts: SocialPost[];
+};
+
+export function formatZar(cents: number | null | undefined): string {
+  if (cents == null || Number.isNaN(cents)) return "R0";
+  const rands = cents / 100;
+  return Number.isInteger(rands) ? "R" + rands.toLocaleString("en-ZA") : "R" + rands.toFixed(2);
+}
+
+export function pricingUnitLabel(unit: PricingUnit | string): string {
+  switch (unit) {
+    case "PER_PERSON":
+      return "/ person";
+    case "PER_PLATTER":
+      return "/ platter";
+    case "PER_SESSION":
+      return "/ session";
+    case "STARTING_FROM":
+      return "starting from";
+    default:
+      return "/ item";
+  }
+}
+
+export function shopTypeLabel(type: ShopType | string): string {
+  switch (type) {
+    case "CATERING":
+      return "Catering";
+    case "FOOD_MENU":
+      return "Food & Menu";
+    case "SERVICES":
+      return "Services & Skills";
+    case "PRODUCTS":
+      return "Products";
+    default:
+      return type;
+  }
+}
+
+export function roleBadgeMeta(badge: RoleBadge | string): { label: string; tone: "gold" | "muted" } {
+  switch (badge) {
+    case "ORGANIZER":
+      return { label: "Organiser", tone: "gold" };
+    case "CATERING":
+      return { label: "Catering", tone: "gold" };
+    case "SERVICES":
+      return { label: "Service", tone: "gold" };
+    case "SHOP":
+      return { label: "Shop", tone: "gold" };
+    default:
+      return { label: "Member", tone: "muted" };
+  }
+}
+
+export function calculateItemTotalCents(
+  basePriceCents: number,
+  selectedAddons: ShopAddon[],
+  quantity = 1,
+): number {
+  const safeBase = Math.max(0, Math.round(basePriceCents || 0));
+  const safeQty = Math.max(1, Math.round(quantity || 1));
+  const addonSum = (selectedAddons || []).reduce((acc, a) => acc + Math.max(0, Math.round(a.priceCents || 0)), 0);
+  return (safeBase + addonSum) * safeQty;
+}
+
+export function matchesUrgentCatering(
+  shop: Pick<ShopSummary, "maxGuests" | "leadTimeHours" | "urgentAvailable" | "urgentMaxGuests" | "urgentLeadTimeHours">,
+  guests?: number | null,
+  neededWithinHours?: number | null,
+  urgentOnly = false,
+): boolean {
+  const urgentCapable =
+    !!shop.urgentAvailable &&
+    (neededWithinHours == null || (shop.urgentLeadTimeHours != null && shop.urgentLeadTimeHours <= neededWithinHours)) &&
+    (guests == null || (shop.urgentMaxGuests != null && shop.urgentMaxGuests >= guests));
+
+  if (urgentOnly) return urgentCapable;
+  if (neededWithinHours != null) {
+    const normalCapable =
+      shop.leadTimeHours != null &&
+      shop.leadTimeHours <= neededWithinHours &&
+      (guests == null || (shop.maxGuests != null && shop.maxGuests >= guests));
+    return urgentCapable || normalCapable;
+  }
+  if (guests != null) {
+    const normalGuests = shop.maxGuests != null && shop.maxGuests >= guests;
+    return urgentCapable || normalGuests;
+  }
+  return true;
+}
+
+export function urgentBadgeText(
+  shop: Pick<ShopSummary, "urgentAvailable" | "urgentMaxGuests" | "urgentLeadTimeHours">,
+): string | null {
+  if (!shop.urgentAvailable || !shop.urgentLeadTimeHours) return null;
+  if (shop.urgentMaxGuests) {
+    return `Urgent ready · Up to ${shop.urgentMaxGuests} guests in ${shop.urgentLeadTimeHours}h`;
+  }
+  return `Urgent ready · ${shop.urgentLeadTimeHours}h turnaround`;
+}
+
+export function buildWhatsAppInquiryUrl(phone: string | null | undefined, text: string): string | null {
+  if (!phone) return null;
+  let digits = phone.replace(/\D+/g, "");
+  if (!digits) return null;
+  if (digits.startsWith("0") && digits.length === 10) {
+    digits = "27" + digits.slice(1);
+  }
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+export type BrowseShopsParams = {
+  type?: ShopType | "ALL";
+  city?: string;
+  q?: string;
+  guests?: number | null;
+  neededWithinHours?: number | null;
+  urgentOnly?: boolean;
+};
+
+export async function browseShops(params: BrowseShopsParams = {}): Promise<{ shops: ShopSummary[]; total: number }> {
+  const sp = new URLSearchParams();
+  if (params.type && params.type !== "ALL") sp.set("type", params.type);
+  if (params.city?.trim()) sp.set("city", params.city.trim());
+  if (params.q?.trim()) sp.set("q", params.q.trim());
+  if (params.guests && params.guests > 0) sp.set("guests", String(params.guests));
+  if (params.neededWithinHours && params.neededWithinHours > 0) sp.set("neededWithinHours", String(params.neededWithinHours));
+  if (params.urgentOnly) sp.set("urgentOnly", "true");
+  const qs = sp.toString();
+  return api<{ shops: ShopSummary[]; total: number }>(`/api/v1/shops${qs ? "?" + qs : ""}`);
+}
+
+export async function fetchShopDetail(slug: string): Promise<ShopDetailResponse> {
+  return api<ShopDetailResponse>(`/api/v1/shops/${encodeURIComponent(slug)}`);
+}
+
+export async function fetchMyShops(): Promise<{ shops: ShopSummary[]; hasShop: boolean }> {
+  return api<{ shops: ShopSummary[]; hasShop: boolean }>("/api/v1/shops/me");
+}
+
+export async function createShop(payload: Record<string, unknown>): Promise<ShopSummary> {
+  return api<ShopSummary>("/api/v1/shops", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function updateShop(id: string, payload: Record<string, unknown>): Promise<ShopSummary> {
+  return api<ShopSummary>(`/api/v1/shops/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(payload) });
+}
+
+export async function addShopItem(shopId: string, payload: Record<string, unknown>): Promise<ShopItem> {
+  return api<ShopItem>(`/api/v1/shops/${encodeURIComponent(shopId)}/items`, { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function deleteShopItem(shopId: string, itemId: string): Promise<{ deleted: boolean }> {
+  return api<{ deleted: boolean }>(`/api/v1/shops/${encodeURIComponent(shopId)}/items/${encodeURIComponent(itemId)}`, { method: "DELETE" });
+}
+
+export async function rateShop(
+  shopId: string,
+  payload: { stars: number; comment: string; onTimeVerified: boolean },
+): Promise<{ shopId: string; ratingAvg: number; ratingCount: number; ratings: ShopRating[] }> {
+  return api(`/api/v1/shops/${encodeURIComponent(shopId)}/ratings`, { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function listSocialPosts(params: { city?: string; shopId?: string; role?: string } = {}): Promise<{ posts: SocialPost[]; total: number }> {
+  const sp = new URLSearchParams();
+  if (params.city?.trim()) sp.set("city", params.city.trim());
+  if (params.shopId) sp.set("shopId", params.shopId);
+  if (params.role && params.role !== "ALL") sp.set("role", params.role);
+  const qs = sp.toString();
+  return api<{ posts: SocialPost[]; total: number }>(`/api/v1/posts${qs ? "?" + qs : ""}`);
+}
+
+export async function createSocialPost(payload: {
+  shopId?: string | null;
+  caption: string;
+  imageUrl?: string | null;
+  city?: string;
+}): Promise<SocialPost> {
+  return api<SocialPost>("/api/v1/posts", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export async function togglePostLike(postId: string): Promise<{ postId: string; liked: boolean; likeCount: number }> {
+  return api(`/api/v1/posts/${encodeURIComponent(postId)}/like`, { method: "POST" });
+}
+
+/**
+ * Preview-only sample records used exclusively when ?preview=sample is explicitly requested
+ * for local design verification before V69 is live on production. Never shown by default.
+ */
+export const PREVIEW_SAMPLE_SHOPS: ShopSummary[] = [
+  {
+    id: "preview-cater-1",
+    ownerUserId: "preview-u1",
+    ownerHandle: "kasi_flame_catering",
+    ownerName: "Preview sample · Kasi Flame Catering",
+    slug: "preview-kasi-flame-catering",
+    name: "Kasi Flame Rapid Catering",
+    shopType: "CATERING",
+    bio: "Preview sample — High-capacity event catering across Pretoria, Centurion & Midrand with emergency backup kitchen readiness.",
+    city: "Pretoria",
+    serviceAreas: "Hatfield, Sunnyside, Menlyn, Centurion, Midrand",
+    whatsappOrPhone: "0820000000",
+    active: true,
+    minGuests: 30,
+    maxGuests: 600,
+    leadTimeHours: 24,
+    urgentAvailable: true,
+    urgentMaxGuests: 350,
+    urgentLeadTimeHours: 3,
+    urgentMatch: true,
+    ratingAvg: 4.9,
+    ratingCount: 48,
+    minPriceCents: 11500,
+    itemCount: 6,
+    isPreviewSample: true,
+  },
+  {
+    id: "preview-food-1",
+    ownerUserId: "preview-u2",
+    ownerHandle: "mamas_kota_grill",
+    ownerName: "Preview sample · Mama's Kota & Grill",
+    slug: "preview-mamas-kota-grill",
+    name: "Mama's Kota & Shisanyama",
+    shopType: "FOOD_MENU",
+    bio: "Preview sample — Fresh flame-grilled platters, loaded kotas, and customisable extras for pickup or event drop-off.",
+    city: "Pretoria",
+    serviceAreas: "Arcadia, Hatfield, Brooklyn",
+    whatsappOrPhone: "0820000001",
+    active: true,
+    minGuests: 10,
+    maxGuests: 120,
+    leadTimeHours: 4,
+    urgentAvailable: true,
+    urgentMaxGuests: 80,
+    urgentLeadTimeHours: 2,
+    urgentMatch: false,
+    ratingAvg: 4.8,
+    ratingCount: 31,
+    minPriceCents: 6500,
+    itemCount: 8,
+    isPreviewSample: true,
+  },
+  {
+    id: "preview-service-1",
+    ownerUserId: "preview-u3",
+    ownerHandle: "crown_fades_studio",
+    ownerName: "Preview sample · Crown Fades & Grooming",
+    slug: "preview-crown-fades-studio",
+    name: "Crown Fades & Salon Studio",
+    shopType: "SERVICES",
+    bio: "Preview sample — Skin fades, beard sculpting, braids, and mobile house calls with clear tiered pricing.",
+    city: "Johannesburg",
+    serviceAreas: "Braamfontein, Rosebank, Sandton, Midrand",
+    whatsappOrPhone: "0820000002",
+    active: true,
+    urgentAvailable: false,
+    ratingAvg: 4.95,
+    ratingCount: 64,
+    minPriceCents: 8000,
+    itemCount: 7,
+    isPreviewSample: true,
+  },
+  {
+    id: "preview-service-2",
+    ownerUserId: "preview-u4",
+    ownerHandle: "stitch_by_naledi",
+    ownerName: "Preview sample · Stitch by Naledi",
+    slug: "preview-stitch-by-naledi",
+    name: "Stitch by Naledi Tailoring",
+    shopType: "SERVICES",
+    bio: "Preview sample — Custom event outfits, matric dance alterations, and express hemming with transparent per-garment pricing.",
+    city: "Pretoria",
+    serviceAreas: "Menlyn, Lynnwood, Centurion",
+    whatsappOrPhone: "0820000003",
+    active: true,
+    urgentAvailable: false,
+    ratingAvg: 4.85,
+    ratingCount: 27,
+    minPriceCents: 15000,
+    itemCount: 5,
+    isPreviewSample: true,
+  },
+];
+
+export const PREVIEW_SAMPLE_DETAIL: ShopDetailResponse = {
+  shop: PREVIEW_SAMPLE_SHOPS[0],
+  isOwner: false,
+  items: [
+    {
+      id: "preview-item-1",
+      shopId: "preview-cater-1",
+      category: "Urgent Event Packages",
+      name: "Shisanyama & Pap Buffet (Per Guest)",
+      description: "Flame-grilled boerewors, marinated chicken thighs, pap, chakalaka, and coleslaw delivered hot in chafing trays.",
+      priceCents: 11500,
+      pricingUnit: "PER_PERSON",
+      addons: [
+        { name: "Extra grilled lamb chops", priceCents: 4500 },
+        { name: "Chafing dishes & serving staff", priceCents: 35000 },
+        { name: "Assorted cold drinks (per guest)", priceCents: 1800 },
+      ],
+      available: true,
+      sortOrder: 0,
+    },
+    {
+      id: "preview-item-2",
+      shopId: "preview-cater-1",
+      category: "Urgent Event Packages",
+      name: "Executive Platter Box (Serves 10)",
+      description: "Savory wings, beef sliders, samosas, peri-peri skewers, and dipping sauces ready for rapid dispatch.",
+      priceCents: 68000,
+      pricingUnit: "PER_PLATTER",
+      addons: [
+        { name: "Extra peri-peri sauce tray", priceCents: 6500 },
+        { name: "Vegetarian swap", priceCents: 0 },
+      ],
+      available: true,
+      sortOrder: 1,
+    },
+    {
+      id: "preview-item-3",
+      shopId: "preview-cater-1",
+      category: "Add-On Services & Skills",
+      name: "On-Site Braai Master & Setup (3h)",
+      description: "Dedicated grill chef and assistant for live event service.",
+      priceCents: 180000,
+      pricingUnit: "PER_SESSION",
+      durationMinutes: 180,
+      addons: [
+        { name: "Extra hour on site", priceCents: 45000 },
+      ],
+      available: true,
+      sortOrder: 2,
+    },
+  ],
+  ratings: [
+    {
+      id: "preview-r1",
+      shopId: "preview-cater-1",
+      userId: "preview-rev-1",
+      stars: 5,
+      comment: "Preview sample — Our original caterer cancelled on event morning and they delivered hot food for 280 guests in under 3 hours.",
+      onTimeVerified: true,
+      reviewerHandle: "thabo_events",
+      reviewerName: "Thabo M.",
+      createdAt: "2026-12-20T14:00:00Z",
+    },
+    {
+      id: "preview-r2",
+      shopId: "preview-cater-1",
+      userId: "preview-rev-2",
+      stars: 5,
+      comment: "Preview sample — Clear per-person pricing and the add-on chafing trays saved our team hours.",
+      onTimeVerified: true,
+      reviewerHandle: "lerato_pta",
+      reviewerName: "Lerato K.",
+      createdAt: "2026-12-18T11:30:00Z",
+    },
+  ],
+  posts: [
+    {
+      id: "preview-post-1",
+      authorUserId: "preview-u1",
+      authorHandle: "kasi_flame_catering",
+      authorName: "Kasi Flame Rapid Catering",
+      authorRoleBadge: "CATERING",
+      shopId: "preview-cater-1",
+      shopSlug: "preview-kasi-flame-catering",
+      shopName: "Kasi Flame Rapid Catering",
+      shopType: "CATERING",
+      caption: "Preview sample — Emergency backup slots open in Pretoria & Centurion this weekend. Up to 350 guests in 3 hours.",
+      city: "Pretoria",
+      likeCount: 34,
+      likedByMe: false,
+      createdAt: "2026-12-24T08:15:00Z",
+      isPreviewSample: true,
+    },
+  ],
+};
+
+export const PREVIEW_SAMPLE_POSTS: SocialPost[] = [
+  {
+    id: "preview-p1",
+    authorUserId: "preview-u1",
+    authorHandle: "kasi_flame_catering",
+    authorName: "Kasi Flame Rapid Catering",
+    authorRoleBadge: "CATERING",
+    shopId: "preview-cater-1",
+    shopSlug: "preview-kasi-flame-catering",
+    shopName: "Kasi Flame Rapid Catering",
+    shopType: "CATERING",
+    caption: "Preview sample — Need backup catering fast? Our Hatfield kitchen can turn around hot platters & buffet trays for up to 350 guests in 3 hours.",
+    city: "Pretoria",
+    likeCount: 42,
+    likedByMe: true,
+    createdAt: "2026-12-24T09:10:00Z",
+    isPreviewSample: true,
+  },
+  {
+    id: "preview-p2",
+    authorUserId: "preview-u5",
+    authorHandle: "pretoria_nights",
+    authorName: "Pretoria Nights Live",
+    authorRoleBadge: "ORGANIZER",
+    caption: "Preview sample — Doors open at 18:00 tonight in Menlyn! Looking for a food stall and a photographer to partner for our New Year's Eve rooftop lineup.",
+    city: "Pretoria",
+    likeCount: 68,
+    likedByMe: false,
+    createdAt: "2026-12-24T08:40:00Z",
+    isPreviewSample: true,
+  },
+  {
+    id: "preview-p3",
+    authorUserId: "preview-u3",
+    authorHandle: "crown_fades_studio",
+    authorName: "Crown Fades & Salon Studio",
+    authorRoleBadge: "SERVICES",
+    shopId: "preview-service-1",
+    shopSlug: "preview-crown-fades-studio",
+    shopName: "Crown Fades & Salon Studio",
+    shopType: "SERVICES",
+    caption: "Preview sample — Updated our festive price list: Skin Fade R80 (30 min), Beard Sculpt R50, House Call R200. Tap our shop to customise extras.",
+    city: "Johannesburg",
+    likeCount: 29,
+    likedByMe: false,
+    createdAt: "2026-12-24T07:55:00Z",
+    isPreviewSample: true,
+  },
+  {
+    id: "preview-p4",
+    authorUserId: "preview-u6",
+    authorHandle: "sipho_d",
+    authorName: "Sipho Dlamini",
+    authorRoleBadge: "MEMBER",
+    caption: "Preview sample — Shoutout to the Pretoria caterers who actually deliver on time. Checking out weekend menus on Azantix before tonight's show!",
+    city: "Pretoria",
+    likeCount: 15,
+    likedByMe: false,
+    createdAt: "2026-12-24T07:20:00Z",
+    isPreviewSample: true,
+  },
+];

@@ -219,6 +219,7 @@ export default function TicketsPage() {
           <div className="mt-2.5 flex gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <Link href="/messages" className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper hover:border-gold">Messages</Link>
             <Link href="/squads" className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper hover:border-gold">Squads</Link>
+            <Link href="/shops/manage" className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-gold/50 bg-gold/10 px-3 text-xs font-semibold text-[var(--gold-text)] hover:bg-gold/20">Open / Manage Shop</Link>
             <Link href="/communities" className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper hover:border-gold">Clubs</Link>
             <button type="button" onClick={() => setCloseFriendsOpen(true)} className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-gold/40 bg-gold/10 px-3 text-xs font-semibold text-gold hover:bg-gold/20">Close Friends</button>
           </div>

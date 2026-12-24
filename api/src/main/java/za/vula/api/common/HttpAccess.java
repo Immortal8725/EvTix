@@ -31,7 +31,10 @@ public final class HttpAccess {
 			"/api/v1/memories/*/photo",
 			"/api/v1/media/**",
 			"/api/v1/o/**",
-			"/api/v1/transfers/*"
+			"/api/v1/transfers/*",
+			"/api/v1/shops",
+			"/api/v1/shops/*",
+			"/api/v1/posts"
 	};
 
 	private HttpAccess() {}
