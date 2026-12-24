@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
+import za.vula.api.organizer.tier.OrganizerTierRules;
 import za.vula.api.social.SocialService;
 
 @Service
@@ -36,12 +37,16 @@ public class SocialPostService {
 				       s.slug AS shop_slug,
 				       s.name AS shop_name,
 				       s.shop_type AS shop_type,
+				       os.tier AS organizer_sub_tier,
+				       os.status AS organizer_sub_status,
+				       os.expires_at AS organizer_sub_expires_at,
 				       CASE WHEN :viewerId::uuid IS NOT NULL AND EXISTS (
 				         SELECT 1 FROM social_post_likes spl WHERE spl.post_id = p.id AND spl.user_id = :viewerId::uuid
 				       ) THEN TRUE ELSE FALSE END AS liked_by_me
 				FROM social_posts p
 				LEFT JOIN user_profiles up ON up.user_id = p.author_user_id
 				LEFT JOIN shops s ON s.id = p.shop_id
+				LEFT JOIN organizer_subscriptions os ON os.user_id = p.author_user_id
 				WHERE 1 = 1
 				""");
 		MapSqlParameterSource params = new MapSqlParameterSource(
@@ -130,10 +135,14 @@ public class SocialPostService {
 				       s.slug AS shop_slug,
 				       s.name AS shop_name,
 				       s.shop_type AS shop_type,
+				       os.tier AS organizer_sub_tier,
+				       os.status AS organizer_sub_status,
+				       os.expires_at AS organizer_sub_expires_at,
 				       FALSE AS liked_by_me
 				FROM social_posts p
 				LEFT JOIN user_profiles up ON up.user_id = p.author_user_id
 				LEFT JOIN shops s ON s.id = p.shop_id
+				LEFT JOIN organizer_subscriptions os ON os.user_id = p.author_user_id
 				WHERE p.id = :id
 				""", Map.of("id", postId), (rs, i) -> mapPostRow(rs));
 		return created.get(0);
@@ -184,6 +193,13 @@ public class SocialPostService {
 		m.put("authorName", rs.getString("author_name"));
 		m.put("authorAvatarUrl", rs.getString("author_avatar_url"));
 		m.put("authorRoleBadge", rs.getString("author_role_badge"));
+		OrganizerTierRules.Tier effectiveTier = OrganizerTierRules.effectiveTier(
+				rs.getString("organizer_sub_tier"),
+				rs.getString("organizer_sub_status"),
+				rs.getObject("organizer_sub_expires_at", OffsetDateTime.class),
+				OffsetDateTime.now());
+		m.put("organizerTier", effectiveTier.name());
+		m.put("organizerEmblem", effectiveTier.emblem().name());
 		UUID shopId = rs.getObject("shop_id", UUID.class);
 		m.put("shopId", shopId == null ? null : shopId.toString());
 		m.put("shopSlug", rs.getString("shop_slug"));
