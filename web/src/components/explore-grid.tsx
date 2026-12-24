@@ -1,15 +1,60 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Search, Users } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { LocateFixed, MapPin, RefreshCw, Search, Sparkles, Users } from "lucide-react";
 import { Banner } from "@/components/banner";
 import { PeopleSearchPanel } from "@/components/social-ui";
-import type { DiscoveryEvent } from "@/lib/public-discovery";
+import { ExplorePreview, readGoingIds, readLikedIds } from "@/components/explore-preview";
+import { getToken, getUser, SESSION_EVENT } from "@/lib/api";
+import { placeLabel, type DiscoveryEvent } from "@/lib/public-discovery";
+import {
+  LOCATION_STORAGE_KEY,
+  cityPills,
+  emptyProfile,
+  hasInterest,
+  interestStorageKey,
+  nearestCity,
+  parseLocation,
+  parseProfile,
+  promotePicks,
+  rankExplore,
+  recordSignal,
+  withKnownFlags,
+  type ExploreLocation,
+  type InterestProfile,
+  type SignalKind,
+} from "@/lib/explore-interest";
 
 const PAGE = 30;
+const ROTATE_MS = 9000;
+const IDLE_MS = 4000;
 
-/** Azantix Explore: switch seamlessly between Events and People search. */
+function currentUserId(): string | null {
+  try {
+    return (getToken() && getUser()?.id) || null;
+  } catch {
+    return null;
+  }
+}
+
+function readLocal(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeLocal(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* storage unavailable: ranking still works for this visit */
+  }
+}
+
+/** Azantix Explore: floating, interest- and location-ranked Events, plus People search and Clubs. */
 export function ExploreGrid({
   events,
   initialTab = "events",
@@ -23,10 +68,186 @@ export function ExploreGrid({
   const [query, setQuery] = useState(initialQuery);
   const [shown, setShown] = useState(PAGE);
   const q = query.trim().toLowerCase();
+
+  const [userId, setUserId] = useState<string | null | undefined>(undefined);
+  const [profile, setProfile] = useState<InterestProfile>(emptyProfile);
+  const [location, setLocation] = useState<ExploreLocation>({ mode: "all" });
+  const [locating, setLocating] = useState(false);
+  const [locationNote, setLocationNote] = useState("");
+  const [seed, setSeed] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const lastActive = useRef(0);
+  const [now, setNow] = useState(0);
+  const gridRef = useRef<HTMLUListElement>(null);
+  const cityRowRef = useRef<HTMLDivElement>(null);
+  const positions = useRef(new Map<string, DOMRect>());
+
+  // Account (or guest) and saved interest / location, read on this device only.
+  useEffect(() => {
+    const refresh = () => setUserId(currentUserId());
+    refresh();
+    setNow(Date.now());
+    window.addEventListener(SESSION_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(SESSION_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (userId === undefined) return;
+    const stored = parseProfile(readLocal(interestStorageKey(userId)));
+    const ids = events.map((e) => e.id);
+    setProfile(withKnownFlags(stored, readLikedIds(userId, ids), readGoingIds(ids)));
+  }, [userId, events]);
+
+  const applyLocation = useCallback((next: ExploreLocation) => {
+    setLocation(next);
+    writeLocal(LOCATION_STORAGE_KEY, JSON.stringify(next));
+  }, []);
+
+  const detect = useCallback(
+    (silent: boolean) => {
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        if (!silent) setLocationNote("Location is not available in this browser. Pick a city instead.");
+        return;
+      }
+      if (!silent) setLocating(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const point = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          const city = nearestCity(point, events);
+          applyLocation({ mode: "near", ...point, city });
+          setLocating(false);
+          setLocationNote("Showing events near you in " + city + " first.");
+        },
+        () => {
+          setLocating(false);
+          if (!silent) setLocationNote("We couldn't get your location. Pick a city instead.");
+        },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 },
+      );
+    },
+    [applyLocation, events],
+  );
+
+  useEffect(() => {
+    const saved = parseLocation(readLocal(LOCATION_STORAGE_KEY));
+    setLocation(saved);
+    // If location was already allowed, refresh "Near me" quietly without prompting.
+    if (saved.mode === "near" && typeof navigator !== "undefined" && navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: "geolocation" as PermissionName })
+        .then((p) => {
+          if (p.state === "granted") detect(true);
+        })
+        .catch(() => {});
+    }
+  }, [detect]);
+
+  const record = useCallback(
+    (event: DiscoveryEvent, kind: SignalKind) => {
+      setProfile((p) => {
+        const next = recordSignal(p, event, kind);
+        if (userId !== undefined) writeLocal(interestStorageKey(userId), JSON.stringify(next));
+        return next;
+      });
+    },
+    [userId],
+  );
+
   const matches = useMemo(
     () => (q ? events.filter((e) => [e.title, e.venueName, e.city, e.category].some((v) => (v || "").toLowerCase().includes(q))) : events),
     [events, q],
   );
+
+  // Server and first client paint keep the catalogue order (stable hydration); ranking starts once the device is read.
+  const ready = userId !== undefined && now > 0;
+  const ranked = useMemo(() => {
+    if (!ready) return matches.map((event) => ({ event, pill: null as string | null, recommended: false }));
+    const r = rankExplore(matches, profile, location, now, q ? 0 : seed);
+    const order = q ? r : promotePicks(r, seed);
+    return order.map((x) => ({ event: x.event, pill: x.pill, recommended: x.recommended }));
+  }, [matches, profile, location, seed, ready, q, now]);
+
+  const pills = useMemo(() => cityPills(events), [events]);
+  const pillById = useMemo(() => new Map(ranked.map((r) => [r.event.id, r.pill])), [ranked]);
+
+  // Keep Explore alive: gently rotate recommended picks while the visitor is idle and no preview is open.
+  useEffect(() => {
+    if (tab !== "events" || q) return;
+    const mark = () => {
+      lastActive.current = Date.now();
+    };
+    const names = ["pointerdown", "wheel", "touchmove", "keydown", "scroll"];
+    names.forEach((n) => window.addEventListener(n, mark, { passive: true }));
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+      if (document.hidden || previewId || Date.now() - lastActive.current < IDLE_MS) return;
+      setSeed((s) => s + 1);
+    }, ROTATE_MS);
+    return () => {
+      names.forEach((n) => window.removeEventListener(n, mark));
+      window.clearInterval(timer);
+    };
+  }, [tab, q, previewId]);
+
+  useEffect(() => {
+    setPaused(!!previewId);
+  }, [previewId]);
+
+  // Keep the chosen city pill visible in the scrolling location bar.
+  useEffect(() => {
+    const row = cityRowRef.current;
+    const active = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!row || !active) return;
+    const left = active.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
+    if (left + active.offsetWidth > row.scrollLeft + row.clientWidth || left < row.scrollLeft) {
+      row.scrollTo({ left: Math.max(0, left - 8), behavior: "smooth" });
+    }
+  }, [location, tab, ready]);
+
+  // FLIP: when the order changes, cards glide from their old spot to the new one, so they float up naturally.
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const next = new Map<string, DOMRect>();
+    for (const li of Array.from(grid.children) as HTMLElement[]) {
+      const id = li.dataset.id;
+      if (!id) continue;
+      const rect = li.getBoundingClientRect();
+      next.set(id, rect);
+      const prev = positions.current.get(id);
+      if (!prev || reduce) continue;
+      const dx = prev.left - rect.left;
+      const dy = prev.top - rect.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      li.animate(
+        [
+          { transform: "translate(" + dx + "px, " + dy + "px)", opacity: 0.85 },
+          { transform: "translate(0, 0)", opacity: 1 },
+        ],
+        { duration: 900, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      );
+    }
+    positions.current = next;
+  }, [ranked, shown, tab]);
+
+  const previewIndex = previewId ? ranked.findIndex((r) => r.event.id === previewId) : -1;
+  const previewItems = useMemo(() => ranked.map((r) => r.event), [ranked]);
+
+  function openPreview(event: DiscoveryEvent) {
+    record(event, "open");
+    setPreviewId(event.id);
+  }
+
+  const personalised = ready && (hasInterest(profile) || location.mode !== "all");
+  const chip = (active: boolean) =>
+    "inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-semibold transition-colors " +
+    (active ? "border-gold bg-gold text-ink" : "border-line bg-[var(--surface)] text-paper hover:border-gold");
 
   return (
     <div className="-mx-4 -my-6 w-auto max-w-3xl md:mx-auto">
@@ -83,27 +304,79 @@ export function ExploreGrid({
                 className="min-h-11 w-full bg-transparent text-base text-paper placeholder:text-muted focus:outline-none"
               />
             </label>
-            <div className="mt-2 flex gap-4 text-xs font-semibold text-muted">
+
+            <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="explore-location-bar">
+              <button
+                type="button"
+                onClick={() => detect(false)}
+                aria-pressed={location.mode === "near"}
+                className={chip(location.mode === "near")}
+              >
+                <LocateFixed className={"size-3.5 " + (locating ? "animate-pulse" : "")} aria-hidden="true" />
+                {locating ? "Locating…" : location.mode === "near" ? "Near me · " + location.city : "Near me"}
+              </button>
+              <div ref={cityRowRef} className="contents" role="group" aria-label="Choose a city">
+                <button type="button" onClick={() => applyLocation({ mode: "all" })} aria-pressed={location.mode === "all"} className={chip(location.mode === "all")}>
+                  All SA
+                </button>
+                {pills.map((city) => {
+                  const active = location.mode === "city" && placeLabel(location.city).toLowerCase() === city.toLowerCase();
+                  return (
+                    <button key={city} type="button" onClick={() => applyLocation({ mode: "city", city })} aria-pressed={active} className={chip(active)}>
+                      <MapPin className="size-3" aria-hidden="true" />
+                      {city}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {locationNote && <p className="mt-1 text-xs text-muted" role="status">{locationNote}</p>}
+
+            <div className="mt-2 flex items-center gap-4 text-xs font-semibold text-muted">
               <Link href="/explore?view=filters" className="inline-flex min-h-8 items-center hover:text-gold">Filters</Link>
               <Link href="/explore?view=venue" className="inline-flex min-h-8 items-center hover:text-gold">By venue</Link>
               <Link href="/campus/nearby" className="inline-flex min-h-8 items-center hover:text-gold">Map</Link>
+              <button
+                type="button"
+                onClick={() => setSeed((s) => s + 1)}
+                className="ml-auto inline-flex min-h-8 items-center gap-1.5 hover:text-gold"
+                aria-label="Refresh picks"
+              >
+                <span className={"explore-live-dot " + (paused ? "is-paused" : "")} aria-hidden="true" />
+                <Sparkles className="size-3.5 text-gold" aria-hidden="true" />
+                <span>{personalised ? "Picked for you" : "Live picks"}</span>
+                <RefreshCw className="size-3" aria-hidden="true" />
+              </button>
             </div>
           </div>
           <p className="sr-only" role="status">{matches.length} {matches.length === 1 ? "event" : "events"}</p>
           {matches.length === 0 ? (
             <p className="px-4 py-10 text-center text-muted">{q ? "No events match your search." : "No upcoming public events are listed right now."}</p>
           ) : (
-            <ul className="grid grid-cols-3 gap-0.5" aria-label="Events">
-              {matches.slice(0, shown).map((e, i) => {
+            <ul ref={gridRef} className="explore-float-grid grid grid-cols-3 gap-1 px-1 pb-2" aria-label="Events">
+              {ranked.slice(0, shown).map((r, i) => {
+                const e = r.event;
                 const big = i % 9 === 2;
                 return (
-                  <li key={e.id} className={big ? "col-span-2 row-span-2" : ""}>
-                    <Link href={"/events/" + encodeURIComponent(e.slug)} className="group relative block aspect-square overflow-hidden bg-input" aria-label={e.title}>
+                  <li key={e.id} data-id={e.id} className={"explore-float-cell " + (big ? "col-span-2 row-span-2" : "")}>
+                    <button
+                      type="button"
+                      onClick={() => openPreview(e)}
+                      className="explore-float-tile group relative block aspect-square w-full overflow-hidden rounded-md bg-input text-left"
+                      style={{ animationDelay: "-" + ((i * 0.73) % 6).toFixed(2) + "s", animationDuration: (5.5 + ((i * 1.37) % 3)).toFixed(2) + "s" }}
+                      aria-label={"Preview " + e.title}
+                      aria-haspopup="dialog"
+                    >
                       <Banner src={e.bannerImageUrl} title={e.title} className="h-full w-full" size={big ? "hero" : "thumb"} fit="cover" />
+                      {r.pill && (
+                        <span className="absolute left-1 top-1 max-w-[calc(100%-0.5rem)] truncate rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--gold-2)] backdrop-blur">
+                          {r.pill}
+                        </span>
+                      )}
                       <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-1.5 pb-1 pt-5 text-[11px] font-semibold leading-tight text-white">
                         <span className="line-clamp-2">{e.title}</span>
                       </span>
-                    </Link>
+                    </button>
                   </li>
                 );
               })}
@@ -117,6 +390,18 @@ export function ExploreGrid({
             </div>
           )}
         </>
+      )}
+
+      {previewIndex >= 0 && (
+        <ExplorePreview
+          items={previewItems}
+          index={previewIndex}
+          userId={userId}
+          pillFor={(id) => pillById.get(id) ?? null}
+          onIndex={(n) => setPreviewId(previewItems[n]?.id ?? null)}
+          onClose={() => setPreviewId(null)}
+          onSignal={record}
+        />
       )}
     </div>
   );
