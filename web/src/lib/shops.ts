@@ -3,6 +3,73 @@ import { api } from "./api";
 export type ShopType = "FOOD_MENU" | "CATERING" | "SERVICES" | "PRODUCTS";
 export type PricingUnit = "PER_ITEM" | "PER_PERSON" | "PER_PLATTER" | "PER_SESSION" | "STARTING_FROM";
 export type RoleBadge = "SHOP" | "CATERING" | "SERVICES" | "ORGANIZER" | "MEMBER";
+export type PostAsRole = "PERSONAL" | "SHOP" | "ORGANIZER";
+
+export type RepostedPostPreview = {
+  id: string;
+  authorHandle?: string | null;
+  authorName?: string | null;
+  authorAvatarUrl?: string | null;
+  authorRoleBadge: RoleBadge;
+  caption: string;
+  imageUrl?: string | null;
+  city: string;
+  createdAt?: string;
+};
+
+export type RepostedShopPreview = {
+  id: string;
+  slug: string;
+  name: string;
+  shopType: ShopType;
+  city: string;
+  coverUrl?: string | null;
+  logoUrl?: string | null;
+  ratingAvg: number;
+  ratingCount: number;
+  urgentAvailable: boolean;
+};
+
+export type RepostedEventPreview = {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  city: string;
+  venueName: string;
+  startDateTime: string;
+  bannerImageUrl?: string | null;
+};
+
+export type WallEventSummary = {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  city: string;
+  venueName: string;
+  startDateTime: string;
+  bannerImageUrl?: string | null;
+  status?: string;
+};
+
+export type WallRoles = {
+  canPostPersonal: boolean;
+  canPostAsShop: boolean;
+  canPostAsOrganizer: boolean;
+};
+
+export type UserWallResponse = {
+  handle: string;
+  userId: string;
+  posts: SocialPost[];
+  shops: ShopSummary[];
+  organizerTier: string;
+  organizerEmblem: string;
+  events: WallEventSummary[];
+  roles: WallRoles;
+  isPreviewSample?: boolean;
+};
 
 export type ShopAddon = {
   name: string;
@@ -87,6 +154,10 @@ export type SocialPost = {
   city: string;
   likeCount: number;
   likedByMe: boolean;
+  repostCount?: number;
+  repostedPost?: RepostedPostPreview | null;
+  repostedShop?: RepostedShopPreview | null;
+  repostedEvent?: RepostedEventPreview | null;
   createdAt?: string;
   isPreviewSample?: boolean;
 };
@@ -273,8 +344,93 @@ export async function createSocialPost(payload: {
   caption: string;
   imageUrl?: string | null;
   city?: string;
+  postAs?: PostAsRole;
 }): Promise<SocialPost> {
   return api<SocialPost>("/api/v1/posts", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export type RepostPayload = {
+  postId?: string;
+  shopId?: string;
+  eventId?: string;
+  caption?: string;
+  postAs?: PostAsRole;
+  asShopId?: string | null;
+};
+
+export function buildRepostPayload(input: RepostPayload): RepostPayload {
+  const quote = (input.caption ?? "").trim().slice(0, 500);
+  const postAs: PostAsRole = input.postAs ?? "PERSONAL";
+  const out: RepostPayload = { caption: quote, postAs };
+  if (input.postId) out.postId = input.postId;
+  else if (input.shopId) out.shopId = input.shopId;
+  else if (input.eventId) out.eventId = input.eventId;
+  if (postAs === "SHOP" && input.asShopId) out.asShopId = input.asShopId;
+  return out;
+}
+
+export async function repostToWall(payload: RepostPayload): Promise<SocialPost> {
+  const clean = buildRepostPayload(payload);
+  if (clean.postId) {
+    return api<SocialPost>(`/api/v1/posts/${encodeURIComponent(clean.postId)}/repost`, {
+      method: "POST",
+      body: JSON.stringify(clean),
+    });
+  }
+  return api<SocialPost>("/api/v1/posts/repost", { method: "POST", body: JSON.stringify(clean) });
+}
+
+export async function fetchUserWall(handle: string): Promise<UserWallResponse> {
+  const clean = handle.trim().replace(/^@/, "").toLowerCase();
+  return api<UserWallResponse>(`/api/v1/users/${encodeURIComponent(clean)}/wall`);
+}
+
+export function availablePostAsOptions(
+  roles: Partial<WallRoles> | null | undefined,
+  shops: Pick<ShopSummary, "id" | "name" | "shopType">[] = [],
+): { value: PostAsRole; label: string; hint: string }[] {
+  const opts: { value: PostAsRole; label: string; hint: string }[] = [
+    { value: "PERSONAL", label: "Personal", hint: "Posts as Member" },
+  ];
+  if (roles?.canPostAsShop || shops.length > 0) {
+    const first = shops[0];
+    const hint = first ? `Posts as ${first.name}` : "Posts with Shop badge";
+    opts.push({ value: "SHOP", label: "Shop", hint });
+  }
+  if (roles?.canPostAsOrganizer) {
+    opts.push({ value: "ORGANIZER", label: "Organiser", hint: "Shows Organiser badge & tier emblem" });
+  }
+  return opts;
+}
+
+export type AdaptiveProfileTab = {
+  id: "wall" | "shop" | "events";
+  label: string;
+  count?: number;
+};
+
+export function adaptiveProfileTabs(
+  wall: Pick<UserWallResponse, "posts" | "shops" | "events" | "roles"> | null | undefined,
+): AdaptiveProfileTab[] {
+  const tabs: AdaptiveProfileTab[] = [
+    { id: "wall", label: "Wall", count: wall?.posts?.length ?? 0 },
+  ];
+  if (wall && wall.shops && wall.shops.length > 0) {
+    const allServices = wall.shops.every((s) => s.shopType === "SERVICES");
+    tabs.push({
+      id: "shop",
+      label: allServices ? "Services" : "Shop / Menu",
+      count: wall.shops.length,
+    });
+  }
+  if (wall && ((wall.events && wall.events.length > 0) || wall.roles?.canPostAsOrganizer)) {
+    tabs.push({
+      id: "events",
+      label: "Events",
+      count: wall.events?.length ?? 0,
+    });
+  }
+  return tabs;
 }
 
 export async function togglePostLike(postId: string): Promise<{ postId: string; liked: boolean; likeCount: number }> {
@@ -538,3 +694,110 @@ export const PREVIEW_SAMPLE_POSTS: SocialPost[] = [
     isPreviewSample: true,
   },
 ];
+
+export const PREVIEW_SAMPLE_WALL: UserWallResponse = {
+  handle: "kasi_flame_host",
+  userId: "preview-u-wall",
+  organizerTier: "TIER_2",
+  organizerEmblem: "GOLD_TICK",
+  roles: {
+    canPostPersonal: true,
+    canPostAsShop: true,
+    canPostAsOrganizer: true,
+  },
+  shops: [PREVIEW_SAMPLE_SHOPS[0]],
+  events: [
+    {
+      id: "preview-ev-1",
+      slug: "pretoria-rooftop-amapiano-sunset",
+      title: "Pretoria Rooftop Amapiano Sunset",
+      category: "Music",
+      city: "Pretoria",
+      venueName: "Menlyn Sky Terrace",
+      startDateTime: "2026-12-28T16:00:00+02:00",
+      bannerImageUrl: null,
+      status: "published",
+    },
+    {
+      id: "preview-ev-2",
+      slug: "hatfield-night-food-market",
+      title: "Hatfield Night Food & Beats Market",
+      category: "Food & Drink",
+      city: "Pretoria",
+      venueName: "Hatfield Square Courtyard",
+      startDateTime: "2027-01-04T17:00:00+02:00",
+      bannerImageUrl: null,
+      status: "published",
+    },
+  ],
+  posts: [
+    {
+      id: "preview-wall-post-1",
+      authorUserId: "preview-u-wall",
+      authorHandle: "kasi_flame_host",
+      authorName: "Thabo Mokoena (Preview sample)",
+      authorRoleBadge: "ORGANIZER",
+      organizerTier: "TIER_2",
+      organizerEmblem: "GOLD_TICK",
+      caption: "Menlyn Sky Terrace doors open at 4 PM this Sunday. Early-bird tickets are 85% gone — grab your squad passes before the price jumps.",
+      city: "Pretoria",
+      likeCount: 64,
+      likedByMe: true,
+      repostCount: 14,
+      createdAt: "2026-12-24T15:30:00+02:00",
+      isPreviewSample: true,
+    },
+    {
+      id: "preview-wall-repost-1",
+      authorUserId: "preview-u-wall",
+      authorHandle: "kasi_flame_host",
+      authorName: "Thabo Mokoena (Preview sample)",
+      authorRoleBadge: "MEMBER",
+      organizerTier: "FREE",
+      organizerEmblem: "NONE",
+      caption: "Can vouch for these guys — saved our corporate year-end when our first caterer cancelled last minute!",
+      city: "Pretoria",
+      likeCount: 29,
+      likedByMe: false,
+      repostCount: 6,
+      repostedShop: {
+        id: "preview-cater-1",
+        slug: "preview-kasi-flame-catering",
+        name: "Kasi Flame Rapid Catering",
+        shopType: "CATERING",
+        city: "Pretoria",
+        ratingAvg: 4.9,
+        ratingCount: 48,
+        urgentAvailable: true,
+      },
+      createdAt: "2026-12-24T12:15:00+02:00",
+      isPreviewSample: true,
+    },
+    {
+      id: "preview-wall-repost-2",
+      authorUserId: "preview-u-wall",
+      authorHandle: "kasi_flame_host",
+      authorName: "Thabo Mokoena (Preview sample)",
+      authorRoleBadge: "MEMBER",
+      organizerTier: "FREE",
+      organizerEmblem: "NONE",
+      caption: "Fresh cut sorted before Sunday's rooftop set.",
+      city: "Johannesburg",
+      likeCount: 19,
+      likedByMe: false,
+      repostCount: 3,
+      repostedPost: {
+        id: "preview-post-2",
+        authorHandle: "crown_fades_studio",
+        authorName: "Crown Fades & Salon Studio",
+        authorRoleBadge: "SERVICES",
+        caption: "Saturday fade & braids slots open in Braamfontein & Rosebank. Skin fade R100, beard trim R50, mobile house call R250.",
+        city: "Johannesburg",
+        createdAt: "2026-12-24T09:00:00+02:00",
+      },
+      createdAt: "2026-12-24T10:05:00+02:00",
+      isPreviewSample: true,
+    },
+  ],
+  isPreviewSample: true,
+};

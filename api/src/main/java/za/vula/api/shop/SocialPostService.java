@@ -1,5 +1,6 @@
 package za.vula.api.shop;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -14,10 +15,63 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
 import za.vula.api.organizer.tier.OrganizerTierRules;
+import za.vula.api.shop.WallAndRepostRules.PostAs;
+import za.vula.api.shop.WallAndRepostRules.RepostTargetKind;
 import za.vula.api.social.SocialService;
 
 @Service
 public class SocialPostService {
+	public static final String POST_SELECT_BASE = """
+			SELECT p.*,
+			       up.handle AS author_handle,
+			       up.display_name AS author_name,
+			       up.avatar_url AS author_avatar_url,
+			       s.slug AS shop_slug,
+			       s.name AS shop_name,
+			       s.shop_type AS shop_type,
+			       os.tier AS organizer_sub_tier,
+			       os.status AS organizer_sub_status,
+			       os.expires_at AS organizer_sub_expires_at,
+			       CASE WHEN :viewerId::uuid IS NOT NULL AND EXISTS (
+			         SELECT 1 FROM social_post_likes spl WHERE spl.post_id = p.id AND spl.user_id = :viewerId::uuid
+			       ) THEN TRUE ELSE FALSE END AS liked_by_me,
+			       rp.id AS rp_id,
+			       rp.caption AS rp_caption,
+			       rp.image_url AS rp_image_url,
+			       rp.city AS rp_city,
+			       rp.author_role_badge AS rp_role_badge,
+			       rp.created_at AS rp_created_at,
+			       rup.handle AS rp_author_handle,
+			       rup.display_name AS rp_author_name,
+			       rup.avatar_url AS rp_author_avatar_url,
+			       rshop.id AS rshop_id,
+			       rshop.slug AS rshop_slug,
+			       rshop.name AS rshop_name,
+			       rshop.shop_type AS rshop_type,
+			       rshop.city AS rshop_city,
+			       rshop.cover_url AS rshop_cover_url,
+			       rshop.logo_url AS rshop_logo_url,
+			       rshop.rating_avg AS rshop_rating_avg,
+			       rshop.rating_count AS rshop_rating_count,
+			       rshop.urgent_available AS rshop_urgent_available,
+			       rev.id AS rev_id,
+			       rev.slug AS rev_slug,
+			       rev.title AS rev_title,
+			       rev.category AS rev_category,
+			       rev.city AS rev_city,
+			       rev.venue_name AS rev_venue_name,
+			       rev.start_date_time AS rev_start_date_time,
+			       rev.banner_image_url AS rev_banner_image_url
+			FROM social_posts p
+			LEFT JOIN user_profiles up ON up.user_id = p.author_user_id
+			LEFT JOIN shops s ON s.id = p.shop_id
+			LEFT JOIN organizer_subscriptions os ON os.user_id = p.author_user_id
+			LEFT JOIN social_posts rp ON rp.id = p.repost_of_post_id
+			LEFT JOIN user_profiles rup ON rup.user_id = rp.author_user_id
+			LEFT JOIN shops rshop ON rshop.id = p.repost_shop_id
+			LEFT JOIN events rev ON rev.id = p.repost_event_id
+			""";
+
 	private final NamedParameterJdbcTemplate db;
 	private final SocialService socialService;
 
@@ -26,29 +80,12 @@ public class SocialPostService {
 		this.socialService = socialService;
 	}
 
-	public record CreatePostRequest(UUID shopId, String caption, String imageUrl, String city) {}
+	public record CreatePostRequest(UUID shopId, String caption, String imageUrl, String city, String postAs) {}
+
+	public record RepostRequest(UUID postId, UUID shopId, UUID eventId, String caption, String postAs, UUID asShopId) {}
 
 	public List<Map<String, Object>> listPosts(UUID viewerUserId, String city, UUID shopId, String role) {
-		StringBuilder sql = new StringBuilder("""
-				SELECT p.*,
-				       up.handle AS author_handle,
-				       up.display_name AS author_name,
-				       up.avatar_url AS author_avatar_url,
-				       s.slug AS shop_slug,
-				       s.name AS shop_name,
-				       s.shop_type AS shop_type,
-				       os.tier AS organizer_sub_tier,
-				       os.status AS organizer_sub_status,
-				       os.expires_at AS organizer_sub_expires_at,
-				       CASE WHEN :viewerId::uuid IS NOT NULL AND EXISTS (
-				         SELECT 1 FROM social_post_likes spl WHERE spl.post_id = p.id AND spl.user_id = :viewerId::uuid
-				       ) THEN TRUE ELSE FALSE END AS liked_by_me
-				FROM social_posts p
-				LEFT JOIN user_profiles up ON up.user_id = p.author_user_id
-				LEFT JOIN shops s ON s.id = p.shop_id
-				LEFT JOIN organizer_subscriptions os ON os.user_id = p.author_user_id
-				WHERE 1 = 1
-				""");
+		StringBuilder sql = new StringBuilder(POST_SELECT_BASE).append(" WHERE 1 = 1");
 		MapSqlParameterSource params = new MapSqlParameterSource(
 				"viewerId", viewerUserId == null ? null : viewerUserId.toString());
 
@@ -86,33 +123,8 @@ public class SocialPostService {
 		}
 		socialService.ensureProfile(userId);
 
-		String linkedShopType = null;
-		String city = req.city() == null ? "" : req.city().trim();
-		if (req.shopId() != null) {
-			List<Map<String, Object>> shops = db.queryForList(
-					"SELECT owner_user_id, shop_type, city FROM shops WHERE id = :id",
-					Map.of("id", req.shopId()));
-			if (shops.isEmpty()) {
-				throw ApiException.notFound("Linked shop not found.");
-			}
-			UUID ownerId = (UUID) shops.get(0).get("owner_user_id");
-			if (!userId.equals(ownerId)) {
-				throw ApiException.forbidden("You can only link posts to a shop that you own.");
-			}
-			linkedShopType = String.valueOf(shops.get(0).get("shop_type"));
-			if (city.isEmpty() && shops.get(0).get("city") != null) {
-				city = String.valueOf(shops.get(0).get("city"));
-			}
-		}
-
-		boolean hasAnyShop = Boolean.TRUE.equals(db.queryForObject(
-				"SELECT EXISTS (SELECT 1 FROM shops WHERE owner_user_id = :uid AND active = TRUE)",
-				Map.of("uid", userId),
-				Boolean.class));
-		String roleBadge = ShopRules.deriveRoleBadge(userRole, linkedShopType, hasAnyShop);
-		if (city.length() > 80) {
-			city = city.substring(0, 80);
-		}
+		PostAs requestedPostAs = WallAndRepostRules.parsePostAs(req.postAs());
+		ResolvedIdentity identity = resolveIdentity(userId, userRole, requestedPostAs, req.shopId(), req.city());
 
 		UUID postId = UUID.randomUUID();
 		db.update("""
@@ -121,31 +133,164 @@ public class SocialPostService {
 				""",
 				new MapSqlParameterSource("id", postId)
 						.addValue("authorId", userId)
-						.addValue("badge", roleBadge)
-						.addValue("shopId", req.shopId())
+						.addValue("badge", identity.roleBadge())
+						.addValue("shopId", identity.shopId())
 						.addValue("caption", caption)
 						.addValue("imageUrl", imageUrl)
-						.addValue("city", city));
+						.addValue("city", identity.city()));
 
-		List<Map<String, Object>> created = db.query("""
-				SELECT p.*,
-				       up.handle AS author_handle,
-				       up.display_name AS author_name,
-				       up.avatar_url AS author_avatar_url,
-				       s.slug AS shop_slug,
-				       s.name AS shop_name,
-				       s.shop_type AS shop_type,
-				       os.tier AS organizer_sub_tier,
-				       os.status AS organizer_sub_status,
-				       os.expires_at AS organizer_sub_expires_at,
-				       FALSE AS liked_by_me
-				FROM social_posts p
-				LEFT JOIN user_profiles up ON up.user_id = p.author_user_id
-				LEFT JOIN shops s ON s.id = p.shop_id
-				LEFT JOIN organizer_subscriptions os ON os.user_id = p.author_user_id
-				WHERE p.id = :id
-				""", Map.of("id", postId), (rs, i) -> mapPostRow(rs));
-		return created.get(0);
+		return fetchSinglePost(postId, userId);
+	}
+
+	@Transactional
+	public Map<String, Object> repost(UUID userId, String userRole, RepostRequest req) {
+		if (req == null) {
+			throw ApiException.bad("Choose a post, shop, or event to repost.");
+		}
+		RepostTargetKind kind = WallAndRepostRules.validateRepostTarget(req.postId(), req.shopId(), req.eventId());
+		socialService.ensureProfile(userId);
+
+		String targetCity = "";
+		if (kind == RepostTargetKind.POST) {
+			List<Map<String, Object>> found = db.queryForList(
+					"SELECT id, city FROM social_posts WHERE id = :id",
+					Map.of("id", req.postId()));
+			if (found.isEmpty()) {
+				throw ApiException.notFound("Post not found.");
+			}
+			if (found.get(0).get("city") != null) {
+				targetCity = String.valueOf(found.get(0).get("city"));
+			}
+			db.update(
+					"UPDATE social_posts SET repost_count = repost_count + 1 WHERE id = :id",
+					Map.of("id", req.postId()));
+		} else if (kind == RepostTargetKind.SHOP) {
+			List<Map<String, Object>> found = db.queryForList(
+					"SELECT id, city FROM shops WHERE id = :id AND active = TRUE",
+					Map.of("id", req.shopId()));
+			if (found.isEmpty()) {
+				throw ApiException.notFound("Shop not found.");
+			}
+			if (found.get(0).get("city") != null) {
+				targetCity = String.valueOf(found.get(0).get("city"));
+			}
+		} else {
+			List<Map<String, Object>> found = db.queryForList(
+					"SELECT id, city FROM events WHERE id = :id",
+					Map.of("id", req.eventId()));
+			if (found.isEmpty()) {
+				throw ApiException.notFound("Event not found.");
+			}
+			if (found.get(0).get("city") != null) {
+				targetCity = String.valueOf(found.get(0).get("city"));
+			}
+		}
+
+		PostAs requestedPostAs = WallAndRepostRules.parsePostAs(req.postAs());
+		ResolvedIdentity identity = resolveIdentity(
+				userId,
+				userRole,
+				requestedPostAs == null ? PostAs.PERSONAL : requestedPostAs,
+				req.asShopId(),
+				targetCity);
+		String quote = WallAndRepostRules.sanitizeQuote(req.caption());
+
+		UUID newPostId = UUID.randomUUID();
+		db.update("""
+				INSERT INTO social_posts (
+				  id, author_user_id, author_role_badge, shop_id, caption, city,
+				  repost_of_post_id, repost_shop_id, repost_event_id
+				)
+				VALUES (
+				  :id, :authorId, :badge, :shopId, :caption, :city,
+				  :repostPostId, :repostShopId, :repostEventId
+				)
+				""",
+				new MapSqlParameterSource("id", newPostId)
+						.addValue("authorId", userId)
+						.addValue("badge", identity.roleBadge())
+						.addValue("shopId", identity.shopId())
+						.addValue("caption", quote)
+						.addValue("city", identity.city())
+						.addValue("repostPostId", req.postId())
+						.addValue("repostShopId", req.shopId())
+						.addValue("repostEventId", req.eventId()));
+
+		return fetchSinglePost(newPostId, userId);
+	}
+
+	public Map<String, Object> getUserWall(String rawHandle, UUID viewerUserId) {
+		if (rawHandle == null || rawHandle.isBlank()) {
+			throw ApiException.notFound("Profile not found.");
+		}
+		String handle = rawHandle.trim().toLowerCase(Locale.ROOT).replaceFirst("^@", "");
+		List<Map<String, Object>> users = db.queryForList("""
+				SELECT u.id AS user_id, u.role AS user_role, up.handle, up.display_name, up.avatar_url
+				FROM user_profiles up
+				JOIN users u ON u.id = up.user_id
+				WHERE LOWER(up.handle) = :handle
+				LIMIT 1
+				""", Map.of("handle", handle));
+		if (users.isEmpty()) {
+			throw ApiException.notFound("Profile not found.");
+		}
+		Map<String, Object> u = users.get(0);
+		UUID targetUserId = (UUID) u.get("user_id");
+		String targetRole = u.get("user_role") == null ? "buyer" : String.valueOf(u.get("user_role"));
+
+		List<Map<String, Object>> wallPosts = db.query(
+				POST_SELECT_BASE + " WHERE p.author_user_id = :authorId ORDER BY p.created_at DESC LIMIT 60",
+				new MapSqlParameterSource("authorId", targetUserId)
+						.addValue("viewerId", viewerUserId == null ? null : viewerUserId.toString()),
+				(rs, i) -> mapPostRow(rs));
+
+		List<Map<String, Object>> shops = db.query("""
+				SELECT s.*,
+				       (SELECT COUNT(*) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS item_count,
+				       (SELECT MIN(si.price_cents) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS min_price_cents
+				FROM shops s
+				WHERE s.owner_user_id = :uid AND s.active = TRUE
+				ORDER BY s.created_at DESC
+				""", Map.of("uid", targetUserId), (rs, i) -> mapWallShop(rs));
+
+		List<Map<String, Object>> subRows = db.queryForList(
+				"SELECT tier, status, expires_at FROM organizer_subscriptions WHERE user_id = :uid",
+				Map.of("uid", targetUserId));
+		OrganizerTierRules.Tier effectiveTier = OrganizerTierRules.Tier.FREE;
+		if (!subRows.isEmpty()) {
+			Map<String, Object> sr = subRows.get(0);
+			effectiveTier = OrganizerTierRules.effectiveTier(
+					(String) sr.get("tier"),
+					(String) sr.get("status"),
+					(OffsetDateTime) sr.get("expires_at"),
+					OffsetDateTime.now());
+		}
+
+		boolean hasOrganizerRecord = Boolean.TRUE.equals(db.queryForObject(
+				"SELECT EXISTS (SELECT 1 FROM organizers WHERE user_id = :uid)",
+				Map.of("uid", targetUserId),
+				Boolean.class));
+
+		List<Map<String, Object>> events = db.query("""
+				SELECT e.id, e.slug, e.title, e.category, e.city, e.venue_name, e.start_date_time, e.banner_image_url, e.status
+				FROM events e
+				JOIN organizers o ON o.id = e.organizer_id
+				WHERE o.user_id = :uid AND e.status = 'published'
+				ORDER BY e.start_date_time DESC
+				LIMIT 24
+				""", Map.of("uid", targetUserId), (rs, i) -> mapWallEvent(rs));
+
+		boolean canPostAsOrganizer = WallAndRepostRules.canPostAsOrganizer(targetRole, hasOrganizerRecord);
+		Map<String, Object> res = new LinkedHashMap<>();
+		res.put("handle", u.get("handle"));
+		res.put("userId", targetUserId.toString());
+		res.put("posts", wallPosts);
+		res.put("shops", shops);
+		res.put("organizerTier", effectiveTier.name());
+		res.put("organizerEmblem", effectiveTier.emblem().name());
+		res.put("events", events);
+		res.put("roles", WallAndRepostRules.buildRolesMap(!shops.isEmpty(), canPostAsOrganizer));
+		return res;
 	}
 
 	@Transactional
@@ -185,6 +330,111 @@ public class SocialPostService {
 				"likeCount", likeCount == null ? 0 : likeCount);
 	}
 
+	private record ResolvedIdentity(String roleBadge, UUID shopId, String city) {}
+
+	private ResolvedIdentity resolveIdentity(
+			UUID userId, String userRole, PostAs requestedPostAs, UUID requestedShopId, String rawCity) {
+		String city = rawCity == null ? "" : rawCity.trim();
+		UUID effectiveShopId = requestedShopId;
+		String linkedShopType = null;
+
+		if (requestedPostAs == PostAs.PERSONAL) {
+			effectiveShopId = null;
+		} else if (effectiveShopId != null) {
+			List<Map<String, Object>> shops = db.queryForList(
+					"SELECT owner_user_id, shop_type, city FROM shops WHERE id = :id",
+					Map.of("id", effectiveShopId));
+			if (shops.isEmpty()) {
+				throw ApiException.notFound("Linked shop not found.");
+			}
+			UUID ownerId = (UUID) shops.get(0).get("owner_user_id");
+			if (!userId.equals(ownerId)) {
+				throw ApiException.forbidden("You can only post as or link a shop that you own.");
+			}
+			linkedShopType = String.valueOf(shops.get(0).get("shop_type"));
+			if (city.isEmpty() && shops.get(0).get("city") != null) {
+				city = String.valueOf(shops.get(0).get("city"));
+			}
+		} else if (requestedPostAs == PostAs.SHOP) {
+			List<Map<String, Object>> owned = db.queryForList("""
+					SELECT id, shop_type, city FROM shops
+					WHERE owner_user_id = :uid AND active = TRUE
+					ORDER BY created_at ASC LIMIT 1
+					""", Map.of("uid", userId));
+			if (!owned.isEmpty()) {
+				effectiveShopId = (UUID) owned.get(0).get("id");
+				linkedShopType = String.valueOf(owned.get(0).get("shop_type"));
+				if (city.isEmpty() && owned.get(0).get("city") != null) {
+					city = String.valueOf(owned.get(0).get("city"));
+				}
+			}
+		}
+
+		boolean hasAnyShop = Boolean.TRUE.equals(db.queryForObject(
+				"SELECT EXISTS (SELECT 1 FROM shops WHERE owner_user_id = :uid AND active = TRUE)",
+				Map.of("uid", userId),
+				Boolean.class));
+		boolean hasOrganizerRecord = Boolean.TRUE.equals(db.queryForObject(
+				"SELECT EXISTS (SELECT 1 FROM organizers WHERE user_id = :uid)",
+				Map.of("uid", userId),
+				Boolean.class));
+
+		String roleBadge = WallAndRepostRules.resolvePostAsBadge(
+				requestedPostAs, userRole, hasOrganizerRecord, linkedShopType, hasAnyShop);
+
+		if (city.length() > 80) {
+			city = city.substring(0, 80);
+		}
+		return new ResolvedIdentity(roleBadge, effectiveShopId, city);
+	}
+
+	private Map<String, Object> fetchSinglePost(UUID postId, UUID viewerUserId) {
+		List<Map<String, Object>> rows = db.query(
+				POST_SELECT_BASE + " WHERE p.id = :id",
+				new MapSqlParameterSource("id", postId)
+						.addValue("viewerId", viewerUserId == null ? null : viewerUserId.toString()),
+				(rs, i) -> mapPostRow(rs));
+		return rows.get(0);
+	}
+
+	private static Map<String, Object> mapWallShop(ResultSet rs) throws SQLException {
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("id", rs.getObject("id", UUID.class).toString());
+		m.put("ownerUserId", rs.getObject("owner_user_id", UUID.class).toString());
+		m.put("slug", rs.getString("slug"));
+		m.put("name", rs.getString("name"));
+		m.put("shopType", rs.getString("shop_type"));
+		m.put("bio", rs.getString("bio"));
+		m.put("logoUrl", rs.getString("logo_url"));
+		m.put("coverUrl", rs.getString("cover_url"));
+		m.put("city", rs.getString("city"));
+		m.put("serviceAreas", rs.getString("service_areas"));
+		m.put("urgentAvailable", rs.getBoolean("urgent_available"));
+		m.put("urgentMaxGuests", rs.getObject("urgent_max_guests", Integer.class));
+		m.put("urgentLeadTimeHours", rs.getObject("urgent_lead_time_hours", Integer.class));
+		BigDecimal avg = rs.getBigDecimal("rating_avg");
+		m.put("ratingAvg", avg == null ? 0.0 : avg.doubleValue());
+		m.put("ratingCount", rs.getInt("rating_count"));
+		m.put("itemCount", rs.getInt("item_count"));
+		m.put("minPriceCents", rs.getObject("min_price_cents", Integer.class));
+		m.put("active", rs.getBoolean("active"));
+		return m;
+	}
+
+	private static Map<String, Object> mapWallEvent(ResultSet rs) throws SQLException {
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("id", rs.getObject("id", UUID.class).toString());
+		m.put("slug", rs.getString("slug"));
+		m.put("title", rs.getString("title"));
+		m.put("category", rs.getString("category"));
+		m.put("city", rs.getString("city"));
+		m.put("venueName", rs.getString("venue_name"));
+		m.put("startDateTime", rs.getObject("start_date_time", OffsetDateTime.class));
+		m.put("bannerImageUrl", rs.getString("banner_image_url"));
+		m.put("status", rs.getString("status"));
+		return m;
+	}
+
 	static Map<String, Object> mapPostRow(ResultSet rs) throws SQLException {
 		Map<String, Object> m = new LinkedHashMap<>();
 		m.put("id", rs.getObject("id", UUID.class).toString());
@@ -192,14 +442,20 @@ public class SocialPostService {
 		m.put("authorHandle", rs.getString("author_handle"));
 		m.put("authorName", rs.getString("author_name"));
 		m.put("authorAvatarUrl", rs.getString("author_avatar_url"));
-		m.put("authorRoleBadge", rs.getString("author_role_badge"));
-		OrganizerTierRules.Tier effectiveTier = OrganizerTierRules.effectiveTier(
-				rs.getString("organizer_sub_tier"),
-				rs.getString("organizer_sub_status"),
-				rs.getObject("organizer_sub_expires_at", OffsetDateTime.class),
-				OffsetDateTime.now());
-		m.put("organizerTier", effectiveTier.name());
-		m.put("organizerEmblem", effectiveTier.emblem().name());
+		String badge = rs.getString("author_role_badge");
+		m.put("authorRoleBadge", badge);
+		if ("ORGANIZER".equals(badge)) {
+			OrganizerTierRules.Tier effectiveTier = OrganizerTierRules.effectiveTier(
+					rs.getString("organizer_sub_tier"),
+					rs.getString("organizer_sub_status"),
+					rs.getObject("organizer_sub_expires_at", OffsetDateTime.class),
+					OffsetDateTime.now());
+			m.put("organizerTier", effectiveTier.name());
+			m.put("organizerEmblem", effectiveTier.emblem().name());
+		} else {
+			m.put("organizerTier", OrganizerTierRules.Tier.FREE.name());
+			m.put("organizerEmblem", OrganizerTierRules.Emblem.NONE.name());
+		}
 		UUID shopId = rs.getObject("shop_id", UUID.class);
 		m.put("shopId", shopId == null ? null : shopId.toString());
 		m.put("shopSlug", rs.getString("shop_slug"));
@@ -210,7 +466,60 @@ public class SocialPostService {
 		m.put("city", rs.getString("city"));
 		m.put("likeCount", rs.getInt("like_count"));
 		m.put("likedByMe", rs.getBoolean("liked_by_me"));
+		m.put("repostCount", rs.getInt("repost_count"));
 		m.put("createdAt", rs.getObject("created_at", OffsetDateTime.class));
+
+		UUID rpId = rs.getObject("rp_id", UUID.class);
+		if (rpId != null) {
+			Map<String, Object> rp = new LinkedHashMap<>();
+			rp.put("id", rpId.toString());
+			rp.put("authorHandle", rs.getString("rp_author_handle"));
+			rp.put("authorName", rs.getString("rp_author_name"));
+			rp.put("authorAvatarUrl", rs.getString("rp_author_avatar_url"));
+			rp.put("authorRoleBadge", rs.getString("rp_role_badge"));
+			rp.put("caption", rs.getString("rp_caption"));
+			rp.put("imageUrl", rs.getString("rp_image_url"));
+			rp.put("city", rs.getString("rp_city"));
+			rp.put("createdAt", rs.getObject("rp_created_at", OffsetDateTime.class));
+			m.put("repostedPost", rp);
+		} else {
+			m.put("repostedPost", null);
+		}
+
+		UUID rshopId = rs.getObject("rshop_id", UUID.class);
+		if (rshopId != null) {
+			Map<String, Object> rshop = new LinkedHashMap<>();
+			rshop.put("id", rshopId.toString());
+			rshop.put("slug", rs.getString("rshop_slug"));
+			rshop.put("name", rs.getString("rshop_name"));
+			rshop.put("shopType", rs.getString("rshop_type"));
+			rshop.put("city", rs.getString("rshop_city"));
+			rshop.put("coverUrl", rs.getString("rshop_cover_url"));
+			rshop.put("logoUrl", rs.getString("rshop_logo_url"));
+			BigDecimal rAvg = rs.getBigDecimal("rshop_rating_avg");
+			rshop.put("ratingAvg", rAvg == null ? 0.0 : rAvg.doubleValue());
+			rshop.put("ratingCount", rs.getInt("rshop_rating_count"));
+			rshop.put("urgentAvailable", rs.getBoolean("rshop_urgent_available"));
+			m.put("repostedShop", rshop);
+		} else {
+			m.put("repostedShop", null);
+		}
+
+		UUID revId = rs.getObject("rev_id", UUID.class);
+		if (revId != null) {
+			Map<String, Object> rev = new LinkedHashMap<>();
+			rev.put("id", revId.toString());
+			rev.put("slug", rs.getString("rev_slug"));
+			rev.put("title", rs.getString("rev_title"));
+			rev.put("category", rs.getString("rev_category"));
+			rev.put("city", rs.getString("rev_city"));
+			rev.put("venueName", rs.getString("rev_venue_name"));
+			rev.put("startDateTime", rs.getObject("rev_start_date_time", OffsetDateTime.class));
+			rev.put("bannerImageUrl", rs.getString("rev_banner_image_url"));
+			m.put("repostedEvent", rev);
+		} else {
+			m.put("repostedEvent", null);
+		}
 		return m;
 	}
 }

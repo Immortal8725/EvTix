@@ -3,16 +3,20 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Heart, MapPin, Send, Sparkles, Store } from "lucide-react";
-import { getToken } from "@/lib/api";
-import { OrganiserTierBadge } from "@/components/organiser-tier-badge";
+import { Send, Sparkles, Store } from "lucide-react";
+import { getToken, getUser } from "@/lib/api";
+import { WallPostCard } from "@/components/wall-post-card";
+import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
 import {
+  availablePostAsOptions,
   createSocialPost,
   fetchMyShops,
   listSocialPosts,
   PREVIEW_SAMPLE_POSTS,
-  roleBadgeMeta,
+  PREVIEW_SAMPLE_SHOPS,
+  PREVIEW_SAMPLE_WALL,
   togglePostLike,
+  type PostAsRole,
   type RoleBadge,
   type ShopSummary,
   type SocialPost,
@@ -27,30 +31,42 @@ const ROLE_FILTERS: { value: "ALL" | RoleBadge; label: string }[] = [
   { value: "MEMBER", label: "Members" },
 ];
 
+const PREVIEW_POSTS_WITH_REPOST: SocialPost[] = [
+  PREVIEW_SAMPLE_WALL.posts[0],
+  PREVIEW_SAMPLE_WALL.posts[1],
+  ...PREVIEW_SAMPLE_POSTS.map((p, idx) => ({ ...p, repostCount: idx === 0 ? 11 : idx === 1 ? 5 : 2 })),
+];
+
 export function PostsFeed() {
   const searchParams = useSearchParams();
   const isPreview = searchParams.get("preview") === "sample";
 
   const [role, setRole] = useState<"ALL" | RoleBadge>("ALL");
   const [city, setCity] = useState("");
-  const [posts, setPosts] = useState<SocialPost[]>(isPreview ? PREVIEW_SAMPLE_POSTS : []);
+  const [posts, setPosts] = useState<SocialPost[]>(isPreview ? PREVIEW_POSTS_WITH_REPOST : []);
   const [loading, setLoading] = useState(!isPreview);
   const [signedIn, setSignedIn] = useState(false);
-  const [myShops, setMyShops] = useState<ShopSummary[]>([]);
+  const [myShops, setMyShops] = useState<ShopSummary[]>(isPreview ? [PREVIEW_SAMPLE_SHOPS[0]] : []);
+  const [canOrganizer, setCanOrganizer] = useState(isPreview);
 
   // Composer
+  const [postAs, setPostAs] = useState<PostAsRole>(isPreview ? "SHOP" : "PERSONAL");
   const [caption, setCaption] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [postCity, setPostCity] = useState("");
-  const [selectedShopId, setSelectedShopId] = useState("");
+  const [selectedShopId, setSelectedShopId] = useState(isPreview ? PREVIEW_SAMPLE_SHOPS[0].id : "");
   const [posting, setPosting] = useState(false);
   const [composerMsg, setComposerMsg] = useState("");
+
+  // Repost & Share modals
+  const [repostTarget, setRepostTarget] = useState<RepostTarget | null>(null);
+  const [sharePost, setSharePost] = useState<SocialPost | null>(null);
 
   const load = useCallback(async () => {
     if (isPreview) {
       const c = city.trim().toLowerCase();
       setPosts(
-        PREVIEW_SAMPLE_POSTS.filter((p) => {
+        PREVIEW_POSTS_WITH_REPOST.filter((p) => {
           if (role !== "ALL" && p.authorRoleBadge !== role) return false;
           if (c && !p.city.toLowerCase().includes(c)) return false;
           return true;
@@ -75,14 +91,29 @@ export function PostsFeed() {
   }, [load]);
 
   useEffect(() => {
+    if (isPreview) return;
     const authed = !!getToken();
+    const u = getUser();
     setSignedIn(authed);
-    if (authed && !isPreview) {
+    const r = (u?.role || "").toLowerCase();
+    setCanOrganizer(r === "organizer" || r === "admin");
+    if (authed) {
       fetchMyShops()
-        .then((r) => setMyShops(r.shops || []))
+        .then((res) => {
+          const list = res.shops || [];
+          setMyShops(list);
+          if (list.length > 0) setSelectedShopId(list[0].id);
+        })
         .catch(() => setMyShops([]));
     }
   }, [isPreview]);
+
+  const roles = {
+    canPostPersonal: true,
+    canPostAsShop: myShops.length > 0,
+    canPostAsOrganizer: canOrganizer,
+  };
+  const postAsOptions = availablePostAsOptions(roles, myShops);
 
   async function publish(e: React.FormEvent) {
     e.preventDefault();
@@ -91,7 +122,8 @@ export function PostsFeed() {
     setComposerMsg("");
     try {
       const created = await createSocialPost({
-        shopId: selectedShopId || null,
+        postAs,
+        shopId: postAs === "SHOP" ? selectedShopId || myShops[0]?.id || null : null,
         caption,
         imageUrl: imageUrl || null,
         city: postCity,
@@ -99,7 +131,7 @@ export function PostsFeed() {
       setPosts((prev) => [created, ...prev]);
       setCaption("");
       setImageUrl("");
-      setComposerMsg("Post published!");
+      setComposerMsg("Post published to your Wall & feed!");
     } catch (err) {
       setComposerMsg(err instanceof Error ? err.message : "Could not publish post.");
     } finally {
@@ -135,9 +167,9 @@ export function PostsFeed() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--gold-text)]">Azantix Community</p>
-          <h1 className="font-display text-3xl text-paper">Posts</h1>
+          <h1 className="font-display text-3xl text-paper">Posts &amp; Wall Feed</h1>
           <p className="mt-1 text-sm text-muted">
-            Updates, food menus, service showcases, and event news from members, shops, caterers, and organisers.
+            Post as yourself, your Shop, or Organiser — and repost great menus, services, or events onto your Wall.
           </p>
         </div>
         <Link
@@ -145,101 +177,120 @@ export function PostsFeed() {
           className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-[var(--surface)] px-3.5 text-sm font-semibold text-paper hover:border-gold"
         >
           <Store className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
-          Browse Shops &amp; Catering
+          Browse Shops
         </Link>
       </div>
 
       {isPreview && (
         <div className="rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-2 text-xs font-semibold text-[var(--gold-text)]">
-          Preview sample mode — showing clearly labelled sample posts across Member, Shop, Catering, Service, and Organiser roles.
+          Preview sample mode — showing clearly labelled sample posts, Post-As pills, and reposts for design review.
         </div>
       )}
 
-      {/* Composer */}
-      {signedIn ? (
-        <form onSubmit={publish} className="space-y-3 rounded-2xl border border-line bg-card p-4">
-          <textarea
-            rows={3}
-            required
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            placeholder="Share a menu photo, weekend special, service update, or event note…"
-            className="w-full rounded-xl border border-line bg-input p-3 text-sm text-paper placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-gold"
-          />
-          <div className="grid gap-2 sm:grid-cols-3">
-            <input
-              type="url"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="Photo URL (optional)"
-              className="rounded-xl border border-line bg-input px-3 py-2 text-xs text-paper placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-gold"
-            />
-            <input
-              type="text"
-              value={postCity}
-              onChange={(e) => setPostCity(e.target.value)}
-              placeholder="City (e.g. Pretoria)"
-              className="rounded-xl border border-line bg-input px-3 py-2 text-xs text-paper placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-gold"
-            />
-            {myShops.length > 0 ? (
-              <select
-                value={selectedShopId}
-                onChange={(e) => setSelectedShopId(e.target.value)}
-                className="rounded-xl border border-line bg-input px-3 py-2 text-xs text-paper focus:outline-none focus:ring-2 focus:ring-gold"
-              >
-                <option value="">Post as myself</option>
-                {myShops.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    Link shop: {s.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <Link
-                href="/shops/manage"
-                className="inline-flex items-center justify-center rounded-xl border border-dashed border-line px-3 py-2 text-xs font-semibold text-muted hover:border-gold hover:text-paper"
-              >
-                + Link a Shop
+      {/* Universal Composer with Post-As pill selector */}
+      <form onSubmit={publish} className="space-y-3 rounded-2xl border border-line bg-[var(--card-bg)] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-paper">Create a post</p>
+          {!signedIn && !isPreview ? (
+            <Link href="/login?next=/posts" className="text-xs font-semibold text-[var(--gold-text)] hover:underline">
+              Sign in to publish
+            </Link>
+          ) : (
+            myShops.length === 0 && !isPreview && (
+              <Link href="/shops/manage" className="text-xs font-semibold text-[var(--gold-text)] hover:underline">
+                + Activate Shop role
               </Link>
-            )}
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted">Your role badge is highlighted automatically.</span>
-            <button
-              type="submit"
-              disabled={posting}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gold px-4 text-xs font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
-            >
-              <Send className="size-3.5" aria-hidden="true" />
-              {posting ? "Posting…" : "Post"}
-            </button>
-          </div>
-          {composerMsg && <p className="text-xs font-semibold text-[var(--gold-text)]">{composerMsg}</p>}
-        </form>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-card p-4">
-          <p className="text-sm text-muted">Sign in to post updates, food menus, or service specials with your role highlight.</p>
-          <Link
-            href="/login?next=/posts"
-            className="inline-flex min-h-9 items-center rounded-xl bg-gold px-4 text-xs font-semibold text-ink hover:bg-gold-hover"
-          >
-            Sign in to post
-          </Link>
+            )
+          )}
         </div>
-      )}
+
+        {/* Post as: Personal · Shop · Organiser */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-muted">Post as:</span>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Post as role">
+            {postAsOptions.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={postAs === opt.value}
+                onClick={() => setPostAs(opt.value)}
+                title={opt.hint}
+                className={
+                  "inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-semibold transition-colors " +
+                  (postAs === opt.value
+                    ? "border-gold bg-gold text-ink"
+                    : "border-line bg-[var(--surface)] text-paper hover:border-gold")
+                }
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          {postAs === "SHOP" && myShops.length > 0 && (
+            <select
+              value={selectedShopId}
+              onChange={(e) => setSelectedShopId(e.target.value)}
+              aria-label="Choose shop to post as"
+              className="min-h-8 rounded-full border border-line bg-input px-3 text-xs font-semibold text-paper focus:border-gold focus:outline-none"
+            >
+              {myShops.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <textarea
+          rows={3}
+          value={caption}
+          onChange={(e) => setCaption(e.target.value)}
+          disabled={!signedIn && !isPreview}
+          placeholder="Share a menu photo, weekend special, service update, or event note…"
+          className="w-full rounded-xl border border-line bg-input p-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none disabled:opacity-60"
+        />
+
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <input
+            type="url"
+            value={imageUrl}
+            onChange={(e) => setImageUrl(e.target.value)}
+            disabled={!signedIn && !isPreview}
+            placeholder="Photo URL (optional, https://…)"
+            className="min-h-10 rounded-xl border border-line bg-input px-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none disabled:opacity-60"
+          />
+          <input
+            type="text"
+            value={postCity}
+            onChange={(e) => setPostCity(e.target.value)}
+            disabled={!signedIn && !isPreview}
+            placeholder="City / Area (e.g. Pretoria)"
+            className="min-h-10 rounded-xl border border-line bg-input px-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none disabled:opacity-60"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted">
+            {composerMsg || "Your name and @handle appear on every post with your chosen role highlight."}
+          </p>
+          <button
+            type="submit"
+            disabled={posting || (!signedIn && !isPreview)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-50"
+          >
+            <Send className="size-4" aria-hidden="true" />
+            {posting ? "Publishing…" : "Publish post"}
+          </button>
+        </div>
+      </form>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter posts by role">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-1 gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {ROLE_FILTERS.map((f) => (
-            <button
-              key={f.value}
-              type="button"
-              role="tab"
-              aria-selected={role === f.value}
-              onClick={() => setRole(f.value)}
-              className={chip(role === f.value)}
-            >
+            <button key={f.value} type="button" onClick={() => setRole(f.value)} className={chip(role === f.value)}>
               {f.label}
             </button>
           ))}
@@ -248,121 +299,72 @@ export function PostsFeed() {
           type="text"
           value={city}
           onChange={(e) => setCity(e.target.value)}
-          placeholder="Filter city…"
-          className="min-h-9 w-36 rounded-full border border-line bg-input px-3 text-xs text-paper placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-gold"
+          placeholder="Filter by city…"
+          className="min-h-9 w-full rounded-full border border-line bg-input px-3 text-xs text-paper placeholder:text-muted focus:border-gold focus:outline-none sm:w-44"
         />
       </div>
 
       {/* Feed */}
       {loading ? (
         <div className="space-y-3">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-36 animate-pulse rounded-2xl border border-line bg-card" />
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-36 animate-pulse rounded-2xl border border-line bg-[var(--surface)]" />
           ))}
         </div>
       ) : posts.length === 0 ? (
-        <div className="rounded-2xl border border-line bg-card p-8 text-center">
-          <Sparkles className="mx-auto size-7 text-[var(--gold-text)]" aria-hidden="true" />
-          <h3 className="mt-2 font-display text-xl text-paper">No posts yet</h3>
-          <p className="mt-1 text-sm text-muted">Be the first to share an update, menu photo, or service spotlight.</p>
+        <div className="rounded-2xl border border-line bg-[var(--card-bg)] p-8 text-center">
+          <Sparkles className="mx-auto size-8 text-[var(--gold-text)]" aria-hidden="true" />
+          <h2 className="mt-2 text-base font-semibold text-paper">No posts yet</h2>
+          <p className="mt-1 text-sm text-muted">Be the first to share a menu, service update, or event note.</p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {posts.map((post) => {
-            const badge = roleBadgeMeta(post.authorRoleBadge);
-            const initials = (post.authorName || post.authorHandle || "A").slice(0, 2).toUpperCase();
-            return (
-              <article key={post.id} className="rounded-2xl border border-line bg-card p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-[var(--surface)] text-xs font-bold text-[var(--gold-text)]">
-                      {initials}
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-paper">{post.authorName || "Azantix member"}</span>
-                        <span
-                          className={
-                            badge.tone === "gold"
-                              ? "rounded-full border border-gold/40 bg-gold/15 px-2 py-0.5 text-[11px] font-semibold text-[var(--gold-text)]"
-                              : "rounded-full border border-line bg-[var(--surface)] px-2 py-0.5 text-[11px] font-semibold text-muted"
-                          }
-                        >
-                          {badge.label}
-                        </span>
-                        {post.authorRoleBadge === "ORGANIZER" && (
-                          <OrganiserTierBadge tier={post.organizerTier} size="sm" compact />
-                        )}
-                        {post.isPreviewSample && (
-                          <span className="rounded-full border border-line bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-muted">
-                            Preview sample
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                        {post.authorHandle && <span>@{post.authorHandle}</span>}
-                        {post.city && (
-                          <span className="inline-flex items-center gap-0.5">
-                            <MapPin className="size-3" aria-hidden="true" />
-                            {post.city}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {post.shopSlug && (
-                    <Link
-                      href={
-                        isPreview
-                          ? `/shops/${encodeURIComponent(post.shopSlug)}?preview=sample`
-                          : `/shops/${encodeURIComponent(post.shopSlug)}`
-                      }
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-xs font-semibold text-[var(--gold-text)] hover:bg-gold/20"
-                    >
-                      <Store className="size-3.5" aria-hidden="true" />
-                      {post.shopName || "View shop"}
-                    </Link>
-                  )}
-                </div>
-
-                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-paper">{post.caption}</p>
-
-                {post.imageUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={post.imageUrl} alt="" className="mt-3 max-h-96 w-full rounded-xl object-cover" />
-                )}
-
-                <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => handleLike(post.id)}
-                    className={
-                      "inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold transition-colors " +
-                      (post.likedByMe ? "text-[var(--gold-text)]" : "text-muted hover:text-paper")
-                    }
-                  >
-                    <Heart className={"size-4 " + (post.likedByMe ? "fill-[var(--gold)] text-[var(--gold)]" : "")} />
-                    {post.likeCount}
-                  </button>
-                  {post.shopSlug && (
-                    <Link
-                      href={
-                        isPreview
-                          ? `/shops/${encodeURIComponent(post.shopSlug)}?preview=sample`
-                          : `/shops/${encodeURIComponent(post.shopSlug)}`
-                      }
-                      className="text-xs font-semibold text-[var(--gold-text)] hover:underline"
-                    >
-                      View menu / price list →
-                    </Link>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+        <div className="space-y-4">
+          {posts.map((post) => (
+            <WallPostCard
+              key={post.id}
+              post={post}
+              onLike={handleLike}
+              onRepost={(p) =>
+                setRepostTarget({
+                  kind: "post",
+                  id: p.id,
+                  title: p.caption || (p.authorName ? `Post by ${p.authorName}` : "Azantix post"),
+                  subtitle: p.authorHandle ? `@${p.authorHandle}` : undefined,
+                })
+              }
+              onShare={(p) => setSharePost(p)}
+            />
+          ))}
         </div>
       )}
+
+      <RepostModal
+        open={repostTarget !== null}
+        onClose={() => setRepostTarget(null)}
+        target={repostTarget}
+        roles={roles}
+        myShops={myShops}
+        isPreview={isPreview}
+        onReposted={(created) => {
+          setPosts((prev) => [
+            created,
+            ...prev.map((p) =>
+              repostTarget?.kind === "post" && p.id === repostTarget.id
+                ? { ...p, repostCount: (p.repostCount ?? 0) + 1 }
+                : p,
+            ),
+          ]);
+        }}
+      />
+
+      <ShareItemModal
+        open={sharePost !== null}
+        onClose={() => setSharePost(null)}
+        title={sharePost?.authorName || "Azantix Post"}
+        text={sharePost?.caption?.slice(0, 140) || "Check out this post on Azantix"}
+        url={sharePost?.authorHandle ? `/u/${encodeURIComponent(sharePost.authorHandle)}` : "/posts"}
+        isPreview={isPreview}
+      />
     </div>
   );
 }

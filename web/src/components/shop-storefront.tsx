@@ -13,14 +13,18 @@ import {
   MessageCircle,
   Plus,
   Minus,
+  Repeat2,
+  Share2,
   Star,
   Store,
   Users,
 } from "lucide-react";
 import { getToken } from "@/lib/api";
+import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
 import {
   buildWhatsAppInquiryUrl,
   calculateItemTotalCents,
+  fetchMyShops,
   fetchShopDetail,
   formatZar,
   PREVIEW_SAMPLE_DETAIL,
@@ -33,6 +37,7 @@ import {
   type ShopAddon,
   type ShopDetailResponse,
   type ShopItem,
+  type ShopSummary,
 } from "@/lib/shops";
 
 type Tab = "menu" | "posts" | "ratings";
@@ -185,6 +190,15 @@ export function ShopStorefront({ slug }: { slug: string }) {
   const [onTime, setOnTime] = useState(true);
   const [savingRating, setSavingRating] = useState(false);
   const [ratingMsg, setRatingMsg] = useState("");
+  const [repostTarget, setRepostTarget] = useState<RepostTarget | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [myShops, setMyShops] = useState<ShopSummary[]>([]);
+
+  useEffect(() => {
+    if (!isPreview && getToken()) {
+      fetchMyShops().then((r) => setMyShops(r.shops || [])).catch(() => {});
+    }
+  }, [isPreview]);
 
   const load = useCallback(async () => {
     if (isPreview) {
@@ -338,6 +352,29 @@ export function ShopStorefront({ slug }: { slug: string }) {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setRepostTarget({
+                  kind: "shop",
+                  id: shop.id,
+                  title: shop.name,
+                  subtitle: `${shopTypeLabel(shop.shopType)} · ${shop.city || "South Africa"}`,
+                })
+              }
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-[var(--surface)] px-3.5 text-sm font-semibold text-paper hover:border-gold"
+            >
+              <Repeat2 className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
+              Repost to Wall
+            </button>
+            <button
+              type="button"
+              onClick={() => setShareOpen(true)}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-[var(--surface)] px-3.5 text-sm font-semibold text-paper hover:border-gold"
+            >
+              <Share2 className="size-4" aria-hidden="true" />
+              Share
+            </button>
             {directWa ? (
               <a
                 href={directWa}
@@ -558,6 +595,23 @@ export function ShopStorefront({ slug }: { slug: string }) {
           )}
         </div>
       )}
+      <RepostModal
+        open={repostTarget !== null}
+        onClose={() => setRepostTarget(null)}
+        target={repostTarget}
+        roles={{ canPostPersonal: true, canPostAsShop: myShops.length > 0, canPostAsOrganizer: false }}
+        myShops={myShops}
+        isPreview={isPreview}
+      />
+
+      <ShareItemModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        title={shop.name}
+        text={`Check out ${shop.name} (${shopTypeLabel(shop.shopType)}) on Azantix`}
+        url={`/shops/${encodeURIComponent(shop.slug)}`}
+        isPreview={isPreview}
+      />
     </div>
   );
 }

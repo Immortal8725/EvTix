@@ -148,24 +148,8 @@ public class ShopService {
 
 		List<Map<String, Object>> items = listItemsForShop(shopId, isOwner);
 		List<Map<String, Object>> ratings = listRatingsForShop(shopId);
-		List<Map<String, Object>> posts = db.query("""
-				SELECT p.*,
-				       up.handle AS author_handle,
-				       up.display_name AS author_name,
-				       up.avatar_url AS author_avatar_url,
-				       s.slug AS shop_slug,
-				       s.name AS shop_name,
-				       s.shop_type AS shop_type,
-				       CASE WHEN :viewerId::uuid IS NOT NULL AND EXISTS (
-				         SELECT 1 FROM social_post_likes spl WHERE spl.post_id = p.id AND spl.user_id = :viewerId::uuid
-				       ) THEN TRUE ELSE FALSE END AS liked_by_me
-				FROM social_posts p
-				LEFT JOIN user_profiles up ON up.user_id = p.author_user_id
-				LEFT JOIN shops s ON s.id = p.shop_id
-				WHERE p.shop_id = :shopId
-				ORDER BY p.created_at DESC
-				LIMIT 30
-				""",
+		List<Map<String, Object>> posts = db.query(
+				SocialPostService.POST_SELECT_BASE + " WHERE p.shop_id = :shopId ORDER BY p.created_at DESC LIMIT 30",
 				new MapSqlParameterSource("shopId", shopId)
 						.addValue("viewerId", viewerUserId == null ? null : viewerUserId.toString()),
 				(rs, i) -> SocialPostService.mapPostRow(rs));
