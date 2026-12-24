@@ -6,6 +6,8 @@
 :root[data-theme="dark"],
 [data-theme="dark"] {
   --whatsapp: #25d366;
+  /* Chat read ticks: crisp gold in dark mode; light mode sets a richer amber-gold below. */
+  --tick-read: #e8c36a;
   --bg: #0c0b09;
   --card-bg: #171410;
   --surface: #221e18;
@@ -37,6 +39,7 @@
 
 :root[data-theme="light"],
 [data-theme="light"] {
+  --tick-read: #8a5a06;
   --bg: #faf8f4;
   --card-bg: #ffffff;
   --surface: #f1ece3;
@@ -365,4 +368,90 @@ html[data-saver="on"] [style*="background-image"]:not([data-keep]) {
   .feed-post-photo {
     max-height: calc(100svh - 25rem - env(safe-area-inset-bottom));
   }
+}
+
+/* Azantix Explore: floating tiles, live picks indicator, and the enlarged floating preview. */
+.explore-float-cell {
+  position: relative;
+}
+.explore-float-tile {
+  transition: box-shadow 0.3s ease, filter 0.3s ease;
+}
+.explore-float-tile:hover,
+.explore-float-tile:focus-visible,
+.explore-float-tile:active {
+  box-shadow: 0 10px 26px -8px rgba(212, 162, 58, 0.55), 0 0 0 1px rgba(232, 195, 106, 0.45);
+  filter: brightness(1.06);
+  z-index: 1;
+}
+.explore-live-dot {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 9999px;
+  background: var(--gold);
+  box-shadow: 0 0 0 0 rgba(212, 162, 58, 0.6);
+}
+.explore-live-dot.is-paused {
+  opacity: 0.45;
+}
+.explore-lightbox {
+  background: rgba(6, 5, 4, 0.62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+:root[data-theme="light"] .explore-lightbox {
+  background: rgba(40, 32, 20, 0.38);
+}
+.explore-lightbox-card {
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(232, 195, 106, 0.25);
+}
+.explore-heart-burst {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .explore-float-tile {
+    animation: explore-bob 6.5s ease-in-out infinite;
+    will-change: transform;
+  }
+  .explore-live-dot:not(.is-paused) {
+    animation: explore-live 2.2s ease-out infinite;
+  }
+  .explore-lightbox {
+    animation: explore-fade 0.25s ease-out both;
+  }
+  .explore-lightbox-card {
+    animation: explore-zoom 0.38s cubic-bezier(0.22, 1, 0.36, 1) both, explore-card-float 5s ease-in-out 0.4s infinite;
+  }
+  .explore-heart-burst {
+    animation: explore-heart-burst 0.9s ease-out forwards;
+  }
+}
+
+@keyframes explore-bob {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -5px, 0); }
+}
+@keyframes explore-live {
+  0% { box-shadow: 0 0 0 0 rgba(212, 162, 58, 0.6); }
+  100% { box-shadow: 0 0 0 7px rgba(212, 162, 58, 0); }
+}
+@keyframes explore-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes explore-zoom {
+  from { opacity: 0; transform: scale(0.82) translateY(18px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes explore-card-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes explore-heart-burst {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+  20% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+  60% { transform: translate(-50%, -60%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -95%) scale(0.85); opacity: 0; }
 }

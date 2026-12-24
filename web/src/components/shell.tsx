@@ -11,7 +11,7 @@ import { ModeSwitch } from "@/components/theme-toggle";
 import { RoleSwitcher } from "@/components/role-switcher";
 import { sectionsFor } from "@/lib/roles";
 import { LanguageSwitcher } from "@/lib/i18n";
-import { Bell } from "lucide-react";
+import { Bell, Send } from "lucide-react";
 import { HomeBottomNav, HOME_TABS, tabActive } from "@/components/home-bottom-nav";
 
 type Menu = "events" | "account" | "workspace";
@@ -141,6 +141,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
           <div className="col-start-2 row-start-1 flex items-center gap-2">
+            <Link href="/messages" aria-label="Messages" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
+              <Send className="size-5" aria-hidden="true" />
+            </Link>
             <Link href="/account/notifications" aria-label="Notifications" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
               <Bell className="size-5" aria-hidden="true" />
             </Link>
@@ -173,6 +176,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     <>
                       <p className="truncate px-3 py-2 text-xs font-semibold text-muted" title={user.name}>{user.name}</p>
                       <RoleSwitcher user={user} onSwitched={(u) => { setUser(u); setMenu(null); }} />
+                      {menuLink("/messages", "Messages")}
+                      {menuLink("/squads", "Squads")}
+                      {menuLink("/communities", "Communities")}
                       {menuLink("/following", "Following")}
                       {menuLink("/account/marketing", "Message preferences")}
                       {menuLink("/applications", "My applications")}

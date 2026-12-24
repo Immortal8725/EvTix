@@ -271,5 +271,7 @@ export function when(iso?: string) {
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
+    // Fixed to South African time so the server (UTC on Vercel) and the visitor's browser render the same text.
+    timeZone: "Africa/Johannesburg",
   }).format(new Date(iso));
 }

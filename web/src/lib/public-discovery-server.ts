@@ -9,7 +9,7 @@ export async function fetchPublicDiscovery(): Promise<DiscoveryEvent[] | null> {
       return {
         id: e.id, slug: e.slug, title: e.title, startDateTime: e.startDateTime,
         city: e.city, venueName: e.venueName, venueAddress: e.venueAddress,
-        listingType: e.listingType, currency: e.currency, category: e.category, bannerImageUrl: e.bannerImageUrl,
+        listingType: e.listingType, currency: e.currency, category: e.category, organiserName: e.organizer?.businessName, bannerImageUrl: e.bannerImageUrl,
         interestedCount: e.interestedCount, fromPrice: prices.length ? Math.min(...prices) : null,
         lat: e.lat, lng: e.lng,
       };

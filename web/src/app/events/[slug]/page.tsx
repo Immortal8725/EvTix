@@ -11,6 +11,7 @@ import { MemoryWall } from "@/components/memory-wall";
 import { EventCommunityPhotos } from "@/components/event-community-photos";
 import { EventGallery } from "@/components/event-gallery";
 import { EventReviews } from "@/components/event-reviews";
+import { PlanWithFriendsButton, SendEventButton } from "@/components/social-phases-ui";
 import { EventSupport } from "@/components/event-support";
 import { Badge } from "@/components/ui";
 import { EventLikeButton } from "@/components/event-like-button";
@@ -202,6 +203,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               Save with a stokvel
             </Link>
           )}
+          <PlanWithFriendsButton eventId={event.id} eventTitle={event.title} eventSlug={event.slug} />
+          <SendEventButton eventId={event.id} eventTitle={event.title} returnPath={"/events/" + event.slug} />
         </div>
         <EventGallery eventId={event.id} />
         {!external && event.status === "published" && <EventCommunityPhotos key={event.id} eventId={event.id} />}
