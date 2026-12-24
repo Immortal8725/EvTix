@@ -70,3 +70,10 @@ export function isPastedLink(url: string): boolean {
   const u = url.trim();
   return /^https?:\/\//i.test(u) && !u.includes("/api/v1/media/") && !u.includes("/storage/v1/object/public/");
 }
+
+/** Attributes of the hidden inputs behind the picker's buttons. */
+export const GALLERY_INPUT_ATTRS = { type: "file", accept: "image/*" } as const;
+/** The camera input asks phones to open the rear camera straight away; desktops fall back to a file dialog. */
+export const CAMERA_INPUT_ATTRS = { type: "file", accept: "image/*", capture: "environment" } as const;
+export const CHOOSE_PHOTO_LABEL = "Choose photo";
+export const TAKE_PHOTO_LABEL = "Take photo";

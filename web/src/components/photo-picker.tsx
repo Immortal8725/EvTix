@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ImagePlus, RefreshCw, Trash2 } from "lucide-react";
+import { Camera, ImagePlus, RefreshCw, Trash2 } from "lucide-react";
 import { uploadWithProgress } from "@/lib/api";
 import {
   canUploadAsIs,
@@ -10,7 +10,11 @@ import {
   jpegName,
   MAX_UPLOAD_BYTES,
   PHOTO_JPEG_QUALITY,
+  CAMERA_INPUT_ATTRS,
+  CHOOSE_PHOTO_LABEL,
+  GALLERY_INPUT_ATTRS,
   PHOTO_UPLOAD_PATH,
+  TAKE_PHOTO_LABEL,
   photoFileProblem,
   scaledSize,
 } from "@/lib/photo-picker";
@@ -80,6 +84,7 @@ export function PhotoPicker({
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
   const [local, setLocal] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -96,6 +101,7 @@ export function PhotoPicker({
     if (problem || !file) {
       setError(problem || "Choose a photo from your gallery or files");
       if (input.current) input.current.value = "";
+      if (camera.current) camera.current.value = "";
       return;
     }
     const objectUrl = URL.createObjectURL(file);
@@ -114,6 +120,7 @@ export function PhotoPicker({
     } finally {
       setProgress(null);
       if (input.current) input.current.value = "";
+      if (camera.current) camera.current.value = "";
     }
   }
 
@@ -157,6 +164,16 @@ export function PhotoPicker({
               <RefreshCw className="size-4" aria-hidden="true" />
               Change
             </button>
+            <button
+              type="button"
+              disabled={busy || disabled}
+              onClick={() => camera.current?.click()}
+              data-testid="retake-photo"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-gold px-4 text-sm font-semibold text-[var(--gold-text)] hover:bg-gold/10 disabled:opacity-60"
+            >
+              <Camera className="size-4" aria-hidden="true" />
+              Retake
+            </button>
             {local && !busy && error && (
               <button
                 type="button"
@@ -189,30 +206,53 @@ export function PhotoPicker({
             (drag ? "border-gold bg-gold/10" : "border-line")
           }
         >
-          <button
-            type="button"
-            disabled={disabled || busy}
-            onClick={() => input.current?.click()}
-            aria-labelledby={id + "-label"}
-            data-testid="choose-photo"
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-gold px-5 text-sm font-semibold text-ink shadow-sm hover:bg-gold-hover disabled:opacity-60"
-          >
-            <ImagePlus className="size-5" aria-hidden="true" />
-            Choose photo
-          </button>
-          <span className="text-xs text-muted">From your gallery, camera or files. JPG, PNG, WebP or GIF.</span>
+          <div className="flex items-center gap-2" role="group" aria-labelledby={id + "-label"}>
+            <button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => input.current?.click()}
+              data-testid="choose-photo"
+              className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full bg-gold px-4 text-sm font-semibold text-ink shadow-sm hover:bg-gold-hover disabled:opacity-60 sm:px-5"
+            >
+              <ImagePlus className="size-5 shrink-0" aria-hidden="true" />
+              {CHOOSE_PHOTO_LABEL}
+            </button>
+            <button
+              type="button"
+              disabled={disabled || busy}
+              onClick={() => camera.current?.click()}
+              data-testid="take-photo"
+              className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-gold bg-transparent px-4 text-sm font-semibold text-[var(--gold-text)] hover:bg-gold/10 disabled:opacity-60 sm:px-5"
+            >
+              <Camera className="size-5 shrink-0" aria-hidden="true" />
+              {TAKE_PHOTO_LABEL}
+            </button>
+          </div>
+          <span className="basis-full text-xs text-muted sm:basis-auto">From your gallery or files, or take a new photo. JPG, PNG, WebP or GIF.</span>
         </div>
       )}
 
       <input
         ref={input}
-        type="file"
-        accept="image/*"
+        type={GALLERY_INPUT_ATTRS.type}
+        accept={GALLERY_INPUT_ATTRS.accept}
         className="sr-only"
         tabIndex={-1}
         disabled={disabled || busy}
         aria-label={label + ": choose a photo from your gallery or files"}
         data-testid="photo-file-input"
+        onChange={(e) => void pick(e.target.files?.[0])}
+      />
+      <input
+        ref={camera}
+        type={CAMERA_INPUT_ATTRS.type}
+        accept={CAMERA_INPUT_ATTRS.accept}
+        capture={CAMERA_INPUT_ATTRS.capture}
+        className="sr-only"
+        tabIndex={-1}
+        disabled={disabled || busy}
+        aria-label={label + ": take a photo with your camera"}
+        data-testid="photo-camera-input"
         onChange={(e) => void pick(e.target.files?.[0])}
       />
 
