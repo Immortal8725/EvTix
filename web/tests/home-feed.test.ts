@@ -51,3 +51,25 @@ test("stories only use events with a real poster, soonest first", () => {
   assert.deepEqual(storyEvents(list).map((e) => e.id), ["a", "b"]);
   assert.deepEqual(feedOrder(list).map((e) => e.id), ["none", "a", "b"]);
 });
+
+test("events that already started follow events that have not started, even when a long end date keeps them listed", () => {
+  const now = new Date("2026-12-23T21:00:00Z");
+  const list = [
+    { id: "flashback", bannerImageUrl: "https://img.example/f.jpg", startDateTime: "2026-12-01T11:00:00Z" },
+    { id: "later", bannerImageUrl: "https://img.example/l.jpg", startDateTime: "2026-12-31T18:00:00Z" },
+    { id: "soon", bannerImageUrl: "https://img.example/s.jpg", startDateTime: "2026-12-24T10:00:00Z" },
+    { id: "noposter", startDateTime: "2026-12-25T10:00:00Z" },
+  ];
+  assert.deepEqual(feedOrder(list, now).map((e) => e.id), ["soon", "noposter", "later", "flashback"]);
+  assert.deepEqual(storyEvents(list, 20, now).map((e) => e.id), ["soon", "later", "flashback"]);
+});
+
+test("when every event has already started, the most recent ones still show", () => {
+  const now = new Date("2026-12-23T21:00:00Z");
+  const list = [
+    { id: "old", bannerImageUrl: "https://img.example/o.jpg", startDateTime: "2026-12-01T11:00:00Z" },
+    { id: "recent", bannerImageUrl: "https://img.example/r.jpg", startDateTime: "2026-12-20T11:00:00Z" },
+  ];
+  assert.deepEqual(feedOrder(list, now).map((e) => e.id), ["recent", "old"]);
+  assert.deepEqual(storyEvents(list, 20, now).map((e) => e.id), ["recent", "old"]);
+});

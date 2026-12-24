@@ -19,26 +19,34 @@ export function EventActions({ event }: { event: Event }) {
     const next = !liked;
     setLiked(next);
     setLikes((n) => n + (next ? 1 : -1));
-    start(() => { void likeEvent(event.id); });
+    start(async () => {
+      await likeEvent(event.id);
+    });
   }
 
   function toggleSave() {
     setSaved((on) => !on);
-    start(() => { void saveEvent(event.id); });
+    start(async () => {
+      await saveEvent(event.id);
+    });
   }
 
   function toggleInterested() {
     const next = !interested;
     setInterestedOn(next);
     setInterestedCount((n) => n + (next ? 1 : -1));
-    start(() => { void setInterested(event.id); });
+    start(async () => {
+      await setInterested(event.id);
+    });
   }
 
   function toggleGoing() {
     const next = !going;
     setGoingOn(next);
     setGoingCount((n) => n + (next ? 1 : -1));
-    start(() => { void setGoing(event.id); });
+    start(async () => {
+      await setGoing(event.id);
+    });
   }
 
   async function share() {
