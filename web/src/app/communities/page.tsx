@@ -82,7 +82,7 @@ export default function CommunitiesPage() {
         </button>
       </header>
 
-      <label className="flex min-h-11 items-center gap-2 rounded-xl bg-input px-3 text-muted focus-within:ring-2 focus-within:ring-gold">
+      <label className="focus-shell flex min-h-11 items-center gap-2 rounded-xl bg-input px-3 text-muted focus-within:ring-2 focus-within:ring-gold">
         <Search className="size-4 shrink-0" aria-hidden="true" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search clubs by city, campus or vibe" className="min-h-11 w-full bg-transparent text-sm text-paper placeholder:text-muted focus:outline-none" />
       </label>

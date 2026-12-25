@@ -421,7 +421,7 @@ export function ExploreGrid({
       ) : (
         <>
           <div className="px-4 pb-3">
-            <label className="flex min-h-11 items-center gap-2 rounded-xl bg-input px-3 text-muted focus-within:ring-2 focus-within:ring-gold">
+            <label className="focus-shell flex min-h-11 items-center gap-2 rounded-xl bg-input px-3 text-muted focus-within:ring-2 focus-within:ring-gold">
               <Search className="size-4 shrink-0" aria-hidden="true" />
               <span className="sr-only">Search events</span>
               <input
