@@ -5,9 +5,9 @@ import { fetchPublicDiscovery } from "@/lib/public-discovery-server";
 import { MarketBrowse } from "@/components/market-browse";
 
 export const metadata: Metadata = pageMeta({
-  title: "Azantix Market: Tickets, Food, Catering, Beauty, Services & Shops | Azantix",
+  title: "Azantix Market: Tickets, Churches, Activities, Food, Catering, Beauty, Services & Shops | Azantix",
   description:
-    "Browse the Azantix Market by category: event tickets, food and drinks, catering and urgent event backup, beauty and grooming, skills and services, fashion and local shops across South Africa.",
+    "Browse the Azantix Market by category: event tickets, churches and gospel events, activities and recurring events, food and drinks, catering and urgent event backup, beauty and grooming, skills and services, fashion and local shops across South Africa.",
   path: "/market",
 });
 
