@@ -42,7 +42,7 @@ export default function PlanPage() {
   if (err === "login") return (
     <div className="mx-auto max-w-sm py-10 text-center">
       <p className="font-semibold text-paper">Sign in as an organiser to see where to play</p>
-      <Link href="/login?next=/organizer/plan" className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-gold px-6 text-sm font-semibold text-ink">Sign in</Link>
+      <Link href="/login?next=/organizer/plan" className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-action px-6 text-sm font-semibold text-action-fg">Sign in</Link>
     </div>
   );
   if (err) return <p role="alert" className="text-danger">{err}</p>;

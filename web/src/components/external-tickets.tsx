@@ -28,7 +28,7 @@ export function ExternalTickets({ title, ended, cancelled, sourceNote, ...e }: P
           target="_blank"
           rel="noopener noreferrer nofollow"
           aria-label={`${label} for ${title} (opens the official seller in a new tab)`}
-          className="inline-flex items-center gap-1 rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink hover:bg-gold-hover"
+          className="inline-flex items-center gap-1 rounded-full bg-action px-5 py-2.5 text-sm font-semibold text-action-fg hover:bg-action-hover"
         >
           {label} <span aria-hidden="true">↗</span>
         </a>

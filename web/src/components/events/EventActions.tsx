@@ -116,14 +116,14 @@ export function EventActions({ event }: { event: Event }) {
       ) : (
         <p className="text-sm text-muted">{price}</p>
       )}
-      <a href={event.ticketUrl} target="_blank" rel="noopener noreferrer" className="flex h-14 items-center justify-center rounded-[16px] bg-gold text-base font-semibold text-ink">
+      <a href={event.ticketUrl} target="_blank" rel="noopener noreferrer" className="flex h-14 items-center justify-center rounded-[16px] bg-action text-base font-semibold text-action-fg">
         Get tickets
       </a>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" aria-pressed={interested} onClick={toggleInterested} className={`min-h-11 rounded-[16px] border text-sm font-semibold ${interested ? "border-gold bg-gold/15 text-gold" : "border-line text-paper"}`}>
           Interested · {interestedCount}
         </button>
-        <button type="button" aria-pressed={going} onClick={toggleGoing} className={`min-h-11 rounded-[16px] border text-sm font-semibold ${going ? "border-gold bg-gold/15 text-gold" : "border-line text-paper"}`}>
+        <button type="button" aria-pressed={going} onClick={toggleGoing} className={`min-h-11 rounded-[16px] border text-sm font-semibold ${going ? "border-action bg-action/15 text-action-text" : "border-line text-paper"}`}>
           Going · {goingCount}
         </button>
       </div>

@@ -45,7 +45,7 @@ export default async function ResalePage() {
         </details>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Link href="/tickets" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--surface)] text-sm font-semibold text-paper hover:opacity-90">List a ticket</Link>
-          <Link href="/explore" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-gold text-sm font-semibold text-ink hover:bg-gold-2">Find events</Link>
+          <Link href="/explore" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-action text-sm font-semibold text-action-fg hover:bg-action-2">Find events</Link>
         </div>
       </header>
 

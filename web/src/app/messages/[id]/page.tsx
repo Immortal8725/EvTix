@@ -115,7 +115,7 @@ export default function MessageThreadPage() {
           <p className="text-sm font-semibold text-paper">Message request from @{thread.peer.handle}</p>
           <p className="mt-0.5 text-xs text-muted">Accept to move this chat to your Messages inbox.</p>
           <div className="mt-3 flex gap-2">
-            <button type="button" onClick={handleAccept} className="inline-flex min-h-9 flex-1 items-center justify-center rounded-lg bg-gold text-xs font-semibold text-ink">
+            <button type="button" onClick={handleAccept} className="inline-flex min-h-9 flex-1 items-center justify-center rounded-lg bg-action text-xs font-semibold text-action-fg">
               Accept
             </button>
             <button type="button" onClick={handleDecline} className="inline-flex min-h-9 flex-1 items-center justify-center rounded-lg border border-line bg-[var(--card-bg)] text-xs font-semibold text-paper">
@@ -162,7 +162,7 @@ export default function MessageThreadPage() {
           placeholder="Message…"
           className="min-h-11 flex-1 rounded-full border border-line bg-input px-4 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none"
         />
-        <button type="submit" disabled={sending || !draft.trim()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-semibold text-ink disabled:opacity-50">
+        <button type="submit" disabled={sending || !draft.trim()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-action px-4 text-sm font-semibold text-action-fg disabled:opacity-50">
           <Send className="size-4" aria-hidden="true" />
           <span>Send</span>
         </button>

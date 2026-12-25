@@ -35,7 +35,7 @@ export default function BoxOfficePage() {
         or wristband code. Scanners cannot sell.
       </p>
       <div className="flex flex-wrap gap-3">
-        <button className="rounded-full bg-gold px-4 py-2 font-semibold text-ink"
+        <button className="rounded-full bg-action px-4 py-2 font-semibold text-action-fg"
           onClick={() => downloadWithToken(bulkPdfPath(id), getToken(), "azantix-tickets.pdf").catch((e) => toast.error(e.message))}>
           Print all tickets (PDF)
         </button>

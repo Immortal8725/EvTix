@@ -199,7 +199,7 @@ export default function TicketsPage() {
               <Link href="/account/notifications" aria-label="Notifications" className={button + " relative !flex-none w-11 px-0"}>
                 <Bell className="size-4" aria-hidden="true" />
                 {pendingCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-ink">
+                  <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-action px-1 text-[10px] font-bold text-action-fg">
                     {pendingCount}
                   </span>
                 )}
@@ -210,7 +210,7 @@ export default function TicketsPage() {
             </>
           ) : (
             <>
-              <Link href={LOGIN} className={button + " !bg-gold !text-ink"}>Sign in</Link>
+              <Link href={LOGIN} className={button + " !bg-action !text-action-fg"}>Sign in</Link>
               <ShareFallbackButton />
               <Link href="/explore?view=people" aria-label="Find people" className={button + " !flex-none w-11 px-0"}>
                 <UserPlus className="size-4" aria-hidden="true" />
@@ -285,7 +285,7 @@ export default function TicketsPage() {
         <div className="space-y-4 px-4 py-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-paper">My Wall (Posts &amp; Reposts)</h2>
-            <Link href="/posts?compose=1" className="inline-flex min-h-8 items-center rounded-full bg-gold px-3 text-xs font-semibold text-ink hover:bg-gold-hover">
+            <Link href="/posts?compose=1" className="inline-flex min-h-8 items-center rounded-full bg-action px-3 text-xs font-semibold text-action-fg hover:bg-action-hover">
               + New Post
             </Link>
           </div>
@@ -308,7 +308,7 @@ export default function TicketsPage() {
         <div role="alert" className="mx-4 my-6 space-y-3 rounded-2xl border border-line bg-card p-5 text-center">
           <p className="font-semibold text-paper">We couldn&apos;t load your tickets</p>
           <p className="text-sm text-muted">{error}</p>
-          <button type="button" onClick={() => setAttempt((n) => n + 1)} className="inline-flex min-h-10 items-center justify-center rounded-lg bg-gold px-5 text-sm font-semibold text-ink">
+          <button type="button" onClick={() => setAttempt((n) => n + 1)} className="inline-flex min-h-10 items-center justify-center rounded-lg bg-action px-5 text-sm font-semibold text-action-fg">
             Try again
           </button>
         </div>
@@ -415,7 +415,7 @@ function ShareFallbackButton() {
 function FollowAction({ profile, signedIn }: { profile: Suggestion; signedIn: boolean }) {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
-  const cls = "mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-lg px-3 text-sm font-semibold " + (on ? "bg-[var(--surface)] text-paper" : "bg-gold text-ink");
+  const cls = "mt-2 inline-flex min-h-9 w-full items-center justify-center rounded-lg px-3 text-sm font-semibold " + (on ? "bg-[var(--surface)] text-paper" : "bg-action text-action-fg");
   if (!signedIn) return <Link href={"/login?next=" + encodeURIComponent(safeNext("/tickets")) + "&reason=follow"} className={cls}>Follow</Link>;
   return (
     <button type="button" disabled={busy} aria-pressed={on} className={cls} onClick={async () => {

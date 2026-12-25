@@ -271,7 +271,7 @@ export default function ManageShopPage() {
         </p>
         <Link
           href="/login?next=/shops/manage"
-          className="inline-flex min-h-10 items-center rounded-xl bg-gold px-5 text-sm font-semibold text-ink hover:bg-gold-hover"
+          className="inline-flex min-h-10 items-center rounded-xl bg-action px-5 text-sm font-semibold text-action-fg hover:bg-action-hover"
         >
           Sign in to continue
         </Link>
@@ -428,7 +428,7 @@ export default function ManageShopPage() {
         <button
           type="submit"
           disabled={savingShop || shopPhotoBusy}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold px-5 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-action px-5 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60"
         >
           {savingShop ? "Saving…" : activeShop ? "Save shop changes" : "Activate Shop Role"}
         </button>
@@ -586,7 +586,7 @@ export default function ManageShopPage() {
             <button
               type="submit"
               disabled={savingItem || itemPhotoBusy}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60"
             >
               <Plus className="size-4" aria-hidden="true" />
               {savingItem ? "Adding…" : "Add to menu / price list"}
@@ -619,7 +619,7 @@ export default function ManageShopPage() {
           <button
             type="submit"
             disabled={posting || postPhotoBusy}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60"
           >
             <Send className="size-4" aria-hidden="true" />
             {posting ? "Publishing…" : "Publish Shop Post"}

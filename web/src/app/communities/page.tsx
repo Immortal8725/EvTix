@@ -76,7 +76,7 @@ export default function CommunitiesPage() {
           <p className="text-xs uppercase tracking-[0.2em] text-muted">Public clubs</p>
           <h1 className="font-display text-4xl">Communities</h1>
         </div>
-        <button type="button" onClick={() => setCreateOpen(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover">
+        <button type="button" onClick={() => setCreateOpen(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover">
           <Plus className="size-4" aria-hidden="true" />
           <span>New club</span>
         </button>
@@ -133,7 +133,7 @@ export default function CommunitiesPage() {
               <button
                 type="button"
                 onClick={() => toggleJoin(c)}
-                className={"min-h-9 shrink-0 rounded-lg px-3.5 text-xs font-semibold " + (c.joined ? "border border-line bg-[var(--surface)] text-paper" : "bg-gold text-ink")}
+                className={"min-h-9 shrink-0 rounded-lg px-3.5 text-xs font-semibold " + (c.joined ? "border border-line bg-[var(--surface)] text-paper" : "bg-action text-action-fg")}
               >
                 {c.joined ? "Joined" : "Join"}
               </button>
@@ -171,7 +171,7 @@ export default function CommunitiesPage() {
               <span className="text-xs font-semibold text-muted">Description</span>
               <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={280} rows={3} placeholder="What brings this community together?" className="mt-1 w-full rounded-xl border border-line bg-input p-3 text-sm text-paper focus:border-gold focus:outline-none" />
             </label>
-            <button type="submit" disabled={busy} className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-gold px-4 text-sm font-semibold text-ink">
+            <button type="submit" disabled={busy} className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-action px-4 text-sm font-semibold text-action-fg">
               {busy ? "Creating…" : "Create club"}
             </button>
           </form>

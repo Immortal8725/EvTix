@@ -1,39 +1,48 @@
 @import "tailwindcss";
 
 /* Azantix identity: one Instagram-style look for the whole platform, with two simple palettes.
-   Dark (warm near-black with gold) is the default. Light uses the same layout on a warm off-white. */
+   Dark (Obsidian Black canvas, Charcoal Slate surfaces, Cream White text, Rich Gold branding and
+   Deep Emerald engagement actions) is the default. Light uses the same layout on a warm off-white. */
 :root,
 :root[data-theme="dark"],
 [data-theme="dark"] {
   --whatsapp: #25d366;
   /* Chat read ticks: crisp gold in dark mode; light mode sets a richer amber-gold below. */
-  --tick-read: #e8c36a;
-  --bg: #0c0b09;
-  --card-bg: #171410;
-  --surface: #221e18;
-  --input-bg: #221e18;
-  --fg: #f4efe6;
-  --muted: #a89b8c;
-  --line: #2e2820;
-  --gold: #d4a23a;
-  --gold-2: #e8c36a;
-  --gold-hover: #e8c36a;
-  --ember: #d4a23a;
-  --ember-hover: #e8c36a;
+  --tick-read: #c5a880;
+  --bg: #121212;
+  --card-bg: #1e1e1e;
+  --surface: #262626;
+  --input-bg: #262626;
+  --fg: #f5f2eb;
+  --muted: #a3a098;
+  --line: #2e2e2e;
+  --gold: #c5a880;
+  --gold-2: #d8c3a3;
+  --gold-hover: #d8c3a3;
+  --ember: #c5a880;
+  --ember-hover: #d8c3a3;
+  /* Engagement actions (Get Tickets, Going, Confirm, Follow, Buy) and live/unread badges.
+     Light mode maps these back to its gold buttons below, so light styling is unchanged. */
+  --action: #059669;
+  --action-hover: #10b981;
+  /* Obsidian text on emerald: white on #059669 is only 3.8:1 and on #10B981 2.5:1, while
+     #121212 reaches 5.0:1 and 7.4:1, so emerald buttons stay readable on a phone outdoors. */
+  --action-fg: #121212;
+  --action-text: #34d399;
   --ink: #1a1408;
-  --paper: #f4efe6;
-  --gold-text: #d4a23a;
-  --gold-2-text: #e8c36a;
-  --ember-text: #d4a23a;
+  --paper: #f5f2eb;
+  --gold-text: #c5a880;
+  --gold-2-text: #d8c3a3;
+  --ember-text: #c5a880;
   --success: #7fd49b;
   --danger: #ff8a80;
   --ph-s: 6%;
   --ph-l1: 19%;
   --ph-l2: 12%;
-  --ph-fg: #f4efe6;
-  --ph-mark: #a89b8c;
+  --ph-fg: #f5f2eb;
+  --ph-mark: #a3a098;
   --ph-ring: rgba(232, 195, 106, 0.16);
-  --ph-spark: #d4a23a;
+  --ph-spark: #c5a880;
   color-scheme: dark;
 }
 
@@ -52,6 +61,10 @@
   --gold-hover: #c4922a;
   --ember: #d4a23a;
   --ember-hover: #c4922a;
+  --action: #d4a23a;
+  --action-hover: #c4922a;
+  --action-fg: #1a1408;
+  --action-text: #7a5310;
   --ink: #1a1408;
   --paper: #14110d;
   --gold-text: #7a5310;
@@ -78,6 +91,10 @@
   --color-ember: var(--ember);
   --color-ember-hover: var(--ember-hover);
   --color-ember-text: var(--ember-text);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-fg: var(--action-fg);
+  --color-action-text: var(--action-text);
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-muted: var(--muted);
@@ -339,14 +356,14 @@ html[data-saver="on"] [style*="background-image"]:not([data-keep]) {
 
 /* Full-screen story viewer: always the dark palette, like Instagram stories, in both modes. */
 .ig-story {
-  --bg: #0c0b09;
-  --surface: #221e18;
-  --fg: #f4efe6;
-  --paper: #f4efe6;
-  --muted: #a89b8c;
-  --line: #2e2820;
-  --gold: #d4a23a;
-  --gold-text: #d4a23a;
+  --bg: #121212;
+  --surface: #262626;
+  --fg: #f5f2eb;
+  --paper: #f5f2eb;
+  --muted: #a3a098;
+  --line: #2e2e2e;
+  --gold: #c5a880;
+  --gold-text: #c5a880;
   --ink: #1a1408;
   color-scheme: dark;
 }

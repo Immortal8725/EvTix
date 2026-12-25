@@ -91,7 +91,7 @@ export function FollowActionButton({
     : "inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition-opacity disabled:opacity-60";
   const toneCls = active
     ? "border border-line bg-[var(--surface)] text-paper hover:opacity-90"
-    : "bg-gold text-ink hover:bg-gold-hover";
+    : "bg-action text-action-fg hover:bg-action-hover";
 
   if (!signedIn) {
     const next = safeNext(returnPath || "/u/" + encodeURIComponent(handle));
@@ -235,7 +235,7 @@ ${url}`;
         <button
           type="button"
           onClick={shareNative}
-          className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover"
+          className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
         >
           <Share2 className="size-4" aria-hidden="true" />
           <span>Share link</span>
@@ -492,7 +492,7 @@ export function EditProfileModal({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
+            className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60"
           >
             {saving ? "Saving…" : "Save profile"}
           </button>

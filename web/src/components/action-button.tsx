@@ -12,7 +12,7 @@ const TONE = {
 } as const;
 
 const BASE = {
-  gold: "bg-gold text-ink hover:bg-gold-hover",
+  gold: "bg-action text-action-fg hover:bg-action-hover",
   ember: "bg-ember text-ink hover:bg-ember-hover",
   paper: "bg-paper text-ink hover:bg-white",
   ghost: "bg-transparent border border-line text-paper hover:border-gold",

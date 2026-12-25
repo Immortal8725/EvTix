@@ -22,7 +22,7 @@ export function LoadError({ message, onRetry, title = "Something went wrong" }: 
       <button
         type="button"
         onClick={() => (onRetry ? onRetry() : location.reload())}
-        className="rounded-full bg-gold px-5 py-2 font-semibold text-ink"
+        className="rounded-full bg-action px-5 py-2 font-semibold text-action-fg"
       >
         Try again
       </button>

@@ -52,7 +52,7 @@ export function AdsConsent() {
     <div className="fixed inset-x-3 bottom-20 z-40 space-y-2 rounded-2xl border border-line bg-card p-4 text-sm shadow-lg md:bottom-4 md:left-auto md:max-w-sm" role="dialog" aria-label="Ad cookies">
       <p>Stories are free to read because of Google ads. Google uses cookies to show and measure them. Allow ad cookies?</p>
       <div className="flex gap-2">
-        <button type="button" className="rounded-full bg-gold px-4 py-1.5 font-semibold text-ink" onClick={() => choose("yes")}>Allow</button>
+        <button type="button" className="rounded-full bg-action px-4 py-1.5 font-semibold text-action-fg" onClick={() => choose("yes")}>Allow</button>
         <button type="button" className="rounded-full border border-line px-4 py-1.5" onClick={() => choose("no")}>No thanks</button>
       </div>
       <a href="/privacy#cookies" className="block text-xs text-muted underline">How we use cookies</a>

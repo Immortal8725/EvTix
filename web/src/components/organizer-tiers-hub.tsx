@@ -205,7 +205,7 @@ export function OrganizerTiersHub() {
         ) : !signedIn ? (
           <Link
             href="/login?next=/organizer/tiers"
-            className="inline-flex min-h-9 items-center rounded-xl bg-gold px-4 text-xs font-semibold text-ink hover:bg-gold-hover"
+            className="inline-flex min-h-9 items-center rounded-xl bg-action px-4 text-xs font-semibold text-action-fg hover:bg-action-hover"
           >
             Sign in to view your tier &amp; live insights
           </Link>
@@ -313,7 +313,7 @@ export function OrganizerTiersHub() {
                       onClick={() => handleUpgrade(plan.tier as Exclude<OrganizerTier, "FREE">)}
                       className={
                         isCrown || isGoldHighlight
-                          ? "inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-gold px-4 text-xs font-bold text-ink hover:bg-gold-hover disabled:opacity-60"
+                          ? "inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-action px-4 text-xs font-bold text-action-fg hover:bg-action-hover disabled:opacity-60"
                           : "inline-flex min-h-10 w-full items-center justify-center rounded-xl border border-gold/60 bg-gold/10 px-4 text-xs font-bold text-[var(--gold-text)] hover:bg-gold/20 disabled:opacity-60"
                       }
                     >
@@ -381,7 +381,7 @@ export function OrganizerTiersHub() {
             </p>
             <Link
               href="/login?next=/organizer/tiers"
-              className="mt-4 inline-flex min-h-9 items-center rounded-xl bg-gold px-4 text-xs font-semibold text-ink hover:bg-gold-hover"
+              className="mt-4 inline-flex min-h-9 items-center rounded-xl bg-action px-4 text-xs font-semibold text-action-fg hover:bg-action-hover"
             >
               Sign in
             </Link>
@@ -650,7 +650,7 @@ function LockedCallout({
       <button
         type="button"
         onClick={onUpgrade}
-        className="inline-flex min-h-9 shrink-0 items-center rounded-xl bg-gold px-4 text-xs font-bold text-ink hover:bg-gold-hover"
+        className="inline-flex min-h-9 shrink-0 items-center rounded-xl bg-action px-4 text-xs font-bold text-action-fg hover:bg-action-hover"
       >
         Unlock {tierName.split("·")[0].trim()}
       </button>

@@ -239,10 +239,23 @@ export function MenuDrawerButton({ user }: { user: User | null }) {
             role="dialog"
             aria-modal="true"
             aria-label="Azantix menu"
-            className="absolute inset-y-0 left-0 flex w-[88%] max-w-sm flex-col overflow-y-auto overscroll-contain border-r border-line bg-page text-paper shadow-2xl motion-safe:animate-[slideInLeft_.2s_ease-out]"
+            className="absolute inset-y-0 left-0 flex w-[88%] max-w-sm flex-col overflow-y-auto overscroll-contain border-r border-line bg-card text-paper shadow-2xl motion-safe:animate-[slideInLeft_.2s_ease-out]"
           >
             <div className="flex items-center justify-between px-4 pb-1 pt-3">
-              <p className="text-2xl font-extrabold tracking-tight">Menu</p>
+              {/* Icon-only light/dark toggle sits right beside the Menu title (Azantix identity). */}
+              <div className="flex items-center gap-1">
+                <p className="text-2xl font-extrabold tracking-tight">Menu</p>
+                <button
+                  type="button"
+                  onClick={flipTheme}
+                  aria-label={light ? "Switch to dark mode" : "Switch to light mode"}
+                  title={light ? "Switch to dark mode" : "Switch to light mode"}
+                  data-testid="menu-theme-toggle"
+                  className="inline-flex size-10 items-center justify-center rounded-full text-[var(--gold-text)] transition-colors hover:bg-input"
+                >
+                  {light ? <Moon className="size-5" aria-hidden="true" /> : <Sun className="size-5" aria-hidden="true" />}
+                </button>
+              </div>
               <button
                 type="button"
                 data-drawer-close
@@ -279,7 +292,7 @@ export function MenuDrawerButton({ user }: { user: User | null }) {
                   <p className="text-base font-bold">Welcome to Azantix</p>
                   <p className="mt-0.5 text-sm text-muted">Sign in to see your tickets, shops and messages.</p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <Link href="/login" onClick={close} className="inline-flex min-h-10 items-center justify-center rounded-xl bg-gold text-sm font-semibold text-ink hover:bg-gold-hover">
+                    <Link href="/login" onClick={close} className="inline-flex min-h-10 items-center justify-center rounded-xl bg-action text-sm font-semibold text-action-fg hover:bg-action-hover">
                       Sign in
                     </Link>
                     <Link href="/login" onClick={close} className="inline-flex min-h-10 items-center justify-center rounded-xl border border-line bg-[var(--surface)] text-sm font-semibold text-paper hover:border-gold">
@@ -347,12 +360,8 @@ export function MenuDrawerButton({ user }: { user: User | null }) {
                 ])}
               </div>
 
-              <div className="rounded-2xl border border-line bg-card p-1.5">
-                <button type="button" onClick={flipTheme} className={sectionBtn} aria-pressed={light}>
-                  {light ? <Moon className="size-6 shrink-0" aria-hidden="true" /> : <Sun className="size-6 shrink-0" aria-hidden="true" />}
-                  <span className="flex-1">{light ? "Switch to dark mode" : "Switch to light mode"}</span>
-                </button>
-                {signedIn && (
+              {signedIn && (
+                <div className="rounded-2xl border border-line bg-card p-1.5">
                   <button
                     type="button"
                     className={sectionBtn}
@@ -366,8 +375,8 @@ export function MenuDrawerButton({ user }: { user: User | null }) {
                     <LogOut className="size-6 shrink-0" aria-hidden="true" />
                     Sign out
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </div>,

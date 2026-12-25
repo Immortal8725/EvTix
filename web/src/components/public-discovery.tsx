@@ -114,7 +114,7 @@ export function PublicDiscovery({ mode, events, query = "", city: initialCity = 
           <>
             <p>Location is optional. Allow it to find events within the distance you choose.</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={locate} disabled={locating} className="min-h-11 rounded-full bg-gold px-4 text-sm font-semibold text-ink disabled:opacity-65">
+              <button type="button" onClick={locate} disabled={locating} className="min-h-11 rounded-full bg-action px-4 text-sm font-semibold text-action-fg disabled:opacity-65">
                 {locating ? "Finding your location…" : here ? "Update my location" : "Use my location"}
               </button>
               <Link href="/explore?view=venue" className={action}>Browse by venue instead</Link>

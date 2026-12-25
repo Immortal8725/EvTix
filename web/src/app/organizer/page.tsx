@@ -42,7 +42,7 @@ export default function OrganizerHome() {
     return (
       <div className="mx-auto max-w-sm py-10 text-center">
         <p className="font-semibold text-paper">Sign in to open your organiser dashboard</p>
-        <Link href={"/login?next=" + encodeURIComponent("/organizer")} className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-gold px-6 text-sm font-semibold text-ink">Sign in</Link>
+        <Link href={"/login?next=" + encodeURIComponent("/organizer")} className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-action px-6 text-sm font-semibold text-action-fg">Sign in</Link>
       </div>
     );
   }
@@ -86,7 +86,7 @@ export default function OrganizerHome() {
         </div>
         <p className="mt-3 text-sm text-paper">Sales, scans, payouts</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          <Link href="/organizer/events/new" className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-gold text-sm font-semibold text-ink hover:bg-gold-2"><Plus size={16} aria-hidden="true" />Create event</Link>
+          <Link href="/organizer/events/new" className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-action text-sm font-semibold text-action-fg hover:bg-action-2"><Plus size={16} aria-hidden="true" />Create event</Link>
           <Link href="/organizer/plan" className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-[var(--surface)] text-sm font-semibold text-paper hover:opacity-90"><MapPin size={16} aria-hidden="true" />Where to play</Link>
         </div>
       </header>

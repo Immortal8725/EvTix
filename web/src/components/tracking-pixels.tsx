@@ -37,7 +37,7 @@ export function TrackingPixels({ eventId }: { eventId: string }) {
     <div className="card fixed inset-x-3 bottom-20 z-40 space-y-2 p-4 text-sm md:bottom-4 md:left-auto md:max-w-sm" role="dialog" aria-label="Marketing cookies">
       <p>The organiser uses Meta and Google ads cookies to measure their adverts. Allow them?</p>
       <div className="flex gap-2">
-        <button className="rounded-full bg-gold px-4 py-1.5 font-semibold text-ink" onClick={() => { localStorage.setItem(CONSENT_KEY, "yes"); setConsent("yes"); }}>Allow</button>
+        <button className="rounded-full bg-action px-4 py-1.5 font-semibold text-action-fg" onClick={() => { localStorage.setItem(CONSENT_KEY, "yes"); setConsent("yes"); }}>Allow</button>
         <button className="rounded-full border border-white/20 px-4 py-1.5" onClick={() => { localStorage.setItem(CONSENT_KEY, "no"); setConsent("no"); }}>No thanks</button>
       </div>
     </div>

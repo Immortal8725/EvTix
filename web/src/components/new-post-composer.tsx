@@ -411,7 +411,7 @@ export function NewPostComposer({
           disabled={!ready || publishing}
           className={
             "mr-1 inline-flex min-h-9 min-w-[64px] items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors " +
-            (ready || publishing ? "bg-gold text-ink hover:bg-gold-hover" : "bg-[var(--surface)] text-muted")
+            (ready || publishing ? "bg-action text-action-fg hover:bg-action-hover" : "bg-[var(--surface)] text-muted")
           }
         >
           {publishing && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}

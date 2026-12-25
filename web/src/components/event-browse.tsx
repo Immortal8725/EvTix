@@ -119,7 +119,7 @@ export function EventBrowse({ events, initialQuery = "", searchId }: { events: E
             {filtersOn(place, cat, q, radius) ? radius != null ? `No events within ${radius} km. Try a wider distance.` : "No events match these filters. Try another city or category." : "New events are on the way. Check back soon."}
           </p>
           {filtersOn(place, cat, q, radius) && (
-            <button onClick={clear} className="rounded-full bg-gold px-5 py-2 font-semibold text-ink">{t("browse.clear")}</button>
+            <button onClick={clear} className="rounded-full bg-action px-5 py-2 font-semibold text-action-fg">{t("browse.clear")}</button>
           )}
         </div>
       )}

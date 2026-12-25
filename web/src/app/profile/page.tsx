@@ -70,7 +70,7 @@ function MyProfileInner() {
         <div className="flex flex-col gap-2.5 sm:flex-row sm:justify-center">
           <Link
             href="/login?next=/profile"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-gold px-5 text-sm font-semibold text-ink hover:bg-gold-hover"
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-action px-5 text-sm font-semibold text-action-fg hover:bg-action-hover"
           >
             <LogIn className="size-4" aria-hidden="true" />
             Sign in
@@ -94,7 +94,7 @@ function MyProfileInner() {
         <p className="text-sm text-muted">Please check your connection or visit My Tickets.</p>
         <Link
           href="/tickets"
-          className="inline-flex min-h-11 items-center rounded-xl bg-gold px-5 text-sm font-semibold text-ink hover:bg-gold-hover"
+          className="inline-flex min-h-11 items-center rounded-xl bg-action px-5 text-sm font-semibold text-action-fg hover:bg-action-hover"
         >
           Open My Tickets
         </Link>

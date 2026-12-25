@@ -191,7 +191,7 @@ function CreatorDashboardInner() {
         </p>
         <Link
           href="/login?next=/dashboard"
-          className="inline-flex min-h-11 items-center rounded-xl bg-gold px-6 text-sm font-semibold text-ink hover:bg-gold-hover"
+          className="inline-flex min-h-11 items-center rounded-xl bg-action px-6 text-sm font-semibold text-action-fg hover:bg-action-hover"
         >
           Sign in
         </Link>

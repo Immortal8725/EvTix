@@ -318,7 +318,7 @@ export function ExplorePreview({
           <Link
             href={path}
             onClick={() => onSignal(event, "open")}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-gold px-4 text-sm font-semibold text-ink"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-action px-4 text-sm font-semibold text-action-fg"
           >
             <Ticket className="size-4" aria-hidden="true" />
             View event / Tickets

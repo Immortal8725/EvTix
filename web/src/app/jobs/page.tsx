@@ -53,7 +53,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
         </details>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Link href="/jobs/profile" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[var(--surface)] text-sm font-semibold text-paper hover:opacity-90">My crew profile</Link>
-          <Link href="/jobs/register" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-gold text-sm font-semibold text-ink hover:bg-gold-2">Join the roster</Link>
+          <Link href="/jobs/register" className="inline-flex min-h-10 items-center justify-center rounded-lg bg-action text-sm font-semibold text-action-fg hover:bg-action-2">Join the roster</Link>
         </div>
       </header>
 

@@ -155,7 +155,7 @@ function MenuItemCard({ item, shopName, phone, sellerHandle }: { item: ShopItem;
               href={waUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gold px-3.5 text-xs font-semibold text-ink hover:bg-gold-hover"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-action px-3.5 text-xs font-semibold text-action-fg hover:bg-action-hover"
             >
               <MessageCircle className="size-3.5" aria-hidden="true" />
               Send order inquiry
@@ -163,7 +163,7 @@ function MenuItemCard({ item, shopName, phone, sellerHandle }: { item: ShopItem;
           ) : (
             <Link
               href={messageSellerHref(sellerHandle, item.name || shopName)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gold px-3.5 text-xs font-semibold text-ink hover:bg-gold-hover"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-action px-3.5 text-xs font-semibold text-action-fg hover:bg-action-hover"
             >
               <MessageCircle className="size-3.5" aria-hidden="true" />
               Message shop
@@ -367,7 +367,7 @@ export function ShopStorefront({ slug }: { slug: string }) {
                 href={directWa}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
               >
                 <MessageCircle className="size-4" aria-hidden="true" />
                 WhatsApp Shop
@@ -375,7 +375,7 @@ export function ShopStorefront({ slug }: { slug: string }) {
             ) : (
               <Link
                 href={messageSellerHref(shop.ownerHandle, shop.name)}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
               >
                 <MessageCircle className="size-4" aria-hidden="true" />
                 Message Shop
@@ -514,7 +514,7 @@ export function ShopStorefront({ slug }: { slug: string }) {
                 <button
                   type="submit"
                   disabled={savingRating}
-                  className="inline-flex min-h-9 items-center rounded-xl bg-gold px-4 text-xs font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
+                  className="inline-flex min-h-9 items-center rounded-xl bg-action px-4 text-xs font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60"
                 >
                   {savingRating ? "Saving…" : "Submit rating"}
                 </button>

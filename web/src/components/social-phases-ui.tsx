@@ -193,7 +193,7 @@ export function SendToModal({
                       type="button"
                       disabled={sent || busyId === key}
                       onClick={() => sendToSquad(sq)}
-                      className={"inline-flex min-h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold " + (sent ? "bg-[var(--surface)] text-success" : "bg-gold text-ink")}
+                      className={"inline-flex min-h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold " + (sent ? "bg-[var(--surface)] text-success" : "bg-action text-action-fg")}
                     >
                       {sent ? <Check className="size-3.5" /> : <Send className="size-3.5" />}
                       <span>{sent ? "Sent" : "Send"}</span>
@@ -230,7 +230,7 @@ export function SendToModal({
                       type="button"
                       disabled={sent || busyId === key}
                       onClick={() => sendToPerson(p)}
-                      className={"inline-flex min-h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold " + (sent ? "bg-[var(--surface)] text-success" : "bg-gold text-ink")}
+                      className={"inline-flex min-h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold " + (sent ? "bg-[var(--surface)] text-success" : "bg-action text-action-fg")}
                     >
                       {sent ? <Check className="size-3.5" /> : <Send className="size-3.5" />}
                       <span>{sent ? "Sent" : "Send"}</span>
@@ -331,7 +331,7 @@ export function PlanWithFriendsButton({ eventId, eventTitle, eventSlug }: { even
       <button
         type="button"
         onClick={trigger}
-        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-gold px-3 text-xs font-semibold text-ink hover:bg-gold-hover"
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-action px-3 text-xs font-semibold text-action-fg hover:bg-action-hover"
       >
         <Users className="size-3.5" aria-hidden="true" />
         <span>Plan with friends</span>
@@ -355,7 +355,7 @@ export function PlanWithFriendsButton({ eventId, eventTitle, eventSlug }: { even
                 className="mt-1 min-h-11 w-full rounded-xl border border-line bg-input px-3 text-sm text-paper focus:border-gold focus:outline-none"
               />
             </label>
-            <button type="submit" disabled={busy} className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60">
+            <button type="submit" disabled={busy} className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60">
               {busy ? "Creating squad…" : "Create squad"}
             </button>
           </form>
@@ -462,7 +462,7 @@ export function CloseFriendsModal({ open, onClose }: { open: boolean; onClose: (
                     onClick={() => toggleFriend(f.userId, f.isCloseFriend)}
                     className={
                       "inline-flex min-h-8 items-center gap-1 rounded-lg px-3 text-xs font-semibold " +
-                      (f.isCloseFriend ? "bg-gold text-ink" : "border border-line bg-[var(--surface)] text-paper")
+                      (f.isCloseFriend ? "bg-action text-action-fg" : "border border-line bg-[var(--surface)] text-paper")
                     }
                   >
                     <Star className={"size-3.5 " + (f.isCloseFriend ? "fill-ink" : "")} aria-hidden="true" />
