@@ -13,7 +13,7 @@ import {
   availablePostAsOptions,
   createSocialPost,
   fetchMyShops,
-  listSocialPosts,
+  fetchRankedFeed,
   PREVIEW_SAMPLE_POSTS,
   PREVIEW_SAMPLE_SHOPS,
   PREVIEW_SAMPLE_WALL,
@@ -22,6 +22,17 @@ import {
   type ShopSummary,
   type SocialPost,
 } from "@/lib/shops";
+import {
+  filterHiddenPosts,
+  rankLocally,
+  readFeedCity,
+  saveFeedCity,
+  type FeedMode,
+  type FeedbackAction,
+  type RankedPost,
+} from "@/lib/feed-algorithm";
+import { FeedModeTabs } from "@/components/feed-mode-tabs";
+import { FollowingEmptyState } from "@/components/following-empty-state";
 
 const ROLE_FILTERS: { value: "ALL" | RoleBadge; label: string }[] = [
   { value: "ALL", label: "All posts" },
@@ -44,7 +55,10 @@ export function PostsFeed() {
 
   const [role, setRole] = useState<"ALL" | RoleBadge>("ALL");
   const [city, setCity] = useState("");
-  const [posts, setPosts] = useState<SocialPost[]>(isPreview ? PREVIEW_POSTS_WITH_REPOST : []);
+  const [posts, setPosts] = useState<RankedPost[]>(isPreview ? PREVIEW_POSTS_WITH_REPOST : []);
+  const [mode, setMode] = useState<FeedMode>("for_you");
+  const [followingCount, setFollowingCount] = useState(0);
+  const [, setHiddenStack] = useState<{ post: RankedPost; index: number }[]>([]);
   const [loading, setLoading] = useState(!isPreview);
   const [signedIn, setSignedIn] = useState(false);
   const [myShops, setMyShops] = useState<ShopSummary[]>(isPreview ? [PREVIEW_SAMPLE_SHOPS[0]] : []);
@@ -66,27 +80,34 @@ export function PostsFeed() {
 
   const load = useCallback(async () => {
     if (isPreview) {
-      const c = city.trim().toLowerCase();
-      setPosts(
-        PREVIEW_POSTS_WITH_REPOST.filter((p) => {
-          if (role !== "ALL" && p.authorRoleBadge !== role) return false;
-          if (c && !p.city.toLowerCase().includes(c)) return false;
-          return true;
-        }),
-      );
+      const base = PREVIEW_POSTS_WITH_REPOST.filter((p) => role === "ALL" || p.authorRoleBadge === role);
+      if (mode === "following") {
+        // Sample mode: pretend the viewer follows the first two sample authors.
+        const followed = new Set(PREVIEW_POSTS_WITH_REPOST.slice(0, 2).map((p) => p.authorUserId));
+        setFollowingCount(followed.size);
+        setPosts(
+          base
+            .filter((p) => followed.has(p.authorUserId))
+            .map((p) => ({ ...p, rankingReason: "Following" })),
+        );
+      } else {
+        setPosts(rankLocally(base, city.trim() || "Pretoria"));
+      }
       setLoading(false);
       return;
     }
     setLoading(true);
     try {
-      const res = await listSocialPosts({ role, city });
-      setPosts(res.posts || []);
+      if (city.trim()) saveFeedCity(city);
+      const res = await fetchRankedFeed({ mode, role, city: city.trim() || readFeedCity() || undefined });
+      setPosts(filterHiddenPosts(res.posts || []));
+      setFollowingCount(res.followingCount ?? 0);
     } catch {
       setPosts([]);
     } finally {
       setLoading(false);
     }
-  }, [isPreview, role, city]);
+  }, [isPreview, role, city, mode]);
 
   useEffect(() => {
     void load();
@@ -98,6 +119,11 @@ export function PostsFeed() {
       setPosts((prev) => prependUniquePost(prev, created));
     });
   }, [isPreview]);
+
+  useEffect(() => {
+    const saved = readFeedCity();
+    if (saved) setCity(saved);
+  }, []);
 
   useEffect(() => {
     if (isPreview) return;
@@ -153,6 +179,32 @@ export function PostsFeed() {
   // a visible error toast). This keeps the feed in sync with what the card shows.
   const handlePostChange = useCallback((postId: string, patch: Partial<SocialPost>) => {
     setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)));
+  }, []);
+
+  const handleFeedback = useCallback((post: SocialPost, action: FeedbackAction, undo: boolean) => {
+    const matches = (p: SocialPost) =>
+      action === "MUTE_AUTHOR" ? p.authorUserId === post.authorUserId : p.id === post.id;
+    if (undo) {
+      setHiddenStack((stack) => {
+        const restore = stack.filter((h) => matches(h.post));
+        if (restore.length > 0) {
+          setPosts((prev) => {
+            const next = [...prev];
+            for (const r of [...restore].sort((a, b) => a.index - b.index)) {
+              if (!next.some((p) => p.id === r.post.id)) next.splice(Math.min(r.index, next.length), 0, r.post);
+            }
+            return next;
+          });
+        }
+        return stack.filter((h) => !matches(h.post));
+      });
+      return;
+    }
+    setPosts((prev) => {
+      const removed = prev.map((p, index) => ({ post: p, index })).filter((e) => matches(e.post));
+      setHiddenStack((stack) => [...stack, ...removed]);
+      return prev.filter((p) => !matches(p));
+    });
   }, []);
 
   const chip = (active: boolean) =>
@@ -283,6 +335,16 @@ export function PostsFeed() {
         </div>
       </form>
 
+      {/* For You / Following */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <FeedModeTabs mode={mode} onChange={setMode} />
+        <p className="text-xs text-muted">
+          {mode === "for_you"
+            ? "Ranked for you: fresh, popular and near you first. Great posts can travel nationwide."
+            : "Newest first, from accounts you follow."}
+        </p>
+      </div>
+
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-1 gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -296,7 +358,8 @@ export function PostsFeed() {
           type="text"
           value={city}
           onChange={(e) => setCity(e.target.value)}
-          placeholder="Filter by city…"
+          placeholder="Your city, e.g. Pretoria"
+          aria-label="Your city (boosts nearby posts)"
           className="min-h-9 w-full rounded-full border border-line bg-input px-3 text-xs text-paper placeholder:text-muted focus:border-gold focus:outline-none sm:w-44"
         />
       </div>
@@ -308,6 +371,8 @@ export function PostsFeed() {
             <div key={i} className="h-36 animate-pulse rounded-2xl border border-line bg-[var(--surface)]" />
           ))}
         </div>
+      ) : mode === "following" && posts.length === 0 ? (
+        <FollowingEmptyState signedIn={signedIn || isPreview} followingCount={followingCount} onShowForYou={() => setMode("for_you")} />
       ) : posts.length === 0 ? (
         <div className="rounded-2xl border border-line bg-[var(--card-bg)] p-8 text-center">
           <Sparkles className="mx-auto size-8 text-[var(--gold-text)]" aria-hidden="true" />
@@ -321,6 +386,7 @@ export function PostsFeed() {
               key={post.id}
               post={post}
               onPostChange={handlePostChange}
+              onFeedback={handleFeedback}
               preview={isPreview}
               onRepost={(p) =>
                 setRepostTarget({

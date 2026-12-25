@@ -4,9 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Calendar, Flame, Heart, MapPin, MessageCircle, Repeat2, Send, Share2, SmilePlus, Star, Store, Trash2 } from "lucide-react";
+import { Calendar, EyeOff, Flame, Heart, MapPin, MoreHorizontal, UserX, MessageCircle, Repeat2, Send, Share2, SmilePlus, Star, Store, Trash2 } from "lucide-react";
 import { OrganiserTierBadge } from "@/components/organiser-tier-badge";
-import { getToken } from "@/lib/api";
+import { getToken, getUser } from "@/lib/api";
 import {
   createPostComment,
   deletePostComment,
@@ -16,8 +16,18 @@ import {
   shopTypeLabel,
   type PostReactionEmoji,
   type SocialPost,
+  sendPostFeedback,
+  logFeedInteraction,
   type SocialPostComment,
 } from "@/lib/shops";
+import {
+  feedbackNeedsSignIn,
+  feedbackToastMessage,
+  reasonChipLabel,
+  rememberHidden,
+  type FeedbackAction,
+  type RankedPost,
+} from "@/lib/feed-algorithm";
 import {
   COMMENT_MAX,
   POST_REACTIONS,
@@ -44,6 +54,7 @@ export function WallPostCard({
   preview = false,
   defaultTrayOpen = false,
   defaultCommentsOpen = false,
+  onFeedback,
 }: {
   post: SocialPost;
   /** Legacy heart handler. Reactions are handled inside the card; kept so older callers still compile. */
@@ -58,6 +69,11 @@ export function WallPostCard({
   preview?: boolean;
   defaultTrayOpen?: boolean;
   defaultCommentsOpen?: boolean;
+  /**
+   * Feed pages pass this to show the ••• menu (Not interested / Mute) on other people's posts.
+   * Called after the post is hidden, and again with undo=true if the viewer taps Undo.
+   */
+  onFeedback?: (post: SocialPost, action: FeedbackAction, undo: boolean) => void;
 }) {
   void onLike;
   const pathname = usePathname();
@@ -103,6 +119,72 @@ export function WallPostCard({
   const [commentsError, setCommentsError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [commentBusy, setCommentBusy] = useState(false);
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [viewerId, setViewerId] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const openedLogged = useRef(false);
+
+  useEffect(() => {
+    setViewerId(getUser()?.id ?? null);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  const isOwnPost = Boolean(viewerId && viewerId === post.authorUserId);
+  const showMenu = Boolean(onFeedback) && !isOwnPost;
+  const reasonLabel = reasonChipLabel((post as RankedPost).rankingReason);
+
+  function logOpen() {
+    if (isPreview || openedLogged.current) return;
+    openedLogged.current = true;
+    logFeedInteraction({ targetType: "POST", targetId: post.id, action: "OPEN", city: post.city || undefined });
+  }
+
+  async function feedback(action: FeedbackAction) {
+    setMenuOpen(false);
+    if (!onFeedback) return;
+    if (!isPreview && !getToken()) {
+      askSignIn(feedbackNeedsSignIn(action));
+      return;
+    }
+    rememberHidden(post, action);
+    onFeedback(post, action, false);
+    if (!isPreview) {
+      try {
+        await sendPostFeedback(post.id, action);
+      } catch (err) {
+        // Keep it hidden on this device; the server copy syncs next time if the request failed.
+        if (err instanceof Error && /sign in/i.test(err.message)) askSignIn(feedbackNeedsSignIn(action));
+      }
+    }
+    toast(feedbackToastMessage(action, post.authorHandle), {
+      action: {
+        label: "Undo",
+        onClick: () => {
+          rememberHidden(post, "UNDO");
+          onFeedback(post, action, true);
+          if (!isPreview) void sendPostFeedback(post.id, "UNDO").catch(() => {});
+        },
+      },
+    });
+  }
 
   useEffect(() => {
     setSignedIn(Boolean(getToken()));
@@ -198,7 +280,11 @@ export function WallPostCard({
   }, [isPreview, post.id, update]);
 
   useEffect(() => {
-    if (commentsOpen) void loadComments();
+    if (commentsOpen) {
+      logOpen();
+      void loadComments();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [commentsOpen, loadComments]);
 
   async function submitComment() {
@@ -316,6 +402,7 @@ export function WallPostCard({
           </div>
         </div>
 
+        <div className="flex shrink-0 items-start gap-1.5">
         {post.shopSlug && post.shopName && (
           <Link
             href={"/shops/" + encodeURIComponent(post.shopSlug)}
@@ -325,7 +412,56 @@ export function WallPostCard({
             {post.shopName}
           </Link>
         )}
+        {showMenu && (
+          <div className="relative" ref={menuRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label={"More options for the post by @" + authorHandle}
+              className="inline-flex size-8 items-center justify-center rounded-full text-muted hover:bg-[var(--surface)] hover:text-paper"
+            >
+              <MoreHorizontal className="size-4" aria-hidden="true" />
+            </button>
+            {menuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-9 z-20 w-60 overflow-hidden rounded-xl border border-line py-1 shadow-xl"
+                style={{ backgroundColor: "var(--card-bg)" }}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void feedback("NOT_INTERESTED")}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-paper hover:bg-[var(--surface)]"
+                >
+                  <EyeOff className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
+                  Not interested in this post
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void feedback("MUTE_AUTHOR")}
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-paper hover:bg-[var(--surface)]"
+                >
+                  <UserX className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
+                  Mute @{authorHandle}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        </div>
       </div>
+
+      {reasonLabel && (
+        <p className="mt-2.5">
+          <span className="inline-flex items-center rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--gold-text)]">
+            {reasonLabel}
+          </span>
+        </p>
+      )}
 
       {post.caption && (
         <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-paper">{post.caption}</p>
@@ -334,6 +470,7 @@ export function WallPostCard({
       {post.imageUrl && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          onClick={logOpen}
           src={post.imageUrl}
           alt={post.caption ? post.caption.slice(0, 80) : "Post photo"}
           className="mt-3 max-h-96 w-full rounded-xl border border-line object-cover"
