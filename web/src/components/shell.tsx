@@ -15,6 +15,7 @@ import { Bell, Send } from "lucide-react";
 import { HomeBottomNav, HOME_TABS, tabActive } from "@/components/home-bottom-nav";
 import { CreateSheet, CreateTriggerButton } from "@/components/create-sheet";
 import { NewPostComposerHost } from "@/components/new-post-composer";
+import { MenuDrawerButton } from "@/components/menu-drawer";
 
 type Menu = "events" | "account" | "workspace";
 
@@ -34,6 +35,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const social =
     path === "/jobs" || path === "/tickets" || path === "/profile" || path.startsWith("/u/") || path === "/login" ||
     path === "/resale" || path.startsWith("/resale/") ||
+    path === "/market" ||
     path === "/account/notifications" ||
     (path.startsWith("/events/") && path.split("/").length === 3) ||
     path === "/organizer" || path.startsWith("/organizer/");
@@ -127,10 +129,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <>
       <header ref={headerRef} className="sticky top-0 z-30 border-b border-line bg-page text-paper">
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 pb-1 pt-2 sm:flex sm:justify-between sm:gap-4 sm:py-2">
-          <Link href="/" aria-label="Azantix home" className="col-start-1 row-start-1 inline-flex min-h-11 min-w-11 w-fit items-center justify-center gap-2 font-display text-2xl text-paper" onClick={() => setMenu(null)}>
+          <div className="col-start-1 row-start-1 flex items-center gap-1">
+          <MenuDrawerButton user={user} />
+          <Link href="/" aria-label="Azantix home" className="inline-flex min-h-11 min-w-11 w-fit items-center justify-center gap-2 font-display text-2xl text-paper" onClick={() => setMenu(null)}>
             <AzantixMark />
             <span>Azantix</span>
           </Link>
+          </div>
           <nav aria-label="Main tabs" className="hidden md:flex md:items-center md:gap-1">
             {HOME_TABS.map(({ href, label, icon: Icon }) => {
               const on = tabActive(path, href);

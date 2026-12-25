@@ -253,7 +253,7 @@ export function classifyShop(s: MarketShopInput): MarketClassification {
 // ---- Unified listings --------------------------------------------------------
 
 export type MarketListing = {
-  kind: "event" | "shop";
+  kind: "event" | "shop" | "resale";
   id: string;
   href: string;
   title: string;
@@ -277,6 +277,9 @@ export type MarketListing = {
   tags: string[];
   searchText: string;
   isPreviewSample?: boolean;
+  /** Shop owner's @handle, used by the one-tap Message Seller action. */
+  sellerHandle?: string | null;
+  sellerName?: string | null;
 };
 
 export type MarketEventSource = MarketEventInput & {
@@ -305,6 +308,8 @@ export type MarketShopSource = MarketShopInput & {
   urgentMaxGuests?: number | null;
   urgentLeadTimeHours?: number | null;
   isPreviewSample?: boolean;
+  ownerHandle?: string | null;
+  ownerName?: string | null;
 };
 
 const HOUSE_CALL_WORDS = ["house call", "house-call", "housecall", "mobile", "home visit", "we come to you", "call-out", "call out", "on location"];
@@ -357,6 +362,8 @@ export function shopToListing(s: MarketShopSource): MarketListing {
     tags: c.tags,
     searchText: [s.name, s.bio, s.tagline, s.city, s.serviceAreas, s.shopType].map(norm).join(" "),
     isPreviewSample: s.isPreviewSample,
+    sellerHandle: s.ownerHandle ?? null,
+    sellerName: s.ownerName ?? null,
   };
 }
 
@@ -565,4 +572,45 @@ export function defaultMarketCategoryForShopType(shopType: string | null | undef
     case "PRODUCTS": return "goods";
     default: return "services";
   }
+}
+
+// ---- Fan resale tickets ------------------------------------------------------
+
+export type MarketResaleSource = {
+  id: string;
+  status?: string | null;
+  askingPrice?: number | null;
+  ticketType?: string | null;
+  event: {
+    id: string;
+    title: string;
+    slug?: string | null;
+    venueName?: string | null;
+    city?: string | null;
+    startDateTime?: string | null;
+    bannerImageUrl?: string | null;
+  };
+};
+
+/** A fan resale ticket becomes a Tickets listing that opens its /resale detail page. */
+export function resaleToListing(r: MarketResaleSource): MarketListing {
+  const c = classifyEvent({ title: r.event.title, venueName: r.event.venueName });
+  const price = typeof r.askingPrice === "number" && Number.isFinite(r.askingPrice) ? r.askingPrice : null;
+  return {
+    kind: "resale",
+    id: "resale-" + r.id,
+    href: "/resale/" + encodeURIComponent(r.id),
+    title: r.event.title,
+    blurb: [r.ticketType, r.event.venueName].filter(Boolean).join(" · "),
+    imageUrl: r.event.bannerImageUrl ?? null,
+    city: r.event.city ?? "",
+    priceZar: price,
+    pricePrefix: "",
+    startDateTime: r.event.startDateTime ?? null,
+    urgent: false,
+    category: "tickets",
+    subcategory: c.subcategory,
+    tags: c.tags,
+    searchText: [r.event.title, r.ticketType, r.event.venueName, r.event.city, "resale"].map(norm).join(" "),
+  };
 }

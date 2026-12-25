@@ -495,3 +495,13 @@ textarea.az-composer-canvas:focus,
 textarea.az-composer-canvas:focus-visible {
   outline: none;
 }
+
+/* Azantix Slide-out Menu drawer motion (disabled when the visitor prefers reduced motion). */
+@keyframes slideInLeft {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
