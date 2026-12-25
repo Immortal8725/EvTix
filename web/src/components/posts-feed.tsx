@@ -8,6 +8,7 @@ import { getToken, getUser } from "@/lib/api";
 import { WallPostCard } from "@/components/wall-post-card";
 import { PhotoPicker } from "@/components/photo-picker";
 import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
+import { emitPostCreated, prependUniquePost, subscribePostCreated } from "@/lib/profile-grid";
 import {
   availablePostAsOptions,
   createSocialPost,
@@ -94,6 +95,13 @@ export function PostsFeed() {
 
   useEffect(() => {
     if (isPreview) return;
+    return subscribePostCreated((created) => {
+      setPosts((prev) => prependUniquePost(prev, created));
+    });
+  }, [isPreview]);
+
+  useEffect(() => {
+    if (isPreview) return;
     const authed = !!getToken();
     const u = getUser();
     setSignedIn(authed);
@@ -130,7 +138,8 @@ export function PostsFeed() {
         imageUrl: imageUrl || null,
         city: postCity,
       });
-      setPosts((prev) => [created, ...prev]);
+      setPosts((prev) => prependUniquePost(prev, created));
+      emitPostCreated(created);
       setCaption("");
       setImageUrl("");
       setComposerMsg("Post published to your Wall & feed!");

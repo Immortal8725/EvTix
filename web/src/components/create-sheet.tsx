@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CalendarPlus, ChevronRight, PenSquare, Plus, Send, Store, Ticket, X } from "lucide-react";
 import { toast } from "sonner";
 import { PhotoPicker } from "@/components/photo-picker";
 import { getToken, getUser } from "@/lib/api";
+import { emitPostCreated } from "@/lib/profile-grid";
 import {
   availablePostAsOptions,
   createSocialPost,
@@ -23,6 +24,7 @@ export function CreateSheet({
   onClose: () => void;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [composeOpen, setComposeOpen] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [myShops, setMyShops] = useState<ShopSummary[]>([]);
@@ -84,20 +86,35 @@ export function CreateSheet({
     }
     setBusy(true);
     try {
-      await createSocialPost({
+      const created = await createSocialPost({
         postAs,
         shopId: postAs === "SHOP" ? selectedShopId || myShops[0]?.id || null : null,
         caption,
         imageUrl: imageUrl || null,
         city,
       });
-      toast.success("Posted to your Wall & Posts feed!");
+      emitPostCreated(created);
+      const targetUrl = created.authorHandle ? "/u/" + encodeURIComponent(created.authorHandle) : "/posts";
+      toast.success("Post published!", {
+        action: {
+          label: "View post",
+          onClick: () => router.push(targetUrl),
+        },
+      });
       setCaption("");
       setImageUrl("");
       setCity("");
       setComposeOpen(false);
       onClose();
-      router.push("/posts");
+      router.refresh();
+      const onFeedOrProfile =
+        pathname === "/" ||
+        pathname === "/posts" ||
+        pathname === "/profile" ||
+        pathname.startsWith("/u/");
+      if (!onFeedOrProfile) {
+        router.push("/posts");
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not publish post.");
     } finally {

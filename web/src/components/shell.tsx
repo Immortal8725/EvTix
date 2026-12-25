@@ -31,7 +31,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // Social screens keep a slim footer so the feed, not the site links, fills the phone.
   // The remaining screens brought onto the Azantix identity share the slim social footer.
   const social =
-    path === "/jobs" || path === "/tickets" || path === "/login" ||
+    path === "/jobs" || path === "/tickets" || path === "/profile" || path.startsWith("/u/") || path === "/login" ||
     path === "/resale" || path.startsWith("/resale/") ||
     path === "/account/notifications" ||
     (path.startsWith("/events/") && path.split("/").length === 3) ||
