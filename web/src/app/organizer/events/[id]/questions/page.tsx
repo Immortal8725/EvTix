@@ -12,7 +12,7 @@ type OrgEvent = { id: string; title: string; ticketTypes?: { id: string; name: s
 
 const blank = (): Question => ({ label: "", kind: "text", options: [], required: false, purpose: "", ticketTypeId: null });
 
-/** Organiser checkout questions. Every question carries a POPIA "why we collect this" note shown to buyers. */
+/** Organiser checkout questions. Every question carries a POPIA "why we collect this" note shown to explorers. */
 export default function QuestionsPage() {
   const { id } = useParams<{ id: string }>();
   const [event, setEvent] = useState<OrgEvent | null>(null);
@@ -76,7 +76,7 @@ export default function QuestionsPage() {
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Checkout questions</p>
         <h1 className="font-display text-4xl">{event?.title || "Your event"}</h1>
         <p className="mt-2 text-paper/80">
-          Ask buyers what you need to run the event, like T-shirt size or dietary needs. Only ask what you will use. Buyers see your reason under each question.
+          Ask explorers what you need to run the event, like T-shirt size or dietary needs. Only ask what you will use. Explorers see your reason under each question.
         </p>
       </div>
 
@@ -104,7 +104,7 @@ export default function QuestionsPage() {
                 ))}
               </Select>
             </Field>
-            <Field label="Ask buyers of">
+            <Field label="Ask explorers of">
               <Select value={q.ticketTypeId || ""} onChange={(e) => patch(i, { ticketTypeId: e.target.value || null })}>
                 <option value="">Every ticket type</option>
                 {types.map((t) => (
@@ -121,14 +121,14 @@ export default function QuestionsPage() {
               <Textarea value={q.options.join("\n")} onChange={(e) => patch(i, { options: e.target.value.split("\n") })} placeholder={"S\nM\nL\nXL"} />
             </Field>
           )}
-          <Field label="Why we collect this (shown to buyers, POPIA)">
+          <Field label="Why we collect this (shown to explorers, POPIA)">
             <Input value={q.purpose} maxLength={200} placeholder="e.g. So we print the right size shirts" onChange={(e) => patch(i, { purpose: e.target.value })} />
           </Field>
         </div>
       ))}
 
       <p className="text-sm text-paper/75">
-        Azantix blocks questions about ID numbers, health, religion, race or banking details. Answers are kept with the order and deleted with the buyer&apos;s data.
+        Azantix blocks questions about ID numbers, health, religion, race or banking details. Answers are kept with the order and deleted with the explorer&apos;s data.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant="ghost" disabled={qs.length >= 15} onClick={() => setQs((all) => [...all, blank()])}>

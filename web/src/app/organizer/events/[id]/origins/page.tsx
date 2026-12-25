@@ -28,7 +28,7 @@ export default function OriginsPage() {
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    if (!getToken()) return setErr("Log in as the organiser to see where buyers come from.");
+    if (!getToken()) return setErr("Log in as the organiser to see where explorers come from.");
     api<Origins>(`/api/v1/organizer/events/${id}/buyer-origins`).then(setData).catch((e) => setErr((e as Error).message));
   }, [id]);
 
@@ -43,13 +43,13 @@ export default function OriginsPage() {
   return (
     <main className="mx-auto max-w-3xl p-4 space-y-4">
       <Link href={`/organizer/events/${id}/insights`} className="text-sm underline">← Back to insights</Link>
-      <h1 className="text-2xl font-semibold">Where buyers come from</h1>
+      <h1 className="text-2xl font-semibold">Where explorers come from</h1>
       <p className="text-sm opacity-80">
-        From the city and province on buyers&apos; profiles. To protect privacy, a place only shows once {data?.minBucket ?? 10} or more
-        buyers came from it; smaller places are grouped into their province or &quot;Other areas&quot;.
+        From the city and province on explorers&apos; profiles. To protect privacy, a place only shows once {data?.minBucket ?? 10} or more
+        explorers came from it; smaller places are grouped into their province or &quot;Other areas&quot;.
       </p>
       {err && <p role="alert">{err}</p>}
-      {data && data.buckets.length === 0 && <p>Not enough buyers yet to show this safely.</p>}
+      {data && data.buckets.length === 0 && <p>Not enough explorers yet to show this safely.</p>}
       {data && data.buckets.length > 0 && (
         <>
           <OsmMap
@@ -60,7 +60,7 @@ export default function OriginsPage() {
             heightClass="h-80"
           />
           <table className="w-full text-sm">
-            <thead><tr><th className="text-left">Place</th><th className="text-left">Province</th><th className="text-right">Buyers</th></tr></thead>
+            <thead><tr><th className="text-left">Place</th><th className="text-left">Province</th><th className="text-right">Explorers</th></tr></thead>
             <tbody>
               {data.buckets.map((b) => (
                 <tr key={b.level + b.name}>
@@ -71,7 +71,7 @@ export default function OriginsPage() {
               ))}
             </tbody>
           </table>
-          <p className="text-sm opacity-80">{data.buyers} buyers in total{data.someHidden ? ", with a few in small groups left out." : "."}</p>
+          <p className="text-sm opacity-80">{data.buyers} explorers in total{data.someHidden ? ", with a few in small groups left out." : "."}</p>
         </>
       )}
     </main>

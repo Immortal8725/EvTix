@@ -53,7 +53,7 @@ export default function ExtrasPage() {
 
       <section className="card space-y-3 p-5">
         <h2 className="font-display text-xl">Demand pricing</h2>
-        <p className="text-sm text-paper/75">Optional. Prices move within your limits every 15 minutes. A buyer&apos;s price is locked once they reserve.</p>
+        <p className="text-sm text-paper/75">Optional. Prices move within your limits every 15 minutes. An explorer&apos;s price is locked once they reserve.</p>
         {tiers.map((t) => <TierRow key={t.id} eventId={id} tier={t} onSaved={load} />)}
         {!tiers.length && <p className="text-sm text-paper/75">No ticket types yet.</p>}
       </section>
@@ -62,7 +62,7 @@ export default function ExtrasPage() {
         <h2 className="font-display text-xl">Refund cover</h2>
         {cover ? (
           <>
-            <p className="text-sm text-paper/75">Buyers can add cover at checkout. {cover.note}</p>
+            <p className="text-sm text-paper/75">Explorers can add cover at checkout. {cover.note}</p>
             <div className="grid gap-3 sm:grid-cols-3 text-sm">
               <p>Policies: <strong>{cover.policies}</strong></p>
               <p>Premiums: <strong>{zar(Number(cover.premiums))}</strong></p>
@@ -94,7 +94,7 @@ export default function ExtrasPage() {
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-paper/70">Totals only. Buyer names are not shown.</p>
+            <p className="text-xs text-paper/70">Totals only. Explorer names are not shown.</p>
           </>
         ) : <p className="text-sm text-paper/75">Loading…</p>}
       </section>

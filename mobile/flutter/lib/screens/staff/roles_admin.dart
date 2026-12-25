@@ -144,7 +144,7 @@ class _RolesAdminState extends State<RolesAdmin> {
                 Text('${_person!['phone']} · using ${roleLabel('${_person!['activeRole']}')}', style: TextStyle(color: EvtixColors.paperMuted)),
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  const Chip(label: Text('Buyer · always')),
+                  const Chip(label: Text('Explorer · always')),
                   for (final r in grantable)
                     FilterChip(
                       key: Key('chip-$r'),

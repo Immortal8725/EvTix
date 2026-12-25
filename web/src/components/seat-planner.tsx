@@ -146,7 +146,7 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
     try {
       await api(`/api/v1/events/${eventId}/seat-map`, { method: "PUT", body: JSON.stringify(off ? { sections: [] } : toPayload(sections, stage)) });
       if (off) setSections([]);
-      toast.success(off ? "Reserved seating is off. Buyers see general admission tickets." : `Seat plan saved · ${seatCount(sections)} seats`);
+      toast.success(off ? "Reserved seating is off. Explorers see general admission tickets." : `Seat plan saved · ${seatCount(sections)} seats`);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -428,7 +428,7 @@ export function SeatPlanner({ eventId }: { eventId: string }) {
       )}
 
       <p className="text-sm text-paper/75">
-        Buyers pick their seat on the event page. A pick is held for 10 minutes while they pay, then goes back on sale. Seats can never be sold twice.
+        Explorers pick their seat on the event page. A pick is held for 10 minutes while they pay, then goes back on sale. Seats can never be sold twice.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant="ember" disabled={busy || locked || !sections.length} onClick={() => save()}>

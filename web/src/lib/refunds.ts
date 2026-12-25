@@ -35,7 +35,7 @@ export function postponeProblems(newStart: string, reason: string, now: number =
   const t = Date.parse(newStart);
   if (!newStart || Number.isNaN(t)) out.push("Pick the new date and time");
   else if (t <= now) out.push("The new date must be in the future");
-  if (!reason.trim()) out.push("Tell buyers why it moved");
+  if (!reason.trim()) out.push("Tell explorers why it moved");
   return out;
 }
 

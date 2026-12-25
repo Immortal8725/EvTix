@@ -46,7 +46,7 @@ export function moneyLines(r: { gross?: number; fees?: number; refunds?: number;
     { label: "Gross ticket sales", value: n(r.gross) },
     { label: "Refunds", value: -n(r.refunds) },
     { label: "Net to you", value: n(r.net) },
-    { label: "Azantix fees (paid by buyers)", value: n(r.fees) },
+    { label: "Azantix fees (paid by explorers)", value: n(r.fees) },
     { label: "Paid out", value: n(r.paid) },
     { label: "Upcoming payouts", value: n(r.upcoming) },
     { label: "Reserve (released 48 h after the event)", value: n(r.reserve) },

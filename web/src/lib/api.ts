@@ -7,7 +7,7 @@ export type User = {
   lastName?: string;
   email?: string;
   role: string;
-  /** Roles granted to this number by a super admin. Buyer is always included. */
+  /** Roles granted to this number by a super admin. Explorer is always included. */
   roles?: string[];
   registered?: boolean;
   hasPasscode?: boolean;
@@ -20,7 +20,7 @@ export type User = {
 export type AuthResult = { accessToken: string; refreshToken?: string; needsRegistration?: boolean; user: User };
 
 export const ROLE_LABELS: Record<string, string> = {
-  buyer: "Buyer",
+  buyer: "Explorer",
   organizer: "Organiser",
   crew: "Crew",
   vendor: "Vendor",

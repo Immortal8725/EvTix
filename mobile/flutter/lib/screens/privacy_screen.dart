@@ -28,7 +28,7 @@ class PrivacyScreen extends StatelessWidget {
           SizedBox(height: 8),
           Text('Orders, tickets, and the payment reference a bank or card provider sends back.'),
           SizedBox(height: 8),
-          Text('A campus email, only after you ask for a code at a university domain. The code expires and is not stored in the log. You remain a buyer.'),
+          Text('A campus email, only after you ask for a code at a university domain. The code expires and is not stored in the log. You remain an Explorer.'),
           SizedBox(height: 8),
           Text('A city you type, and activities you choose, so we can show events in that city. City notices use that saved city. They are off until you turn them on. They do not read your GPS.'),
           SizedBox(height: 8),

@@ -5,7 +5,7 @@ export type MenuSection = { title: string; links: MenuLink[] };
 
 const GATE = new Set(["scanner", "staff", "supervisor"]);
 
-/** Roles this person actually holds, active role first, no duplicates. Buyer is always held. */
+/** Roles this person actually holds, active role first, no duplicates. Explorer is always held. */
 export function heldRoles(user: { role: string; roles?: string[] } | null | undefined): string[] {
   if (!user) return [];
   const all = [user.role, ...(user.roles ?? []), "buyer"].filter((r): r is string => !!r && r.trim() !== "");

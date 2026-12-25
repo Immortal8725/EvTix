@@ -140,7 +140,7 @@ export default function HousePage() {
         <h2 className="font-display text-3xl">Drop queue</h2>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={queueOn} onChange={(e) => setQueueOn(e.target.checked)} />
-          Hold buyers in a fair queue and let them into checkout in batches
+          Hold explorers in a fair queue and let them into checkout in batches
         </label>
         <Field label="Sale opens">
           <Input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />

@@ -82,7 +82,7 @@ class _CampusScreenState extends State<CampusScreen> {
       final me = await scope.api.me();
       await scope.session.refreshUser(me);
       if (!mounted) return;
-      setState(() => _note = 'Verified for $campus. You stay a buyer.');
+      setState(() => _note = 'Verified for $campus. You stay an Explorer.');
     } catch (error) {
       if (!mounted) return;
       setState(() => _note = scrubCode(error.toString()));
@@ -154,7 +154,7 @@ class _CampusScreenState extends State<CampusScreen> {
         const SizedBox(height: 8),
         const Display('Campus', size: 40),
         const SizedBox(height: 8),
-        const Text('You stay a buyer. Campus events open after a code is sent to a university email. The code expires and is not shown here.'),
+        const Text('You stay an Explorer. Campus events open after a code is sent to a university email. The code expires and is not shown here.'),
         const SizedBox(height: 14),
         TextField(
           controller: _email,

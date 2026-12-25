@@ -185,7 +185,7 @@ export default function App() {
   return (
     <SafeAreaView style={styles.wrap}>
       <ScrollView contentContainerStyle={{ gap: 12, padding: 16 }}>
-        <Text style={styles.kicker}>Azantix buyer</Text>
+        <Text style={styles.kicker}>Azantix</Text>
         <Text style={styles.hint}>
           {SUPPORT_EMAIL}
           {SUPPORT_IS_PLACEHOLDER ? " · placeholder until the mailbox is live" : ""}

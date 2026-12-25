@@ -10,7 +10,7 @@ class TicketDraft {
   String maxPerOrder;
   bool studentOnly;
 
-  /// Shown to buyers under the ticket name, e.g. "Lounge access and a welcome drink".
+  /// Shown to explorers under the ticket name, e.g. "Lounge access and a welcome drink".
   String description;
 
   Map<String, Object?> toJson() => {
@@ -25,7 +25,7 @@ class TicketDraft {
 
 const eventCategories = ['nightlife', 'music', 'religious', 'community', 'sports'];
 const ageOptions = {'none': 'All ages', '18+': '18+', '21+': '21+'};
-/// Refund policy shown to buyers. Consumer Protection Act refunds for
+/// Refund policy shown to explorers. Consumer Protection Act refunds for
 /// cancelled or changed events always apply on top of this.
 const refundPolicies = {
   'standard': 'Full refund up to 48 hours before doors. Within 48 hours, credit only.',

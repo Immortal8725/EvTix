@@ -24,7 +24,7 @@ StaffMode modeForRole(String? role) {
 }
 
 String modeLabel(StaffMode mode) => switch (mode) {
-      StaffMode.buyer => 'Buyer',
+      StaffMode.buyer => 'Explorer',
       StaffMode.organiser => 'Organiser',
       StaffMode.admin => 'Admin',
       StaffMode.superAdmin => 'Super admin',

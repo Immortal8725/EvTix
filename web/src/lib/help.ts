@@ -14,7 +14,7 @@ export const ORGANISER_FAQS: Faq[] = [
   { q: "How do I start selling?", a: "Apply as an organiser. Once approved, create your event, add ticket types and publish. You can sell the same day." },
   { q: "When do I get paid?", a: "Payouts go to your verified bank account after the event, following the schedule on your Payouts page." },
   { q: "Can I sell reserved seats?", a: "Yes. Open your event, go to Shop, queue, seats, and drag sections and the stage into place. Each section gets its own price. Seating is optional, so leave it empty for general admission." },
-  { q: "Can I ask buyers questions at checkout?", a: "Yes, up to 15 per event: short answer, pick one, or yes/no, for the whole event or one ticket type. POPIA requires a short reason for each question. Answers download with your attendee list." },
+  { q: "Can I ask explorers questions at checkout?", a: "Yes, up to 15 per event: short answer, pick one, or yes/no, for the whole event or one ticket type. POPIA requires a short reason for each question. Answers download with your attendee list." },
   { q: "Can I sell tickets on my own website?", a: "Yes. Under Developers you can copy a Buy tickets button or an embedded ticket box, and create API keys to list your events on your site." },
   { q: "How do reviews work?", a: "Ticket holders who were scanned in can rate your event from 1 to 5 once it ends. Reviews show on your event and organiser pages. Azantix removes reviews that break our rules." },
 ];

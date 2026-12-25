@@ -1,6 +1,6 @@
-# Azantix buyer (Expo)
+# Azantix (Expo)
 
-Native port of the Next.js buyer flow: one-time sign-in, catalog, tickets, and stokvel contributions. The app does not record where you have been.
+Native port of the Next.js Explorer flow: one-time sign-in, catalog, tickets, and stokvel contributions. The app does not record where you have been.
 
 ```bash
 cd mobile/buyer

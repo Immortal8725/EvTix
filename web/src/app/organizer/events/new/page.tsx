@@ -360,7 +360,7 @@ export default function NewEvent() {
             </div>
           </div>
         )}
-        {step === 3 && <p className="text-sm text-muted">This is how buyers will see your event. Go back to change anything.</p>}
+        {step === 3 && <p className="text-sm text-muted">This is how explorers will see your event. Go back to change anything.</p>}
         {step === 4 && (
           <p className="text-sm">
             Publishing puts the event live on Azantix straight away. You can still edit it afterwards. Not ready? Save it as a draft.
