@@ -5,9 +5,8 @@ import '../../scope.dart';
 import 'biometric_screen.dart';
 import 'passcode_setup_screen.dart';
 import 'register_screen.dart';
-import 'role_picker_screen.dart';
 
-/// After any successful sign-in: register once, then pick a role if the number holds more than one.
+/// After any successful sign-in: register once, then go straight home.
 Future<void> continueAfterSignIn(BuildContext context, AuthResult result) async {
   final session = EvtixScope.of(context).session;
   await session.adoptResult(result);
@@ -20,14 +19,9 @@ Future<void> continueAfterSignIn(BuildContext context, AuthResult result) async 
   await finishSignIn(context);
 }
 
-/// Last step of every route: the role picker for many roles, otherwise straight home.
+/// Last step of every route: straight home into the one Azantix account (no role to pick).
 Future<void> finishSignIn(BuildContext context) async {
-  final user = EvtixScope.of(context).session.user;
   final nav = Navigator.of(context);
-  if (user != null && user.hasManyRoles) {
-    await nav.pushReplacement(MaterialPageRoute<void>(builder: (_) => const RolePickerScreen(afterSignIn: true)));
-    return;
-  }
   // Sign-in and each onboarding step replace one another, so a single pop
   // returns to wherever sign-in was opened from (for example an event page).
   if (nav.canPop()) nav.pop();

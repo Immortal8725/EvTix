@@ -73,7 +73,7 @@ void main() {
     await show(
       'organizer',
       'Nomsa',
-      StaffShell(mode: StaffMode.organiser, onBuyerView: () {}),
+      StaffShell(mode: StaffMode.organiser),
     );
     await shoot(tester, 'staff-organiser-home');
     await show(
@@ -85,7 +85,7 @@ void main() {
     await show(
       'admin',
       'Zanele',
-      StaffShell(mode: StaffMode.admin, onBuyerView: () {}),
+      StaffShell(mode: StaffMode.admin),
     );
     await shoot(tester, 'ux-admin-dashboard');
     await tester.tap(find.byKey(const Key('kpi-reports')));
@@ -94,7 +94,7 @@ void main() {
     await show(
       'super_admin',
       'Lerato',
-      StaffShell(mode: StaffMode.superAdmin, onBuyerView: () {}),
+      StaffShell(mode: StaffMode.superAdmin),
     );
     await shoot(tester, 'ux-super-admin-dashboard');
     await tester.tap(find.text('More'));
@@ -105,7 +105,7 @@ void main() {
     await show(
       'crew',
       'Thandiwe',
-      StaffShell(mode: StaffMode.crew, onBuyerView: () {}),
+      StaffShell(mode: StaffMode.crew),
     );
     await shoot(tester, 'staff-crew-home');
     for (final b in Brightness.values) {

@@ -95,21 +95,20 @@ export function readDraftParam(search: string | URLSearchParams): string {
 
 export type MenuDrawerItem = { href: string; label: string; icon: MenuDrawerIcon; adminOnly?: boolean };
 export type MenuDrawerIcon =
-  | "dashboard" | "messages" | "notifications" | "tickets" | "shop" | "organiser" | "communities" | "campus" | "stokvels" | "jobs" | "admin";
+  | "dashboard" | "messages" | "notifications" | "tickets" | "shop" | "organiser" | "communities" | "campus" | "stokvels" | "jobs" | "admin"
+  | "scanner" | "plans" | "vendor" | "affiliate" | "ambassador" | "crew";
 
-/** Primary rows of the Azantix Slide-out Menu drawer, one tap each. */
+/** Rows every Azantix account sees in the Slide-out Menu drawer, one tap each. No role labels. */
 export const MENU_DRAWER_ITEMS: MenuDrawerItem[] = [
   { href: "/dashboard", label: "Creator Dashboard", icon: "dashboard" },
   { href: "/messages", label: "Messages", icon: "messages" },
   { href: "/account/notifications", label: "Notifications", icon: "notifications" },
   { href: "/tickets", label: "My Tickets", icon: "tickets" },
   { href: "/shops/manage", label: "My Shop / Sell on Market", icon: "shop" },
-  { href: "/organizer", label: "Organiser & Creator Hub", icon: "organiser" },
   { href: "/communities", label: "Communities & Squads", icon: "communities" },
   { href: "/campus", label: "Campus Hubs", icon: "campus" },
   { href: "/stokvels", label: "Stokvels & Split-Pay", icon: "stokvels" },
   { href: "/jobs", label: "Crew & Jobs", icon: "jobs" },
-  { href: "/admin", label: "Super Admin BI", icon: "admin", adminOnly: true },
 ];
 
 export function isAdminRole(role: string | null | undefined, roles?: readonly string[] | null): boolean {
@@ -117,10 +116,34 @@ export function isAdminRole(role: string | null | undefined, roles?: readonly st
   return all.includes("admin") || all.includes("super_admin");
 }
 
-/** Drawer rows for this viewer: Super Admin BI only appears for admin users. */
+const heldSet = (role: string | null | undefined, roles?: readonly string[] | null) =>
+  new Set([role, ...(roles ?? [])].map((r) => (r || "").toLowerCase()).filter(Boolean));
+const anyOf = (held: Set<string>, wanted: readonly string[]) => wanted.some((w) => held.has(w));
+
+/**
+ * Drawer rows for this viewer, driven by what the account can do rather than by a chosen role:
+ * everyone gets the core rows plus "Host an event" (or "Organiser Dashboard" once they host) and
+ * "Organiser plans"; door staff see Door Scanner; admins see Admin & BI. Never a role switcher.
+ */
 export function menuDrawerItemsFor(role: string | null | undefined, roles?: readonly string[] | null): MenuDrawerItem[] {
+  const held = heldSet(role, roles);
   const admin = isAdminRole(role, roles);
-  return MENU_DRAWER_ITEMS.filter((i) => !i.adminOnly || admin);
+  const organiser = admin || anyOf(held, ["organizer", "organiser"]);
+  const scanner = organiser || anyOf(held, ["scanner", "staff", "supervisor", "box_office"]);
+  const items: MenuDrawerItem[] = [...MENU_DRAWER_ITEMS];
+  items.push(
+    organiser
+      ? { href: "/organizer", label: "Organiser Dashboard", icon: "organiser" }
+      : { href: "/organizer/apply", label: "Host an event", icon: "organiser" },
+  );
+  if (!organiser) items.push({ href: "/organizer/tiers", label: "Organiser plans", icon: "plans" });
+  if (scanner) items.push({ href: "/scanner", label: "Door Scanner", icon: "scanner" });
+  if (held.has("vendor")) items.push({ href: "/vendor", label: "Vendor dashboard", icon: "vendor" });
+  if (held.has("affiliate")) items.push({ href: "/affiliate", label: "Affiliate dashboard", icon: "affiliate" });
+  if (held.has("ambassador")) items.push({ href: "/ambassador", label: "Ambassador dashboard", icon: "ambassador" });
+  if (held.has("crew")) items.push({ href: "/jobs/profile", label: "Crew profile", icon: "crew" });
+  if (admin) items.push({ href: "/admin", label: "Admin & BI", icon: "admin", adminOnly: true });
+  return items;
 }
 
 export type MenuShortcut = { href: string; label: string; imageUrl?: string | null };

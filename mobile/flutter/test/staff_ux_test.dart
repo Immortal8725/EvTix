@@ -147,17 +147,22 @@ void main() {
       expect(find.textContaining('role changed'), findsOneWidget);
     });
 
-    testWidgets('a matching role stays signed in on the dashboard', (tester) async {
+    testWidgets('a matching role stays signed in on the one Azantix app', (tester) async {
       final (session, _) = await pump(tester, 'admin', 'admin');
       expect(session.signedIn, isTrue);
-      expect(find.byKey(const Key('kpi-applications')), findsOneWidget);
+      expect(find.text('Nearby'), findsWidgets);
+      expect(find.byKey(const Key('kpi-applications')), findsNothing);
     });
 
-    testWidgets('the switch button opens the role picker instead of a local buyer view', (tester) async {
+    testWidgets('an admin sees no role switcher in the app bar or on Account', (tester) async {
       await pump(tester, 'admin', 'admin');
-      await tester.tap(find.byKey(const Key('buyer-view')));
+      expect(find.byKey(const Key('switch-role')), findsNothing);
+      expect(find.byKey(const Key('buyer-view')), findsNothing);
+      await tester.tap(find.text('Account'));
       await tester.pumpAndSettle();
-      expect(find.text('Switch role'), findsOneWidget);
+      expect(find.text('Switch role'), findsNothing);
+      expect(find.byKey(const Key('role-switch-bar')), findsNothing);
+      expect(find.textContaining('Roles on this number'), findsNothing);
     });
   });
 

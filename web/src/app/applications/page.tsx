@@ -62,7 +62,7 @@ export default function ApplicationsPage() {
       <div>
         <p className="text-xs uppercase tracking-[0.2em] text-gold">Account</p>
         <h1 className="font-display text-5xl">My applications</h1>
-        <p className="mt-2 text-paper/70">Organiser, crew, vendor and other role requests. A super admin reviews each one.</p>
+        <p className="mt-2 text-paper/70">Requests to host events, join the crew, sell as a vendor and more. A super admin reviews each one.</p>
       </div>
 
       {!data.applications.length && (
@@ -115,12 +115,12 @@ export default function ApplicationsPage() {
 
       {askable.length > 0 && (
         <section className="card space-y-3 p-5">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-gold">Apply for a role</h2>
+          <h2 className="text-xs font-bold uppercase tracking-widest text-gold">Host events or join a team</h2>
           <div className="flex flex-wrap gap-2">
             {askable.map((r) =>
               r === "organizer" ? (
                 <Link key={r} href="/organizer/apply">
-                  <Button variant="ghost">Organiser</Button>
+                  <Button variant="ghost">Become an Organiser</Button>
                 </Link>
               ) : (
                 <Button key={r} variant="ghost" onClick={() => setAsking(r)}>

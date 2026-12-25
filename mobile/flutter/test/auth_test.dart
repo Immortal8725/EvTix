@@ -96,19 +96,15 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
-  testWidgets('many roles show the picker with only granted roles; the server switch is used', (tester) async {
+  testWidgets('many roles go straight home into one Azantix account, with no role picker', (tester) async {
     const nomsa = UserProfile(id: 'n', phone: '0821111111', name: 'Nomsa Khumalo', firstName: 'Nomsa', role: 'organizer', roles: ['buyer', 'organizer']);
     final (api, session, _) = await pump(tester, user: nomsa);
     await smsSignIn(tester);
-    expect(find.text('Choose a role'), findsOneWidget);
-    expect(find.byKey(const Key('role-buyer')), findsOneWidget);
-    expect(find.byKey(const Key('role-organizer')), findsOneWidget);
-    expect(find.byKey(const Key('role-admin')), findsNothing);
-    await tester.tap(find.byKey(const Key('role-buyer')));
-    await tester.pumpAndSettle();
-    expect(api.calls, contains('role:buyer'));
-    expect(session.user?.role, 'buyer');
-    expect(session.token, 'token-buyer');
+    expect(find.text('Choose a role'), findsNothing);
+    expect(find.textContaining('how are you using Azantix'), findsNothing);
+    expect(api.calls.where((c) => c.startsWith('role:')), isEmpty);
+    expect(session.signedIn, isTrue);
+    expect(find.text('open'), findsOneWidget);
   });
 
   testWidgets('passcode sign-in and wrong passcode message', (tester) async {

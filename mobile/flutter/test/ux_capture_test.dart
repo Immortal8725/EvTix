@@ -110,7 +110,7 @@ void main() {
     for (final b in Brightness.values) {
       await show(EventScreen(slug: 'kasi-soul', initial: sampleEvent()), b: b, catalog: [sampleEvent()]);
       await shoot(tester, 'ux-event-${b.name}');
-      await show(StaffShell(mode: StaffMode.superAdmin, onBuyerView: () {}), b: b);
+      await show(StaffShell(mode: StaffMode.superAdmin), b: b);
       await shoot(tester, 'ux-admin-dashboard-${b.name}');
       await show(scanResult(true), b: b);
       await shoot(tester, 'ux-scan-valid-${b.name}');

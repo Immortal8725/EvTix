@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { api, captureReferral, captureSource, clearSession, getToken, getUser, saveUser, SESSION_EVENT, type User } from "@/lib/api";
+import { api, captureReferral, captureSource, clearSession, getToken, getUser, saveUser, setSession, SESSION_EVENT, type AuthResult, type User } from "@/lib/api";
 import { needsUserRefresh } from "@/lib/session";
 import { supportEmail } from "@/lib/site";
 import { AzantixMark } from "@/components/azantix-mark";
 import { ModeSwitch } from "@/components/theme-toggle";
-import { RoleSwitcher } from "@/components/role-switcher";
-import { sectionsFor } from "@/lib/roles";
+import { capabilitySections, isToolPath, roleToActivate } from "@/lib/roles";
 import { LanguageSwitcher } from "@/lib/i18n";
 import { Bell, MessageCircle, Search, SquarePlus } from "lucide-react";
 import { openPostComposer, signInHref } from "@/lib/post-composer";
@@ -125,7 +124,33 @@ export function Shell({ children }: { children: React.ReactNode }) {
     };
   }, [path, user]);
 
-  const sections = sectionsFor(user?.role);
+  // Tools this account can open, from every role it holds. No role switcher: one Azantix account.
+  const sections = capabilitySections(user);
+
+  // The server authorises the role on the current token. When a tool page opens and the token is on
+  // another role, quietly move it to a held role the tool accepts before the page loads its data.
+  const [toolReady, setToolReady] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isToolPath(path)) return;
+    let live = true;
+    (async () => {
+      const target = getToken() ? roleToActivate(path, getUser()) : null;
+      if (target) {
+        try {
+          const res = await api<AuthResult>("/api/v1/users/role", { method: "POST", body: JSON.stringify({ role: target }) });
+          setSession(res.accessToken, res.user);
+          if (live) setUser(res.user);
+        } catch {
+          /* the page shows its own refusal if the tool is not open to this account */
+        }
+      }
+      if (live) setToolReady(path);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  const holdTool = isToolPath(path) && toolReady !== path;
   const menuLink = (href: string, label: string) => (
     <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => setMenu(null)}
       className={`flex min-h-11 items-center rounded-xl px-3 py-2 text-sm font-medium hover:bg-input focus-visible:bg-input ${path === href ? "bg-input font-semibold" : ""}`}>
@@ -251,7 +276,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   {user && (
                     <>
                       <p className="truncate px-3 py-2 text-xs font-semibold text-muted" title={user.name}>{user.name}</p>
-                      <RoleSwitcher user={user} onSwitched={(u) => { setUser(u); setMenu(null); }} />
                       {menuLink("/messages", "Messages")}
                       {menuLink("/squads", "Squads")}
                       {menuLink("/communities", "Communities")}
@@ -287,7 +311,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className={`w-full flex-1 bg-page pb-20 text-paper md:pb-0 ${path === "/" ? "" : "mx-auto max-w-6xl px-4 py-6"}`}>{children}</main>
+      <main id="main" tabIndex={-1} className={`w-full flex-1 bg-page pb-20 text-paper md:pb-0 ${path === "/" ? "" : "mx-auto max-w-6xl px-4 py-6"}`}>{holdTool ? <p className="py-10 text-center text-sm text-muted">Loading…</p> : children}</main>
       <footer className={`border-t border-[var(--line)] bg-page px-4 pb-24 text-center text-xs text-muted ${social ? "py-4 md:pb-4" : "py-8 md:pb-8"}`}>
         {social ? (
           <nav aria-label="Footer" className="mx-auto flex max-w-md flex-wrap justify-center gap-x-4 gap-y-1">

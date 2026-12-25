@@ -27,9 +27,9 @@ void main() {
     expect(effectiveStatus({'role': 'crew', 'status': 'declined'}, ['crew']), 'declined');
   });
 
-  testWidgets('Account shows Using: role and a Switch role button', (tester) async {
+  Future<void> pumpAccount(WidgetTester tester, UserProfile user) async {
     final session = Session(MemorySessionStore());
-    await session.adopt('t', const UserProfile(id: 'u', phone: '0820000000', name: 'S', role: 'super_admin', roles: ['buyer', 'super_admin']));
+    await session.adopt('t', user);
     await tester.pumpWidget(EvtixScope(
       api: FakeApi(),
       session: session,
@@ -44,11 +44,34 @@ void main() {
         ),
       ),
     ));
-    expect(find.byKey(const Key('role-switch-bar')), findsOneWidget);
-    expect(find.textContaining('Super admin'), findsWidgets);
-    expect(find.text('Switch role'), findsWidgets);
-    await tester.tap(find.byKey(const Key('role-switch-button')));
     await tester.pumpAndSettle();
-    expect(find.text('picker'), findsOneWidget);
+  }
+
+  testWidgets('Account shows no role switcher or role list, only direct tool actions by capability', (tester) async {
+    await pumpAccount(tester, const UserProfile(id: 'u', phone: '0820000000', name: 'S', role: 'super_admin', roles: ['buyer', 'super_admin']));
+    expect(find.byKey(const Key('role-switch-bar')), findsNothing);
+    expect(find.text('Switch role'), findsNothing);
+    expect(find.textContaining('Roles on this number'), findsNothing);
+    expect(find.textContaining('Using:'), findsNothing);
+    expect(find.byKey(const Key('account-tool-superAdmin')), findsOneWidget);
+    expect(find.text('Admin & BI'), findsOneWidget);
+  });
+
+  testWidgets('an everyday account sees Host an event and no tool actions or role clutter', (tester) async {
+    await pumpAccount(tester, const UserProfile(id: 'u', phone: '0820000000', name: 'S', role: 'buyer', roles: ['buyer']));
+    expect(find.byKey(const Key('role-switch-bar')), findsNothing);
+    expect(find.text('Switch role'), findsNothing);
+    expect(find.text('Ask for a role'), findsNothing);
+    expect(find.byKey(const Key('account-host')), findsOneWidget);
+    expect(find.text('Host an event'), findsOneWidget);
+    expect(find.byKey(const Key('account-tool-organiser')), findsNothing);
+    expect(find.byKey(const Key('account-tool-admin')), findsNothing);
+  });
+
+  testWidgets('an organiser whose token is on Explorer still gets Organiser Dashboard on Account', (tester) async {
+    await pumpAccount(tester, const UserProfile(id: 'u', phone: '0820000000', name: 'S', role: 'buyer', roles: ['buyer', 'organizer']));
+    expect(find.byKey(const Key('account-tool-organiser')), findsOneWidget);
+    expect(find.text('Organiser Dashboard'), findsOneWidget);
+    expect(find.text('Switch role'), findsNothing);
   });
 }

@@ -96,7 +96,7 @@ class _SignInScreenState extends State<SignInScreen> {
             const SizedBox(height: 8),
             const Display('Sign in or register with your phone', size: 34),
             const SizedBox(height: 12),
-            const Text('New here? Your number and an SMS code create your account. One number holds all your roles.'),
+            const Text('New here? Your number and an SMS code create your account. One number, one Azantix account.'),
             if (_bioPhone != null) ...[
               const SizedBox(height: 16),
               OutlinedButton.icon(

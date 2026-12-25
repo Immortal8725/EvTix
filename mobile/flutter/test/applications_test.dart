@@ -61,7 +61,7 @@ void main() {
     expect(find.text('Add your PSIRA number and a portfolio photo'), findsOneWidget);
     expect(find.text('REASON'), findsOneWidget);
     expect(find.text('Approved'), findsOneWidget);
-    expect(find.text('Switch to Vendor'), findsOneWidget);
+    expect(find.text('Open from Account'), findsOneWidget);
     // Nothing left to ask for: organiser pending, crew declined has its own button, vendor held.
     expect(find.byKey(const Key('apply-crew')), findsNothing);
   });

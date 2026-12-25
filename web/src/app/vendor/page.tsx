@@ -62,8 +62,8 @@ export default function VendorPortal() {
       <div className="card mx-auto max-w-xl space-y-2 p-6">
         <h1 className="font-display text-3xl">Vendor portal</h1>
         <p className="text-paper/70">
-          Your vendor account is waiting for approval, or you are signed in with another role. Switch to your vendor role
-          from the account menu once an Azantix admin approves you.
+          Your vendor account is waiting for approval. Once an Azantix admin approves you, the Vendor dashboard
+          appears in your Menu.
         </p>
       </div>
     );

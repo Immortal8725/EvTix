@@ -55,9 +55,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 150));
       }
 
-      await show('affiliate', StaffShell(mode: StaffMode.affiliate, onBuyerView: () {}), {'/api/v1/affiliate/me': affiliateMe()});
+      await show('affiliate', StaffShell(mode: StaffMode.affiliate), {'/api/v1/affiliate/me': affiliateMe()});
       await shoot(tester, 'affiliate-1-dashboard-$tag');
-      await show('affiliate', StaffShell(mode: StaffMode.affiliate, onBuyerView: () {}),
+      await show('affiliate', StaffShell(mode: StaffMode.affiliate),
           {'/api/v1/affiliate/me': affiliateMe(bank: 'missing', available: 60)});
       await tester.drag(find.byType(ListView).first, const Offset(0, -900));
       await tester.pump(const Duration(milliseconds: 300));

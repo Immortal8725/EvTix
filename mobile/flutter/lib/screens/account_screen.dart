@@ -1,6 +1,5 @@
 import 'auth/biometric_screen.dart';
 import 'auth/passcode_setup_screen.dart';
-import '../api/models.dart' show roleLabel;
 import 'package:flutter/material.dart';
 
 import '../routes.dart';
@@ -8,7 +7,8 @@ import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
 import '../theme/theme_mode.dart';
-import '../widgets/role_switch_bar.dart';
+import '../logic/capabilities.dart';
+import 'tool_screen.dart';
 import '../l10n/lang.dart';
 
 class AccountScreen extends StatelessWidget {
@@ -23,8 +23,6 @@ class AccountScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const RoleSwitchBar(),
-          const SizedBox(height: 12),
           const LanguagePicker(),
           const SizedBox(height: 16),
           Display(user?.name ?? 'Explorer', size: 34),
@@ -35,16 +33,30 @@ class AccountScreen extends StatelessWidget {
             Text('Your referral code · ${user.referralCode}', style: TextStyle(color: EvtixColors.gold)),
           ],
           const SizedBox(height: 20),
-          const Kicker('Sign-in and roles'),
-          const SizedBox(height: 8),
-          if (user != null)
-            Text('Roles on this number: ${user.roles.map(roleLabel).join(', ')}', style: TextStyle(color: EvtixColors.paperMuted)),
-          const SizedBox(height: 8),
-          GhostButton(
-            key: const Key('account-roles'),
-            label: (user?.hasManyRoles ?? false) ? 'Switch role' : 'Ask for a role',
-            onPressed: () => Navigator.of(context).pushNamed(Routes.roles),
-          ),
+          if (user != null) ...[
+            if (toolActionsFor(user).isNotEmpty) ...[
+              const Kicker('Your tools'),
+              const SizedBox(height: 8),
+              for (final tool in toolActionsFor(user)) ...[
+                GhostButton(
+                  key: Key('account-tool-${tool.mode.name}'),
+                  label: tool.label,
+                  onPressed: () => openTool(context, tool),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ] else ...[
+              const Kicker('Hosting'),
+              const SizedBox(height: 8),
+              GhostButton(
+                key: const Key('account-host'),
+                label: 'Host an event',
+                onPressed: () => Navigator.of(context).pushNamed(Routes.applications),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ],
+          const Kicker('Sign-in and security'),
           const SizedBox(height: 8),
           GhostButton(
             key: const Key('account-applications'),
