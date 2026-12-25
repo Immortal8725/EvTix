@@ -141,7 +141,7 @@ export function ThoughtNoteModal({
               <button
                 type="submit"
                 disabled={saving || !trimmed}
-                className="inline-flex min-h-10 items-center rounded-xl bg-gold px-5 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-50"
+                className="inline-flex min-h-10 items-center rounded-xl bg-action px-5 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-50"
               >
                 {saving ? "Saving…" : "Share"}
               </button>

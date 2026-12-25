@@ -46,7 +46,7 @@ export default function ClaimPage() {
             Claim ticket
           </Button>
         ) : (
-          <Link href={`/login?next=${encodeURIComponent(safeNext(`/claim/${token}`))}`} className="inline-flex rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink">
+          <Link href={`/login?next=${encodeURIComponent(safeNext(`/claim/${token}`))}`} className="inline-flex rounded-full bg-action px-5 py-2.5 text-sm font-semibold text-action-fg">
             Sign in to claim
           </Link>
         )

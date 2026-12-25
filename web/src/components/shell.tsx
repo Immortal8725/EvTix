@@ -214,7 +214,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {unreadMessages > 0 && (
                 <span
                   aria-hidden="true"
-                  className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-page"
+                  className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-action px-1 text-[10px] font-bold leading-none text-action-fg ring-2 ring-page"
                 >
                   {unreadMessages > 99 ? "99+" : unreadMessages}
                 </span>

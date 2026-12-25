@@ -150,7 +150,7 @@ export function ShopsDirectory() {
           </Link>
           <Link
             href="/shops/manage"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
           >
             <Store className="size-4" aria-hidden="true" />
             List your Shop
@@ -334,7 +334,7 @@ export function ShopsDirectory() {
           </p>
           <Link
             href="/shops/manage"
-            className="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover"
+            className="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
           >
             <Store className="size-4" aria-hidden="true" />
             Open your Shop

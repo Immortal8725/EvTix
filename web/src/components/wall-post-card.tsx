@@ -867,7 +867,7 @@ export function WallPostCard({
               <button
                 type="submit"
                 disabled={commentBusy || !draft.trim()}
-                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-gold px-3.5 text-xs font-bold text-ink hover:bg-gold-hover disabled:opacity-50"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-action px-3.5 text-xs font-bold text-action-fg hover:bg-action-hover disabled:opacity-50"
               >
                 <Send className="size-3.5" aria-hidden="true" />
                 Send

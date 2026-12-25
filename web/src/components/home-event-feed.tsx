@@ -171,7 +171,7 @@ function GoingButton({ event }: { event: FeedEvent }) {
       aria-label={(going.on ? "Going (saved on this device): " : "Going: ") + event.title}
       title="Saved on this device"
       onClick={going.toggle}
-      className={"min-h-11! flex-1 rounded-full text-sm font-semibold " + (going.on ? "bg-gold text-ink" : "border border-line text-paper")}
+      className={"min-h-11! flex-1 rounded-full text-sm font-semibold " + (going.on ? "bg-action text-action-fg" : "border border-line text-paper")}
     >
       {going.on ? "Going ✓" : "Going"}
     </button>
@@ -199,7 +199,7 @@ function FollowPill({ organizerId, name, returnPath }: { organizerId: string; na
       type="button"
       aria-pressed={on}
       onClick={toggle}
-      className={"min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold " + (on ? "border border-line bg-raised text-paper" : "bg-gold text-ink")}
+      className={"min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold " + (on ? "border border-line bg-raised text-paper" : "bg-action text-action-fg")}
     >
       {on ? "Following" : "Follow"}
       <span className="sr-only"> {name}</span>
@@ -370,7 +370,7 @@ function StoryReactions({ story }: { story: FeedEvent }) {
               aria-pressed={on}
               aria-label={on ? "Remove " + item.label + " reaction" : "React with " + item.label}
               onClick={() => react(item.emoji)}
-              className={"inline-flex size-11 shrink-0 items-center justify-center rounded-full text-xl transition-transform active:scale-90 " + (on ? "bg-gold text-ink" : "bg-white/10")}
+              className={"inline-flex size-11 shrink-0 items-center justify-center rounded-full text-xl transition-transform active:scale-90 " + (on ? "bg-action text-action-fg" : "bg-white/10")}
             >
               <span aria-hidden="true">{item.emoji}</span>
             </button>
@@ -397,7 +397,7 @@ function StoryReactions({ story }: { story: FeedEvent }) {
           placeholder="Reply to story"
           className="min-h-11 min-w-0 flex-1 rounded-full border border-white/25 bg-transparent px-4 text-base text-paper placeholder:text-muted"
         />
-        <button type="submit" disabled={!draft.trim()} className="min-h-11 shrink-0 rounded-full bg-gold px-4 text-sm font-semibold text-ink disabled:opacity-60">
+        <button type="submit" disabled={!draft.trim()} className="min-h-11 shrink-0 rounded-full bg-action px-4 text-sm font-semibold text-action-fg disabled:opacity-60">
           Send
         </button>
       </form>

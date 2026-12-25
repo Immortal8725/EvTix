@@ -43,7 +43,7 @@ export type ExploreEvent = {
 
 type Page = { events: ExploreEvent[]; total: number; hasMore: boolean };
 
-const on = "bg-gold text-ink border-gold";
+const on = "bg-action text-action-fg border-gold";
 
 function Chip({ active, onClick, children, label }: { active: boolean; onClick: () => void; children: React.ReactNode; label?: string }) {
   return (
@@ -139,7 +139,7 @@ export function ExploreBrowse({ initialFilters, initial, cities }: { initialFilt
         <div className="card flex flex-wrap items-end gap-3 p-4">
           <label className="text-sm">From<input type="date" value={f.from} onChange={(e) => setF((x) => ({ ...x, when: "dates", from: e.target.value }))} className="mt-1 block rounded-xl border border-line bg-input px-3 py-2" /></label>
           <label className="text-sm">To<input type="date" value={f.to} min={f.from || undefined} onChange={(e) => setF((x) => ({ ...x, when: "dates", to: e.target.value }))} className="mt-1 block rounded-xl border border-line bg-input px-3 py-2" /></label>
-          <button type="button" onClick={() => setPanel("")} className="rounded-full bg-gold px-4 py-2 text-sm font-semibold text-ink">Done</button>
+          <button type="button" onClick={() => setPanel("")} className="rounded-full bg-action px-4 py-2 text-sm font-semibold text-action-fg">Done</button>
         </div>
       )}
 
@@ -228,7 +228,7 @@ export function ExploreBrowse({ initialFilters, initial, cities }: { initialFilt
       </div>
       {data?.hasMore && (
         <div className="text-center">
-          <button type="button" disabled={loading} onClick={() => load(page + 1)} className="rounded-full bg-gold px-5 py-2 font-semibold text-ink disabled:opacity-70">
+          <button type="button" disabled={loading} onClick={() => load(page + 1)} className="rounded-full bg-action px-5 py-2 font-semibold text-action-fg disabled:opacity-70">
             {loading ? "Loading…" : "Show more"}
           </button>
         </div>

@@ -124,7 +124,7 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                         {where ? ` · ${where}` : ""}
                       </span>
                     </span>
-                    <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-gold px-3.5 py-1.5 text-sm font-semibold text-ink group-hover:bg-gold-hover">
+                    <span className="inline-flex w-fit shrink-0 items-center rounded-full bg-action px-3.5 py-1.5 text-sm font-semibold text-action-fg group-hover:bg-action-hover">
                       {s.listingType === "external" ? "See details" : "Get tickets"}
                     </span>
                   </span>

@@ -541,7 +541,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
       {tab === "local" && !localCity && (
         <div className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-3 text-sm text-muted">
           <span>Pick your city to see local listings.</span>
-          <button type="button" onClick={() => setCityOpen(true)} className="inline-flex min-h-9 items-center rounded-full bg-gold px-3 text-xs font-semibold text-ink">
+          <button type="button" onClick={() => setCityOpen(true)} className="inline-flex min-h-9 items-center rounded-full bg-action px-3 text-xs font-semibold text-action-fg">
             Choose city
           </button>
         </div>
@@ -648,7 +648,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
             <div className="mt-4 grid grid-cols-2 gap-2">
               <Link
                 href={messageSellerHref(preview.sellerHandle, preview.title)}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-gold text-sm font-semibold text-ink hover:bg-gold-hover"
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-action text-sm font-semibold text-action-fg hover:bg-action-hover"
               >
                 <MessageCircle className="size-4" aria-hidden="true" />
                 Message Seller

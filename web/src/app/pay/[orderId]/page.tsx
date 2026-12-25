@@ -78,7 +78,7 @@ function PayInner() {
         {!pendingStk && (
           <Link
             href={`/orders/${orderId}`}
-            className="mt-6 inline-flex rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink"
+            className="mt-6 inline-flex rounded-full bg-action px-5 py-2.5 text-sm font-semibold text-action-fg"
           >
             Back to the order
           </Link>

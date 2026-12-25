@@ -25,7 +25,7 @@ export function ActionLink({
       className={cn(
         "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold",
         primary
-          ? "bg-gold text-ink shadow-sm hover:bg-gold-hover"
+          ? "bg-action text-action-fg shadow-sm hover:bg-action-hover"
           : "border border-line bg-input text-paper hover:border-gold",
         className,
       )}

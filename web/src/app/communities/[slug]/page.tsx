@@ -81,7 +81,7 @@ export default function CommunityFeedPage() {
         <button
           type="button"
           onClick={toggleJoin}
-          className={"min-h-9 rounded-lg px-4 text-xs font-semibold " + (club.joined ? "border border-line bg-[var(--surface)] text-paper" : "bg-gold text-ink")}
+          className={"min-h-9 rounded-lg px-4 text-xs font-semibold " + (club.joined ? "border border-line bg-[var(--surface)] text-paper" : "bg-action text-action-fg")}
         >
           {club.joined ? "Joined" : "Join club"}
         </button>
@@ -112,7 +112,7 @@ export default function CommunityFeedPage() {
           className="w-full rounded-xl border border-line bg-input p-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none"
         />
         <div className="flex justify-end">
-          <button type="submit" disabled={posting || !body.trim()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-gold px-4 text-xs font-semibold text-ink disabled:opacity-50">
+          <button type="submit" disabled={posting || !body.trim()} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-action px-4 text-xs font-semibold text-action-fg disabled:opacity-50">
             <Send className="size-3.5" />
             <span>{posting ? "Posting…" : "Post"}</span>
           </button>

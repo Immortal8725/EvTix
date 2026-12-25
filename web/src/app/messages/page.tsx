@@ -254,7 +254,7 @@ function MessagesInboxInner() {
                 <button
                   type="button"
                   onClick={() => openChatWith(p.handle)}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-gold px-3 text-xs font-semibold text-ink hover:bg-gold-hover"
+                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-action px-3 text-xs font-semibold text-action-fg hover:bg-action-hover"
                 >
                   <Send className="size-3" aria-hidden="true" />
                   <span>Message</span>
@@ -391,7 +391,7 @@ function MessagesInboxInner() {
                       {unread && (
                         <span
                           aria-label={t.unreadCount + " unread"}
-                          className="size-2.5 shrink-0 rounded-full bg-gold"
+                          className="size-2.5 shrink-0 rounded-full bg-action"
                         />
                       )}
                     </div>
@@ -417,7 +417,7 @@ function MessagesInboxInner() {
             </p>
             <p className="truncate text-sm font-semibold text-paper">{requests[0].peer.displayName}</p>
           </div>
-          <span className="size-2.5 shrink-0 rounded-full bg-gold" aria-hidden="true" />
+          <span className="size-2.5 shrink-0 rounded-full bg-action" aria-hidden="true" />
         </button>
       )}
 

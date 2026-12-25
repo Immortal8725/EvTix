@@ -39,7 +39,7 @@ export default function ResaleBuyPage() {
       </div>
       <div className="relative aspect-[4/5] overflow-hidden bg-input">
         <Banner src={listing.event.bannerImageUrl} title={listing.event.title} className="h-full" size="hero" />
-        <span className="absolute bottom-3 left-3 rounded-full bg-gold px-3 py-1 text-sm font-semibold text-ink">{zar(listing.askingPrice)}</span>
+        <span className="absolute bottom-3 left-3 rounded-full bg-action px-3 py-1 text-sm font-semibold text-action-fg">{zar(listing.askingPrice)}</span>
       </div>
       <div className="space-y-3 px-4 pt-3">
       <p className="text-sm text-muted">

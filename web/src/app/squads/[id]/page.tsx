@@ -176,7 +176,7 @@ ${joinUrl}`;
               onClick={() => setRsvp(st)}
               className={
                 "min-h-8 flex-1 rounded-lg px-2 text-xs font-semibold transition-colors " +
-                (squad.myRsvp === st ? "bg-gold text-ink" : "bg-[var(--surface)] text-muted hover:text-paper")
+                (squad.myRsvp === st ? "bg-action text-action-fg" : "bg-[var(--surface)] text-muted hover:text-paper")
               }
             >
               {rsvpLabel(st)}
@@ -230,7 +230,7 @@ ${joinUrl}`;
               placeholder="Message the squad…"
               className="min-h-11 flex-1 rounded-full border border-line bg-input px-4 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none"
             />
-            <button type="submit" disabled={!draft.trim()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-semibold text-ink disabled:opacity-50">
+            <button type="submit" disabled={!draft.trim()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-action px-4 text-sm font-semibold text-action-fg disabled:opacity-50">
               <Send className="size-4" />
               <span>Send</span>
             </button>
@@ -276,7 +276,7 @@ ${joinUrl}`;
             <input type="text" value={opt1} onChange={(e) => setOpt1(e.target.value)} required maxLength={120} placeholder="Option 1 (e.g. Pretoria Amapiano Rooftop)" className="min-h-10 w-full rounded-xl border border-line bg-input px-3 text-sm text-paper focus:border-gold focus:outline-none" />
             <input type="text" value={opt2} onChange={(e) => setOpt2(e.target.value)} required maxLength={120} placeholder="Option 2 (e.g. Braamfontein Sundowners)" className="min-h-10 w-full rounded-xl border border-line bg-input px-3 text-sm text-paper focus:border-gold focus:outline-none" />
             <input type="text" value={opt3} onChange={(e) => setOpt3(e.target.value)} maxLength={120} placeholder="Option 3 (optional)" className="min-h-10 w-full rounded-xl border border-line bg-input px-3 text-sm text-paper focus:border-gold focus:outline-none" />
-            <button type="submit" className="inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-gold px-4 text-sm font-semibold text-ink">
+            <button type="submit" className="inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-action px-4 text-sm font-semibold text-action-fg">
               Create poll
             </button>
           </form>
@@ -310,7 +310,7 @@ ${joinUrl}`;
               placeholder="Add friend by @handle"
               className="min-h-10 flex-1 rounded-xl border border-line bg-input px-3 text-sm text-paper focus:border-gold focus:outline-none"
             />
-            <button type="submit" className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-gold px-4 text-xs font-semibold text-ink">
+            <button type="submit" className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-action px-4 text-xs font-semibold text-action-fg">
               <UserPlus className="size-3.5" />
               <span>Add</span>
             </button>
@@ -328,7 +328,7 @@ ${joinUrl}`;
                 </Link>
                 <span className={
                   "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold " +
-                  (m.rsvpStatus === "GOING" ? "bg-gold/15 text-gold" : "bg-[var(--surface)] text-muted")
+                  (m.rsvpStatus === "GOING" ? "bg-action/15 text-action-text" : "bg-[var(--surface)] text-muted")
                 }>
                   {rsvpLabel(m.rsvpStatus)}
                 </span>

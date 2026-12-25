@@ -128,7 +128,7 @@ export default function NearbyAlertsPage() {
                 aria-label="Nearby alerts"
                 disabled={busy}
                 onClick={() => save({ enabled: !s.enabled })}
-                className={`relative h-8 w-14 shrink-0 rounded-full border transition ${s.enabled ? "border-gold bg-gold" : "border-line bg-surface"}`}
+                className={`relative h-8 w-14 shrink-0 rounded-full border transition ${s.enabled ? "border-action bg-action" : "border-line bg-surface"}`}
               >
                 <span className={`absolute top-1 h-6 w-6 rounded-full transition ${s.enabled ? "left-7 bg-ink" : "left-1 bg-muted"}`} />
               </button>

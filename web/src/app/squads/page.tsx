@@ -57,7 +57,7 @@ export default function SquadsPage() {
         <button
           type="button"
           onClick={() => setCreateOpen(true)}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
         >
           <Plus className="size-4" aria-hidden="true" />
           <span>New squad</span>
@@ -75,7 +75,7 @@ export default function SquadsPage() {
           <Users className="mx-auto size-8 text-gold" aria-hidden="true" />
           <p className="mt-2 text-base font-semibold text-paper">No squads yet</p>
           <p className="mt-1 text-xs text-muted">Create a private squad or tap &ldquo;Plan with friends&rdquo; on any event.</p>
-          <button type="button" onClick={() => setCreateOpen(true)} className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-gold px-5 text-sm font-semibold text-ink">
+          <button type="button" onClick={() => setCreateOpen(true)} className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-action px-5 text-sm font-semibold text-action-fg">
             Create your first squad
           </button>
         </div>
@@ -119,7 +119,7 @@ export default function SquadsPage() {
               <span className="text-xs font-semibold text-muted">Description (optional)</span>
               <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={240} placeholder="Amapiano, Braam & weekend plans" className="mt-1 min-h-11 w-full rounded-xl border border-line bg-input px-3 text-sm text-paper focus:border-gold focus:outline-none" />
             </label>
-            <button type="submit" disabled={busy} className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60">
+            <button type="submit" disabled={busy} className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60">
               {busy ? "Creating…" : "Create squad"}
             </button>
           </form>

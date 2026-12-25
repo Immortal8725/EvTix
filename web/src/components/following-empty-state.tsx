@@ -32,14 +32,14 @@ export function FollowingEmptyState({
         {!signedIn ? (
           <Link
             href="/login?next=/posts"
-            className="inline-flex min-h-9 items-center rounded-full bg-gold px-4 text-xs font-semibold text-ink hover:bg-gold-hover"
+            className="inline-flex min-h-9 items-center rounded-full bg-action px-4 text-xs font-semibold text-action-fg hover:bg-action-hover"
           >
             Sign in
           </Link>
         ) : (
           <Link
             href="/explore"
-            className="inline-flex min-h-9 items-center rounded-full bg-gold px-4 text-xs font-semibold text-ink hover:bg-gold-hover"
+            className="inline-flex min-h-9 items-center rounded-full bg-action px-4 text-xs font-semibold text-action-fg hover:bg-action-hover"
           >
             Discover people
           </Link>

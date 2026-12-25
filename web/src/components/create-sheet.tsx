@@ -166,7 +166,7 @@ export function CreateSheet({
               }}
               className="flex w-full items-center gap-3.5 rounded-2xl border border-gold/40 bg-gold/10 p-3.5 text-left transition-colors hover:bg-gold/15"
             >
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gold text-ink">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-action text-action-fg">
                 <PenSquare className="size-5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
@@ -318,7 +318,7 @@ export function CreateSheet({
                 <button
                   type="submit"
                   disabled={busy || photoBusy}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60"
                 >
                   <Send className="size-4" aria-hidden="true" />
                   {busy ? "Publishing…" : signedIn ? "Publish" : "Sign in to post"}

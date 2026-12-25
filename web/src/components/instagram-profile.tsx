@@ -324,7 +324,7 @@ export function InstagramProfile({
         </p>
         <Link
           href="/explore"
-          className="inline-flex min-h-11 items-center rounded-xl bg-gold px-5 text-sm font-semibold text-ink hover:bg-gold-hover"
+          className="inline-flex min-h-11 items-center rounded-xl bg-action px-5 text-sm font-semibold text-action-fg hover:bg-action-hover"
         >
           Back to Explore
         </Link>
@@ -752,7 +752,7 @@ export function InstagramProfile({
                     <p className="w-full truncate text-[11px] text-muted">{card.subtitle}</p>
                     <Link
                       href={card.href}
-                      className="mt-2.5 inline-flex min-h-8 w-full items-center justify-center rounded-lg bg-gold px-3 text-xs font-semibold text-ink hover:bg-gold-hover"
+                      className="mt-2.5 inline-flex min-h-8 w-full items-center justify-center rounded-lg bg-action px-3 text-xs font-semibold text-action-fg hover:bg-action-hover"
                     >
                       {card.kind === "shop" ? "View shop" : "View"}
                     </Link>
@@ -912,7 +912,7 @@ export function InstagramProfile({
                     <button
                       type="button"
                       onClick={() => setCreateOpen(true)}
-                      className="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover"
+                      className="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
                     >
                       <Plus className="size-4" aria-hidden="true" />
                       Create post
@@ -1046,7 +1046,7 @@ export function InstagramProfile({
                   {profile.isSelf && (
                     <Link
                       href="/shops/manage"
-                      className="mt-3.5 inline-flex min-h-10 items-center rounded-xl bg-gold px-4 text-xs font-semibold text-ink hover:bg-gold-hover"
+                      className="mt-3.5 inline-flex min-h-10 items-center rounded-xl bg-action px-4 text-xs font-semibold text-action-fg hover:bg-action-hover"
                     >
                       Open Shop Manager
                     </Link>
@@ -1065,7 +1065,7 @@ export function InstagramProfile({
                   className="flex items-center justify-between gap-3 rounded-2xl border border-gold/40 bg-gold/10 p-4 transition-colors hover:border-gold"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex size-10 items-center justify-center rounded-xl bg-gold text-ink">
+                    <div className="flex size-10 items-center justify-center rounded-xl bg-action text-action-fg">
                       <Ticket className="size-5" aria-hidden="true" />
                     </div>
                     <div>

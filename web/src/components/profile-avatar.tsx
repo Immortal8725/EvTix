@@ -97,7 +97,7 @@ export function ProfileAvatar({
               disabled={uploading}
               onClick={() => input.current?.click()}
               aria-label={src ? "Change profile picture" : "Add profile picture"}
-              className="absolute -bottom-0.5 -right-0.5 flex size-7 items-center justify-center rounded-full border-2 border-[var(--bg)] bg-gold text-ink shadow-sm hover:opacity-90 disabled:opacity-60"
+              className="absolute -bottom-0.5 -right-0.5 flex size-7 items-center justify-center rounded-full border-2 border-[var(--bg)] bg-action text-action-fg shadow-sm hover:opacity-90 disabled:opacity-60"
             >
               <Plus className="size-4 stroke-[2.75]" aria-hidden="true" />
             </button>

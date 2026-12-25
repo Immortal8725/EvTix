@@ -42,7 +42,7 @@ export default function SquadJoinPage() {
       <div className="mx-auto max-w-md space-y-4 py-10 text-center">
         <h1 className="font-display text-3xl">Squad invite not found</h1>
         <p className="text-sm text-muted">This squad join link may have expired or been mistyped.</p>
-        <Link href="/squads" className="inline-flex min-h-10 items-center rounded-xl bg-gold px-5 text-sm font-semibold text-ink">View your squads</Link>
+        <Link href="/squads" className="inline-flex min-h-10 items-center rounded-xl bg-action px-5 text-sm font-semibold text-action-fg">View your squads</Link>
       </div>
     );
   }
@@ -68,7 +68,7 @@ export default function SquadJoinPage() {
             {preview.event.startDateTime && <p className="text-xs text-muted">{when(preview.event.startDateTime)}</p>}
           </div>
         )}
-        <button type="button" disabled={joining} onClick={join} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-gold px-5 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60">
+        <button type="button" disabled={joining} onClick={join} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-action px-5 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60">
           {joining ? "Joining…" : "Join squad"}
         </button>
       </div>

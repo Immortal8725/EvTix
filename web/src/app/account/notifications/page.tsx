@@ -105,13 +105,13 @@ function AvatarBadge({ kind, emoji }: { kind: "request" | "reaction" | "comment"
   }
   if (kind === "mention") {
     return (
-      <span className="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-page bg-gold text-ink shadow">
+      <span className="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-page bg-action text-action-fg shadow">
         <AtSign className="size-2.5 stroke-[2.8]" aria-hidden="true" />
       </span>
     );
   }
   return (
-    <span className="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-page bg-gold text-ink shadow">
+    <span className="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-page bg-action text-action-fg shadow">
       <UserPlus className="size-2.5 stroke-[2.6]" aria-hidden="true" />
     </span>
   );
@@ -235,7 +235,7 @@ function NotificationsInner() {
                 type="button"
                 disabled={busyId === r.userId}
                 onClick={() => handleAccept(r)}
-                className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl bg-gold px-4 text-xs font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
+                className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl bg-action px-4 text-xs font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60"
               >
                 Confirm
               </button>
@@ -410,7 +410,7 @@ function NotificationsInner() {
           <p className="mt-1 text-sm text-muted">Reactions, comments, follow requests, and nearby event updates show up here.</p>
           <Link
             href="/login?next=/account/notifications"
-            className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-gold px-5 text-sm font-semibold text-ink hover:bg-gold-hover"
+            className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-action px-5 text-sm font-semibold text-action-fg hover:bg-action-hover"
           >
             Sign in
           </Link>

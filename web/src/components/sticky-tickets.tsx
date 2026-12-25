@@ -30,7 +30,7 @@ export function StickyTickets({ from, currency, ...e }: Props) {
           <a
             href={bar.href}
             {...(bar.external ? { target: "_blank", rel: "noopener noreferrer nofollow" } : {})}
-            className="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink"
+            className="rounded-full bg-action px-5 py-2.5 text-sm font-semibold text-action-fg"
           >
             {bar.cta}
             {bar.external ? <span aria-hidden="true"> ↗</span> : null}

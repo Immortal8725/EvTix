@@ -179,7 +179,7 @@ export function PhotoPicker({
                 type="button"
                 disabled={disabled}
                 onClick={() => input.current?.click()}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60"
               >
                 <ImagePlus className="size-4" aria-hidden="true" />
                 Try another photo
@@ -212,7 +212,7 @@ export function PhotoPicker({
               disabled={disabled || busy}
               onClick={() => input.current?.click()}
               data-testid="choose-photo"
-              className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full bg-gold px-4 text-sm font-semibold text-ink shadow-sm hover:bg-gold-hover disabled:opacity-60 sm:px-5"
+              className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full bg-action px-4 text-sm font-semibold text-action-fg shadow-sm hover:bg-action-hover disabled:opacity-60 sm:px-5"
             >
               <ImagePlus className="size-5 shrink-0" aria-hidden="true" />
               {CHOOSE_PHOTO_LABEL}

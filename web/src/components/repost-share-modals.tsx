@@ -180,7 +180,7 @@ export function RepostModal({
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60"
           >
             <Repeat2 className="size-4" aria-hidden="true" />
             {busy ? "Reposting…" : "Repost"}
@@ -375,7 +375,7 @@ export function ShareItemModal({
                         type="button"
                         disabled={busyId === "s:" + s.id || sentIds["s:" + s.id]}
                         onClick={() => void sendToSquad(s)}
-                        className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-gold px-2.5 text-xs font-semibold text-ink disabled:opacity-60"
+                        className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-action px-2.5 text-xs font-semibold text-action-fg disabled:opacity-60"
                       >
                         {sentIds["s:" + s.id] ? "Sent" : <><Send className="size-3" aria-hidden="true" /> Send</>}
                       </button>
@@ -397,7 +397,7 @@ export function ShareItemModal({
                         type="button"
                         disabled={busyId === "u:" + p.userId || sentIds["u:" + p.userId]}
                         onClick={() => void sendToPerson(p)}
-                        className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-gold px-2.5 text-xs font-semibold text-ink disabled:opacity-60"
+                        className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-action px-2.5 text-xs font-semibold text-action-fg disabled:opacity-60"
                       >
                         {sentIds["u:" + p.userId] ? "Sent" : <><Send className="size-3" aria-hidden="true" /> Send</>}
                       </button>

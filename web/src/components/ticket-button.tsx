@@ -22,7 +22,7 @@ export function TicketButton({ slug, title }: { slug: string; title: string }) {
       <div dangerouslySetInnerHTML={{ __html: snippet }} />
       <textarea readOnly value={snippet} rows={4} className="w-full rounded-xl border border-line bg-transparent p-3 font-mono text-xs" aria-label="Button code" />
       <div className="flex flex-wrap gap-3 text-sm">
-        <button type="button" className="rounded-full bg-gold px-4 py-1.5 font-semibold text-ink" onClick={() => copy(snippet, "Button code")}>
+        <button type="button" className="rounded-full bg-action px-4 py-1.5 font-semibold text-action-fg" onClick={() => copy(snippet, "Button code")}>
           Copy button code
         </button>
         <button type="button" className="rounded-full border border-line px-4 py-1.5" onClick={() => copy(link, "Link")}>

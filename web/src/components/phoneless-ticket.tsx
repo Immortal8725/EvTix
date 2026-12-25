@@ -68,7 +68,7 @@ export function PhonelessTicket({ ticketId }: { ticketId: string }) {
         <div className="space-y-2">
           <p className="text-paper/70">Works on any phone. The SMS has a door code that staff type in. One entry only.</p>
           <input className={input} placeholder="Phone number (leave empty for yours)" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <button disabled={busy} className="rounded-full bg-gold px-4 py-1 font-semibold text-ink" onClick={sms}>Send SMS</button>
+          <button disabled={busy} className="rounded-full bg-action px-4 py-1 font-semibold text-action-fg" onClick={sms}>Send SMS</button>
         </div>
       )}
       {open === "guest" && (
@@ -78,7 +78,7 @@ export function PhonelessTicket({ ticketId }: { ticketId: string }) {
           <input className={input} placeholder="ID number or last 4 digits (optional)" inputMode="numeric" value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
           <p className="text-xs text-paper/70">{idPrivacyLine(idNumber)}</p>
           <input className={input} placeholder="Guest's phone for an SMS ticket (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <button disabled={busy} className="rounded-full bg-gold px-4 py-1 font-semibold text-ink" onClick={nameGuest}>Save guest</button>
+          <button disabled={busy} className="rounded-full bg-action px-4 py-1 font-semibold text-action-fg" onClick={nameGuest}>Save guest</button>
         </div>
       )}
     </div>

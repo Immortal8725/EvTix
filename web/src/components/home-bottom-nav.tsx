@@ -92,7 +92,7 @@ export function HomeBottomNav() {
     <>
       <nav
         aria-label="Main tabs"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-page/95 text-paper backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/95 text-paper backdrop-blur md:hidden"
       >
         <ul className="mx-auto flex max-w-xl items-center justify-between px-2 pb-[env(safe-area-inset-bottom)]">
           {MOBILE_LEFT.map((item) => {

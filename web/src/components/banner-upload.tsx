@@ -125,7 +125,7 @@ export function BannerUpload({ value, onChange, eventId, uploadPath, hideLink }:
       {error && <p className="text-xs text-red-500" role="alert">{error}</p>}
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" disabled={busy} onClick={() => input.current?.click()}
-          className="inline-flex items-center justify-center rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-60">
+          className="inline-flex items-center justify-center rounded-full bg-action px-5 py-2.5 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60">
           {busy ? "Uploading…" : value ? "Change poster" : "Choose poster"}
         </button>
         {value && !busy && (
