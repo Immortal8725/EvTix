@@ -502,6 +502,19 @@ export function WallPostCard({
         </p>
       )}
 
+      {post.videoUrl && (
+        <video
+          src={post.videoUrl}
+          controls
+          playsInline
+          muted
+          preload="metadata"
+          aria-label={post.caption ? "Video: " + post.caption.slice(0, 80) : "Post video"}
+          data-testid="post-video"
+          className="mt-3 max-h-[480px] w-full rounded-xl bg-black object-contain"
+        />
+      )}
+
       {post.imageUrl && (
         // eslint-disable-next-line @next/next/no-img-element
         <img

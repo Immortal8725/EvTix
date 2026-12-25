@@ -36,6 +36,8 @@ public final class HttpAccess {
 			"/api/v1/shops/*",
 			"/api/v1/posts",
 			"/api/v1/posts/*/comments",
+			"/api/v1/social/posts",
+			"/api/v1/social/posts/*/comments",
 			"/api/v1/posts/feed",
 			"/api/v1/organizer/tiers/plans"
 	};

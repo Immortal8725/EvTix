@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Bookmark, Building2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, X } from "lucide-react";
 import { api, getToken, getUser, money, rememberInterest, safeNext, SESSION_EVENT, when } from "@/lib/api";
@@ -10,95 +10,180 @@ import { eventBlurb, nativeShare } from "@/lib/share";
 import { isExternal } from "@/lib/listing";
 import { feedOrder, feedTicketAction, storyEvents, type FeedEvent } from "@/lib/home-feed";
 import { Banner } from "@/components/banner";
-import { CommentReactions, useLocalReaction, usePostReplies, useSignedInId, useStoryLike, useStoryReplies } from "@/components/reactions";
+import { useLocalReaction, useSignedInId, useStoryLike, useStoryReplies } from "@/components/reactions";
 import { EventCard } from "@/components/events/EventCard";
 import { MentionText, SendEventButton } from "@/components/social-phases-ui";
 import { HomeCommunityPosts } from "@/components/home-community-posts";
 import type { Event } from "@/types/event";
 import { cleanReply, REACTIONS, reactionLabel, REPLY_MAX, type ReactionEmoji } from "@/lib/reactions";
+import {
+  EVENT_COMMENT_MAX,
+  batchIds,
+  countLabel,
+  emptyEngagement,
+  engagementMap,
+  engagementsPath,
+  normaliseEngagement,
+  optimisticToggle,
+  signInToEngageHref,
+  withCommentCount,
+  cleanEventComment,
+  type EngageKind,
+  type EventComment,
+  type EventEngagement,
+} from "@/lib/event-engagement";
 
 const PAGE = 8;
 function eventPath(e: { slug: string }) {
   return "/events/" + encodeURIComponent(e.slug);
 }
 
-/**
- * Private on-device choice (like, save, going). Stored in this browser only, per signed-in account
- * when there is one. Nothing is sent to the server and no counts are shown.
- */
-function useLocalFlag(prefix: string, eventId: string, perUser: boolean) {
-  const [state, setState] = useState<{ key: string | null; on: boolean }>();
-  useEffect(() => {
-    const refresh = () => {
-      try {
-        const userId = perUser ? getToken() && getUser()?.id : "device";
-        const key = userId ? prefix + ":" + userId + ":" + eventId : null;
-        setState({ key, on: key !== null && localStorage.getItem(key) === "1" });
-      } catch {
-        setState({ key: null, on: false });
-      }
-    };
-    refresh();
-    window.addEventListener(SESSION_EVENT, refresh);
-    window.addEventListener("storage", refresh);
-    return () => {
-      window.removeEventListener(SESSION_EVENT, refresh);
-      window.removeEventListener("storage", refresh);
-    };
-  }, [prefix, eventId, perUser]);
-  const toggle = () => {
-    if (!state?.key) return false;
-    try {
-      const next = localStorage.getItem(state.key) !== "1";
-      if (next) localStorage.setItem(state.key, "1");
-      else localStorage.removeItem(state.key);
-      setState({ key: state.key, on: next });
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  return { ready: !!state, available: !!state?.key, on: !!state?.on, toggle };
-}
 
 const iconBtn = "inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-raised focus-visible:outline focus-visible:outline-2";
 
+type EngagementContextValue = {
+  get: (eventId: string) => EventEngagement;
+  toggle: (eventId: string, kind: EngageKind) => Promise<void>;
+  setCommentCount: (eventId: string, n: number) => void;
+  signedIn: boolean;
+};
+
+const EngagementContext = createContext<EngagementContextValue | null>(null);
+
+/** Loads server counts and the viewer's own Like/Save/Going for the events on screen, in batches. */
+function EngagementProvider({ ids, children }: { ids: string[]; children: ReactNode }) {
+  const [map, setMap] = useState<Record<string, EventEngagement>>({});
+  const [signedIn, setSignedIn] = useState(false);
+  const loaded = useRef<Set<string>>(new Set());
+  const key = ids.join(",");
+
+  useEffect(() => {
+    const refreshSession = () => setSignedIn(!!getToken());
+    refreshSession();
+    window.addEventListener(SESSION_EVENT, refreshSession);
+    return () => window.removeEventListener(SESSION_EVENT, refreshSession);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const missing = key.split(",").filter((id) => id && !loaded.current.has(id));
+    if (missing.length === 0) return;
+    for (const batch of batchIds(missing)) {
+      api<unknown>(engagementsPath(batch))
+        .then((res) => {
+          if (cancelled) return;
+          const next = engagementMap(res);
+          for (const id of batch) loaded.current.add(id);
+          setMap((prev) => ({ ...prev, ...next }));
+        })
+        .catch(() => {
+          // Counts are a nice-to-have; the buttons still work and will sync on the next toggle.
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [key, signedIn]);
+
+  // Signing in or out changes the viewer's flags, so reload everything.
+  const lastSignedIn = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (lastSignedIn.current !== null && lastSignedIn.current !== signedIn) loaded.current = new Set();
+    lastSignedIn.current = signedIn;
+  }, [signedIn]);
+
+  const value = useMemo<EngagementContextValue>(
+    () => ({
+      signedIn,
+      get: (eventId) => map[eventId] || emptyEngagement(eventId),
+      setCommentCount: (eventId, n) => setMap((prev) => ({ ...prev, [eventId]: withCommentCount(prev[eventId] || emptyEngagement(eventId), n) })),
+      toggle: async (eventId, kind) => {
+        const before = map[eventId] || emptyEngagement(eventId);
+        setMap((prev) => ({ ...prev, [eventId]: optimisticToggle(prev[eventId] || emptyEngagement(eventId), kind) }));
+        try {
+          const res = await api<unknown>("/api/v1/events/" + encodeURIComponent(eventId) + "/engage", {
+            method: "POST",
+            body: JSON.stringify({ kind }),
+          });
+          const server = normaliseEngagement(res, eventId);
+          setMap((prev) => ({ ...prev, [eventId]: server }));
+        } catch (err) {
+          setMap((prev) => ({ ...prev, [eventId]: before }));
+          throw err;
+        }
+      },
+    }),
+    [map, signedIn],
+  );
+  return <EngagementContext.Provider value={value}>{children}</EngagementContext.Provider>;
+}
+
+function useEngagement(eventId: string) {
+  const ctx = useContext(EngagementContext);
+  const router = useRouter();
+  const state = ctx ? ctx.get(eventId) : emptyEngagement(eventId);
+  const signedIn = ctx ? ctx.signedIn : false;
+  const [busy, setBusy] = useState(false);
+  const toggle = async (kind: EngageKind, reason: "like" | "save" | "going") => {
+    if (!getToken()) {
+      router.push(signInToEngageHref(reason));
+      return;
+    }
+    if (!ctx || busy) return;
+    setBusy(true);
+    try {
+      await ctx.toggle(eventId, kind);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save that. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { state, signedIn, busy, toggle, setCommentCount: ctx?.setCommentCount };
+}
+
+function Count({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return <span className="-ml-1.5 pr-1 text-xs font-semibold tabular-nums text-muted">{n > 999 ? "999+" : n}</span>;
+}
+
 function LikeButton({ event }: { event: FeedEvent }) {
-  const like = useLocalFlag("azantix.event-like.local.v1", event.id, true);
-  if (like.ready && !like.available) {
-    return (
-      <Link href={"/login?next=" + encodeURIComponent("/")} aria-label={"Sign in to like " + event.title} title="Sign in to like" className={iconBtn}>
-        <Heart className="size-6" aria-hidden="true" />
-      </Link>
-    );
-  }
+  const { state, toggle } = useEngagement(event.id);
+  const on = state.liked;
   return (
-    <button
-      type="button"
-      aria-pressed={like.on}
-      aria-label={like.on ? "Unlike " + event.title : "Like " + event.title}
-      title="Private like on this browser"
-      onClick={like.toggle}
-      className={iconBtn}
-    >
-      <Heart className={"size-6 " + (like.on ? "fill-gold text-gold" : "")} aria-hidden="true" />
-    </button>
+    <>
+      <button
+        type="button"
+        aria-pressed={on}
+        aria-label={(on ? "Unlike " : "Like ") + event.title + (state.likeCount ? ", " + countLabel(state.likeCount, "like", "likes") : "")}
+        title={on ? "Liked" : "Like"}
+        onClick={() => void toggle("LIKE", "like")}
+        className={iconBtn}
+      >
+        <Heart className={"size-6 " + (on ? "fill-[var(--action-text)] text-[var(--action-text)]" : "")} aria-hidden="true" />
+      </button>
+      <Count n={state.likeCount} />
+    </>
   );
 }
 
 function SaveButton({ event }: { event: FeedEvent }) {
-  const saved = useLocalFlag("azantix.event-save.local.v1", event.id, false);
+  const { state, toggle } = useEngagement(event.id);
+  const on = state.saved;
   return (
-    <button
-      type="button"
-      aria-pressed={saved.on}
-      aria-label={saved.on ? "Remove " + event.title + " from saved on this device" : "Save " + event.title + " on this device"}
-      title="Saved on this device"
-      onClick={saved.toggle}
-      className={"ml-auto " + iconBtn}
-    >
-      <Bookmark className={"size-6 " + (saved.on ? "fill-current" : "")} aria-hidden="true" />
-    </button>
+    <span className="ml-auto inline-flex items-center">
+      <button
+        type="button"
+        aria-pressed={on}
+        aria-label={(on ? "Remove " + event.title + " from saved" : "Save " + event.title) + (state.saveCount ? ", " + countLabel(state.saveCount, "save", "saves") : "")}
+        title={on ? "Saved" : "Save"}
+        onClick={() => void toggle("SAVE", "save")}
+        className={iconBtn}
+      >
+        <Bookmark className={"size-6 " + (on ? "fill-[var(--action-text)] text-[var(--action-text)]" : "")} aria-hidden="true" />
+      </button>
+      <Count n={state.saveCount} />
+    </span>
   );
 }
 
@@ -161,19 +246,21 @@ function InterestedButton({ event }: { event: FeedEvent }) {
   );
 }
 
-/** Going is a private choice kept on this device only. There is no Going count on Azantix, so none is shown. */
+/** Going is saved on the server for the signed-in account, with a live count of everyone going. */
 function GoingButton({ event }: { event: FeedEvent }) {
-  const going = useLocalFlag("azantix.event-going.local.v1", event.id, false);
+  const { state, toggle } = useEngagement(event.id);
+  const going = { on: state.going };
   return (
     <button
       type="button"
       aria-pressed={going.on}
-      aria-label={(going.on ? "Going (saved on this device): " : "Going: ") + event.title}
-      title="Saved on this device"
-      onClick={going.toggle}
+      aria-label={(going.on ? "Going ✓: " : "Going: ") + event.title + (state.goingCount ? ", " + countLabel(state.goingCount, "person going", "people going") : "")}
+      title={going.on ? "You are going" : "Going"}
+      onClick={() => void toggle("GOING", "going")}
       className={"min-h-11! flex-1 rounded-full text-sm font-semibold " + (going.on ? "bg-action text-action-fg" : "border border-line text-paper")}
     >
       {going.on ? "Going ✓" : "Going"}
+      {state.goingCount > 0 && <span className="ml-1.5 tabular-nums opacity-90">· {state.goingCount}</span>}
     </button>
   );
 }
@@ -207,63 +294,168 @@ function FollowPill({ organizerId, name, returnPath }: { organizerId: string; na
   );
 }
 
+function commentTime(iso?: string | null) {
+  if (!iso) return "";
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return "";
+  const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (mins < 1) return "now";
+  if (mins < 60) return mins + "m";
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return hrs + "h";
+  return Math.round(hrs / 24) + "d";
+}
+
+/** Comments on an event post, stored on the server so everyone sees them. */
 function PostComments({ event, open, onOpen }: { event: FeedEvent; open: boolean; onOpen: () => void }) {
-  const { replies, add, signedIn, ready } = usePostReplies(event.id);
+  const { state, setCommentCount } = useEngagement(event.id);
+  const router = useRouter();
+  const [comments, setComments] = useState<EventComment[] | null>(null);
   const [draft, setDraft] = useState("");
-  if (!ready) return null;
-  if (!signedIn) {
-    return (
-      <Link href={"/login?next=" + encodeURIComponent("/")} className="text-sm font-semibold text-gold">
-        Sign in to comment
-      </Link>
-    );
+  const [sending, setSending] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    const refresh = () => setSignedIn(!!getToken());
+    refresh();
+    window.addEventListener(SESSION_EVENT, refresh);
+    return () => window.removeEventListener(SESSION_EVENT, refresh);
+  }, []);
+
+  useEffect(() => {
+    if (!open || comments !== null) return;
+    let cancelled = false;
+    api<{ comments?: EventComment[]; commentCount?: number }>("/api/v1/events/" + encodeURIComponent(event.id) + "/comments")
+      .then((res) => {
+        if (cancelled) return;
+        setComments(Array.isArray(res.comments) ? res.comments : []);
+        if (typeof res.commentCount === "number") setCommentCount?.(event.id, res.commentCount);
+      })
+      .catch((err) => {
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : "Could not load comments.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, comments, event.id, setCommentCount]);
+
+  async function submit() {
+    const body = cleanEventComment(draft);
+    if (!body || sending) return;
+    if (!getToken()) {
+      router.push(signInToEngageHref("comment"));
+      return;
+    }
+    setSending(true);
+    try {
+      const res = await api<{ comment: EventComment; commentCount: number }>("/api/v1/events/" + encodeURIComponent(event.id) + "/comments", {
+        method: "POST",
+        body: JSON.stringify({ body }),
+      });
+      setComments((prev) => [...(prev || []), res.comment]);
+      setCommentCount?.(event.id, res.commentCount);
+      setDraft("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not post your comment.");
+    } finally {
+      setSending(false);
+    }
   }
+
+  async function remove(comment: EventComment) {
+    const before = comments;
+    setComments((prev) => (prev || []).filter((c) => c.id !== comment.id));
+    try {
+      const res = await api<{ commentCount: number }>(
+        "/api/v1/events/" + encodeURIComponent(event.id) + "/comments/" + encodeURIComponent(comment.id),
+        { method: "DELETE" },
+      );
+      setCommentCount?.(event.id, res.commentCount);
+    } catch (err) {
+      setComments(before);
+      toast.error(err instanceof Error ? err.message : "Could not delete that comment.");
+    }
+  }
+
+  const total = state.commentCount;
   return (
     <div className="space-y-2">
       {!open && (
-        <button type="button" onClick={onOpen} className="text-sm text-muted">
-          {replies.length === 0 ? "Add a comment" : replies.length + (replies.length === 1 ? " comment" : " comments")}
+        <button type="button" onClick={onOpen} className="text-sm text-muted hover:text-paper">
+          {total === 0 ? "Add a comment" : "View all " + countLabel(total, "comment", "comments")}
         </button>
       )}
       {open && (
-        <form
-          className="space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (add(draft)) setDraft("");
-          }}
-        >
-          <ul className="space-y-2 text-sm">
-            {replies.map((reply, i) => (
-              <li key={reply.at + i}>
-                <p>
-                  <span className="font-semibold">You</span> {reply.text}
-                </p>
-                <CommentReactions id={"post:" + event.id + ":" + reply.at} about="this comment" returnPath="/" />
-              </li>
-            ))}
-            {replies.length === 0 && <li className="text-muted">Be the first to comment.</li>}
+        <div className="space-y-2">
+          {loadError && <p role="alert" className="text-sm text-red-500">{loadError}</p>}
+          <ul className="space-y-2 text-sm" aria-label={"Comments on " + event.title}>
+            {comments === null && !loadError && <li className="text-muted">Loading comments…</li>}
+            {comments?.map((c) => {
+              const name = c.handle ? "@" + c.handle : c.displayName || "Azantix member";
+              return (
+                <li key={c.id} className="flex items-start gap-2">
+                  <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-raised text-[10px] font-semibold text-muted">
+                    {c.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={c.avatarUrl} alt="" className="size-full object-cover" />
+                    ) : (
+                      (c.displayName || c.handle || "A").slice(0, 1).toUpperCase()
+                    )}
+                  </span>
+                  <p className="min-w-0 flex-1">
+                    {c.handle ? (
+                      <Link href={"/u/" + encodeURIComponent(c.handle)} className="font-semibold text-paper hover:underline">
+                        {name}
+                      </Link>
+                    ) : (
+                      <span className="font-semibold text-paper">{name}</span>
+                    )}{" "}
+                    <MentionText text={c.body} />{" "}
+                    <span className="text-xs text-muted">{commentTime(c.createdAt)}</span>
+                  </p>
+                  {(c.canDelete || c.isOwner) && (
+                    <button type="button" onClick={() => void remove(c)} className="shrink-0 text-xs text-muted hover:text-red-500" aria-label="Delete your comment">
+                      Delete
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+            {comments !== null && comments.length === 0 && <li className="text-muted">Be the first to comment.</li>}
           </ul>
-          <div className="flex gap-2">
-            <label className="sr-only" htmlFor={"post-comment-" + event.id}>
-              Comment on {event.title}
-            </label>
-            <input
-              id={"post-comment-" + event.id}
-              value={draft}
-              maxLength={REPLY_MAX}
-              autoFocus
-              enterKeyHint="send"
-              autoComplete="off"
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Add a comment"
-              className="min-h-11 flex-1 rounded-full border border-line bg-raised px-4 text-sm text-paper"
-            />
-            <button type="submit" className="min-h-11 rounded-full px-3 text-sm font-semibold text-gold">
-              Post
-            </button>
-          </div>
-        </form>
+          {signedIn ? (
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit();
+              }}
+            >
+              <label className="sr-only" htmlFor={"post-comment-" + event.id}>
+                Comment on {event.title}
+              </label>
+              <input
+                id={"post-comment-" + event.id}
+                value={draft}
+                maxLength={EVENT_COMMENT_MAX}
+                autoFocus
+                enterKeyHint="send"
+                autoComplete="off"
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Add a comment"
+                className="min-h-11 flex-1 rounded-full border border-line bg-raised px-4 text-sm text-paper"
+              />
+              <button type="submit" disabled={sending || !cleanEventComment(draft)} className="min-h-11 rounded-full px-3 text-sm font-semibold text-gold disabled:opacity-50">
+                Post
+              </button>
+            </form>
+          ) : (
+            <Link href={signInToEngageHref("comment")} className="inline-flex min-h-11 items-center text-sm font-semibold text-gold">
+              Sign in to comment
+            </Link>
+          )}
+        </div>
       )}
     </div>
   );
@@ -638,6 +830,7 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
   if (posts.length === 0) return <HomeCommunityPosts />;
 
   return (
+    <EngagementProvider ids={posts.slice(0, shown).map((e) => e.id)}>
     <section id="event-feed" aria-label="Upcoming events feed" className="bg-page text-paper">
       <h2 className="sr-only">Upcoming events</h2>
       {stories.length > 0 && (
@@ -678,5 +871,6 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
 
       {open !== null && <StoryViewer stories={stories} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
     </section>
+    </EngagementProvider>
   );
 }

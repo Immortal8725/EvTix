@@ -278,6 +278,15 @@ public class MediaService {
 		return i >= 0 ? url.substring(i) : url;
 	}
 
+	/** Content type for a database-fallback object: videos keep their stored type, everything else is JPEG. */
+	public String readContentType(String key) {
+		if (key != null && key.startsWith("posts/video/") && store instanceof DbImageStore dbs) {
+			String t = dbs.contentType(key);
+			if ("video/mp4".equals(t) || "video/webm".equals(t)) return t;
+		}
+		return "image/jpeg";
+	}
+
 	/** Serves the database fallback store. Supabase objects are served by Supabase directly. */
 	public byte[] read(String key) {
 		if (!GalleryRules.safeKey(key) || !(store instanceof DbImageStore dbs)) throw ApiException.notFound("Photo not found");
