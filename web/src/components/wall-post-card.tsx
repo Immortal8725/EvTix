@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Calendar, EyeOff, Flame, Heart, MapPin, MoreHorizontal, UserX, MessageCircle, Repeat2, Send, Share2, SmilePlus, Star, Store, Trash2 } from "lucide-react";
 import { OrganiserTierBadge } from "@/components/organiser-tier-badge";
+import { commentLinkLabel, postAuthorLines, showsRoleBadge } from "@/lib/feed-card";
 import { backgroundOption, feelingEmoji, showsBackgroundCard } from "@/lib/post-composer";
 import { getToken, getUser } from "@/lib/api";
 import {
@@ -45,6 +46,10 @@ import {
   withCommentCount,
 } from "@/lib/post-engagement";
 
+/** Same icon button as the Home Event card action bar. */
+const iconBtn =
+  "inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-raised focus-visible:outline focus-visible:outline-2";
+
 export function WallPostCard({
   post,
   onLike,
@@ -56,6 +61,7 @@ export function WallPostCard({
   defaultTrayOpen = false,
   defaultCommentsOpen = false,
   onFeedback,
+  layout = "card",
 }: {
   post: SocialPost;
   /** Legacy heart handler. Reactions are handled inside the card; kept so older callers still compile. */
@@ -75,6 +81,11 @@ export function WallPostCard({
    * Called after the post is hidden, and again with undo=true if the viewer taps Undo.
    */
   onFeedback?: (post: SocialPost, action: FeedbackAction, undo: boolean) => void;
+  /**
+   * "feed": full-bleed Instagram-style card matching the Home Event cards (Home and /posts feeds).
+   * "card": boxed card for profile walls, shops and ticket pages.
+   */
+  layout?: "card" | "feed";
 }) {
   void onLike;
   const pathname = usePathname();
@@ -82,7 +93,11 @@ export function WallPostCard({
   const badge = roleBadgeMeta(post.authorRoleBadge);
   const isRepost = Boolean(post.repostedPost || post.repostedShop || post.repostedEvent);
   const authorHandle = post.authorHandle || "member";
-  const authorName = post.authorName || (post.authorHandle ? "@" + post.authorHandle : "Azantix member");
+  const authorLines = postAuthorLines(post.authorName, post.authorHandle);
+  const authorName = authorLines.primary;
+  const feed = layout === "feed";
+  const showBadge = showsRoleBadge(post.authorRoleBadge);
+  const inset = feed ? "px-4" : "";
   const isPreview = preview || Boolean(post.isPreviewSample);
 
   // Local copy so the card reacts instantly even if a parent does not track engagement state.
@@ -214,7 +229,6 @@ export function WallPostCard({
   const mine = currentReaction(local);
   const counts = postReactionCounts(local);
   const total = Math.max(local.likeCount || 0, totalReactions(counts));
-  const pills = POST_REACTIONS.filter((r) => counts[r.key] > 0);
   const commentCount = local.commentCount ?? 0;
 
   function askSignIn(message: string) {
@@ -257,7 +271,27 @@ export function WallPostCard({
 
   function quickReact() {
     // One tap: remove your current reaction, otherwise quick-like with a heart.
+    if (longPressed.current) {
+      longPressed.current = false;
+      return;
+    }
     void react(mine ?? "HEART");
+  }
+
+  // Press and hold the heart to open the reaction picker (Instagram-style).
+  const longPressed = useRef(false);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function startPress() {
+    longPressed.current = false;
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = setTimeout(() => {
+      longPressed.current = true;
+      setTrayOpen(true);
+    }, 420);
+  }
+  function endPress() {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
   }
 
   const loadComments = useCallback(async () => {
@@ -344,15 +378,22 @@ export function WallPostCard({
   }
 
   return (
-    <article className="rounded-2xl border border-line bg-[var(--card-bg)] p-4">
+    <article
+      data-layout={layout}
+      className={
+        feed
+          ? "border-b border-line bg-[var(--bg)] pb-3"
+          : "rounded-2xl border border-line bg-[var(--card-bg)] p-4"
+      }
+    >
       {isRepost && (
-        <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-muted">
+        <div className={"mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-muted " + (feed ? "px-4 pt-3" : "")}>
           <Repeat2 className="size-3.5 text-[var(--gold-text)]" aria-hidden="true" />
           <span>Reposted by @{authorHandle}</span>
         </div>
       )}
 
-      <div className="flex items-start justify-between gap-3">
+      <div className={"flex items-center justify-between gap-3 " + (feed ? "px-4 py-3" : "")}>
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href={"/u/" + encodeURIComponent(authorHandle)}
@@ -362,7 +403,7 @@ export function WallPostCard({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={post.authorAvatarUrl} alt="" className="size-full object-cover" />
             ) : (
-              authorName.charAt(0).toUpperCase()
+              (authorLines.handle || authorName).charAt(0).toUpperCase()
             )}
           </Link>
           <div className="min-w-0">
@@ -373,25 +414,36 @@ export function WallPostCard({
               >
                 {authorName}
               </Link>
-              <span
-                className={
-                  "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide " +
-                  (badge.tone === "gold"
-                    ? "border border-gold/40 bg-gold/10 text-[var(--gold-text)]"
-                    : "border border-line bg-[var(--surface)] text-muted")
-                }
-              >
-                {badge.label}
-              </span>
+              {showBadge && (
+                <span
+                  className={
+                    "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide " +
+                    (badge.tone === "gold"
+                      ? "border border-gold/40 bg-gold/10 text-[var(--gold-text)]"
+                      : "border border-line bg-[var(--surface)] text-muted")
+                  }
+                >
+                  {badge.label}
+                </span>
+              )}
               {post.authorRoleBadge === "ORGANIZER" && (
                 <OrganiserTierBadge tier={post.organizerTier} compact />
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-              {post.authorHandle && (
-                <Link href={"/u/" + encodeURIComponent(post.authorHandle)} className="hover:text-paper">
-                  @{post.authorHandle}
+              {authorLines.showHandle && (
+                <Link href={"/u/" + encodeURIComponent(authorLines.handle)} className="hover:text-paper">
+                  @{authorLines.handle}
                 </Link>
+              )}
+              {post.createdAt && relativeTime(post.createdAt) && (
+                <time dateTime={post.createdAt}>{relativeTime(post.createdAt)}</time>
+              )}
+              {reasonLabel && (
+                <span className="inline-flex items-center gap-1 font-semibold text-[var(--gold-text)]" data-testid="post-reason">
+                  <span aria-hidden="true" className="size-1 rounded-full bg-gold" />
+                  {reasonLabel}
+                </span>
               )}
               {post.feeling && (
                 <span className="inline-flex items-center gap-0.5" data-testid="post-feeling">
@@ -462,17 +514,12 @@ export function WallPostCard({
         </div>
       </div>
 
-      {reasonLabel && (
-        <p className="mt-2.5">
-          <span className="inline-flex items-center rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--gold-text)]">
-            {reasonLabel}
-          </span>
-        </p>
-      )}
-
       {showsBackgroundCard(post) ? (
         <div
-          className="mt-3 flex min-h-[220px] items-center justify-center rounded-xl px-6 py-8 text-center"
+          className={
+            "flex min-h-[220px] items-center justify-center px-6 py-8 text-center " +
+            (feed ? "w-full" : "mt-3 rounded-xl")
+          }
           style={{
             background: backgroundOption(post.backgroundStyle)?.background,
             color: backgroundOption(post.backgroundStyle)?.color,
@@ -483,12 +530,12 @@ export function WallPostCard({
         </div>
       ) : (
         post.caption && (
-          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-paper">{post.caption}</p>
+          <p className={"whitespace-pre-line text-sm leading-relaxed text-paper " + (feed ? "px-4 pb-3" : "mt-3")}>{post.caption}</p>
         )
       )}
 
       {(post.taggedHandles?.length ?? 0) > 0 && (
-        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted" data-testid="post-tagged-people">
+        <p className={"mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted " + inset} data-testid="post-tagged-people">
           <span>with</span>
           {post.taggedHandles!.map((h) => (
             <Link
@@ -511,7 +558,7 @@ export function WallPostCard({
           preload="metadata"
           aria-label={post.caption ? "Video: " + post.caption.slice(0, 80) : "Post video"}
           data-testid="post-video"
-          className="mt-3 max-h-[480px] w-full rounded-xl bg-black object-contain"
+          className={feed ? "block max-h-[520px] w-full bg-black object-contain" : "mt-3 max-h-[480px] w-full rounded-xl bg-black object-contain"}
         />
       )}
 
@@ -521,26 +568,33 @@ export function WallPostCard({
           onClick={logOpen}
           src={post.imageUrl}
           alt={post.caption ? post.caption.slice(0, 80) : "Post photo"}
-          className="mt-3 max-h-96 w-full rounded-xl border border-line object-cover"
+          className={
+            feed
+              ? "block h-auto max-h-[520px] w-full bg-[var(--surface)] object-contain"
+              : "mt-3 max-h-96 w-full rounded-xl border border-line object-cover"
+          }
         />
       )}
 
       {/* Embedded Reposted Post */}
       {post.repostedPost && (
-        <div className="mt-3 rounded-xl border border-line bg-[var(--surface)] p-3.5">
+        <div className={"mt-3 rounded-xl border border-line bg-[var(--surface)] p-3.5 " + (feed ? "mx-4" : "")}>
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <Link
               href={"/u/" + encodeURIComponent(post.repostedPost.authorHandle || "member")}
               className="font-semibold text-paper hover:text-gold"
             >
-              {post.repostedPost.authorName || "@" + (post.repostedPost.authorHandle || "member")}
+              {postAuthorLines(post.repostedPost.authorName, post.repostedPost.authorHandle || "member").primary}
             </Link>
-            {post.repostedPost.authorHandle && (
-              <span className="text-muted">@{post.repostedPost.authorHandle}</span>
+            {post.repostedPost.authorHandle &&
+              postAuthorLines(post.repostedPost.authorName, post.repostedPost.authorHandle).showHandle && (
+                <span className="text-muted">@{post.repostedPost.authorHandle}</span>
+              )}
+            {showsRoleBadge(post.repostedPost.authorRoleBadge) && (
+              <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--gold-text)]">
+                {roleBadgeMeta(post.repostedPost.authorRoleBadge).label}
+              </span>
             )}
-            <span className="rounded-full border border-gold/30 bg-gold/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--gold-text)]">
-              {roleBadgeMeta(post.repostedPost.authorRoleBadge).label}
-            </span>
           </div>
           {post.repostedPost.caption && (
             <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-paper">
@@ -562,7 +616,8 @@ export function WallPostCard({
       {post.repostedShop && (
         <Link
           href={"/shops/" + encodeURIComponent(post.repostedShop.slug)}
-          className="mt-3 block rounded-xl border border-line bg-[var(--surface)] p-3.5 transition-colors hover:border-gold"
+          className={"mt-3 block rounded-xl border border-line bg-[var(--surface)] p-3.5 transition-colors hover:border-gold " + (feed ? "mx-4" : "")}
+      
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -603,7 +658,8 @@ export function WallPostCard({
       {post.linkedEvent && (
         <Link
           href={"/events/" + encodeURIComponent(post.linkedEvent.slug)}
-          className="mt-3 block rounded-xl border border-line bg-[var(--surface)] p-3.5 transition-colors hover:border-gold"
+          className={"mt-3 block rounded-xl border border-line bg-[var(--surface)] p-3.5 transition-colors hover:border-gold " + (feed ? "mx-4" : "")}
+      
           data-testid="post-linked-event"
         >
           <div className="flex items-start justify-between gap-2">
@@ -625,7 +681,8 @@ export function WallPostCard({
       {post.repostedEvent && (
         <Link
           href={"/events/" + encodeURIComponent(post.repostedEvent.slug)}
-          className="mt-3 block rounded-xl border border-line bg-[var(--surface)] p-3.5 transition-colors hover:border-gold"
+          className={"mt-3 block rounded-xl border border-line bg-[var(--surface)] p-3.5 transition-colors hover:border-gold " + (feed ? "mx-4" : "")}
+      
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -642,12 +699,16 @@ export function WallPostCard({
         </Link>
       )}
 
-      {/* Action bar */}
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-2.5">
+      {/* Action bar: same clean Instagram icon row as the Home Event cards */}
+      <div className={"flex items-center gap-0.5 pt-1 " + (feed ? "px-2" : "mt-2 -mx-2")}>
         <div className="relative inline-flex items-center">
           <button
             type="button"
             onClick={quickReact}
+            onPointerDown={startPress}
+            onPointerUp={endPress}
+            onPointerLeave={endPress}
+            onPointerCancel={endPress}
             onContextMenu={(e) => {
               e.preventDefault();
               setTrayOpen((v) => !v);
@@ -655,36 +716,38 @@ export function WallPostCard({
             disabled={reactBusy}
             aria-pressed={mine !== null}
             aria-label={mine ? "Remove your " + reactionLabel(mine) + " reaction" : "Love this post"}
-            className={
-              "inline-flex min-h-8 items-center gap-1.5 rounded-l-full border py-1 pl-3 pr-2 text-xs font-semibold transition-colors disabled:opacity-70 " +
-              (mine
-                ? "border-gold bg-gold/15 text-[var(--gold-text)]"
-                : "border-line bg-[var(--surface)] text-paper hover:border-gold")
-            }
+            title="Tap to love, press and hold to react"
+            className={iconBtn + " disabled:opacity-70"}
           >
-            {mine ? (
-              <span className="text-sm leading-none" aria-hidden="true">
+            {mine && mine !== "HEART" ? (
+              <span className="text-2xl leading-none" aria-hidden="true">
                 {reactionEmoji(mine)}
               </span>
             ) : (
-              <Heart className="size-3.5" aria-hidden="true" />
+              <Heart
+                className={"size-6 " + (mine ? "fill-[var(--action-text)] text-[var(--action-text)]" : "")}
+                aria-hidden="true"
+              />
             )}
-            <span>{total}</span>
           </button>
+          {total > 0 && (
+            <span className="-ml-1.5 pr-1 text-xs font-semibold tabular-nums text-muted" aria-label={total + (total === 1 ? " reaction" : " reactions")}>
+              {total > 999 ? "999+" : total}
+            </span>
+          )}
           <button
             type="button"
             onClick={() => setTrayOpen((v) => !v)}
             aria-expanded={trayOpen}
             aria-haspopup="true"
             aria-label="Choose a reaction"
+            title="React"
             className={
-              "inline-flex min-h-8 items-center rounded-r-full border border-l-0 px-1.5 text-xs transition-colors " +
-              (mine || trayOpen
-                ? "border-gold bg-gold/15 text-[var(--gold-text)]"
-                : "border-line bg-[var(--surface)] text-muted hover:border-gold")
+              "inline-flex size-8 items-center justify-center rounded-full transition-colors hover:bg-raised " +
+              (trayOpen ? "text-[var(--gold-text)]" : "text-muted hover:text-paper")
             }
           >
-            <SmilePlus className="size-3.5" aria-hidden="true" />
+            <SmilePlus className="size-4" aria-hidden="true" />
           </button>
 
           {trayOpen && (
@@ -702,7 +765,7 @@ export function WallPostCard({
                     type="button"
                     role="menuitemradio"
                     aria-checked={active}
-                    aria-label={r.label}
+                    aria-label={r.label + (counts[r.key] ? " " + counts[r.key] : "")}
                     title={r.label}
                     onClick={() => void react(r.key)}
                     className={
@@ -723,67 +786,41 @@ export function WallPostCard({
           onClick={() => setCommentsOpen((v) => !v)}
           aria-expanded={commentsOpen}
           aria-label={(commentsOpen ? "Hide comments" : "Show comments") + " (" + commentCount + ")"}
-          className={
-            "inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors " +
-            (commentsOpen
-              ? "border-gold bg-gold/15 text-[var(--gold-text)]"
-              : "border-line bg-[var(--surface)] text-paper hover:border-gold")
-          }
+          title="Comment"
+          className={iconBtn + (commentsOpen ? " text-[var(--action-text)]" : "")}
         >
-          <MessageCircle className="size-3.5" aria-hidden="true" />
-          <span>{commentCount}</span>
+          <MessageCircle className="size-6" aria-hidden="true" />
         </button>
+        {commentCount > 0 && (
+          <span className="-ml-1.5 pr-1 text-xs font-semibold tabular-nums text-muted">{commentCount > 999 ? "999+" : commentCount}</span>
+        )}
 
         {onRepost && (
-          <button
-            type="button"
-            onClick={() => onRepost(post)}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper transition-colors hover:border-gold"
-          >
-            <Repeat2 className="size-3.5 text-[var(--gold-text)]" aria-hidden="true" />
-            <span>Repost</span>
-            {(post.repostCount ?? 0) > 0 && <span className="text-muted">{post.repostCount}</span>}
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => onRepost(post)}
+              aria-label={"Repost" + ((post.repostCount ?? 0) > 0 ? " (" + post.repostCount + ")" : "")}
+              title="Repost"
+              className={iconBtn}
+            >
+              <Repeat2 className="size-6" aria-hidden="true" />
+            </button>
+            {(post.repostCount ?? 0) > 0 && (
+              <span className="-ml-1.5 pr-1 text-xs font-semibold tabular-nums text-muted">{post.repostCount}</span>
+            )}
+          </>
         )}
 
         {onShare && (
-          <button
-            type="button"
-            onClick={() => onShare(post)}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper transition-colors hover:border-gold"
-          >
-            <Share2 className="size-3.5" aria-hidden="true" />
-            Share
+          <button type="button" onClick={() => onShare(post)} aria-label="Share" title="Share" className={iconBtn}>
+            <Share2 className="size-6" aria-hidden="true" />
           </button>
         )}
       </div>
 
-      {/* Reaction count pills */}
-      {pills.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Reaction counts">
-          {pills.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              onClick={() => void react(r.key)}
-              aria-pressed={mine === r.key}
-              aria-label={r.label + " " + counts[r.key]}
-              className={
-                "inline-flex min-h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold " +
-                (mine === r.key
-                  ? "border-gold bg-gold/15 text-[var(--gold-text)]"
-                  : "border-line bg-[var(--surface)] text-muted hover:border-gold")
-              }
-            >
-              <span aria-hidden="true">{r.emoji}</span>
-              {counts[r.key]}
-            </button>
-          ))}
-        </div>
-      )}
-
       {signInPrompt && (
-        <p className="mt-2 text-xs text-muted" role="status">
+        <p className={"mt-2 text-xs text-muted " + inset} role="status">
           {signInPrompt + ". "}
           <Link href={loginHref} className="font-semibold text-[var(--gold-text)] underline">
             Sign in
@@ -791,18 +828,18 @@ export function WallPostCard({
         </p>
       )}
 
-      {!commentsOpen && commentCount > 0 && (
+      {!commentsOpen && (
         <button
           type="button"
           onClick={() => setCommentsOpen(true)}
-          className="mt-2 text-xs font-semibold text-muted hover:text-paper"
+          className={"mt-1 block text-sm text-muted hover:text-paper " + inset}
         >
-          View {commentCount === 1 ? "1 comment" : "all " + commentCount + " comments"}
+          {commentLinkLabel(commentCount)}
         </button>
       )}
 
       {commentsOpen && (
-        <section aria-label="Comments" className="mt-3 rounded-xl border border-line bg-[var(--surface)] p-3">
+        <section aria-label="Comments" className={"mt-3 rounded-xl border border-line bg-[var(--surface)] p-3 " + (feed ? "mx-4" : "")}>
           {commentsLoading ? (
             <p className="text-xs text-muted">Loading comments…</p>
           ) : commentsError ? (

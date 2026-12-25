@@ -272,9 +272,10 @@ export function PostsFeed() {
           <p className="mt-1 text-sm text-muted">Be the first to share a menu, service update, or event note.</p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="-mx-4 flex flex-col sm:mx-0">
           {posts.map((post) => (
             <WallPostCard
+              layout="feed"
               key={post.id}
               post={post}
               onPostChange={handlePostChange}
