@@ -3,21 +3,19 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Send, Sparkles, Store } from "lucide-react";
+import { ImagePlus, Sparkles, Store } from "lucide-react";
 import { getToken, getUser } from "@/lib/api";
 import { WallPostCard } from "@/components/wall-post-card";
-import { PhotoPicker } from "@/components/photo-picker";
 import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
-import { emitPostCreated, prependUniquePost, subscribePostCreated } from "@/lib/profile-grid";
+import { prependUniquePost, subscribePostCreated } from "@/lib/profile-grid";
+import { openPostComposer, signInHref } from "@/lib/post-composer";
+import { useRouter } from "next/navigation";
 import {
-  availablePostAsOptions,
-  createSocialPost,
   fetchMyShops,
   fetchRankedFeed,
   PREVIEW_SAMPLE_POSTS,
   PREVIEW_SAMPLE_SHOPS,
   PREVIEW_SAMPLE_WALL,
-  type PostAsRole,
   type RoleBadge,
   type ShopSummary,
   type SocialPost,
@@ -65,14 +63,6 @@ export function PostsFeed() {
   const [canOrganizer, setCanOrganizer] = useState(isPreview);
 
   // Composer
-  const [postAs, setPostAs] = useState<PostAsRole>(isPreview ? "SHOP" : "PERSONAL");
-  const [caption, setCaption] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
-  const [postCity, setPostCity] = useState("");
-  const [selectedShopId, setSelectedShopId] = useState(isPreview ? PREVIEW_SAMPLE_SHOPS[0].id : "");
-  const [posting, setPosting] = useState(false);
-  const [composerMsg, setComposerMsg] = useState("");
-  const [photoBusy, setPhotoBusy] = useState(false);
 
   // Repost & Share modals
   const [repostTarget, setRepostTarget] = useState<RepostTarget | null>(null);
@@ -137,7 +127,6 @@ export function PostsFeed() {
         .then((res) => {
           const list = res.shops || [];
           setMyShops(list);
-          if (list.length > 0) setSelectedShopId(list[0].id);
         })
         .catch(() => setMyShops([]));
     }
@@ -148,31 +137,14 @@ export function PostsFeed() {
     canPostAsShop: myShops.length > 0,
     canPostAsOrganizer: canOrganizer,
   };
-  const postAsOptions = availablePostAsOptions(roles, myShops);
 
-  async function publish(e: React.FormEvent) {
-    e.preventDefault();
-    if (isPreview) return;
-    setPosting(true);
-    setComposerMsg("");
-    try {
-      const created = await createSocialPost({
-        postAs,
-        shopId: postAs === "SHOP" ? selectedShopId || myShops[0]?.id || null : null,
-        caption,
-        imageUrl: imageUrl || null,
-        city: postCity,
-      });
-      setPosts((prev) => prependUniquePost(prev, created));
-      emitPostCreated(created);
-      setCaption("");
-      setImageUrl("");
-      setComposerMsg("Post published to your Wall & feed!");
-    } catch (err) {
-      setComposerMsg(err instanceof Error ? err.message : "Could not publish post.");
-    } finally {
-      setPosting(false);
+  const router = useRouter();
+  function openComposer() {
+    if (!signedIn && !isPreview) {
+      router.push(signInHref("/posts"));
+      return;
     }
+    openPostComposer({ intent: "write" });
   }
 
   // Reactions and comments are handled inside WallPostCard (optimistic update, rollback and
@@ -236,104 +208,24 @@ export function PostsFeed() {
         </div>
       )}
 
-      {/* Universal Composer with Post-As pill selector */}
-      <form onSubmit={publish} className="space-y-3 rounded-2xl border border-line bg-[var(--card-bg)] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-paper">Create a post</p>
-          {!signedIn && !isPreview ? (
-            <Link href="/login?next=/posts" className="text-xs font-semibold text-[var(--gold-text)] hover:underline">
-              Sign in to publish
-            </Link>
-          ) : (
-            myShops.length === 0 && !isPreview && (
-              <Link href="/shops/manage" className="text-xs font-semibold text-[var(--gold-text)] hover:underline">
-                + Activate Shop role
-              </Link>
-            )
-          )}
-        </div>
-
-        {/* Post as: Personal · Shop · Organiser */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-muted">Post as:</span>
-          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Post as role">
-            {postAsOptions.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                role="radio"
-                aria-checked={postAs === opt.value}
-                onClick={() => setPostAs(opt.value)}
-                title={opt.hint}
-                className={
-                  "inline-flex min-h-8 items-center rounded-full border px-3 text-xs font-semibold transition-colors " +
-                  (postAs === opt.value
-                    ? "border-gold bg-gold text-ink"
-                    : "border-line bg-[var(--surface)] text-paper hover:border-gold")
-                }
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-          {postAs === "SHOP" && myShops.length > 0 && (
-            <select
-              value={selectedShopId}
-              onChange={(e) => setSelectedShopId(e.target.value)}
-              aria-label="Choose shop to post as"
-              className="min-h-8 rounded-full border border-line bg-input px-3 text-xs font-semibold text-paper focus:border-gold focus:outline-none"
-            >
-              {myShops.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        <textarea
-          rows={3}
-          value={caption}
-          onChange={(e) => setCaption(e.target.value)}
-          disabled={!signedIn && !isPreview}
-          placeholder="Share a menu photo, weekend special, service update, or event note…"
-          className="w-full rounded-xl border border-line bg-input p-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none disabled:opacity-60"
-        />
-
-        <PhotoPicker
-          label="Photo (optional)"
-          value={imageUrl}
-          onChange={setImageUrl}
-          disabled={!signedIn && !isPreview}
-          onBusyChange={setPhotoBusy}
-        />
-
-        <div className="grid grid-cols-1 gap-2.5">
-          <input
-            type="text"
-            value={postCity}
-            onChange={(e) => setPostCity(e.target.value)}
-            disabled={!signedIn && !isPreview}
-            placeholder="City / Area (e.g. Pretoria)"
-            className="min-h-10 rounded-xl border border-line bg-input px-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none disabled:opacity-60"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-muted">
-            {composerMsg || "Your name and @handle appear on every post with your chosen role highlight."}
-          </p>
-          <button
-            type="submit"
-            disabled={posting || photoBusy || (!signedIn && !isPreview)}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover disabled:opacity-50"
-          >
-            <Send className="size-4" aria-hidden="true" />
-            {posting ? "Publishing…" : "Publish post"}
-          </button>
-        </div>
-      </form>
+      {/* Create-post trigger: opens the full-screen Azantix New post composer. */}
+      <div className="flex items-center gap-2.5 rounded-2xl border border-line bg-[var(--card-bg)] p-3" data-testid="posts-composer-trigger">
+        <button
+          type="button"
+          onClick={openComposer}
+          className="flex min-h-10 min-w-0 flex-1 items-center rounded-full border border-line bg-[var(--surface)] px-4 text-left text-[15px] text-muted transition-colors hover:border-gold"
+        >
+          What&apos;s on your mind?
+        </button>
+        <button
+          type="button"
+          onClick={openComposer}
+          aria-label="Add a photo to a new post"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-emerald-500 hover:bg-[var(--surface)]"
+        >
+          <ImagePlus className="size-6" aria-hidden="true" />
+        </button>
+      </div>
 
       {/* For You / Following */}
       <div className="flex flex-wrap items-center justify-between gap-2">

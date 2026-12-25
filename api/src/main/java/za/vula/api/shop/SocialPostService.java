@@ -70,7 +70,15 @@ public class SocialPostService {
 			       rev.city AS rev_city,
 			       rev.venue_name AS rev_venue_name,
 			       rev.start_date_time AS rev_start_date_time,
-			       rev.banner_image_url AS rev_banner_image_url
+			       rev.banner_image_url AS rev_banner_image_url,
+			       lev.id AS lev_id,
+			       lev.slug AS lev_slug,
+			       lev.title AS lev_title,
+			       lev.category AS lev_category,
+			       lev.city AS lev_city,
+			       lev.venue_name AS lev_venue_name,
+			       lev.start_date_time AS lev_start_date_time,
+			       lev.banner_image_url AS lev_banner_image_url
 			FROM social_posts p
 			LEFT JOIN user_profiles up ON up.user_id = p.author_user_id
 			LEFT JOIN shops s ON s.id = p.shop_id
@@ -79,6 +87,7 @@ public class SocialPostService {
 			LEFT JOIN user_profiles rup ON rup.user_id = rp.author_user_id
 			LEFT JOIN shops rshop ON rshop.id = p.repost_shop_id
 			LEFT JOIN events rev ON rev.id = p.repost_event_id
+			LEFT JOIN events lev ON lev.id = p.linked_event_id
 			""";
 
 	private final NamedParameterJdbcTemplate db;
@@ -89,7 +98,20 @@ public class SocialPostService {
 		this.socialService = socialService;
 	}
 
-	public record CreatePostRequest(UUID shopId, String caption, String imageUrl, String city, String postAs) {}
+	/**
+	 * Create payload. feeling, taggedHandles, backgroundStyle and eventId are optional composer metadata
+	 * (added with the full-screen New post composer); older clients simply omit them.
+	 */
+	public record CreatePostRequest(
+			UUID shopId,
+			String caption,
+			String imageUrl,
+			String city,
+			String postAs,
+			String feeling,
+			List<String> taggedHandles,
+			String backgroundStyle,
+			UUID eventId) {}
 
 	public record RepostRequest(UUID postId, UUID shopId, UUID eventId, String caption, String postAs, UUID asShopId) {}
 
@@ -135,10 +157,43 @@ public class SocialPostService {
 		PostAs requestedPostAs = WallAndRepostRules.parsePostAs(req.postAs());
 		ResolvedIdentity identity = resolveIdentity(userId, userRole, requestedPostAs, req.shopId(), req.city());
 
+		String feeling = PostComposerRules.cleanFeeling(req.feeling());
+		String backgroundStyle = PostComposerRules.cleanBackground(req.backgroundStyle(), imageUrl != null);
+		List<String> tagged = PostComposerRules.cleanTaggedHandles(req.taggedHandles());
+		if (!tagged.isEmpty()) {
+			// Only keep handles that belong to a real Azantix profile.
+			List<String> existing = db.queryForList(
+					"SELECT lower(handle) FROM user_profiles WHERE lower(handle) IN (:handles)",
+					new MapSqlParameterSource("handles", tagged),
+					String.class);
+			for (String h : tagged) {
+				if (!existing.contains(h)) {
+					throw ApiException.bad("@" + h + " could not be found. Remove that tag and try again.");
+				}
+			}
+		}
+		UUID linkedEventId = null;
+		if (req.eventId() != null) {
+			Integer found = db.queryForObject(
+					"SELECT COUNT(*) FROM events WHERE id = :id",
+					new MapSqlParameterSource("id", req.eventId()),
+					Integer.class);
+			if (found == null || found == 0) {
+				throw ApiException.bad("That event could not be found.");
+			}
+			linkedEventId = req.eventId();
+		}
+
 		UUID postId = UUID.randomUUID();
 		db.update("""
-				INSERT INTO social_posts (id, author_user_id, author_role_badge, shop_id, caption, image_url, city)
-				VALUES (:id, :authorId, :badge, :shopId, :caption, :imageUrl, :city)
+				INSERT INTO social_posts (
+				  id, author_user_id, author_role_badge, shop_id, caption, image_url, city,
+				  feeling, tagged_handles, background_style, linked_event_id
+				)
+				VALUES (
+				  :id, :authorId, :badge, :shopId, :caption, :imageUrl, :city,
+				  :feeling, :taggedHandles, :backgroundStyle, :linkedEventId
+				)
 				""",
 				new MapSqlParameterSource("id", postId)
 						.addValue("authorId", userId)
@@ -146,7 +201,11 @@ public class SocialPostService {
 						.addValue("shopId", identity.shopId())
 						.addValue("caption", caption)
 						.addValue("imageUrl", imageUrl)
-						.addValue("city", identity.city()));
+						.addValue("city", identity.city())
+						.addValue("feeling", feeling)
+						.addValue("taggedHandles", PostComposerRules.encodeTaggedHandles(tagged))
+						.addValue("backgroundStyle", backgroundStyle)
+						.addValue("linkedEventId", linkedEventId));
 
 		return fetchSinglePost(postId, userId);
 	}
@@ -473,6 +532,10 @@ public class SocialPostService {
 		m.put("caption", rs.getString("caption"));
 		m.put("imageUrl", rs.getString("image_url"));
 		m.put("city", rs.getString("city"));
+		// Optional composer metadata (V74). Null for older posts.
+		m.put("feeling", rs.getString("feeling"));
+		m.put("taggedHandles", PostComposerRules.decodeTaggedHandles(rs.getString("tagged_handles")));
+		m.put("backgroundStyle", rs.getString("background_style"));
 		m.put("likeCount", rs.getInt("like_count"));
 		m.put("likedByMe", rs.getBoolean("liked_by_me"));
 		m.put("myReaction", rs.getString("my_reaction"));
@@ -538,6 +601,22 @@ public class SocialPostService {
 			m.put("repostedEvent", rev);
 		} else {
 			m.put("repostedEvent", null);
+		}
+
+		UUID levId = rs.getObject("lev_id", UUID.class);
+		if (levId != null) {
+			Map<String, Object> lev = new LinkedHashMap<>();
+			lev.put("id", levId.toString());
+			lev.put("slug", rs.getString("lev_slug"));
+			lev.put("title", rs.getString("lev_title"));
+			lev.put("category", rs.getString("lev_category"));
+			lev.put("city", rs.getString("lev_city"));
+			lev.put("venueName", rs.getString("lev_venue_name"));
+			lev.put("startDateTime", rs.getObject("lev_start_date_time", OffsetDateTime.class));
+			lev.put("bannerImageUrl", rs.getString("lev_banner_image_url"));
+			m.put("linkedEvent", lev);
+		} else {
+			m.put("linkedEvent", null);
 		}
 		return m;
 	}
