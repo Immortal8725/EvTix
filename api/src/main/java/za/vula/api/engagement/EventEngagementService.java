@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
 import za.vula.api.security.AuthUser;
+import za.vula.api.service.EngagementNotificationService;
 import za.vula.api.social.SocialService;
 
 /**
@@ -24,10 +25,13 @@ import za.vula.api.social.SocialService;
 public class EventEngagementService {
 	private final NamedParameterJdbcTemplate db;
 	private final SocialService socialService;
+	private final EngagementNotificationService engagementNotifications;
 
-	public EventEngagementService(NamedParameterJdbcTemplate db, SocialService socialService) {
+	public EventEngagementService(NamedParameterJdbcTemplate db, SocialService socialService,
+			EngagementNotificationService engagementNotifications) {
 		this.db = db;
 		this.socialService = socialService;
+		this.engagementNotifications = engagementNotifications;
 	}
 
 	public record EngageRequest(String kind) {}
@@ -140,6 +144,8 @@ public class EventEngagementService {
 					ON CONFLICT (event_id, user_id, kind) DO NOTHING
 					""", key);
 			active = true;
+			// Only toggle-ON of LIKE / GOING notifies the organiser (SAVE is a private bookmark).
+			engagementNotifications.eventEngaged(eventId, userId, kind);
 		}
 		Map<String, Object> out = state(eventId, userId);
 		out.put("kind", kind);
@@ -204,6 +210,7 @@ public class EventEngagementService {
 		UUID id = UUID.randomUUID();
 		db.update("INSERT INTO event_comments (id, event_id, user_id, body) VALUES (:id, :e, :u, :b)",
 				new MapSqlParameterSource("id", id).addValue("e", eventId).addValue("u", user.id()).addValue("b", body));
+		engagementNotifications.eventComment(eventId, user.id(), id, body);
 		Map<String, Object> comment = db.query(COMMENT_SELECT + " WHERE c.id = :id", Map.of("id", id),
 				(rs, i) -> mapComment(rs, user.id(), user.isAdmin())).get(0);
 		Map<String, Object> out = new LinkedHashMap<>();

@@ -570,9 +570,30 @@ public class ApiController {
 		throw ApiException.notFound("No match");
 	}
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private za.vula.api.service.EngagementNotificationService engagementNotifications;
+
 	@GetMapping("/notifications/my")
 	public Map<String, Object> notes() {
-		return Map.of("notifications", notifications.findByUserIdOrderBySentAtDesc(current().getId()));
+		UUID me = current().getId();
+		Map<String, Object> out = new java.util.LinkedHashMap<>();
+		out.put("notifications", notifications.findByUserIdOrderBySentAtDesc(me));
+		out.put("unreadCount", engagementNotifications.unreadCount(me));
+		return out;
+	}
+
+	/** Marks the caller's unread in-app notifications as read (clears the unread badge). */
+	@PostMapping("/notifications/read")
+	public Map<String, Object> markNotesRead() {
+		UUID me = current().getId();
+		int marked = engagementNotifications.markAllRead(me);
+		return Map.of("marked", marked, "unreadCount", engagementNotifications.unreadCount(me));
+	}
+
+	/** Unread in-app notification count for the bell badge. */
+	@GetMapping("/notifications/unread-count")
+	public Map<String, Object> unreadNotes() {
+		return Map.of("unreadCount", engagementNotifications.unreadCount(current().getId()));
 	}
 
 	@GetMapping("/promos/validate")

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { AtSign, Bell, Heart, MessageCircle, UserPlus } from "lucide-react";
+import { AtSign, Bell, CalendarCheck, Heart, MessageCircle, UserPlus } from "lucide-react";
 import { api, getToken, when } from "@/lib/api";
 import { DIGEST_TEMPLATE } from "@/lib/nearby-alerts";
 import { DigestCard } from "@/components/nearby-digest";
@@ -24,7 +24,52 @@ import {
 } from "@/lib/social";
 import { isWithin24Hours, reactionEmojiChar } from "@/lib/social-suite";
 
-type Row = { id: string; template?: string; body?: string; sentAt?: string; channel?: string };
+type Row = {
+  id: string;
+  template?: string;
+  body?: string;
+  sentAt?: string;
+  channel?: string;
+  link?: string | null;
+  readAt?: string | null;
+};
+
+/**
+ * Engagement notifications stored by the server (likes, Going, comments, Story reactions and replies).
+ * Post reactions and comments on your own posts are already listed from the social activity feed,
+ * so their stored copies are hidden here to avoid showing them twice.
+ */
+const HIDDEN_STORED_TEMPLATES = new Set(["engage_post_reaction", "engage_post_comment"]);
+
+function isEngagementNotification(template?: string) {
+  return !!template && template.startsWith("engage_");
+}
+
+/** Only same-site paths are followed. */
+function safeNotificationLink(link?: string | null): string | null {
+  if (!link || !link.startsWith("/") || link.startsWith("//")) return null;
+  return link;
+}
+
+function engagementLabel(template?: string): { label: string; icon: "heart" | "comment" | "going" } {
+  switch (template) {
+    case "engage_event_like":
+      return { label: "View event", icon: "heart" };
+    case "engage_event_going":
+      return { label: "View event", icon: "going" };
+    case "engage_event_comment":
+    case "engage_event_thread_comment":
+      return { label: "View event", icon: "comment" };
+    case "engage_story_reaction":
+      return { label: "View story", icon: "heart" };
+    case "engage_story_reply":
+      return { label: "View story", icon: "comment" };
+    case "engage_post_thread_comment":
+      return { label: "View post", icon: "comment" };
+    default:
+      return { label: "Open", icon: "comment" };
+  }
+}
 
 type ActivityItem =
   | { kind: "request"; key: string; at?: string; item: FollowRequestItem }
@@ -129,6 +174,7 @@ function NotificationsInner() {
   const [reactions, setReactions] = useState<ReactionNotification[]>(isPreview ? PREVIEW_REACTIONS : []);
   const [comments, setComments] = useState<CommentNotification[]>(isPreview ? PREVIEW_COMMENTS : []);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [authed, setAuthed] = useState<boolean | null>(isPreview ? true : null);
 
   useEffect(() => {
@@ -136,8 +182,20 @@ function NotificationsInner() {
     const signedIn = !!getToken();
     setAuthed(signedIn);
     if (!signedIn) return;
-    api<{ notifications: Row[] }>("/api/v1/notifications/my")
-      .then((r) => setRows((r.notifications || []).filter((n) => n.channel === "inapp" && n.body)))
+    api<{ notifications: Row[]; unreadCount?: number }>("/api/v1/notifications/my")
+      .then((r) => {
+        setRows(
+          (r.notifications || []).filter(
+            (n) => n.channel === "inapp" && n.body && !HIDDEN_STORED_TEMPLATES.has(n.template || ""),
+          ),
+        );
+        const unread = Number(r.unreadCount) || 0;
+        setUnreadCount(unread);
+        // Opening the feed marks everything as read, so the unread count clears on the next visit.
+        if (unread > 0) {
+          api("/api/v1/notifications/read", { method: "POST" }).catch(() => undefined);
+        }
+      })
       .catch(() => setRows([]));
     fetchFollowRequests()
       .then((r) => setRequests(r.requests || []))
@@ -370,6 +428,42 @@ function NotificationsInner() {
     if (n.template === DIGEST_TEMPLATE) {
       return <DigestCard key={entry.key} body={n.body || ""} sentAt={n.sentAt} />;
     }
+    if (isEngagementNotification(n.template)) {
+      const meta = engagementLabel(n.template);
+      const href = safeNotificationLink(n.link);
+      const unread = !n.readAt;
+      const Icon = meta.icon === "heart" ? Heart : meta.icon === "going" ? CalendarCheck : MessageCircle;
+      const tone =
+        meta.icon === "comment"
+          ? "bg-action/20 text-paper"
+          : "bg-gold/20 text-[var(--gold-text)]";
+      const content = (
+        <>
+          <span className={"flex size-11 shrink-0 items-center justify-center rounded-full " + tone} aria-hidden="true">
+            <Icon className={"size-5" + (meta.icon === "heart" ? " fill-current" : "")} />
+          </span>
+          <div className="min-w-0 flex-1 pt-0.5">
+            <p className="whitespace-pre-line text-paper">{n.body}</p>
+            <div className="mt-1 flex items-center gap-3 text-xs text-muted">
+              {n.sentAt && <span>{when(n.sentAt)}</span>}
+              {href && <span className="font-semibold text-[var(--gold-text)]">{meta.label}</span>}
+            </div>
+          </div>
+          {unread && <span className="mt-2 size-2.5 shrink-0 rounded-full bg-action" aria-label="Unread" />}
+        </>
+      );
+      return (
+        <li key={entry.key} className="text-sm">
+          {href ? (
+            <Link href={href} className="flex items-start gap-3 px-4 py-3 hover:bg-input/60">
+              {content}
+            </Link>
+          ) : (
+            <div className="flex items-start gap-3 px-4 py-3">{content}</div>
+          )}
+        </li>
+      );
+    }
     return (
       <li key={entry.key} className="flex items-start gap-3 px-4 py-3 text-sm">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gold/20 text-[var(--gold-text)]" aria-hidden="true">
@@ -386,7 +480,17 @@ function NotificationsInner() {
   return (
     <div className="mx-auto max-w-lg pb-24">
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-page/95 px-4 py-3 backdrop-blur">
-        <h1 className="font-display text-2xl tracking-tight text-paper">Notifications</h1>
+        <h1 className="flex items-center gap-2 font-display text-2xl tracking-tight text-paper">
+          Notifications
+          {unreadCount > 0 && (
+            <span
+              className="inline-flex min-w-6 items-center justify-center rounded-full bg-action px-2 py-0.5 text-xs font-bold text-action-fg"
+              aria-label={unreadCount + " unread"}
+            >
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
+        </h1>
         <Link
           href="/account/alerts"
           className="rounded-full border border-line bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-paper hover:border-gold hover:text-[var(--gold-text)]"

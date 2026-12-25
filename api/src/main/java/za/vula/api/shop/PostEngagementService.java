@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
 import za.vula.api.security.AuthUser;
 import za.vula.api.shop.PostEngagementRules.Action;
+import za.vula.api.service.EngagementNotificationService;
 import za.vula.api.social.SocialService;
 
 /** Emoji reactions and comments on community posts (social_post_reactions, social_post_comments). */
@@ -21,10 +22,13 @@ import za.vula.api.social.SocialService;
 public class PostEngagementService {
 	private final NamedParameterJdbcTemplate db;
 	private final SocialService socialService;
+	private final EngagementNotificationService engagementNotifications;
 
-	public PostEngagementService(NamedParameterJdbcTemplate db, SocialService socialService) {
+	public PostEngagementService(NamedParameterJdbcTemplate db, SocialService socialService,
+			EngagementNotificationService engagementNotifications) {
 		this.db = db;
 		this.socialService = socialService;
+		this.engagementNotifications = engagementNotifications;
 	}
 
 	public record ReactRequest(String emoji) {}
@@ -144,6 +148,9 @@ public class PostEngagementService {
 			}
 		}
 		syncLikeCount(postId);
+		if (action == Action.ADD) {
+			engagementNotifications.postReaction(postId, userId, emoji);
+		}
 		return reactionState(postId, userId);
 	}
 
@@ -247,6 +254,7 @@ public class PostEngagementService {
 		db.update(
 				"UPDATE social_posts SET comment_count = comment_count + 1 WHERE id = :id",
 				Map.of("id", postId));
+		engagementNotifications.postComment(postId, user.id(), commentId, body);
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("comment", fetchComment(commentId, user.id(), postAuthorId, user.isAdmin()));
 		out.put("commentCount", commentCount(postId));
