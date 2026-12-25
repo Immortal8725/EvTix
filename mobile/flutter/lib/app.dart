@@ -22,6 +22,7 @@ import 'screens/campus_screen.dart';
 import 'screens/checkout_screen.dart';
 import 'screens/event_screen.dart';
 import 'screens/following_screen.dart';
+import 'screens/market_screen.dart';
 import 'screens/nearby_screen.dart';
 import 'screens/order_screen.dart';
 import 'screens/pay_screen.dart';
@@ -289,6 +290,7 @@ class _ShellBodyState extends State<_ShellBody> {
         index: _index,
         children: const [
           BrowseScreen(),
+          MarketScreen(),
           NearbyScreen(),
           TicketsScreen(),
           CampusScreen(),
@@ -303,6 +305,11 @@ class _ShellBodyState extends State<_ShellBody> {
             icon: Icon(Icons.local_activity_outlined),
             selectedIcon: Icon(Icons.local_activity),
             label: 'Events',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.storefront_outlined),
+            selectedIcon: Icon(Icons.storefront),
+            label: 'Market',
           ),
           NavigationDestination(
             icon: Icon(Icons.map_outlined),

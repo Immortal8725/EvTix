@@ -12,7 +12,7 @@ export function Btn({ t, label, onPress, ghost, disabled, testID }) {
       disabled={disabled}
       onPress={onPress}
       style={{
-        backgroundColor: ghost ? "transparent" : t.accent,
+        backgroundColor: ghost ? "transparent" : t.action || t.accent,
         borderColor: t.accent,
         borderWidth: ghost ? t.borderWidth + 0.5 : 0,
         paddingVertical: 14 * t.scale,
@@ -22,7 +22,7 @@ export function Btn({ t, label, onPress, ghost, disabled, testID }) {
         opacity: disabled ? 0.5 : 1,
       }}
     >
-      <Text style={{ color: ghost ? t.text : t.onAccent, fontWeight: "700", fontSize: 16 * t.scale }}>{label}</Text>
+      <Text style={{ color: ghost ? t.text : t.onAction || t.onAccent, fontWeight: "700", fontSize: 16 * t.scale }}>{label}</Text>
     </Pressable>
   );
 }

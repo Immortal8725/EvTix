@@ -89,4 +89,10 @@ abstract class EvtixApi {
 
   /// My register marks for one event (one per session for a series).
   Future<List<AttendanceMark>> myAttendance(String eventId);
+
+  /// Public Market shops (GET /api/v1/shops), as raw rows. Empty by default so test fakes need no change.
+  Future<List<Map<String, dynamic>>> marketShops() async => const [];
+
+  /// Public fan resale listings (GET /api/v1/resale), as raw rows.
+  Future<List<Map<String, dynamic>>> marketResale() async => const [];
 }

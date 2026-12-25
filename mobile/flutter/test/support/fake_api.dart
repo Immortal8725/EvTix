@@ -5,6 +5,16 @@ import 'package:evtix_buyer/api/models.dart';
 import 'package:evtix_buyer/logic/pay.dart';
 
 class FakeApi implements EvtixApi {
+  /// Market rows for widget tests.
+  List<Map<String, dynamic>> shops = const [];
+  List<Map<String, dynamic>> resale = const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> marketShops() async => shops;
+
+  @override
+  Future<List<Map<String, dynamic>>> marketResale() async => resale;
+
   FakeApi({this.held, this.catalog = const [], this.staffData = const {}, this.meRole = 'buyer'});
 
   String meRole;

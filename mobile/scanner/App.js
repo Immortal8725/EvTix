@@ -449,7 +449,7 @@ function ActionBtnNext({ t, tone: tn, onPress }) {
       accessibilityLabel="Scan next ticket"
       onPress={onPress}
       style={({ pressed }) => ({
-        backgroundColor: t.accent,
+        backgroundColor: t.action || t.accent,
         borderColor: { ok: t.ok, warn: t.warn, bad: t.bad }[tn] || t.line,
         borderWidth: 4,
         borderRadius: 18,
@@ -458,7 +458,7 @@ function ActionBtnNext({ t, tone: tn, onPress }) {
         transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
-      <Text style={{ color: t.onAccent, fontWeight: "900", fontSize: 24 * t.scale }}>Scan next ▶</Text>
+      <Text style={{ color: t.onAction || t.onAccent, fontWeight: "900", fontSize: 24 * t.scale }}>Scan next ▶</Text>
     </Pressable>
   );
 }
