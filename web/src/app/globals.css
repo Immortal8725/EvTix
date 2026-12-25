@@ -282,6 +282,14 @@ body {
   border-radius: 0.5rem;
 }
 
+/* Wrapped fields (.focus-shell): the outer rounded container draws the single gold focus ring
+   (focus-within:ring / focus-within:border), so the inner input must not paint its own gold outline.
+   These rules are unlayered, so they beat Tailwind's layered focus:outline-none utility. */
+.focus-shell :where(input, select, textarea):focus,
+.focus-shell :where(input, select, textarea):focus-visible {
+  outline: none;
+}
+
 /* Branded placeholder for events and tickets with no photo (components/banner.tsx). */
 .az-ph {
   background:

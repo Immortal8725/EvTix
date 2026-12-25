@@ -351,7 +351,7 @@ export function ShareItemModal({
                 placeholder="Add a note (optional)…"
                 className="mt-2 min-h-10 w-full rounded-xl border border-line bg-input px-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none"
               />
-              <label className="mt-2 flex min-h-10 items-center gap-2 rounded-xl bg-input px-3 text-muted focus-within:ring-2 focus-within:ring-gold">
+              <label className="focus-shell mt-2 flex min-h-10 items-center gap-2 rounded-xl bg-input px-3 text-muted focus-within:ring-2 focus-within:ring-gold">
                 <Search className="size-4 shrink-0" aria-hidden="true" />
                 <input
                   type="search"

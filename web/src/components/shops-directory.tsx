@@ -299,7 +299,7 @@ export function ShopsDirectory() {
       )}
 
       {/* Search bar */}
-      <label className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-input px-3.5 text-muted focus-within:ring-2 focus-within:ring-gold">
+      <label className="focus-shell flex min-h-11 items-center gap-2 rounded-xl border border-line bg-input px-3.5 text-muted focus-within:ring-2 focus-within:ring-gold">
         <Search className="size-4 shrink-0" aria-hidden="true" />
         <span className="sr-only">Search shops, dishes, catering or services</span>
         <input

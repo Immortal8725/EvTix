@@ -394,7 +394,7 @@ export function EditProfileModal({
 
           <label className="block">
             <span className="text-xs font-semibold text-muted">Handle</span>
-            <div className="mt-1 flex min-h-11 items-center rounded-xl border border-line bg-input px-3 focus-within:border-gold">
+            <div className="focus-shell mt-1 flex min-h-11 items-center rounded-xl border border-line bg-input px-3 focus-within:border-gold">
               <span className="text-sm font-semibold text-gold">@</span>
               <input
                 type="text"
@@ -490,7 +490,7 @@ export function PeopleSearchPanel({ initialQuery = "" }: { initialQuery?: string
 
   return (
     <div className="px-4 pb-6">
-      <label className="flex min-h-11 items-center gap-2 rounded-xl bg-input px-3 text-muted focus-within:ring-2 focus-within:ring-gold">
+      <label className="focus-shell flex min-h-11 items-center gap-2 rounded-xl bg-input px-3 text-muted focus-within:ring-2 focus-within:ring-gold">
         <Search className="size-4 shrink-0" aria-hidden="true" />
         <span className="sr-only">Search people by name or handle</span>
         <input

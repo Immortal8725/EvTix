@@ -184,7 +184,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <label className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-line bg-input px-3.5 text-muted focus-within:ring-2 focus-within:ring-gold">
+        <label className="focus-shell flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-line bg-input px-3.5 text-muted focus-within:ring-2 focus-within:ring-gold">
           <Search className="size-4 shrink-0" aria-hidden="true" />
           <span className="sr-only">Search the Market</span>
           <input
@@ -195,7 +195,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
             className="min-h-11 w-full bg-transparent text-sm text-paper placeholder:text-muted focus:outline-none"
           />
         </label>
-        <label className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-input px-3 text-muted focus-within:ring-2 focus-within:ring-gold sm:w-56">
+        <label className="focus-shell flex min-h-11 items-center gap-2 rounded-xl border border-line bg-input px-3 text-muted focus-within:ring-2 focus-within:ring-gold sm:w-56">
           <MapPin className="size-4 shrink-0" aria-hidden="true" />
           <span className="sr-only">City</span>
           <input
