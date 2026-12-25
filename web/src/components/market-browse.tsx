@@ -254,7 +254,8 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
 
   return (
     <div className="-mx-4 -mt-6 mx-auto max-w-5xl md:mx-auto" data-testid="market-grid-page">
-      {/* Market header: bold title + expandable search (the hamburger lives in the app header, top-left). */}
+      {/* Market header: bold title. On phones, Search lives in the app's top bar, so there is no second
+          magnifying glass here; the Market search button stays on desktop, where the top bar hides its Search. */}
       <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-3">
         <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-paper">Market</h1>
         <button
@@ -266,13 +267,13 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
             if (searchOpen) update({ q: "" });
             setSearchOpen((v) => !v);
           }}
-          className="inline-flex size-10 items-center justify-center rounded-full bg-[var(--surface)] text-paper hover:text-gold"
+          className="hidden size-10 items-center justify-center rounded-full bg-[var(--surface)] text-paper hover:text-gold md:inline-flex"
         >
           {searchOpen ? <X className="size-5" aria-hidden="true" /> : <Search className="size-5" aria-hidden="true" />}
         </button>
       </div>
 
-      {searchOpen && (
+      {(searchOpen || !!filters.q) && (
         <div id="market-search" className="px-4 pb-1 pt-1">
           <label className="focus-shell flex min-h-11 items-center gap-2 rounded-full border border-line bg-input px-4 text-muted focus-within:ring-2 focus-within:ring-gold">
             <Search className="size-4 shrink-0" aria-hidden="true" />
@@ -285,6 +286,17 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
               placeholder="Search tickets, kotas, caterers, barbers, merch…"
               className="min-h-11 w-full bg-transparent text-sm text-paper placeholder:text-muted focus:outline-none"
             />
+            <button
+              type="button"
+              aria-label="Clear Market search"
+              onClick={() => {
+                update({ q: "" });
+                setSearchOpen(false);
+              }}
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted hover:text-paper md:hidden"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
           </label>
         </div>
       )}

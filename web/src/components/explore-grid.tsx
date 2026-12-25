@@ -8,6 +8,7 @@ import { PeopleSearchPanel } from "@/components/social-ui";
 import { ExplorePreview, readGoingIds, readLikedIds } from "@/components/explore-preview";
 import { getToken, getUser, SESSION_EVENT } from "@/lib/api";
 import { placeLabel, type DiscoveryEvent } from "@/lib/public-discovery";
+import { QUICK_FILTERS, applyQuickFilter, type QuickFilter } from "@/lib/explore-quick";
 import {
   initialRotation,
   mosaicSlots,
@@ -87,6 +88,7 @@ export function ExploreGrid({
   const [seed, setSeed] = useState(0);
   const [paused, setPaused] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [quick, setQuick] = useState<QuickFilter>("all");
   const lastActive = useRef(0);
   const [now, setNow] = useState(0);
   const gridRef = useRef<HTMLUListElement>(null);
@@ -168,10 +170,11 @@ export function ExploreGrid({
     [userId],
   );
 
-  const matches = useMemo(
-    () => (q ? events.filter((e) => [e.title, e.venueName, e.city, e.category].some((v) => (v || "").toLowerCase().includes(q))) : events),
-    [events, q],
-  );
+  const matches = useMemo(() => {
+    const searched = q ? events.filter((e) => [e.title, e.venueName, e.city, e.category].some((v) => (v || "").toLowerCase().includes(q))) : events;
+    // Quick strip (Tonight / This weekend / Free / Under R100) filters straight away on the default Explore screen.
+    return applyQuickFilter(searched, quick, now > 0 ? new Date(now) : new Date());
+  }, [events, q, quick, now]);
 
   // Server and first client paint keep the catalogue order (stable hydration); ranking starts once the device is read.
   const ready = userId !== undefined && now > 0;
@@ -364,6 +367,36 @@ export function ExploreGrid({
     <div className="-mx-4 -my-6 w-auto max-w-3xl md:mx-auto">
       <h1 className="sr-only">Explore events and people</h1>
 
+      {tab === "events" && (
+        <div
+          role="group"
+          aria-label="Quick filters"
+          data-testid="explore-quick-strip"
+          className="mx-3 mb-3 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {QUICK_FILTERS.map((f) => {
+            const active = quick === f.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setQuick(f.id);
+                  setShown(PAGE);
+                }}
+                className={
+                  "inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 text-xs font-semibold transition-colors " +
+                  (active ? "border-gold bg-gold text-ink" : "border-line bg-[var(--card-bg)] text-paper hover:border-gold")
+                }
+              >
+                {f.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div role="tablist" aria-label="Explore" className="mx-4 mb-3 grid grid-cols-5 rounded-xl bg-[var(--surface)] p-1">
         <button
           type="button"
@@ -480,7 +513,7 @@ export function ExploreGrid({
           </div>
           <p className="sr-only" role="status">{matches.length} {matches.length === 1 ? "event" : "events"}</p>
           {matches.length === 0 ? (
-            <p className="px-4 py-10 text-center text-muted">{q ? "No events match your search." : "No upcoming public events are listed right now."}</p>
+            <p className="px-4 py-10 text-center text-muted">{q ? "No events match your search." : quick !== "all" ? "No events match this quick filter right now. Try All." : "No upcoming public events are listed right now."}</p>
           ) : (
             <ul
               ref={gridRef}
