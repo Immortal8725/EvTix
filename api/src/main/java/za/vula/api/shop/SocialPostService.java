@@ -34,7 +34,16 @@ public class SocialPostService {
 			       os.expires_at AS organizer_sub_expires_at,
 			       CASE WHEN :viewerId::uuid IS NOT NULL AND EXISTS (
 			         SELECT 1 FROM social_post_likes spl WHERE spl.post_id = p.id AND spl.user_id = :viewerId::uuid
-			       ) THEN TRUE ELSE FALSE END AS liked_by_me,
+			       ) OR (:viewerId::uuid IS NOT NULL AND EXISTS (
+			         SELECT 1 FROM social_post_reactions spr0 WHERE spr0.post_id = p.id AND spr0.user_id = :viewerId::uuid
+			       )) THEN TRUE ELSE FALSE END AS liked_by_me,
+			       (SELECT spr.emoji FROM social_post_reactions spr
+			          WHERE spr.post_id = p.id AND :viewerId::uuid IS NOT NULL AND spr.user_id = :viewerId::uuid) AS my_reaction,
+			       (SELECT COUNT(*) FROM social_post_reactions x WHERE x.post_id = p.id AND x.emoji = 'HEART') AS rc_heart,
+			       (SELECT COUNT(*) FROM social_post_reactions x WHERE x.post_id = p.id AND x.emoji = 'FIRE') AS rc_fire,
+			       (SELECT COUNT(*) FROM social_post_reactions x WHERE x.post_id = p.id AND x.emoji = 'CLAP') AS rc_clap,
+			       (SELECT COUNT(*) FROM social_post_reactions x WHERE x.post_id = p.id AND x.emoji = 'LAUGH') AS rc_laugh,
+			       (SELECT COUNT(*) FROM social_post_reactions x WHERE x.post_id = p.id AND x.emoji = 'HYPE') AS rc_hype,
 			       rp.id AS rp_id,
 			       rp.caption AS rp_caption,
 			       rp.image_url AS rp_image_url,
@@ -466,6 +475,16 @@ public class SocialPostService {
 		m.put("city", rs.getString("city"));
 		m.put("likeCount", rs.getInt("like_count"));
 		m.put("likedByMe", rs.getBoolean("liked_by_me"));
+		m.put("myReaction", rs.getString("my_reaction"));
+		Map<String, Integer> reactionCounts = PostEngagementRules.emptyCounts();
+		reactionCounts.put("HEART", rs.getInt("rc_heart"));
+		reactionCounts.put("FIRE", rs.getInt("rc_fire"));
+		reactionCounts.put("CLAP", rs.getInt("rc_clap"));
+		reactionCounts.put("LAUGH", rs.getInt("rc_laugh"));
+		reactionCounts.put("HYPE", rs.getInt("rc_hype"));
+		m.put("reactionCounts", reactionCounts);
+		m.put("totalReactions", PostEngagementRules.total(reactionCounts));
+		m.put("commentCount", rs.getInt("comment_count"));
 		m.put("repostCount", rs.getInt("repost_count"));
 		m.put("createdAt", rs.getObject("created_at", OffsetDateTime.class));
 
