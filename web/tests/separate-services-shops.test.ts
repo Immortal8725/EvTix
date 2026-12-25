@@ -154,3 +154,46 @@ test("private paths cover /services/manage but keep /services public", () => {
   assert.equal(isPrivatePath("/shops"), false);
   assert.equal(isPrivatePath("/shops/kota-kings"), false);
 });
+
+test("quick setup shows only the essentials and tucks the rest into a collapsed section", () => {
+  const m = src("components/listing-manager.tsx");
+  assert.match(m, /data-testid="quick-setup"/);
+  assert.match(m, /const showQuickSetup = creatingNew \|\| !activeShop/);
+  assert.match(m, /Add photo, bio &amp; more details \(optional\)/);
+  assert.match(m, /WhatsApp \/ phone \(optional\)/);
+  assert.match(m, /Create & add my first service/);
+  assert.match(m, /Open shop & add first item/);
+  // Shops quick setup uses pill buttons rather than a raw select.
+  assert.match(m, /role="radiogroup" aria-label="Shop type"/);
+  assert.doesNotMatch(m, /<select value=\{shopType\}/);
+  assert.match(m, /SHOP_TYPE_PILL_ORDER: ShopType\[\] = \["FOOD_MENU", "PRODUCTS", "CATERING"\]/);
+  // After creating, land on the Listings tab with the quick-add form ready.
+  assert.match(m, /setTab\("listings"\);\s*setAddOpenChoice\(true\)/);
+  // "+ New" opens quick setup again.
+  assert.match(m, /onClick=\{startNew\}/);
+});
+
+test("existing profiles get a compact header and three one-job tabs, Listings first", () => {
+  const m = src("components/listing-manager.tsx");
+  assert.match(m, /data-testid="listing-workspace"/);
+  assert.match(m, /useState<WorkspaceTab>\("listings"\)/);
+  assert.match(m, /label: isServices \? "My Services" : "Items"/);
+  assert.match(m, /label: "Profile"/);
+  assert.match(m, /label: "Promote"/);
+  assert.match(m, /View live page/);
+  assert.match(m, /shops\.length > 1 &&/);
+  // Listings: cards, emerald add toggle, auto-open when empty.
+  assert.match(m, /"\+ Add a service" : "\+ Add an item"/);
+  assert.match(m, /const addOpen = addOpenChoice \?\? items\.length === 0/);
+  assert.match(m, /More options \(description, duration, add-ons\)/);
+  assert.match(m, /Price \(R\)/);
+  // Promote tab.
+  assert.match(m, /Post to the Home feed/);
+  // Profile tab keeps capacity collapsed.
+  assert.match(m, /Capacity &amp; urgent availability/);
+  // Deep Emerald primary CTA.
+  assert.match(m, /bg-\[#059669\]/);
+  assert.match(m, /hover:bg-\[#10B981\]/);
+  // Old stacked numbered sections are gone.
+  assert.doesNotMatch(m, /1\. Shop Profile|2\. Menu Items|3\. Publish a Post/);
+});
