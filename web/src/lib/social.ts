@@ -8,6 +8,11 @@ export type SocialProfile = {
   displayName: string;
   bio: string;
   avatarUrl?: string | null;
+  coverUrl?: string | null;
+  thoughtNote?: string | null;
+  thoughtUpdatedAt?: string | null;
+  hometown?: string | null;
+  workTitle?: string | null;
   isPrivate: boolean;
   followerCount: number;
   followingCount: number;
@@ -123,6 +128,10 @@ export function updateMyProfile(payload: {
   bio?: string;
   avatarUrl?: string | null;
   clearAvatar?: boolean;
+  coverUrl?: string | null;
+  clearCover?: boolean;
+  hometown?: string | null;
+  workTitle?: string | null;
   isPrivate?: boolean;
 }) {
   return api<SocialProfile>("/api/v1/me/profile", {

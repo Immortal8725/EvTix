@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BadgeCheck,
+  BarChart3,
+  Briefcase,
   Calendar,
+  Camera,
+  Home,
+  Image as ImageIcon,
   ChevronRight,
   Flame,
   Grid3X3,
@@ -25,7 +30,10 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { getToken, getUser } from "@/lib/api";
+import { getToken, getUser, uploadWithProgress } from "@/lib/api";
+import { ThoughtNoteModal } from "@/components/thought-note-modal";
+import { openPostComposer, initialsFor } from "@/lib/post-composer";
+import { PHOTO_UPLOAD_PATH, photoFileProblem } from "@/lib/photo-picker";
 import { Skeleton } from "@/components/states";
 import {
   ConnectionsModal,
@@ -42,6 +50,7 @@ import {
   fetchPublicProfile,
   normalizeHandle,
   searchPeople,
+  updateMyProfile,
   type SocialProfile,
 } from "@/lib/social";
 import {
@@ -74,6 +83,10 @@ export const PREVIEW_PROFILE: SocialProfile = {
   displayName: "Thabo Mokoena (Preview sample)",
   bio: "Pretoria rooftop organiser & rapid event caterer. azantix.co.za",
   avatarUrl: null,
+  coverUrl: null,
+  thoughtNote: "Drop a thought...",
+  hometown: "Pretoria, South Africa",
+  workTitle: "Founder at Kasi Flame Events",
   isPrivate: false,
   followerCount: 1240,
   followingCount: 186,
@@ -119,6 +132,10 @@ export function InstagramProfile({
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [coverError, setCoverError] = useState("");
+  const coverInputRef = useRef<HTMLInputElement>(null);
   const [listMode, setListMode] = useState<"followers" | "following" | null>(null);
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
   const [repostTarget, setRepostTarget] = useState<RepostTarget | null>(null);
@@ -268,6 +285,26 @@ export function InstagramProfile({
       live = false;
     };
   }, [discoverOpen, discoverLoaded, isPreview, profile]);
+
+  async function handleCoverFile(file?: File) {
+    if (!file || !profile?.isSelf) return;
+    const problem = photoFileProblem(file);
+    if (problem) {
+      setCoverError(problem);
+      return;
+    }
+    setCoverError("");
+    setCoverBusy(true);
+    try {
+      const uploaded = await uploadWithProgress<{ url: string }>(PHOTO_UPLOAD_PATH, file, file.name || "cover.jpg", () => {});
+      const updated = await updateMyProfile({ coverUrl: uploaded.url });
+      setProfile((prev) => (prev ? { ...prev, ...updated, isSelf: true } : updated));
+    } catch (err) {
+      setCoverError(err instanceof Error ? err.message : "Could not upload cover photo.");
+    } finally {
+      setCoverBusy(false);
+    }
+  }
 
   // Reactions and comments are handled inside WallPostCard (optimistic update, rollback and
   // a visible error toast). Keep the grid list, reposts and the open post modal in sync.
@@ -424,159 +461,187 @@ export function InstagramProfile({
         </div>
       )}
 
-      {/* Hero Row: Circular Avatar + Display Name & 3-Column Stats */}
-      <section className="px-4 pt-4">
-        <div className="flex items-center gap-5">
-          {/* Avatar with optional gold + badge on own profile */}
-          <div className="relative shrink-0">
-            <div className="rounded-full bg-gradient-to-tr from-gold via-gold/60 to-gold/25 p-[2px]">
-              <div className="rounded-full bg-page p-[2px]">
-                <SocialAvatar name={profile.displayName || profile.handle} src={profile.avatarUrl} size="lg" />
-              </div>
-            </div>
-            {profile.isSelf && (
+      {/* Profile Cover + Overlapping Avatar + Thought Note + Centred Header */}
+      <section aria-label="Profile header" className="pb-2">
+        {/* Cover Banner */}
+        <div className="relative h-40 w-full overflow-hidden border-b border-line/60 bg-gradient-to-br from-[#1b1710] via-[#2b2213] to-[#12100d] sm:h-48">
+          {profile.coverUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={profile.coverUrl}
+              alt=""
+              className="size-full object-cover"
+            />
+          ) : (
+            <div
+              className="size-full opacity-95"
+              style={{
+                background:
+                  "radial-gradient(circle at 20% 25%, rgba(212,175,55,0.32), transparent 55%), radial-gradient(circle at 82% 70%, rgba(212,175,55,0.18), transparent 50%), linear-gradient(135deg, #16130e 0%, #261e12 52%, #110f0c 100%)",
+              }}
+            />
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/15" />
+
+          {profile.isSelf && !isPreview && (
+            <>
+              <input
+                ref={coverInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  handleCoverFile(e.target.files?.[0]);
+                  e.currentTarget.value = "";
+                }}
+              />
               <button
                 type="button"
-                onClick={() => setCreateOpen(true)}
-                aria-label="Create new post"
-                title="Create new post"
-                className="absolute bottom-0 right-0 flex size-7 items-center justify-center rounded-full border-2 border-page bg-gold text-ink shadow-md transition-transform active:scale-95 hover:bg-gold-hover"
+                disabled={coverBusy}
+                onClick={() => coverInputRef.current?.click()}
+                aria-label="Change cover photo"
+                className="absolute bottom-3 right-3 inline-flex size-9 items-center justify-center rounded-full border border-white/25 bg-black/65 text-white backdrop-blur transition-colors hover:border-gold hover:text-gold disabled:opacity-60"
               >
-                <Plus className="size-4 stroke-[2.6]" aria-hidden="true" />
+                <Camera className="size-4" aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </div>
+
+        <div className="px-4">
+          {/* Overlapping Avatar + Floating Thought Note Bubble */}
+          <div className="relative -mt-14 flex flex-col items-center">
+            {(profile.isSelf || (profile.thoughtNote && profile.thoughtNote.trim())) && (
+              <button
+                type="button"
+                disabled={!profile.isSelf}
+                onClick={() => profile.isSelf && setNoteOpen(true)}
+                className="relative z-20 -mb-2.5 max-w-[230px] truncate rounded-2xl border border-line bg-[var(--card-bg)] px-3.5 py-1.5 text-xs font-medium text-paper shadow-lg transition-colors hover:border-gold disabled:cursor-default disabled:hover:border-line"
+              >
+                {profile.thoughtNote && profile.thoughtNote.trim()
+                  ? profile.thoughtNote
+                  : "Drop a thought…"}
               </button>
             )}
+
+            <div className="relative">
+              <div className="rounded-full bg-gradient-to-tr from-gold via-[#f5d57a] to-gold/70 p-[3px] shadow-xl">
+                <div className="rounded-full bg-page p-[3px]">
+                  <SocialAvatar name={profile.displayName || profile.handle} src={profile.avatarUrl} size="lg" />
+                </div>
+              </div>
+              {profile.isSelf && (
+                <button
+                  type="button"
+                  onClick={() => setEditOpen(true)}
+                  aria-label="Change profile photo"
+                  className="absolute bottom-0 right-0 inline-flex size-7 items-center justify-center rounded-full border-2 border-page bg-[var(--surface)] text-paper shadow-md transition-colors hover:border-gold hover:text-gold"
+                >
+                  <Camera className="size-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Right: Bold Display Name + 3 horizontal stat columns */}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-bold text-paper">
-              {profile.displayName || "@" + profile.handle}
-            </p>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab("posts")}
-                className="text-left transition-opacity hover:opacity-80"
-              >
-                <p className="text-[17px] font-bold leading-tight text-paper">
-                  {formatStatCount(posts.length)}
-                </p>
-                <p className="text-xs text-muted">posts</p>
-              </button>
+          {coverError && (
+            <p className="mt-2 text-center text-xs font-medium text-rose-400">{coverError}</p>
+          )}
 
+          {/* Centred Display Name, Role Badge, Stats & Bio */}
+          <div className="mt-3 text-center">
+            <div className="inline-flex items-center justify-center gap-1.5">
+              <h2 className="text-2xl font-bold tracking-tight text-paper">
+                {profile.displayName || "@" + profile.handle}
+              </h2>
+              {wall?.organizerEmblem && wall.organizerEmblem !== "NONE" ? (
+                <OrganiserTierBadge tier={wall.organizerTier} compact />
+              ) : wall?.roles?.canPostAsOrganizer ? (
+                <BadgeCheck className="size-5 shrink-0 text-gold" aria-label="Verified organiser" />
+              ) : null}
+            </div>
+
+            <p className="mt-0.5 text-xs font-medium text-muted">
+              {wall?.roles?.canPostAsOrganizer
+                ? "Verified Organiser"
+                : wall?.shops && wall.shops.length > 0
+                  ? shopTypeLabel(wall.shops[0].shopType)
+                  : "Digital creator"}
+              {" · @"}
+              {profile.handle}
+            </p>
+
+            {/* Compact followers · following · posts */}
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm">
               <button
                 type="button"
                 disabled={!profile.canViewDetails}
                 onClick={() => setListMode("followers")}
-                className="text-left transition-opacity hover:opacity-80 disabled:opacity-60"
+                className="transition-opacity hover:opacity-80 disabled:opacity-60"
               >
-                <p className="text-[17px] font-bold leading-tight text-paper">
-                  {formatStatCount(profile.followerCount)}
-                </p>
-                <p className="text-xs text-muted">followers</p>
+                <span className="font-bold text-paper">{formatStatCount(profile.followerCount)}</span>{" "}
+                <span className="text-muted">followers</span>
               </button>
-
+              <span className="text-muted/60" aria-hidden="true">·</span>
               <button
                 type="button"
                 disabled={!profile.canViewDetails}
                 onClick={() => setListMode("following")}
-                className="text-left transition-opacity hover:opacity-80 disabled:opacity-60"
+                className="transition-opacity hover:opacity-80 disabled:opacity-60"
               >
-                <p className="text-[17px] font-bold leading-tight text-paper">
-                  {formatStatCount(profile.followingCount)}
-                </p>
-                <p className="text-xs text-muted">following</p>
+                <span className="font-bold text-paper">{formatStatCount(profile.followingCount)}</span>{" "}
+                <span className="text-muted">following</span>
+              </button>
+              <span className="text-muted/60" aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => setActiveTab("posts")}
+                className="transition-opacity hover:opacity-80"
+              >
+                <span className="font-bold text-paper">{formatStatCount(posts.length)}</span>{" "}
+                <span className="text-muted">posts</span>
               </button>
             </div>
-          </div>
-        </div>
 
-        {/* Bio, Clickable Link(s), and Subtle Role Pills */}
-        <div className="mt-3 space-y-1.5">
-          {cleanBio && (
-            <p className="whitespace-pre-line text-sm leading-snug text-paper/90">
-              {cleanBio}
-            </p>
-          )}
-
-          {bioLinks.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--gold-text)] hover:underline"
-            >
-              <Link2 className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">{link.label}</span>
-            </a>
-          ))}
-
-          {/* Handle + Role pills */}
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="inline-flex items-center gap-1 rounded-full border border-line bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-paper">
-              @{profile.handle}
-            </span>
-            {wall?.shops && wall.shops.length > 0 && (
-              <Link
-                href={"/shops/" + encodeURIComponent(wall.shops[0].slug)}
-                className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-xs font-semibold text-[var(--gold-text)] hover:border-gold"
-              >
-                <Store className="size-3" aria-hidden="true" />
-                {wall.shops[0].name}
-              </Link>
-            )}
-            {wall?.roles?.canPostAsOrganizer && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-gold/10 px-2.5 py-1 text-xs font-semibold text-[var(--gold-text)]">
-                Organiser
-              </span>
-            )}
-            {!wall?.shops?.length && !wall?.roles?.canPostAsOrganizer && (
-              <span className="inline-flex items-center rounded-full border border-line bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-muted">
-                Member
-              </span>
-            )}
-            {profile.followsYou && !profile.isSelf && (
-              <span className="inline-flex items-center rounded-full bg-gold/15 px-2.5 py-1 text-[11px] font-semibold text-[var(--gold-text)]">
-                Follows you
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* "Your dashboard" compact card — own profile only, real API counts only */}
-        {profile.isSelf && (
-          <Link
-            href={wall?.roles?.canPostAsOrganizer ? "/organizer" : "/tickets"}
-            className="mt-3.5 flex items-center justify-between gap-3 rounded-2xl border border-line bg-[var(--surface)] px-4 py-3 transition-colors hover:border-gold"
-          >
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-paper">Your dashboard</p>
-              <p className="mt-0.5 truncate text-xs text-muted">
-                {profileDashboardSummary(wall)}
+            {cleanBio && (
+              <p className="mx-auto mt-2.5 max-w-md whitespace-pre-line text-sm leading-snug text-paper/90">
+                {cleanBio}
               </p>
-            </div>
-            <ChevronRight className="size-4 shrink-0 text-[var(--gold-text)]" aria-hidden="true" />
-          </Link>
-        )}
+            )}
 
-        {/* Action Button Row */}
+            {profile.followsYou && !profile.isSelf && (
+              <div className="mt-2">
+                <span className="inline-flex items-center rounded-full bg-gold/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--gold-text)]">
+                  Follows you
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Action Button Row */}
         <div className="mt-3.5 flex items-center gap-2">
           {profile.isSelf ? (
             <>
+              <Link
+                href={isPreview ? "/dashboard?preview=sample" : "/dashboard"}
+                className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-gold px-3 text-sm font-semibold text-ink transition-colors hover:bg-gold-hover"
+              >
+                <BarChart3 className="size-4" aria-hidden="true" />
+                Dashboard
+              </Link>
               <button
                 type="button"
                 onClick={() => setEditOpen(true)}
-                className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl border border-line bg-[var(--surface)] px-3 text-sm font-semibold text-paper transition-colors hover:border-gold"
+                className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl border border-line bg-[var(--surface)] px-3 text-sm font-semibold text-paper transition-colors hover:border-gold"
               >
                 Edit profile
               </button>
               <button
                 type="button"
                 onClick={() => setShareOpen(true)}
-                className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl border border-line bg-[var(--surface)] px-3 text-sm font-semibold text-paper transition-colors hover:border-gold"
+                aria-label="Share profile"
+                className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-line bg-[var(--surface)] px-3 text-sm font-semibold text-paper transition-colors hover:border-gold"
               >
-                Share profile
+                <Share2 className="size-4" aria-hidden="true" />
               </button>
             </>
           ) : (
@@ -697,6 +762,92 @@ export function InstagramProfile({
             )}
           </div>
         )}
+      
+          {/* At a glance info rows — shown when real fields are set */}
+          {(profile.hometown || profile.workTitle || bioLinks.length > 0 || (wall?.shops && wall.shops.length > 0)) && (
+            <div className="mt-4 rounded-2xl border border-line/80 bg-[var(--surface)]/70 p-3.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-muted">At a glance</h3>
+                {profile.isSelf && (
+                  <button
+                    type="button"
+                    onClick={() => setEditOpen(true)}
+                    className="text-xs font-semibold text-[var(--gold-text)] hover:underline"
+                  >
+                    Edit
+                  </button>
+                )}
+              </div>
+              <ul className="mt-2.5 space-y-2 text-sm text-paper">
+                {profile.workTitle && (
+                  <li className="flex items-center gap-2.5">
+                    <Briefcase className="size-4 shrink-0 text-[var(--gold-text)]" aria-hidden="true" />
+                    <span className="truncate">{profile.workTitle}</span>
+                  </li>
+                )}
+                {profile.hometown && (
+                  <li className="flex items-center gap-2.5">
+                    <Home className="size-4 shrink-0 text-[var(--gold-text)]" aria-hidden="true" />
+                    <span className="truncate">From <strong className="font-semibold">{profile.hometown}</strong></span>
+                  </li>
+                )}
+                {wall?.shops && wall.shops.length > 0 && (
+                  <li className="flex items-center gap-2.5">
+                    <Store className="size-4 shrink-0 text-[var(--gold-text)]" aria-hidden="true" />
+                    <Link
+                      href={"/shops/" + encodeURIComponent(wall.shops[0].slug)}
+                      className="truncate font-medium text-[var(--gold-text)] hover:underline"
+                    >
+                      {wall.shops[0].name}
+                    </Link>
+                  </li>
+                )}
+                {bioLinks.map((link) => (
+                  <li key={link.href} className="flex items-center gap-2.5">
+                    <Link2 className="size-4 shrink-0 text-[var(--gold-text)]" aria-hidden="true" />
+                    <a
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="truncate font-medium text-[var(--gold-text)] hover:underline"
+                    >
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Inline "What's on your mind?" posting bar on own profile */}
+          {profile.isSelf && (
+            <div className="mt-3.5 flex items-center gap-2.5 rounded-2xl border border-line bg-[var(--surface)] px-3 py-2.5">
+              <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gold/40 bg-gold/15 text-xs font-bold text-[var(--gold-text)]">
+                {profile.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={profile.avatarUrl} alt="" className="size-full object-cover" />
+                ) : (
+                  initialsFor(profile.displayName || profile.handle)
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => openPostComposer({ intent: "write" })}
+                className="flex min-h-9 min-w-0 flex-1 items-center rounded-full border border-line bg-page px-3.5 text-left text-sm text-muted transition-colors hover:border-gold"
+              >
+                What&apos;s on your mind?
+              </button>
+              <button
+                type="button"
+                onClick={() => openPostComposer({ intent: "gallery" })}
+                aria-label="Add a photo to a new post"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-emerald-500 transition-colors hover:bg-page"
+              >
+                <ImageIcon className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Content Area or Private Lock */}
@@ -1047,12 +1198,24 @@ export function InstagramProfile({
       <CreateSheet open={createOpen} onClose={() => setCreateOpen(false)} />
 
       {profile.isSelf && (
-        <EditProfileModal
+        <>
+        <ThoughtNoteModal
+        open={noteOpen}
+        initialNote={profile.thoughtNote}
+        previewOnly={isPreview}
+        onClose={() => setNoteOpen(false)}
+        onSaved={(thoughtNote, thoughtUpdatedAt) =>
+          setProfile((prev) => (prev ? { ...prev, thoughtNote, thoughtUpdatedAt } : prev))
+        }
+      />
+
+      <EditProfileModal
           open={editOpen}
           onClose={() => setEditOpen(false)}
           profile={profile}
           onSaved={(updated) => setProfile(updated)}
         />
+        </>
       )}
 
       <ShareProfileModal

@@ -103,7 +103,7 @@ test("Market page renders the 2-column square photo grid with Sell / Explore / L
 
 test("Slide-out Menu drawer lists the primary rows and hides Super Admin BI from non-admins", () => {
   assert.deepEqual(MENU_DRAWER_ITEMS.map((i) => i.label), [
-    "Messages", "Notifications", "My Tickets", "My Shop / Sell on Market", "Organiser & Creator Hub",
+    "Creator Dashboard", "Messages", "Notifications", "My Tickets", "My Shop / Sell on Market", "Organiser & Creator Hub",
     "Communities & Squads", "Campus Hubs", "Stokvels & Split-Pay", "Crew & Jobs", "Super Admin BI",
   ]);
   assert.equal(menuDrawerItemsFor("buyer").some((i) => i.href === "/admin"), false);

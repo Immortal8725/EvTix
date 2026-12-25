@@ -35,8 +35,14 @@ public class SocialService {
 			String bio,
 			String avatarUrl,
 			Boolean clearAvatar,
+			String coverUrl,
+			Boolean clearCover,
+			String hometown,
+			String workTitle,
 			Boolean isPrivate,
 			String attendanceVisibility) {}
+
+	public record UpdateNoteRequest(String note) {}
 
 	/** Ensures the given user has a row in user_profiles, generating a unique default handle if needed. */
 	@Transactional
@@ -92,7 +98,7 @@ public class SocialService {
 	public Map<String, Object> updateMyProfile(UUID userId, UpdateProfileRequest req) {
 		ensureProfile(userId);
 		Map<String, Object> current = db.queryForMap(
-				"SELECT handle, display_name, bio, avatar_url, is_private, attendance_visibility FROM user_profiles WHERE user_id = :id",
+				"SELECT handle, display_name, bio, avatar_url, cover_url, hometown, work_title, is_private, attendance_visibility FROM user_profiles WHERE user_id = :id",
 				Map.of("id", userId));
 
 		String nextHandle = req.handle() != null ? SocialRules.validateHandle(req.handle()) : (String) current.get("handle");
@@ -106,6 +112,18 @@ public class SocialService {
 		} else if (req.avatarUrl() != null) {
 			nextAvatar = SocialRules.validateAvatarUrl(req.avatarUrl());
 		}
+		String nextCover = (String) current.get("cover_url");
+		if (Boolean.TRUE.equals(req.clearCover())) {
+			nextCover = null;
+		} else if (req.coverUrl() != null) {
+			nextCover = SocialRules.validateCoverUrl(req.coverUrl());
+		}
+		String nextHometown = req.hometown() != null
+				? SocialRules.validateHometown(req.hometown())
+				: (String) current.get("hometown");
+		String nextWorkTitle = req.workTitle() != null
+				? SocialRules.validateWorkTitle(req.workTitle())
+				: (String) current.get("work_title");
 		boolean wasPrivate = Boolean.TRUE.equals(current.get("is_private"));
 		boolean nextPrivate = req.isPrivate() != null ? req.isPrivate() : wasPrivate;
 		String nextVisibility = req.attendanceVisibility() != null
@@ -127,6 +145,9 @@ public class SocialService {
 					    display_name = :displayName,
 					    bio = :bio,
 					    avatar_url = :avatarUrl,
+					    cover_url = :coverUrl,
+					    hometown = :hometown,
+					    work_title = :workTitle,
 					    is_private = :isPrivate,
 					    attendance_visibility = :attendanceVisibility,
 					    updated_at = NOW()
@@ -137,6 +158,9 @@ public class SocialService {
 							.addValue("displayName", nextDisplay)
 							.addValue("bio", nextBio)
 							.addValue("avatarUrl", nextAvatar)
+							.addValue("coverUrl", nextCover)
+							.addValue("hometown", nextHometown)
+							.addValue("workTitle", nextWorkTitle)
 							.addValue("isPrivate", nextPrivate)
 							.addValue("attendanceVisibility", nextVisibility));
 		} catch (DataIntegrityViolationException e) {
@@ -168,6 +192,11 @@ public class SocialService {
 				  p.display_name,
 				  p.bio,
 				  p.avatar_url,
+				  p.cover_url,
+				  p.thought_note,
+				  p.thought_updated_at,
+				  p.hometown,
+				  p.work_title,
 				  p.is_private,
 				  p.attendance_visibility,
 				  p.created_at,
@@ -210,6 +239,11 @@ public class SocialService {
 				  p.display_name,
 				  p.bio,
 				  p.avatar_url,
+				  p.cover_url,
+				  p.thought_note,
+				  p.thought_updated_at,
+				  p.hometown,
+				  p.work_title,
 				  p.is_private,
 				  p.attendance_visibility,
 				  p.created_at,
@@ -306,6 +340,11 @@ public class SocialService {
 				  p.display_name,
 				  p.bio,
 				  p.avatar_url,
+				  p.cover_url,
+				  p.thought_note,
+				  p.thought_updated_at,
+				  p.hometown,
+				  p.work_title,
 				  p.is_private,
 				  f.created_at AS requested_at,
 				  coalesce((SELECT outf.status FROM user_follows outf WHERE outf.follower_id = :me AND outf.following_id = p.user_id), 'NONE') AS outgoing_status
@@ -340,6 +379,11 @@ public class SocialService {
 				  p.handle,
 				  p.display_name,
 				  p.avatar_url,
+				  p.cover_url,
+				  p.thought_note,
+				  p.thought_updated_at,
+				  p.hometown,
+				  p.work_title,
 				  p.is_private,
 				  f.updated_at AS followed_at,
 				  coalesce((SELECT outf.status FROM user_follows outf WHERE outf.follower_id = :me AND outf.following_id = p.user_id), 'NONE') AS outgoing_status
@@ -441,6 +485,11 @@ public class SocialService {
 				  p.display_name,
 				  p.bio,
 				  p.avatar_url,
+				  p.cover_url,
+				  p.thought_note,
+				  p.thought_updated_at,
+				  p.hometown,
+				  p.work_title,
 				  p.is_private,
 				  p.attendance_visibility,
 				  p.created_at,
@@ -504,6 +553,13 @@ public class SocialService {
 		m.put("displayName", rs.getString("display_name"));
 		m.put("bio", rs.getString("bio"));
 		m.put("avatarUrl", rs.getString("avatar_url"));
+		m.put("coverUrl", rs.getString("cover_url"));
+		OffsetDateTime thoughtAt = rs.getObject("thought_updated_at", OffsetDateTime.class);
+		String activeNote = SocialRules.activeThoughtNote(rs.getString("thought_note"), thoughtAt, OffsetDateTime.now());
+		m.put("thoughtNote", activeNote);
+		m.put("thoughtUpdatedAt", activeNote != null ? thoughtAt : null);
+		m.put("hometown", rs.getString("hometown"));
+		m.put("workTitle", rs.getString("work_title"));
 		m.put("isPrivate", isPrivate);
 		m.put("attendanceVisibility", rs.getString("attendance_visibility"));
 		m.put("followerCount", rs.getLong("follower_count"));
@@ -571,6 +627,96 @@ public class SocialService {
 					row.put("authorAvatar", rs.getString("author_avatar"));
 					return row;
 				});
-		return Map.of("mentions", mentions);
+		List<Map<String, Object>> reactions = db.query("""
+				SELECT
+				  r.post_id,
+				  r.emoji,
+				  r.created_at,
+				  left(coalesce(sp.caption, ''), 80) AS post_snippet,
+				  p.handle AS actor_handle,
+				  p.display_name AS actor_name,
+				  p.avatar_url AS actor_avatar
+				FROM social_post_reactions r
+				JOIN social_posts sp ON sp.id = r.post_id
+				JOIN user_profiles p ON p.user_id = r.user_id
+				WHERE sp.author_user_id = :me
+				  AND r.user_id <> :me
+				ORDER BY r.created_at DESC
+				LIMIT 40
+				""",
+				Map.of("me", userId),
+				(rs, rowNum) -> {
+					Map<String, Object> row = new LinkedHashMap<>();
+					row.put("postId", rs.getObject("post_id", UUID.class));
+					row.put("emoji", rs.getString("emoji"));
+					row.put("postSnippet", rs.getString("post_snippet"));
+					row.put("actorHandle", rs.getString("actor_handle"));
+					row.put("actorName", rs.getString("actor_name"));
+					row.put("actorAvatar", rs.getString("actor_avatar"));
+					row.put("createdAt", rs.getObject("created_at", OffsetDateTime.class));
+					return row;
+				});
+
+		List<Map<String, Object>> comments = db.query("""
+				SELECT
+				  c.id,
+				  c.post_id,
+				  left(coalesce(c.body, ''), 120) AS comment_snippet,
+				  left(coalesce(sp.caption, ''), 80) AS post_snippet,
+				  c.created_at,
+				  p.handle AS actor_handle,
+				  p.display_name AS actor_name,
+				  p.avatar_url AS actor_avatar
+				FROM social_post_comments c
+				JOIN social_posts sp ON sp.id = c.post_id
+				JOIN user_profiles p ON p.user_id = c.author_user_id
+				WHERE sp.author_user_id = :me
+				  AND c.author_user_id <> :me
+				ORDER BY c.created_at DESC
+				LIMIT 40
+				""",
+				Map.of("me", userId),
+				(rs, rowNum) -> {
+					Map<String, Object> row = new LinkedHashMap<>();
+					row.put("id", rs.getObject("id", UUID.class));
+					row.put("postId", rs.getObject("post_id", UUID.class));
+					row.put("commentSnippet", rs.getString("comment_snippet"));
+					row.put("postSnippet", rs.getString("post_snippet"));
+					row.put("actorHandle", rs.getString("actor_handle"));
+					row.put("actorName", rs.getString("actor_name"));
+					row.put("actorAvatar", rs.getString("actor_avatar"));
+					row.put("createdAt", rs.getObject("created_at", OffsetDateTime.class));
+					return row;
+				});
+
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("mentions", mentions);
+		out.put("reactions", reactions);
+		out.put("comments", comments);
+		return out;
+	}
+
+	/** Sets or clears the signed-in user's 24-hour thought note (up to 60 characters). */
+	@Transactional
+	public Map<String, Object> updateThoughtNote(UUID userId, String rawNote) {
+		ensureProfile(userId);
+		String validated = SocialRules.validateThoughtNote(rawNote);
+		if (validated == null) {
+			db.update(
+					"UPDATE user_profiles SET thought_note = NULL, thought_updated_at = NULL, updated_at = NOW() WHERE user_id = :id",
+					Map.of("id", userId));
+			Map<String, Object> cleared = new LinkedHashMap<>();
+			cleared.put("thoughtNote", null);
+			cleared.put("thoughtUpdatedAt", null);
+			return cleared;
+		}
+		OffsetDateTime now = OffsetDateTime.now();
+		db.update(
+				"UPDATE user_profiles SET thought_note = :note, thought_updated_at = :at, updated_at = NOW() WHERE user_id = :id",
+				new MapSqlParameterSource("id", userId).addValue("note", validated).addValue("at", now));
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("thoughtNote", validated);
+		out.put("thoughtUpdatedAt", now);
+		return out;
 	}
 }

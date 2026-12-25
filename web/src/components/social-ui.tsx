@@ -261,6 +261,8 @@ export function EditProfileModal({
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [handle, setHandle] = useState(profile.handle);
   const [bio, setBio] = useState(profile.bio || "");
+  const [hometown, setHometown] = useState(profile.hometown || "");
+  const [workTitle, setWorkTitle] = useState(profile.workTitle || "");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(profile.avatarUrl ?? null);
   const [clearAvatar, setClearAvatar] = useState(false);
   const [isPrivate, setIsPrivate] = useState(profile.isPrivate);
@@ -272,6 +274,8 @@ export function EditProfileModal({
     setDisplayName(profile.displayName);
     setHandle(profile.handle);
     setBio(profile.bio || "");
+    setHometown(profile.hometown || "");
+    setWorkTitle(profile.workTitle || "");
     setAvatarUrl(profile.avatarUrl ?? null);
     setClearAvatar(false);
     setIsPrivate(profile.isPrivate);
@@ -304,6 +308,8 @@ export function EditProfileModal({
         handle: normalizeHandle(handle),
         displayName: displayName.trim(),
         bio: bio.trim(),
+        hometown: hometown.trim(),
+        workTitle: workTitle.trim(),
         avatarUrl: clearAvatar ? null : avatarUrl,
         clearAvatar,
         isPrivate,
@@ -424,6 +430,31 @@ export function EditProfileModal({
               className="mt-1 w-full rounded-xl border border-line bg-input p-3 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none"
             />
           </label>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-xs font-semibold text-muted">Hometown / City</span>
+              <input
+                type="text"
+                maxLength={100}
+                value={hometown}
+                onChange={(e) => setHometown(e.target.value)}
+                placeholder="e.g. Pretoria, South Africa"
+                className="mt-1 min-h-11 w-full rounded-xl border border-line bg-input px-3 text-sm text-paper focus:border-gold focus:outline-none"
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-semibold text-muted">Work / Role</span>
+              <input
+                type="text"
+                maxLength={120}
+                value={workTitle}
+                onChange={(e) => setWorkTitle(e.target.value)}
+                placeholder="e.g. Organiser at Azantix"
+                className="mt-1 min-h-11 w-full rounded-xl border border-line bg-input px-3 text-sm text-paper focus:border-gold focus:outline-none"
+              />
+            </label>
+          </div>
 
           <label className="flex cursor-pointer items-start justify-between gap-3 rounded-xl border border-line bg-[var(--surface)] p-3">
             <div>

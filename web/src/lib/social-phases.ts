@@ -156,6 +156,27 @@ export type CloseFriendsState = {
   mutualFriends: CloseFriendItem[];
 };
 
+export type ReactionNotification = {
+  postId: string;
+  emoji: string;
+  postSnippet?: string;
+  actorHandle: string;
+  actorName: string;
+  actorAvatar?: string | null;
+  createdAt: string;
+};
+
+export type CommentNotification = {
+  id: string;
+  postId: string;
+  commentSnippet: string;
+  postSnippet?: string;
+  actorHandle: string;
+  actorName: string;
+  actorAvatar?: string | null;
+  createdAt: string;
+};
+
 export type MentionNotification = {
   id: string;
   sourceType: "REVIEW" | "STORY" | "COMMUNITY_POST" | "DM";
@@ -365,7 +386,11 @@ export function removeCloseFriend(friendId: string) {
 }
 
 export function fetchSocialNotifications() {
-  return api<{ mentions: MentionNotification[] }>("/api/v1/me/social-notifications");
+  return api<{
+    mentions: MentionNotification[];
+    reactions?: ReactionNotification[];
+    comments?: CommentNotification[];
+  }>("/api/v1/me/social-notifications");
 }
 
 export function updateAttendanceVisibility(attendanceVisibility: AttendanceVisibility) {
