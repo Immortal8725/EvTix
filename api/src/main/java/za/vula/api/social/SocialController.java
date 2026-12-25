@@ -10,9 +10,11 @@ import za.vula.api.security.AuthUser;
 @RequestMapping("/api/v1")
 public class SocialController {
 	private final SocialService social;
+	private final CreatorDashboardService dashboard;
 
-	public SocialController(SocialService social) {
+	public SocialController(SocialService social, CreatorDashboardService dashboard) {
 		this.social = social;
+		this.dashboard = dashboard;
 	}
 
 	private static UUID viewerId() {
@@ -27,14 +29,30 @@ public class SocialController {
 		return id;
 	}
 
-	@GetMapping("/me/profile")
+	@GetMapping({"/me/profile", "/social/profile/me"})
 	public Map<String, Object> myProfile() {
 		return social.myProfile(actorId());
 	}
 
-	@PutMapping("/me/profile")
+	@RequestMapping(value = {"/me/profile", "/social/profile"}, method = {RequestMethod.PUT, RequestMethod.PATCH})
 	public Map<String, Object> updateMyProfile(@RequestBody SocialService.UpdateProfileRequest req) {
 		return social.updateMyProfile(actorId(), req);
+	}
+
+	@PutMapping({"/me/note", "/social/me/note"})
+	public Map<String, Object> updateMyNote(@RequestBody SocialService.UpdateNoteRequest req) {
+		return social.updateThoughtNote(actorId(), req == null ? null : req.note());
+	}
+
+	@GetMapping({"/me/dashboard", "/social/dashboard"})
+	public Map<String, Object> creatorDashboard(
+			@RequestParam(name = "range", defaultValue = "28d") String range) {
+		return dashboard.dashboard(actorId(), range);
+	}
+
+	@GetMapping("/notifications/social")
+	public Map<String, Object> notificationsSocial() {
+		return social.socialNotifications(actorId());
 	}
 
 	@GetMapping("/me/follow-requests")
@@ -64,7 +82,7 @@ public class SocialController {
 		return social.searchPeople(q, limit, viewerId());
 	}
 
-	@GetMapping("/users/{handle}")
+	@GetMapping({"/users/{handle}", "/social/users/{handle}"})
 	public Map<String, Object> publicProfile(@PathVariable String handle) {
 		return social.publicProfile(handle, viewerId());
 	}

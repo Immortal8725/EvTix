@@ -1,11 +1,12 @@
 package za.vula.api.social;
 
+import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 import za.vula.api.common.ApiException;
 
-/** Validation and relationship rules for Azantix public profiles and follows. */
+/** Validation and relationship rules for Azantix public profiles, notes, follows and creator dashboard. */
 public final class SocialRules {
 	public static final String STATUS_NONE = "NONE";
 	public static final String STATUS_PENDING = "PENDING";
@@ -17,9 +18,14 @@ public final class SocialRules {
 	public static final int MAX_BIO = 200;
 	public static final int MAX_AVATAR_URL = 2048;
 	public static final int MAX_AVATAR_DATA_URL = 350_000;
+	public static final int MAX_THOUGHT_NOTE = 60;
+	public static final int THOUGHT_NOTE_TTL_HOURS = 24;
+	public static final int MAX_HOMETOWN = 100;
+	public static final int MAX_WORK_TITLE = 120;
 
 	private static final Pattern HANDLE_PATTERN = Pattern.compile("^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])$");
 	private static final Pattern DATA_IMAGE_PATTERN = Pattern.compile("^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$");
+	private static final Pattern RELATIVE_MEDIA_PATTERN = Pattern.compile("^/api/v1/media/[A-Za-z0-9_./-]{6,240}$");
 
 	private static final Set<String> RESERVED_HANDLES = Set.of(
 			"admin", "support", "azantix", "help", "explore", "tickets", "login",
@@ -88,7 +94,7 @@ public final class SocialRules {
 	}
 
 	public static String validateDisplayName(String raw) {
-		String s = raw == null ? "" : raw.trim().replaceAll("\s+", " ");
+		String s = raw == null ? "" : raw.trim().replaceAll("\\s+", " ");
 		if (s.isEmpty() || s.length() > MAX_DISPLAY_NAME) {
 			throw ApiException.bad("Display name must be between 1 and 80 characters.");
 		}
@@ -105,25 +111,89 @@ public final class SocialRules {
 	}
 
 	public static String validateAvatarUrl(String raw) {
+		return validateProfileImageUrl(raw, "Profile photo");
+	}
+
+	public static String validateCoverUrl(String raw) {
+		return validateProfileImageUrl(raw, "Cover photo");
+	}
+
+	private static String validateProfileImageUrl(String raw, String label) {
 		if (raw == null) return null;
 		String s = raw.trim();
 		if (s.isEmpty()) return null;
 		if (s.startsWith("https://")) {
 			if (s.length() > MAX_AVATAR_URL) {
-				throw ApiException.bad("Profile photo link is too long.");
+				throw ApiException.bad(label + " link is too long.");
 			}
+			return s;
+		}
+		if (RELATIVE_MEDIA_PATTERN.matcher(s).matches() && !s.contains("..")) {
 			return s;
 		}
 		if (s.startsWith("data:image/")) {
 			if (s.length() > MAX_AVATAR_DATA_URL) {
-				throw ApiException.bad("Profile photo is too large. Please choose a smaller image.");
+				throw ApiException.bad(label + " is too large. Please choose a smaller image.");
 			}
 			if (!DATA_IMAGE_PATTERN.matcher(s).matches()) {
-				throw ApiException.bad("Profile photo must be a JPEG, PNG or WebP image.");
+				throw ApiException.bad(label + " must be a JPEG, PNG or WebP image.");
 			}
 			return s;
 		}
-		throw ApiException.bad("Profile photo must be an uploaded image or an https link.");
+		throw ApiException.bad(label + " must be an uploaded image or an https link.");
+	}
+
+	public static String validateThoughtNote(String raw) {
+		if (raw == null) return null;
+		String s = raw.replaceAll("[\r\n]+", " ").trim().replaceAll("\\s{2,}", " ");
+		if (s.isEmpty()) return null;
+		if (s.length() > MAX_THOUGHT_NOTE) {
+			throw ApiException.bad("Note must be " + MAX_THOUGHT_NOTE + " characters or fewer.");
+		}
+		return s;
+	}
+
+	/** Returns the thought note only while it is within the 24-hour active window. */
+	public static String activeThoughtNote(String note, OffsetDateTime updatedAt, OffsetDateTime now) {
+		if (note == null || note.isBlank() || updatedAt == null || now == null) return null;
+		if (updatedAt.isBefore(now.minusHours(THOUGHT_NOTE_TTL_HOURS))) return null;
+		return note;
+	}
+
+	public static String validateHometown(String raw) {
+		if (raw == null) return null;
+		String s = raw.trim().replaceAll("\\s+", " ");
+		if (s.isEmpty()) return null;
+		if (s.length() > MAX_HOMETOWN) {
+			throw ApiException.bad("Hometown must be " + MAX_HOMETOWN + " characters or fewer.");
+		}
+		return s;
+	}
+
+	public static String validateWorkTitle(String raw) {
+		if (raw == null) return null;
+		String s = raw.trim().replaceAll("\\s+", " ");
+		if (s.isEmpty()) return null;
+		if (s.length() > MAX_WORK_TITLE) {
+			throw ApiException.bad("Work title must be " + MAX_WORK_TITLE + " characters or fewer.");
+		}
+		return s;
+	}
+
+	public static String normalizeDashboardRange(String raw) {
+		if (raw == null) return "28d";
+		String s = raw.trim().toLowerCase(Locale.ROOT);
+		return switch (s) {
+			case "today", "1d" -> "today";
+			case "7d" -> "7d";
+			default -> "28d";
+		};
+	}
+
+	public static int percentDelta(long current, long previous) {
+		if (current == 0 && previous == 0) return 0;
+		if (previous <= 0) return current > 0 ? 100 : 0;
+		return (int) Math.round(((current - previous) * 100.0) / previous);
 	}
 
 	public static String initialFollowStatus(boolean targetIsPrivate, String existingStatus) {

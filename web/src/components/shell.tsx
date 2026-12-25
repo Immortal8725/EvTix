@@ -11,7 +11,9 @@ import { ModeSwitch } from "@/components/theme-toggle";
 import { RoleSwitcher } from "@/components/role-switcher";
 import { sectionsFor } from "@/lib/roles";
 import { LanguageSwitcher } from "@/lib/i18n";
-import { Bell, Send } from "lucide-react";
+import { Bell, MessageCircle, Search, SquarePlus } from "lucide-react";
+import { openPostComposer, signInHref } from "@/lib/post-composer";
+import { fetchDmThreads } from "@/lib/social-phases";
 import { HomeBottomNav, HOME_TABS, tabActive } from "@/components/home-bottom-nav";
 import { CreateSheet, CreateTriggerButton } from "@/components/create-sheet";
 import { NewPostComposerHost } from "@/components/new-post-composer";
@@ -28,6 +30,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
   const [desktopCreateOpen, setDesktopCreateOpen] = useState(false);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const headerRef = useRef<HTMLElement>(null);
   const scan = path.startsWith("/scanner") || path.startsWith("/embed");
   // Social screens keep a slim footer so the feed, not the site links, fills the phone.
@@ -36,6 +39,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     path === "/jobs" || path === "/tickets" || path === "/profile" || path.startsWith("/u/") || path === "/login" ||
     path === "/resale" || path.startsWith("/resale/") ||
     path === "/market" ||
+    path === "/messages" || path === "/dashboard" ||
     path === "/account/notifications" ||
     (path.startsWith("/events/") && path.split("/").length === 3) ||
     path === "/organizer" || path.startsWith("/organizer/");
@@ -97,6 +101,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // Close menus when navigation occurs outside the header (including history navigation).
   useEffect(() => setMenu(null), [path]);
 
+  // Fetch real unread DM count when signed in (never fabricated; badge only renders when > 0).
+  useEffect(() => {
+    if (!getToken()) {
+      setUnreadMessages(0);
+      return;
+    }
+    let live = true;
+    fetchDmThreads()
+      .then((res) => {
+        if (!live) return;
+        const total = [...(res.active || []), ...(res.requests || [])].reduce(
+          (sum, t) => sum + (Number.isFinite(t.unreadCount) ? t.unreadCount : 0),
+          0,
+        );
+        setUnreadMessages(total);
+      })
+      .catch(() => {
+        if (live) setUnreadMessages(0);
+      });
+    return () => {
+      live = false;
+    };
+  }, [path, user]);
+
   const sections = sectionsFor(user?.role);
   const menuLink = (href: string, label: string) => (
     <Link key={href} href={href} aria-current={path === href ? "page" : undefined} onClick={() => setMenu(null)}
@@ -148,18 +176,55 @@ export function Shell({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
-          <div className="col-start-2 row-start-1 flex items-center gap-2">
+          <div className="col-start-2 row-start-1 flex items-center gap-1 sm:gap-1.5">
+            {/* Mobile & tablet compact action trio: [+], Search, Messages (with real unread badge) */}
+            <button
+              type="button"
+              aria-label="Create new post"
+              onClick={() => {
+                setMenu(null);
+                if (!getToken()) {
+                  router.push(signInHref(path || "/"));
+                  return;
+                }
+                openPostComposer({ intent: "write" });
+              }}
+              className="inline-flex size-10 items-center justify-center rounded-full text-paper transition-colors hover:bg-input hover:text-[var(--gold-text)] md:hidden"
+            >
+              <SquarePlus className="size-6 stroke-[2]" aria-hidden="true" />
+            </button>
+            <Link
+              href="/explore"
+              aria-label="Search Azantix"
+              onClick={() => setMenu(null)}
+              className="inline-flex size-10 items-center justify-center rounded-full text-paper transition-colors hover:bg-input hover:text-[var(--gold-text)] md:hidden"
+            >
+              <Search className="size-6 stroke-[2]" aria-hidden="true" />
+            </Link>
             <span className="hidden md:inline-flex">
               <CreateTriggerButton onClick={() => { setMenu(null); setDesktopCreateOpen(true); }} />
             </span>
-            <Link href="/messages" aria-label="Messages" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
-              <Send className="size-5" aria-hidden="true" />
+            <Link
+              href="/messages"
+              aria-label={unreadMessages > 0 ? `Messages (${unreadMessages} unread)` : "Messages"}
+              className="relative inline-flex size-10 items-center justify-center rounded-full text-paper transition-colors hover:bg-input hover:text-[var(--gold-text)] sm:size-11"
+              onClick={() => setMenu(null)}
+            >
+              <MessageCircle className="size-6 stroke-[2] md:size-5" aria-hidden="true" />
+              {unreadMessages > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-page"
+                >
+                  {unreadMessages > 99 ? "99+" : unreadMessages}
+                </span>
+              )}
             </Link>
-            <Link href="/account/notifications" aria-label="Notifications" className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
+            <Link href="/account/notifications" aria-label="Notifications" className="hidden md:inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-input" onClick={() => setMenu(null)}>
               <Bell className="size-5" aria-hidden="true" />
             </Link>
             {sections.length > 0 && (
-              <div className="sm:relative">
+              <div className="hidden md:block sm:relative">
                 {toggle("workspace", "Workspace", "Workspace", "px-2")}
                 {menu === "workspace" && (
                   <div id="az-menu-workspace" className={`${panelClass} sm:right-0`}>
@@ -174,7 +239,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 )}
               </div>
             )}
-            <div className="sm:relative">
+            <div className="hidden md:block sm:relative">
               {toggle("account", "Account", "Account menu", "px-2 !text-gold")}
               {menu === "account" && (
                 <div id="az-menu-account" className={`${panelClass} sm:right-0`}>

@@ -308,4 +308,92 @@ public class DmService {
 		}
 		return t;
 	}
+
+	/** Returns the signed-in user's active 24h note plus recent contacts/followed people with active 24h notes first. */
+	public Map<String, Object> listNotes(UUID me) {
+		social.ensureProfile(me);
+		OffsetDateTime now = OffsetDateTime.now();
+
+		Map<String, Object> myNote = db.queryForObject("""
+				SELECT user_id, handle, display_name, avatar_url, thought_note, thought_updated_at
+				FROM user_profiles
+				WHERE user_id = :me
+				""",
+				Map.of("me", me),
+				(rs, rowNum) -> {
+					Map<String, Object> m = new LinkedHashMap<>();
+					m.put("userId", rs.getObject("user_id", UUID.class));
+					m.put("handle", rs.getString("handle"));
+					m.put("displayName", rs.getString("display_name"));
+					m.put("avatarUrl", rs.getString("avatar_url"));
+					OffsetDateTime at = rs.getObject("thought_updated_at", OffsetDateTime.class);
+					String active = SocialRules.activeThoughtNote(rs.getString("thought_note"), at, now);
+					m.put("thoughtNote", active);
+					m.put("thoughtUpdatedAt", active != null ? at : null);
+					return m;
+				});
+
+		List<Map<String, Object>> contacts = db.query("""
+				WITH peers AS (
+				  SELECT
+				    CASE WHEN t.user_a_id = :me THEN t.user_b_id ELSE t.user_a_id END AS peer_id,
+				    t.id AS thread_id,
+				    t.updated_at AS last_seen
+				  FROM dm_threads t
+				  WHERE (t.user_a_id = :me OR t.user_b_id = :me)
+				    AND t.status = 'ACTIVE'
+				  UNION ALL
+				  SELECT
+				    f.following_id AS peer_id,
+				    NULL::uuid AS thread_id,
+				    f.updated_at AS last_seen
+				  FROM user_follows f
+				  WHERE f.follower_id = :me
+				    AND f.status = 'ACCEPTED'
+				),
+				dedup AS (
+				  SELECT
+				    peer_id,
+				    (array_agg(thread_id ORDER BY thread_id NULLS LAST))[1] AS thread_id,
+				    max(last_seen) AS last_seen
+				  FROM peers
+				  WHERE peer_id <> :me
+				  GROUP BY peer_id
+				)
+				SELECT
+				  p.user_id,
+				  p.handle,
+				  p.display_name,
+				  p.avatar_url,
+				  p.thought_note,
+				  p.thought_updated_at,
+				  d.thread_id
+				FROM dedup d
+				JOIN user_profiles p ON p.user_id = d.peer_id
+				ORDER BY
+				  CASE WHEN p.thought_note IS NOT NULL AND p.thought_note <> '' AND p.thought_updated_at >= NOW() - INTERVAL '24 hours' THEN 0 ELSE 1 END,
+				  p.thought_updated_at DESC NULLS LAST,
+				  d.last_seen DESC
+				LIMIT 20
+				""",
+				Map.of("me", me),
+				(rs, rowNum) -> {
+					Map<String, Object> m = new LinkedHashMap<>();
+					m.put("userId", rs.getObject("user_id", UUID.class));
+					m.put("handle", rs.getString("handle"));
+					m.put("displayName", rs.getString("display_name"));
+					m.put("avatarUrl", rs.getString("avatar_url"));
+					OffsetDateTime at = rs.getObject("thought_updated_at", OffsetDateTime.class);
+					String active = SocialRules.activeThoughtNote(rs.getString("thought_note"), at, now);
+					m.put("thoughtNote", active);
+					m.put("thoughtUpdatedAt", active != null ? at : null);
+					m.put("threadId", rs.getObject("thread_id", UUID.class));
+					return m;
+				});
+
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("myNote", myNote);
+		out.put("contacts", contacts);
+		return out;
+	}
 }

@@ -1,13 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { AtSign, Bell, ChevronLeft, UserCheck, UserPlus } from "lucide-react";
-import { DigestCard } from "@/components/nearby-digest";
-import { FollowActionButton, SocialAvatar } from "@/components/social-ui";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { AtSign, Bell, Heart, MessageCircle, UserPlus } from "lucide-react";
 import { api, getToken, when } from "@/lib/api";
 import { DIGEST_TEMPLATE } from "@/lib/nearby-alerts";
-import { fetchSocialNotifications, type MentionNotification } from "@/lib/social-phases";
+import { DigestCard } from "@/components/nearby-digest";
+import { FollowActionButton, SocialAvatar } from "@/components/social-ui";
+import {
+  fetchSocialNotifications,
+  type CommentNotification,
+  type MentionNotification,
+  type ReactionNotification,
+} from "@/lib/social-phases";
 import {
   acceptFollowRequest,
   declineFollowRequest,
@@ -16,19 +22,117 @@ import {
   type FollowNotificationItem,
   type FollowRequestItem,
 } from "@/lib/social";
+import { isWithin24Hours, reactionEmojiChar } from "@/lib/social-suite";
 
 type Row = { id: string; template?: string; body?: string; sentAt?: string; channel?: string };
 
-/** Notifications as an Azantix identity activity list: a slim top bar and one row per alert, like Instagram's activity feed. */
-export default function NotificationsPage() {
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [requests, setRequests] = useState<FollowRequestItem[] | null>(null);
-  const [followers, setFollowers] = useState<FollowNotificationItem[] | null>(null);
+type ActivityItem =
+  | { kind: "request"; key: string; at?: string; item: FollowRequestItem }
+  | { kind: "reaction"; key: string; at?: string; item: ReactionNotification }
+  | { kind: "comment"; key: string; at?: string; item: CommentNotification }
+  | { kind: "mention"; key: string; at?: string; item: MentionNotification }
+  | { kind: "follower"; key: string; at?: string; item: FollowNotificationItem }
+  | { kind: "alert"; key: string; at?: string; item: Row };
+
+const PREVIEW_REQUESTS: FollowRequestItem[] = [
+  {
+    userId: "req-1",
+    handle: "gorret_muunyo",
+    displayName: "Gorret Muunyo",
+    isPrivate: false,
+    followStatus: "NONE",
+    createdAt: new Date(Date.now() - 21 * 60 * 60 * 1000).toISOString(),
+  },
+  {
+    userId: "req-2",
+    handle: "merry_berry",
+    displayName: "Merry Berry",
+    isPrivate: false,
+    followStatus: "NONE",
+    createdAt: new Date(Date.now() - 10 * 60 * 60 * 1000).toISOString(),
+  },
+];
+
+const PREVIEW_REACTIONS: ReactionNotification[] = [
+  {
+    postId: "p-1",
+    emoji: "FIRE",
+    postSnippet: "Pretoria rooftop line-up drops tonight!",
+    actorHandle: "ditheto_m",
+    actorName: "Ditheto Ghaven Masete",
+    createdAt: new Date(Date.now() - 32 * 60 * 1000).toISOString(),
+  },
+];
+
+const PREVIEW_COMMENTS: CommentNotification[] = [
+  {
+    id: "c-1",
+    postId: "p-1",
+    commentSnippet: "Locked in — bringing the whole squad!",
+    postSnippet: "Pretoria rooftop line-up drops tonight!",
+    actorHandle: "zane_phaleng",
+    actorName: "Zane Phaleng",
+    createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+  },
+];
+
+const PREVIEW_FOLLOWERS: FollowNotificationItem[] = [
+  {
+    userId: "f-1",
+    handle: "godi_zee",
+    displayName: "Godi Zee",
+    isPrivate: false,
+    followStatus: "NONE",
+    isFriend: false,
+    createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+  },
+];
+
+function AvatarBadge({ kind, emoji }: { kind: "request" | "reaction" | "comment" | "mention" | "follower"; emoji?: string }) {
+  if (kind === "reaction") {
+    return (
+      <span className="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-page bg-rose-500 text-[10px] text-white shadow">
+        {emoji ? reactionEmojiChar(emoji) : <Heart className="size-2.5 fill-current" aria-hidden="true" />}
+      </span>
+    );
+  }
+  if (kind === "comment") {
+    return (
+      <span className="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-page bg-sky-500 text-white shadow">
+        <MessageCircle className="size-2.5 fill-current" aria-hidden="true" />
+      </span>
+    );
+  }
+  if (kind === "mention") {
+    return (
+      <span className="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-page bg-gold text-ink shadow">
+        <AtSign className="size-2.5 stroke-[2.8]" aria-hidden="true" />
+      </span>
+    );
+  }
+  return (
+    <span className="absolute -bottom-0.5 -right-0.5 flex size-5 items-center justify-center rounded-full border-2 border-page bg-gold text-ink shadow">
+      <UserPlus className="size-2.5 stroke-[2.6]" aria-hidden="true" />
+    </span>
+  );
+}
+
+/** Notifications as an Azantix identity activity list: grouped New / Earlier with avatar badges and inline follow actions. */
+function NotificationsInner() {
+  const searchParams = useSearchParams();
+  const isPreview = searchParams.get("preview") === "sample";
+
+  const [rows, setRows] = useState<Row[] | null>(isPreview ? [] : null);
+  const [requests, setRequests] = useState<FollowRequestItem[] | null>(isPreview ? PREVIEW_REQUESTS : null);
+  const [followers, setFollowers] = useState<FollowNotificationItem[] | null>(isPreview ? PREVIEW_FOLLOWERS : null);
   const [mentions, setMentions] = useState<MentionNotification[]>([]);
+  const [reactions, setReactions] = useState<ReactionNotification[]>(isPreview ? PREVIEW_REACTIONS : []);
+  const [comments, setComments] = useState<CommentNotification[]>(isPreview ? PREVIEW_COMMENTS : []);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [authed, setAuthed] = useState<boolean | null>(isPreview ? true : null);
 
   useEffect(() => {
+    if (isPreview) return;
     const signedIn = !!getToken();
     setAuthed(signedIn);
     if (!signedIn) return;
@@ -42,11 +146,23 @@ export default function NotificationsPage() {
       .then((r) => setFollowers(r.followers || []))
       .catch(() => setFollowers([]));
     fetchSocialNotifications()
-      .then((r) => setMentions(r.mentions || []))
-      .catch(() => setMentions([]));
-  }, []);
+      .then((r) => {
+        setMentions(r.mentions || []);
+        setReactions(r.reactions || []);
+        setComments(r.comments || []);
+      })
+      .catch(() => {
+        setMentions([]);
+        setReactions([]);
+        setComments([]);
+      });
+  }, [isPreview]);
 
   async function handleAccept(item: FollowRequestItem) {
+    if (isPreview) {
+      setRequests((prev) => (prev || []).filter((r) => r.userId !== item.userId));
+      return;
+    }
     setBusyId(item.userId);
     try {
       const res = await acceptFollowRequest(item.userId);
@@ -62,195 +178,280 @@ export default function NotificationsPage() {
           isFriend: res.isFriend,
           createdAt: new Date().toISOString(),
         },
-        ...(prev || []).filter((f) => f.userId !== item.userId),
+        ...(prev || []),
       ]);
-    } catch {
-      /* keep item visible */
     } finally {
       setBusyId(null);
     }
   }
 
   async function handleDecline(item: FollowRequestItem) {
+    if (isPreview) {
+      setRequests((prev) => (prev || []).filter((r) => r.userId !== item.userId));
+      return;
+    }
     setBusyId(item.userId);
     try {
       await declineFollowRequest(item.userId);
       setRequests((prev) => (prev || []).filter((r) => r.userId !== item.userId));
-    } catch {
-      /* keep item visible */
     } finally {
       setBusyId(null);
     }
   }
 
-  const loading = rows === null || requests === null || followers === null;
-  const hasAnything = (requests?.length ?? 0) > 0 || (followers?.length ?? 0) > 0 || mentions.length > 0 || (rows?.length ?? 0) > 0;
+  const allItems: ActivityItem[] = [
+    ...(requests || []).map((item): ActivityItem => ({ kind: "request", key: "req-" + item.userId, at: item.createdAt, item })),
+    ...reactions.map((item, i): ActivityItem => ({ kind: "reaction", key: "rx-" + item.postId + "-" + item.actorHandle + "-" + i, at: item.createdAt, item })),
+    ...comments.map((item): ActivityItem => ({ kind: "comment", key: "cm-" + item.id, at: item.createdAt, item })),
+    ...mentions.map((item): ActivityItem => ({ kind: "mention", key: "mn-" + item.id, at: item.createdAt, item })),
+    ...(followers || []).map((item): ActivityItem => ({ kind: "follower", key: "fl-" + item.userId, at: item.createdAt, item })),
+    ...(rows || []).map((item): ActivityItem => ({ kind: "alert", key: "al-" + item.id, at: item.sentAt, item })),
+  ].sort((a, b) => new Date(b.at || 0).getTime() - new Date(a.at || 0).getTime());
+
+  const newItems = allItems.filter((it) => it.kind === "request" || isWithin24Hours(it.at));
+  const earlierItems = allItems.filter((it) => it.kind !== "request" && !isWithin24Hours(it.at));
+
+  const loading = authed && rows === null && requests === null && followers === null;
+
+  function renderItem(entry: ActivityItem) {
+    if (entry.kind === "request") {
+      const r = entry.item;
+      return (
+        <li key={entry.key} className="flex items-start gap-3 px-4 py-3.5">
+          <Link href={"/u/" + encodeURIComponent(r.handle)} className="relative shrink-0">
+            <SocialAvatar name={r.displayName} src={r.avatarUrl} size="md" />
+            <AvatarBadge kind="request" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm leading-snug text-paper">
+              <Link href={"/u/" + encodeURIComponent(r.handle)} className="font-bold hover:text-[var(--gold-text)]">
+                {r.displayName}
+              </Link>{" "}
+              sent you a follow request.
+            </p>
+            {r.createdAt && <p className="mt-0.5 text-xs text-muted">{when(r.createdAt)}</p>}
+            <div className="mt-2.5 flex items-center gap-2">
+              <button
+                type="button"
+                disabled={busyId === r.userId}
+                onClick={() => handleAccept(r)}
+                className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl bg-gold px-4 text-xs font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
+              >
+                Confirm
+              </button>
+              <button
+                type="button"
+                disabled={busyId === r.userId}
+                onClick={() => handleDecline(r)}
+                className="inline-flex min-h-9 flex-1 items-center justify-center rounded-xl border border-line bg-[var(--surface)] px-4 text-xs font-semibold text-paper hover:border-gold disabled:opacity-60"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </li>
+      );
+    }
+
+    if (entry.kind === "reaction") {
+      const rx = entry.item;
+      return (
+        <li key={entry.key} className="flex items-start gap-3 px-4 py-3">
+          <Link href={"/u/" + encodeURIComponent(rx.actorHandle)} className="relative shrink-0">
+            <SocialAvatar name={rx.actorName} src={rx.actorAvatar} size="md" />
+            <AvatarBadge kind="reaction" emoji={rx.emoji} />
+          </Link>
+          <div className="min-w-0 flex-1 pt-0.5">
+            <p className="text-sm leading-snug text-paper">
+              <Link href={"/u/" + encodeURIComponent(rx.actorHandle)} className="font-bold hover:text-[var(--gold-text)]">
+                {rx.actorName}
+              </Link>{" "}
+              reacted {reactionEmojiChar(rx.emoji)} to your post
+              {rx.postSnippet ? <span className="text-muted">: &ldquo;{rx.postSnippet}&rdquo;</span> : "."}
+            </p>
+            <div className="mt-1 flex items-center gap-3 text-xs text-muted">
+              <span>{when(rx.createdAt)}</span>
+              <Link href={"/posts?post=" + encodeURIComponent(rx.postId)} className="font-semibold text-[var(--gold-text)] hover:underline">
+                View post
+              </Link>
+            </div>
+          </div>
+        </li>
+      );
+    }
+
+    if (entry.kind === "comment") {
+      const c = entry.item;
+      return (
+        <li key={entry.key} className="flex items-start gap-3 px-4 py-3">
+          <Link href={"/u/" + encodeURIComponent(c.actorHandle)} className="relative shrink-0">
+            <SocialAvatar name={c.actorName} src={c.actorAvatar} size="md" />
+            <AvatarBadge kind="comment" />
+          </Link>
+          <div className="min-w-0 flex-1 pt-0.5">
+            <p className="text-sm leading-snug text-paper">
+              <Link href={"/u/" + encodeURIComponent(c.actorHandle)} className="font-bold hover:text-[var(--gold-text)]">
+                {c.actorName}
+              </Link>{" "}
+              commented on your post: <span className="text-paper/90">&ldquo;{c.commentSnippet}&rdquo;</span>
+            </p>
+            <div className="mt-1 flex items-center gap-3 text-xs text-muted">
+              <span>{when(c.createdAt)}</span>
+              <Link href={"/posts?post=" + encodeURIComponent(c.postId)} className="font-semibold text-[var(--gold-text)] hover:underline">
+                Reply
+              </Link>
+            </div>
+          </div>
+        </li>
+      );
+    }
+
+    if (entry.kind === "mention") {
+      const m = entry.item;
+      const href =
+        m.sourceType === "COMMUNITY_POST"
+          ? "/communities"
+          : m.sourceType === "DM"
+            ? "/messages/" + m.sourceId
+            : "/u/" + encodeURIComponent(m.authorHandle);
+      return (
+        <li key={entry.key} className="flex items-start gap-3 px-4 py-3">
+          <Link href={"/u/" + encodeURIComponent(m.authorHandle)} className="relative shrink-0">
+            <SocialAvatar name={m.authorName} src={m.authorAvatar} size="md" />
+            <AvatarBadge kind="mention" />
+          </Link>
+          <div className="min-w-0 flex-1 pt-0.5">
+            <p className="text-sm leading-snug text-paper">
+              <Link href={"/u/" + encodeURIComponent(m.authorHandle)} className="font-bold hover:text-[var(--gold-text)]">
+                {m.authorName}
+              </Link>{" "}
+              mentioned you in a {m.sourceType.toLowerCase().replace("_", " ")}.
+            </p>
+            <div className="mt-1 flex items-center gap-3 text-xs text-muted">
+              <span>{when(m.createdAt)}</span>
+              <Link href={href} className="font-semibold text-[var(--gold-text)] hover:underline">
+                Open
+              </Link>
+            </div>
+          </div>
+        </li>
+      );
+    }
+
+    if (entry.kind === "follower") {
+      const f = entry.item;
+      return (
+        <li key={entry.key} className="flex items-center justify-between gap-3 px-4 py-3">
+          <Link href={"/u/" + encodeURIComponent(f.handle)} className="flex min-w-0 items-center gap-3">
+            <span className="relative shrink-0">
+              <SocialAvatar name={f.displayName} src={f.avatarUrl} size="md" />
+              <AvatarBadge kind="follower" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm leading-snug text-paper">
+                <span className="font-bold">{f.displayName}</span> started following you.
+              </p>
+              {f.createdAt && <p className="mt-0.5 text-xs text-muted">{when(f.createdAt)}</p>}
+            </div>
+          </Link>
+          <FollowActionButton
+            handle={f.handle}
+            status={f.followStatus}
+            followsYou
+            isFriend={f.isFriend}
+            compact
+            returnPath="/account/notifications"
+          />
+        </li>
+      );
+    }
+
+    const n = entry.item;
+    if (n.template === DIGEST_TEMPLATE) {
+      return <DigestCard key={entry.key} body={n.body || ""} sentAt={n.sentAt} />;
+    }
+    return (
+      <li key={entry.key} className="flex items-start gap-3 px-4 py-3 text-sm">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gold/20 text-[var(--gold-text)]" aria-hidden="true">
+          <Bell className="size-5" />
+        </span>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <p className="whitespace-pre-line text-paper">{n.body}</p>
+          {n.sentAt && <p className="mt-0.5 text-xs text-muted">{when(n.sentAt)}</p>}
+        </div>
+      </li>
+    );
+  }
 
   return (
-    <div className="-mx-4 -mt-6 w-auto max-w-2xl md:mx-auto">
-      <div className="flex min-h-12 items-center gap-1 border-b border-line px-2">
-        <Link href="/tickets" aria-label="Back to Profile" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-input md:hidden">
-          <ChevronLeft className="size-6" aria-hidden="true" />
+    <div className="mx-auto max-w-lg pb-24">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-page/95 px-4 py-3 backdrop-blur">
+        <h1 className="font-display text-2xl tracking-tight text-paper">Notifications</h1>
+        <Link
+          href="/account/alerts"
+          className="rounded-full border border-line bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-paper hover:border-gold hover:text-[var(--gold-text)]"
+        >
+          Alert settings
         </Link>
-        <h1 className="text-base font-semibold text-paper">Notifications</h1>
-      </div>
+      </header>
+
+      {isPreview && (
+        <div className="mx-4 mt-3 rounded-xl border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-[var(--gold-text)]">
+          Preview sample — Azantix Notifications with reaction, comment &amp; follow-request rows
+        </div>
+      )}
 
       {authed === false ? (
-        <div className="px-6 py-12 text-center">
-          <span className="mx-auto flex size-16 items-center justify-center rounded-full border-2 border-paper" aria-hidden="true"><Bell className="size-7" /></span>
-          <p className="mt-3 font-semibold text-paper">See your notifications</p>
-          <p className="mt-1 text-sm text-muted">Sign in to see your follow requests, new followers and alerts from organisers you follow, your city and nearby alerts.</p>
-          <Link href={"/login?next=" + encodeURIComponent("/account/notifications")} className="mt-4 inline-flex min-h-10 items-center justify-center rounded-lg bg-gold px-6 text-sm font-semibold text-ink">Sign in</Link>
+        <div className="px-6 py-14 text-center">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-full border border-line bg-[var(--surface)] text-[var(--gold-text)]" aria-hidden="true">
+            <Bell className="size-6" />
+          </span>
+          <p className="mt-3 text-base font-semibold text-paper">Sign in to see your activity</p>
+          <p className="mt-1 text-sm text-muted">Reactions, comments, follow requests, and nearby event updates show up here.</p>
+          <Link
+            href="/login?next=/account/notifications"
+            className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-gold px-5 text-sm font-semibold text-ink hover:bg-gold-hover"
+          >
+            Sign in
+          </Link>
+        </div>
+      ) : loading ? (
+        <p className="px-4 py-8 text-sm text-muted">Loading activity…</p>
+      ) : allItems.length === 0 ? (
+        <div className="px-6 py-14 text-center">
+          <span className="mx-auto flex size-16 items-center justify-center rounded-full border border-line bg-[var(--surface)] text-[var(--gold-text)]" aria-hidden="true">
+            <Bell className="size-7" />
+          </span>
+          <p className="mt-3 font-semibold text-paper">Nothing yet</p>
+          <p className="mt-1 text-sm text-muted">
+            When people react or comment on your posts, follow you, or events pop up nearby, they appear here.
+          </p>
         </div>
       ) : (
-        <>
-          <p className="px-4 pb-2 pt-3 text-sm text-muted">
-            Follow requests, new followers, organisers you follow and <Link href="/account/nearby-alerts" className="font-semibold text-gold">nearby alerts</Link>.
-          </p>
-
-          {requests && requests.length > 0 && (
-            <section aria-labelledby="follow-requests-h" className="border-t border-line">
-              <h2 id="follow-requests-h" className="flex items-center gap-2 px-4 pb-1 pt-3 text-sm font-semibold text-paper">
-                <UserPlus className="size-4 text-gold" aria-hidden="true" />
-                <span>Follow requests</span>
-                <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-bold text-ink">{requests.length}</span>
-              </h2>
-              <ul className="divide-y divide-line" aria-label="Follow requests">
-                {requests.map((req) => (
-                  <li key={req.userId} className="flex items-center gap-3 px-4 py-3">
-                    <Link href={"/u/" + encodeURIComponent(req.handle)} className="flex min-w-0 flex-1 items-center gap-3">
-                      <SocialAvatar name={req.displayName} src={req.avatarUrl} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-paper">{req.displayName}</p>
-                        <p className="truncate text-xs text-muted">@{req.handle} wants to follow you</p>
-                      </div>
-                    </Link>
-                    <div className="flex shrink-0 gap-1.5">
-                      <button
-                        type="button"
-                        disabled={busyId === req.userId}
-                        onClick={() => handleAccept(req)}
-                        className="inline-flex min-h-9 items-center justify-center rounded-lg bg-gold px-3 text-xs font-semibold text-ink hover:bg-gold-hover disabled:opacity-60"
-                      >
-                        Accept
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === req.userId}
-                        onClick={() => handleDecline(req)}
-                        className="inline-flex min-h-9 items-center justify-center rounded-lg bg-input px-3 text-xs font-semibold text-paper hover:opacity-90 disabled:opacity-60"
-                      >
-                        Decline
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+        <div className="space-y-4 pt-2">
+          {newItems.length > 0 && (
+            <section aria-label="New notifications">
+              <h2 className="px-4 pb-1 pt-2 text-sm font-bold text-paper">New</h2>
+              <ul className="divide-y divide-line/60">{newItems.map(renderItem)}</ul>
             </section>
           )}
 
-          {followers && followers.length > 0 && (
-            <section aria-labelledby="new-followers-h" className="border-t border-line">
-              <h2 id="new-followers-h" className="flex items-center gap-2 px-4 pb-1 pt-3 text-sm font-semibold text-paper">
-                <UserCheck className="size-4 text-gold" aria-hidden="true" />
-                <span>Followers</span>
-              </h2>
-              <ul className="divide-y divide-line" aria-label="Followers">
-                {followers.map((f) => (
-                  <li key={f.userId} className="flex items-center gap-3 px-4 py-3">
-                    <Link href={"/u/" + encodeURIComponent(f.handle)} className="flex min-w-0 flex-1 items-center gap-3">
-                      <SocialAvatar name={f.displayName} src={f.avatarUrl} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-paper">{f.displayName}</p>
-                        <p className="truncate text-xs text-muted">
-                          @{f.handle} started following you{f.createdAt ? " · " + when(f.createdAt) : ""}
-                        </p>
-                      </div>
-                    </Link>
-                    <FollowActionButton
-                      handle={f.handle}
-                      status={f.followStatus}
-                      followsYou={true}
-                      isFriend={f.isFriend}
-                      returnPath="/account/notifications"
-                      compact
-                      onChanged={(rel) => {
-                        setFollowers((prev) =>
-                          (prev || []).map((item) =>
-                            item.userId === f.userId
-                              ? { ...item, followStatus: rel.followStatus, isFriend: rel.isFriend }
-                              : item,
-                          ),
-                        );
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
+          {earlierItems.length > 0 && (
+            <section aria-label="Earlier notifications">
+              <h2 className="px-4 pb-1 pt-2 text-sm font-bold text-paper">Earlier</h2>
+              <ul className="divide-y divide-line/60">{earlierItems.map(renderItem)}</ul>
             </section>
           )}
-
-          {mentions.length > 0 && (
-            <section aria-labelledby="mentions-h" className="border-t border-line">
-              <h2 id="mentions-h" className="flex items-center gap-2 px-4 pb-1 pt-3 text-sm font-semibold text-paper">
-                <AtSign className="size-4 text-gold" aria-hidden="true" />
-                <span>Mentions</span>
-              </h2>
-              <ul className="divide-y divide-line" aria-label="Mentions">
-                {mentions.map((m) => (
-                  <li key={m.id} className="flex items-center gap-3 px-4 py-3">
-                    <Link href={"/u/" + encodeURIComponent(m.authorHandle)} className="flex min-w-0 flex-1 items-center gap-3">
-                      <SocialAvatar name={m.authorName} src={m.authorAvatar} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-paper">{m.authorName}</p>
-                        <p className="truncate text-xs text-muted">
-                          @{m.authorHandle} tagged you{m.createdAt ? " · " + when(m.createdAt) : ""}
-                        </p>
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <section aria-labelledby="alerts-h" className={hasAnything && ((requests?.length ?? 0) > 0 || (followers?.length ?? 0) > 0 || mentions.length > 0) ? "border-t border-line" : ""}>
-            <h2 id="alerts-h" className="flex items-center gap-2 px-4 pb-1 pt-3 text-sm font-semibold text-paper">
-              <Bell className="size-4 text-gold" aria-hidden="true" />
-              <span>Updates</span>
-            </h2>
-            {loading ? (
-              <p className="px-4 py-6 text-sm text-muted">Loading…</p>
-            ) : !hasAnything ? (
-              <div className="px-6 py-12 text-center">
-                <span className="mx-auto flex size-16 items-center justify-center rounded-full border-2 border-paper" aria-hidden="true"><Bell className="size-7" /></span>
-                <p className="mt-3 font-semibold text-paper">Nothing yet</p>
-                <p className="mt-1 text-sm text-muted">When organisers you follow post or something happens near you, it shows up here. Search people in <Link href="/explore?view=people" className="font-semibold text-gold">Explore</Link> to start connecting.</p>
-              </div>
-            ) : (rows?.length ?? 0) === 0 ? (
-              <p className="px-4 py-4 text-sm text-muted">No event updates yet.</p>
-            ) : (
-              <ul className="divide-y divide-line" aria-label="Notifications">
-                {rows!.map((n) =>
-                  n.template === DIGEST_TEMPLATE ? (
-                    <DigestCard key={n.id} body={n.body || ""} sentAt={n.sentAt} />
-                  ) : (
-                    <li key={n.id} className="flex items-start gap-3 px-4 py-3 text-sm">
-                      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gold p-0.5" aria-hidden="true">
-                        <span className="flex size-full items-center justify-center rounded-full border-2 border-[var(--bg)] bg-input text-paper"><Bell className="size-4" /></span>
-                      </span>
-                      <div className="min-w-0 flex-1 pt-1">
-                        <p className="whitespace-pre-line text-paper">{n.body}</p>
-                        {n.sentAt ? <p className="mt-0.5 text-xs text-muted">{when(n.sentAt)}</p> : null}
-                      </div>
-                    </li>
-                  ),
-                )}
-              </ul>
-            )}
-          </section>
-        </>
+        </div>
       )}
     </div>
+  );
+}
+
+export default function NotificationsPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-lg px-4 py-8 text-sm text-muted">Loading notifications…</div>}>
+      <NotificationsInner />
+    </Suspense>
   );
 }

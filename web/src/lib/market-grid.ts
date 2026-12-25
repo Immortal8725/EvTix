@@ -95,10 +95,11 @@ export function readDraftParam(search: string | URLSearchParams): string {
 
 export type MenuDrawerItem = { href: string; label: string; icon: MenuDrawerIcon; adminOnly?: boolean };
 export type MenuDrawerIcon =
-  | "messages" | "notifications" | "tickets" | "shop" | "organiser" | "communities" | "campus" | "stokvels" | "jobs" | "admin";
+  | "dashboard" | "messages" | "notifications" | "tickets" | "shop" | "organiser" | "communities" | "campus" | "stokvels" | "jobs" | "admin";
 
 /** Primary rows of the Azantix Slide-out Menu drawer, one tap each. */
 export const MENU_DRAWER_ITEMS: MenuDrawerItem[] = [
+  { href: "/dashboard", label: "Creator Dashboard", icon: "dashboard" },
   { href: "/messages", label: "Messages", icon: "messages" },
   { href: "/account/notifications", label: "Notifications", icon: "notifications" },
   { href: "/tickets", label: "My Tickets", icon: "tickets" },

@@ -41,6 +41,7 @@ import {
 } from "@/lib/market-grid";
 
 const ICONS: Record<MenuDrawerIcon, LucideIcon> = {
+  dashboard: BarChart3,
   messages: MessageCircle,
   notifications: Bell,
   tickets: Ticket,
