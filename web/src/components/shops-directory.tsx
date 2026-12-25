@@ -27,14 +27,14 @@ import {
   type ShopSummary,
   type ShopType,
 } from "@/lib/shops";
+import { isServiceProfile, type ListingMode } from "@/lib/listing-modes";
 
 type ModeFilter = "ALL" | ShopType;
 
 const MODE_OPTIONS: { value: ModeFilter; label: string }[] = [
-  { value: "ALL", label: "All" },
+  { value: "ALL", label: "All shops" },
   { value: "CATERING", label: "Catering" },
   { value: "FOOD_MENU", label: "Food & Menus" },
-  { value: "SERVICES", label: "Services & Skills" },
   { value: "PRODUCTS", label: "Products" },
 ];
 
@@ -51,13 +51,17 @@ function ModeIcon({ type }: { type: ShopType }) {
   return <Package className="size-3.5" aria-hidden="true" />;
 }
 
-export function ShopsDirectory() {
+export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMode }) {
+  const isServices = directory === "services";
   const searchParams = useSearchParams();
   const isPreview = searchParams.get("preview") === "sample";
 
+  // Old links such as /shops?type=SERVICES still work: they show Services on the Shops page.
+  const legacyServices = !isServices && (searchParams.get("type") || "").toUpperCase() === "SERVICES";
   const [mode, setMode] = useState<ModeFilter>(() => {
+    if (isServices || legacyServices) return "SERVICES";
     const raw = (searchParams.get("type") || "ALL").toUpperCase();
-    return raw === "CATERING" || raw === "FOOD_MENU" || raw === "SERVICES" || raw === "PRODUCTS" ? raw : "ALL";
+    return raw === "CATERING" || raw === "FOOD_MENU" || raw === "PRODUCTS" ? raw : "ALL";
   });
   const [query, setQuery] = useState(searchParams.get("q") || "");
   const [city, setCity] = useState(searchParams.get("city") || "");
@@ -85,7 +89,7 @@ export function ShopsDirectory() {
       const q = query.trim().toLowerCase();
       const c = city.trim().toLowerCase();
       const filtered = PREVIEW_SAMPLE_SHOPS.filter((s) => {
-        if (mode !== "ALL" && s.shopType !== mode) return false;
+        if (mode === "ALL" ? !isServices && isServiceProfile(s) : s.shopType !== mode) return false;
         if (c && !s.city.toLowerCase().includes(c) && !s.serviceAreas.toLowerCase().includes(c)) return false;
         if (q && !s.name.toLowerCase().includes(q) && !s.bio.toLowerCase().includes(q)) return false;
         return matchesUrgentCatering(s, parsedGuests, parsedHours, urgentOnly);
@@ -100,20 +104,22 @@ export function ShopsDirectory() {
     setError("");
     try {
       const res = await browseShops({
-        type: mode,
+        type: isServices ? "SERVICES" : mode,
         city,
         q: query,
         guests: parsedGuests,
         neededWithinHours: parsedHours,
         urgentOnly,
       });
-      setShops(res.shops || []);
+      const list = res.shops || [];
+      // The Shops directory stays focused on shops (food, catering, products); Services have /services.
+      setShops(mode === "ALL" && !isServices ? list.filter((s) => !isServiceProfile(s)) : list);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load shops right now.");
     } finally {
       setLoading(false);
     }
-  }, [isPreview, mode, city, query, parsedGuests, parsedHours, urgentOnly]);
+  }, [isPreview, mode, city, query, parsedGuests, parsedHours, urgentOnly, isServices]);
 
   useEffect(() => {
     void load();
@@ -128,10 +134,25 @@ export function ShopsDirectory() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--gold-text)]">Azantix Marketplace</p>
-          <h1 className="font-display text-3xl text-paper sm:text-4xl">Shops, Services &amp; Catering</h1>
+          <h1 className="font-display text-3xl text-paper sm:text-4xl">{isServices ? "Services & Skills" : "Shops & Catering"}</h1>
           <p className="mt-1 text-sm text-muted">
-            Discover local food menus with custom add-ons, skill-based services, and emergency backup catering near your area.
+            {isServices
+              ? "Find local DJs, photographers, beauty pros, trades, tutors and other skilled service providers near you."
+              : "Discover local food menus with custom add-ons, products, fashion, merch and emergency backup catering near your area."}
           </p>
+          {isServices ? (
+            <Link href="/shops" className="mt-2 inline-flex min-h-9 items-center text-sm font-semibold text-[var(--gold-text)] hover:underline">
+              Looking for food or products? Browse Shops →
+            </Link>
+          ) : (
+            <Link
+              href="/services"
+              className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-gold/40 bg-gold/10 px-3.5 text-xs font-semibold text-[var(--gold-text)] hover:bg-gold/20"
+            >
+              <Scissors className="size-3.5" aria-hidden="true" />
+              Browse Services
+            </Link>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -149,11 +170,11 @@ export function ShopsDirectory() {
             Posts
           </Link>
           <Link
-            href="/shops/manage"
+            href={isServices ? "/services/manage" : "/shops/manage"}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
           >
-            <Store className="size-4" aria-hidden="true" />
-            List your Shop
+            {isServices ? <Scissors className="size-4" aria-hidden="true" /> : <Store className="size-4" aria-hidden="true" />}
+            {isServices ? "Offer a service" : "Open a shop"}
           </Link>
         </div>
       </div>
@@ -164,7 +185,15 @@ export function ShopsDirectory() {
         </div>
       )}
 
+      {legacyServices && (
+        <div className="rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-2 text-xs font-semibold text-[var(--gold-text)]">
+          Services now have their own page.{" "}
+          <Link href="/services" className="underline">Browse Services →</Link>
+        </div>
+      )}
+
       {/* Mode pills */}
+      {!isServices && (
       <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Shop categories">
         {MODE_OPTIONS.map((opt) => (
           <button
@@ -187,9 +216,10 @@ export function ShopsDirectory() {
           {finderOpen ? "Hide Urgent Catering Finder" : "Urgent Catering Finder"}
         </button>
       </div>
+      )}
 
       {/* Urgent Catering Finder */}
-      {finderOpen && (
+      {finderOpen && !isServices && (
         <section
           aria-label="Urgent Catering Finder"
           className="rounded-2xl border border-gold/40 bg-card p-4 shadow-sm sm:p-5"
@@ -301,12 +331,12 @@ export function ShopsDirectory() {
       {/* Search bar */}
       <label className="focus-shell flex min-h-11 items-center gap-2 rounded-xl border border-line bg-input px-3.5 text-muted focus-within:ring-2 focus-within:ring-gold">
         <Search className="size-4 shrink-0" aria-hidden="true" />
-        <span className="sr-only">Search shops, dishes, catering or services</span>
+        <span className="sr-only">{isServices ? "Search services and skills" : "Search shops, dishes or catering"}</span>
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search dishes, catering platters, barbers, salons, tailoring…"
+          placeholder={isServices ? "Search DJs, photographers, barbers, salons, tutors, trades…" : "Search dishes, catering platters, fashion, merch…"}
           className="min-h-11 w-full bg-transparent text-sm text-paper placeholder:text-muted focus:outline-none"
         />
       </label>
@@ -326,18 +356,21 @@ export function ShopsDirectory() {
       ) : shops.length === 0 ? (
         <div className="rounded-2xl border border-line bg-card p-8 text-center">
           <Sparkles className="mx-auto size-8 text-[var(--gold-text)]" aria-hidden="true" />
-          <h3 className="mt-3 font-display text-xl text-paper">No matching shops yet</h3>
+          <h3 className="mt-3 font-display text-xl text-paper">{isServices ? "No matching services yet" : "No matching shops yet"}</h3>
           <p className="mt-1 text-sm text-muted">
             {parsedGuests || parsedHours || city || query
               ? "Try widening your area, guest count, or turnaround hours."
-              : "Be one of the first local caterers, food kitchens, or service pros on Azantix."}
+              
+              : isServices
+                ? "Be one of the first local service providers on Azantix."
+                : "Be one of the first local caterers, food kitchens, or shops on Azantix."}
           </p>
           <Link
-            href="/shops/manage"
+            href={isServices ? "/services/manage" : "/shops/manage"}
             className="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
           >
-            <Store className="size-4" aria-hidden="true" />
-            Open your Shop
+            {isServices ? <Scissors className="size-4" aria-hidden="true" /> : <Store className="size-4" aria-hidden="true" />}
+            {isServices ? "Offer a service" : "Open a shop"}
           </Link>
         </div>
       ) : (
@@ -376,7 +409,7 @@ export function ShopsDirectory() {
                   <h3 className="mt-2.5 font-display text-xl text-paper group-hover:text-[var(--gold-text)]">
                     {shop.name}
                   </h3>
-                  <p className="mt-1 line-clamp-2 text-sm text-muted">{shop.bio || "Local Azantix shop"}</p>
+                  <p className="mt-1 line-clamp-2 text-sm text-muted">{shop.bio || (isServices ? "Local Azantix service provider" : "Local Azantix shop")}</p>
 
                   {urgentText && (
                     <div className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-gold/40 bg-gold/15 px-2.5 py-1 text-xs font-semibold text-[var(--gold-text)]">
@@ -395,7 +428,7 @@ export function ShopsDirectory() {
                     </span>
                   </span>
                   <span className="shrink-0 font-semibold text-paper">
-                    {shop.minPriceCents != null ? `From ${formatZar(shop.minPriceCents)}` : "View menu"}
+                    {shop.minPriceCents != null ? `From ${formatZar(shop.minPriceCents)}` : isServices ? "View services" : "View menu"}
                   </span>
                 </div>
               </Link>

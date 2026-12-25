@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { browseShops, PREVIEW_SAMPLE_SHOPS, type ShopSummary } from "@/lib/shops";
+import { MARKET_SELL_OPTIONS } from "@/lib/listing-modes";
 import { readFeedCity, saveFeedCity } from "@/lib/feed-algorithm";
 import type { DiscoveryEvent } from "@/lib/public-discovery";
 import {
@@ -103,6 +104,8 @@ const PREVIEW_SAMPLE_EXTRA_SHOPS: ShopSummary[] = [
 ];
 
 type QuickFilter = "free" | "under200" | "resale" | null;
+
+const SELL_ICONS = { service: Scissors, shop: Store, event: CalendarPlus, resale: Tag } as const;
 
 export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[] }) {
   const searchParams = useSearchParams();
@@ -691,11 +694,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
               </button>
             </div>
             <div className="space-y-2">
-              {[
-                { href: "/shops/manage", label: "List a shop item", hint: "Food menus, fashion, beauty, services or goods", icon: Store },
-                { href: "/resale", label: "Resell a ticket", hint: "See fan resale, then list yours from My Tickets", icon: Tag },
-                { href: "/organizer/events/new", label: "Create an event", hint: "Launch tickets for your event", icon: CalendarPlus },
-              ].map(({ href, label, hint, icon: Icon }) => (
+              {MARKET_SELL_OPTIONS.map((o) => ({ ...o, icon: SELL_ICONS[o.icon] })).map(({ href, label, hint, icon: Icon }) => (
                 <Link key={href} href={href} onClick={() => setSellOpen(false)} className="flex items-center gap-3 rounded-2xl border border-line bg-[var(--surface)] p-3 hover:border-gold">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-[var(--gold-text)]">
                     <Icon className="size-5" aria-hidden="true" />

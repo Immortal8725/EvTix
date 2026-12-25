@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarPlus, ChevronRight, PenSquare, Plus, Send, Store, Ticket, X } from "lucide-react";
+import { CalendarPlus, ChevronRight, PenSquare, Plus, Scissors, Send, Store, Ticket, X } from "lucide-react";
 import { toast } from "sonner";
 import { PhotoPicker } from "@/components/photo-picker";
 import { getToken, getUser } from "@/lib/api";
@@ -179,6 +179,23 @@ export function CreateSheet({
             </button>
 
             <Link
+              href="/services/manage"
+              onClick={onClose}
+              className="flex w-full items-center gap-3.5 rounded-2xl border border-line bg-[var(--surface)] p-3.5 text-left transition-colors hover:border-gold"
+            >
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-[var(--card-bg)] text-[var(--gold-text)]">
+                <Scissors className="size-5" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-paper">Offer a service</span>
+                <span className="block text-xs text-muted">
+                  DJs, photography, beauty, trades, tutoring &amp; skills
+                </span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+            </Link>
+
+            <Link
               href="/shops/manage"
               onClick={onClose}
               className="flex w-full items-center gap-3.5 rounded-2xl border border-line bg-[var(--surface)] p-3.5 text-left transition-colors hover:border-gold"
@@ -187,9 +204,9 @@ export function CreateSheet({
                 <Store className="size-5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-paper">List a Shop, Menu, Catering or Service</span>
+                <span className="block text-sm font-semibold text-paper">Manage my shop</span>
                 <span className="block text-xs text-muted">
-                  Add food menus with extras, urgent catering capacity, or skill price lists
+                  Food menus, catering, fashion, merch &amp; local goods
                 </span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
@@ -235,9 +252,14 @@ export function CreateSheet({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted">Post as</span>
                 {myShops.length === 0 && (
-                  <Link href="/shops/manage" onClick={onClose} className="text-[11px] font-semibold text-[var(--gold-text)] hover:underline">
-                    + Open a shop
-                  </Link>
+                  <span className="flex gap-2">
+                    <Link href="/shops/manage" onClick={onClose} className="text-[11px] font-semibold text-[var(--gold-text)] hover:underline">
+                      + Open a shop
+                    </Link>
+                    <Link href="/services/manage" onClick={onClose} className="text-[11px] font-semibold text-[var(--gold-text)] hover:underline">
+                      + Offer a service
+                    </Link>
+                  </span>
                 )}
               </div>
               <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Post as role">

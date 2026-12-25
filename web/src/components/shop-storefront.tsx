@@ -2,6 +2,7 @@
 
 import { WallPostCard } from "@/components/wall-post-card";
 import { messageSellerHref } from "@/lib/market-grid";
+import { isServiceProfile, managePathForProfile } from "@/lib/listing-modes";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -286,19 +287,19 @@ export function ShopStorefront({ slug }: { slug: string }) {
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center justify-between gap-2">
         <Link
-          href={isPreview ? "/shops?preview=sample" : "/shops"}
+          href={isServiceProfile(shop) ? "/services" : isPreview ? "/shops?preview=sample" : "/shops"}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-paper"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          All Shops &amp; Catering
+          {isServiceProfile(shop) ? "All Services & Skills" : "All Shops & Catering"}
         </Link>
         {isOwner && (
           <Link
-            href="/shops/manage"
+            href={managePathForProfile(shop)}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-gold bg-gold/10 px-3 text-xs font-semibold text-[var(--gold-text)]"
           >
             <Store className="size-3.5" aria-hidden="true" />
-            Manage Shop
+            {isServiceProfile(shop) ? "Manage Services" : "Manage Shop"}
           </Link>
         )}
       </div>
