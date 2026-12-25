@@ -371,11 +371,11 @@ class EventHouseScreen extends StatelessWidget {
             return staffList([
               const Kicker('Drop queue'),
               const SizedBox(height: 6),
-              Text('For big drops: buyers wait in a fair queue and are let in in batches.', style: TextStyle(color: EvtixColors.paperMuted)),
+              Text('For big drops: explorers wait in a fair queue and are let in in batches.', style: TextStyle(color: EvtixColors.paperMuted)),
               StaffRow(
                 title: e['queueEnabled'] == true ? 'Queue is on' : 'Queue is off',
                 subtitle: e['queueEnabled'] == true
-                    ? '${asNum(e['queueBatchSize'])} buyers every ${asNum(e['queueBatchSeconds'])} s'
+                    ? '${asNum(e['queueBatchSize'])} explorers every ${asNum(e['queueBatchSeconds'])} s'
                         '${e['queueStartsAt'] != null ? ' · from ${whenLabel('${e['queueStartsAt']}')}' : ''}'
                     : 'Everyone can buy straight away',
                 trailing: Switch(
@@ -385,7 +385,7 @@ class EventHouseScreen extends StatelessWidget {
                     var size = '${e['queueBatchSize'] ?? 50}';
                     var secs = '${e['queueBatchSeconds'] ?? 30}';
                     if (on) {
-                      final s = await askText(context, 'Buyers per batch', label: 'Batch size', initial: size);
+                      final s = await askText(context, 'Explorers per batch', label: 'Batch size', initial: size);
                       if (s == null || !context.mounted) return;
                       final t = await askText(context, 'Seconds between batches', label: 'Seconds', initial: secs);
                       if (t == null || !context.mounted) return;

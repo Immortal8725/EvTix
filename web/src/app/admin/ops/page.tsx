@@ -51,7 +51,7 @@ export default function OpsPage() {
         ))}
       </section>
       <section className="card flex items-center justify-between gap-3 p-4">
-        <p>{d.readOnly ? `Read-only mode is ON (${d.readOnlyReason}). Buyers see a friendly notice; the door keeps scanning.` : "Selling normally."}</p>
+        <p>{d.readOnly ? `Read-only mode is ON (${d.readOnlyReason}). Explorers see a friendly notice; the door keeps scanning.` : "Selling normally."}</p>
         <Button variant="ghost" onClick={toggle}>{d.readOnly ? "Resume selling" : "Pause selling (read-only)"}</Button>
       </section>
       <section aria-labelledby="b">

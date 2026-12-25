@@ -1,6 +1,6 @@
-# Azantix buyer (Flutter)
+# Azantix (Flutter)
 
-Buyer app for South Africa, Lagos, and Nairobi. It talks to the existing Azantix API. The Expo app in `mobile/buyer` stays until this one reaches parity.
+Azantix app for South Africa, Lagos, and Nairobi. It talks to the existing Azantix API. The Expo app in `mobile/buyer` stays until this one reaches parity.
 
 ```bash
 cd mobile/flutter

@@ -18,7 +18,7 @@ export function TicketTypesEditor({ tickets, onChange }: { tickets: TicketDraft[
   return (
     <div className="space-y-3" data-testid="ticket-types">
       <h2 className="font-display text-2xl">Ticket types</h2>
-      <p className="text-sm text-paper/70">Use 0 for a free ticket. Buyers see the description under the ticket name.</p>
+      <p className="text-sm text-paper/70">Use 0 for a free ticket. Explorers see the description under the ticket name.</p>
       {tickets.map((t, i) =>
         t.removed ? (
           <div key={t.id || i} className="flex items-center justify-between rounded-2xl border border-dashed border-line p-3 text-sm text-paper/70">

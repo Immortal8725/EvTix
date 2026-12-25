@@ -71,7 +71,7 @@ export default function RolesAdminPage() {
   return (
     <div className="space-y-8">
       <h2 className="font-display text-2xl">Roles</h2>
-      <p className="text-paper/70">Everyone has buyer. Every other role is granted or revoked here, by a super admin only.</p>
+      <p className="text-paper/70">Everyone is an Explorer. Every other role is granted or revoked here, by a super admin only.</p>
 
       <section className="space-y-3">
         <h2 className="text-xs font-bold uppercase tracking-widest text-gold">Requests</h2>
@@ -120,7 +120,7 @@ export default function RolesAdminPage() {
             </p>
             <p className="text-sm text-paper/70">Currently using {roleLabel(person.activeRole)}</p>
             <div className="flex flex-wrap gap-2">
-              <span className="rounded-full border border-line px-3 py-1 text-sm">Buyer · always</span>
+              <span className="rounded-full border border-line px-3 py-1 text-sm">Explorer · always</span>
               {person.grantable.map((r) => {
                 const held = person.roles.includes(r);
                 return (

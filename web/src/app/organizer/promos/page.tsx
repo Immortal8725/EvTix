@@ -145,7 +145,7 @@ function TrackingLinks({ events }: { events: EventRow[] }) {
   return (
     <div className="card space-y-3 p-5">
       <h2 className="font-display text-3xl">Tracking links</h2>
-      <p className="text-sm text-muted">Each link counts paid orders. It does not name the buyers.</p>
+      <p className="text-sm text-muted">Each link counts paid orders. It does not name the explorers.</p>
       <Select value={eventId} onChange={(e) => setEventId(e.target.value)}>
         {events.map((ev) => (
           <option key={ev.id} value={ev.id}>{ev.title}</option>

@@ -294,7 +294,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
           ]),
           GhostButton(label: _locating ? 'Finding you…' : 'Use my current location', onPressed: _locating ? null : _useLocation),
           const SizedBox(height: 8),
-          const NoteText('The pin puts the event on the Nearby map. Buyers see the venue, not your location.'),
+          const NoteText('The pin puts the event on the Nearby map. Explorers see the venue, not your location.'),
         ];
       case CreateStep.banner:
         return [
@@ -352,7 +352,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
             ]),
           ),
           if (d.refundPolicy == 'custom') _field('Your refund policy', d.customRefund, (v) => d.customRefund = v, lines: 3),
-          const NoteText('Buyers always get their money back if the event is cancelled or materially changed (Consumer Protection Act).'),
+          const NoteText('Explorers always get their money back if the event is cancelled or materially changed (Consumer Protection Act).'),
         ];
       case CreateStep.review:
         final tickets = d.tickets;
@@ -426,7 +426,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
             child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Students only'),
-              subtitle: Text('Buyers need a verified campus email', style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
+              subtitle: Text('Explorers need a verified campus email', style: TextStyle(color: EvtixColors.paperMuted, fontSize: 13)),
               value: t.studentOnly,
               onChanged: (v) => setState(() => t.studentOnly = v),
             ),

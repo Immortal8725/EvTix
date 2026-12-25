@@ -88,7 +88,7 @@ export function TicketSales({ eventId }: { eventId: string }) {
     <div className="card space-y-4 p-5" data-testid="ticket-sales">
       <h2 className="font-display text-2xl">Sales</h2>
       <p className="text-sm text-paper/70">
-        Run a time-limited sale on a ticket type. Buyers see the old price crossed out, and the normal price comes back on its own when the sale ends.
+        Run a time-limited sale on a ticket type. Explorers see the old price crossed out, and the normal price comes back on its own when the sale ends.
         People who already bought keep what they paid.
       </p>
       {rows.map((r) => {
@@ -158,7 +158,7 @@ export function TicketSales({ eventId }: { eventId: string }) {
                 </div>
                 {preview != null && (
                   <p className="text-sm">
-                    Buyers will see <span className="line-through text-paper/70">{zar(base)}</span> <span className="font-semibold text-gold">{zar(preview)}</span>
+                    Explorers will see <span className="line-through text-paper/70">{zar(base)}</span> <span className="font-semibold text-gold">{zar(preview)}</span>
                   </p>
                 )}
                 <div className="flex gap-2">
@@ -174,7 +174,7 @@ export function TicketSales({ eventId }: { eventId: string }) {
         <div className="space-y-2 rounded-2xl border border-dashed border-line p-4 text-sm" data-testid="sale-notice">
           <p>
             <span className="font-semibold">{audience.reach}</span> {audience.reach === 1 ? "person has" : "people have"} opted in to WhatsApp updates
-            (your followers and past buyers). We only show you the number.
+            (your followers and past explorers). We only show you the number.
           </p>
           {audience.canNotify ? (
             <Button variant="ghost" disabled={!anyOnSale || audience.reach === 0} onClick={notify}>

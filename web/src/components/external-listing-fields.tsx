@@ -25,7 +25,7 @@ export function ExternalListingFields({ external, onExternal, url, onUrl, label,
           <input type="radio" name="listing-type" className="mt-1" checked={!external} onChange={() => onExternal(false)} disabled={locked} />
           <span>
             <span className="font-medium">On Azantix</span>
-            <span className="block text-muted">You set the ticket types and buyers pay on Azantix.</span>
+            <span className="block text-muted">You set the ticket types and explorers pay on Azantix.</span>
           </span>
         </label>
         <label className="flex items-start gap-2">

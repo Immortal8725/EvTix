@@ -78,7 +78,7 @@ export default function CampusPage() {
         </nav>
       )}
       <p>
-        You stay a buyer. Campus events open after a code is sent to a real university email. The code expires, and it
+        You stay an Explorer. Campus events open after a code is sent to a real university email. The code expires, and it
         is not stored in the log. If the message is quarantined, resend it.
       </p>
 

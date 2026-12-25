@@ -48,7 +48,7 @@ export default function ReportsPage() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat label="Tickets sold" value={totalTickets.toLocaleString("en-ZA")} />
         <Stat label="Ticket sales" value={zar(totalRevenue)} />
-        <Stat label="Repeat buyers" value={`${r.repeatBuyers} of ${r.buyers} (${r.repeatShare}%)`} />
+        <Stat label="Repeat explorers" value={`${r.repeatBuyers} of ${r.buyers} (${r.repeatShare}%)`} />
       </div>
       <section className="card space-y-3 p-5">
         <h2 className="font-display text-xl">Sales over time</h2>
@@ -64,7 +64,7 @@ export default function ReportsPage() {
         <p className="text-xs text-paper/70">Days in South African time (SAST).</p>
       </section>
       <section className="card space-y-3 p-5">
-        <h2 className="font-display text-xl">Where buyers came from</h2>
+        <h2 className="font-display text-xl">Where explorers came from</h2>
         <p className="text-sm text-paper/75">Add <code>?utm_source=instagram</code> to the links you share to see them here.</p>
         {r.sources.map((s) => (
           <div key={s.source} className="space-y-1">

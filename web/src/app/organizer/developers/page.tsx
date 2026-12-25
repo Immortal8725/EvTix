@@ -168,7 +168,7 @@ X-Api-Key: azx_live_…
     "venueName": "…", "city": "…", "soldOut": false,
     "fromPrice": 150.00, "bannerImageUrl": "…",
     "url": "${origin}/events/…", "embedUrl": "${origin}/embed/…" } ] }`}</pre>
-          <p className="mt-2 text-paper/75">Only published, upcoming events. No buyer data is ever exposed. Wrong or revoked keys get a 401.</p>
+          <p className="mt-2 text-paper/75">Only published, upcoming events. No explorer data is ever exposed. Wrong or revoked keys get a 401.</p>
         </details>
       </section>
     </div>

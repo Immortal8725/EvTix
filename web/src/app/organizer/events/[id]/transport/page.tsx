@@ -80,7 +80,7 @@ export default function TransportPage() {
 
       <section className="card space-y-3 p-5">
         <h2 className="font-display text-xl">Shuttles</h2>
-        <p className="text-sm text-paper/75">Buyers add a seat at checkout. The seat shows on their ticket and on the gate&apos;s shuttle list.</p>
+        <p className="text-sm text-paper/75">Explorers add a seat at checkout. The seat shows on their ticket and on the gate&apos;s shuttle list.</p>
         {routes.map((r) => (
           <div key={r.id} className="flex items-center justify-between text-sm">
             <span>

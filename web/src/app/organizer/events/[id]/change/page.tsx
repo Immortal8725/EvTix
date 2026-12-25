@@ -51,15 +51,15 @@ export default function ChangeEvent() {
         method: "POST",
         body: JSON.stringify({ newStart: new Date(newStart).toISOString(), reason }),
       });
-      setDone(`Moved. ${r.buyersTold} buyer(s) told. They can take a full refund until ${when(r.refundWindowUntil)}.`);
+      setDone(`Moved. ${r.buyersTold} explorer(s) told. They can take a full refund until ${when(r.refundWindowUntil)}.`);
     } catch (e) {
       toast.error((e as Error).message);
     }
   }
 
   async function cancel() {
-    if (!reason.trim()) return toast.error("Tell buyers why it is cancelled");
-    if (!window.confirm("Cancel this event? Every buyer gets a full refund, fees included, and your payouts pause.")) return;
+    if (!reason.trim()) return toast.error("Tell explorers why it is cancelled");
+    if (!window.confirm("Cancel this event? Every explorer gets a full refund, fees included, and your payouts pause.")) return;
     try {
       const r = await api<{ ordersRefunded: number; cashRefunded: number; refundsDueBy: string }>(`/api/v1/organizer/events/${id}/cancel`, {
         method: "POST",
@@ -76,11 +76,11 @@ export default function ChangeEvent() {
       <Link href="/organizer" className="text-sm text-gold">← Organiser</Link>
       <h1 className="font-display text-4xl">Move or cancel</h1>
       <p className="text-paper/70">
-        Azantix refund guarantee: cancelled means every buyer is refunded in full, automatically. Moved means tickets stay valid and buyers may take
+        Azantix refund guarantee: cancelled means every explorer is refunded in full, automatically. Moved means tickets stay valid and explorers may take
         a full refund for 14 days.
       </p>
       {done && <p role="status" className="card p-4 text-moss">{done}</p>}
-      <Field label="Why (buyers see this)">
+      <Field label="Why (explorers see this)">
         <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </Field>
       <Field label="New date and time (to move it)">

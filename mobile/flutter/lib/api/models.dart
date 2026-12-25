@@ -34,7 +34,7 @@ class UserProfile {
   final bool cityNotices;
   final String referralCode;
 
-  /// Roles granted to this number by a super admin (buyer is always there).
+  /// Roles granted to this number by a super admin (Explorer is always there).
   final List<String> roles;
   final bool registered;
   final bool hasPasscode;
@@ -96,7 +96,7 @@ class AuthResult {
 }
 
 const roleLabels = {
-  'buyer': 'Buyer',
+  'buyer': 'Explorer',
   'organizer': 'Organiser',
   'crew': 'Crew',
   'affiliate': 'Affiliate',

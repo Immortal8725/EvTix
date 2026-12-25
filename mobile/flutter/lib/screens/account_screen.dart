@@ -27,7 +27,7 @@ class AccountScreen extends StatelessWidget {
           const SizedBox(height: 12),
           const LanguagePicker(),
           const SizedBox(height: 16),
-          Display(user?.name ?? 'Buyer', size: 34),
+          Display(user?.name ?? 'Explorer', size: 34),
           const SizedBox(height: 8),
           if (user != null) Text(user.phone),
           if (user != null && user.referralCode.isNotEmpty) ...[

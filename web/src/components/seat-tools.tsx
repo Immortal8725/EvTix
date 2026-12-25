@@ -48,7 +48,7 @@ export function SeatTools({ eventId }: { eventId: string }) {
     <section className="card space-y-4 p-5">
       <div>
         <h2 className="font-display text-2xl">Seat tools</h2>
-        <p className="text-sm text-paper/75">Tap seats (or a row label for the whole row), then choose what to do. Held and blocked seats show as not for sale to buyers. Sold seats can&apos;t be changed.</p>
+        <p className="text-sm text-paper/75">Tap seats (or a row label for the whole row), then choose what to do. Held and blocked seats show as not for sale to explorers. Sold seats can&apos;t be changed.</p>
       </div>
       <div className="space-y-3 overflow-x-auto">
         {map.sections.map((s) => (

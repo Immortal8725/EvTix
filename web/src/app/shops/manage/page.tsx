@@ -512,7 +512,7 @@ export default function ManageShopPage() {
                     </select>
                   )}
                 </div>
-                <span className="mt-1 block text-[11px] text-muted">Helps buyers find this item in the right Azantix Market category.</span>
+                <span className="mt-1 block text-[11px] text-muted">Helps explorers find this item in the right Azantix Market category.</span>
               </div>
               <label className="block">
                 <span className="text-xs font-semibold text-muted">Item or service name</span>
