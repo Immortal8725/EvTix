@@ -100,10 +100,17 @@ export function followButtonLabel(status: FollowStatus, followsYou: boolean, isF
 }
 
 export async function compressAvatarFile(file: File, size = 256): Promise<string> {
-  if (!file.type.startsWith("image/")) {
+  // Android camera shots can arrive with an empty MIME type, so only refuse files that declare a non-image type.
+  const declared = (file.type || "").toLowerCase();
+  if (declared && !declared.startsWith("image/") && declared !== "application/octet-stream") {
     throw new Error("Please choose an image file.");
   }
-  const bitmap = await createImageBitmap(file);
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    throw new Error("That photo could not be opened. Try taking it again, or pick a JPG, PNG or WebP.");
+  }
   try {
     const side = Math.min(bitmap.width, bitmap.height);
     const canvas = document.createElement("canvas");

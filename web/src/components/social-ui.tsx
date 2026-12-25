@@ -6,6 +6,7 @@ import { Check, Copy, Lock, QrCode, Search, Share2, UserCheck, UserPlus, Users, 
 import { QRCodeSVG } from "qrcode.react";
 import { getToken, safeNext } from "@/lib/api";
 import { nativeShare, whatsAppHref } from "@/lib/share";
+import { takePickedFile } from "@/lib/photo-picker";
 import {
   compressAvatarFile,
   fetchFollowers,
@@ -378,8 +379,7 @@ export function EditProfileModal({
               accept="image/*"
               className="sr-only"
               onChange={(e) => {
-                pickPhoto(e.target.files?.[0]);
-                e.target.value = "";
+                void pickPhoto(takePickedFile(e.target));
               }}
             />
           </div>
