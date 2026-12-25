@@ -39,6 +39,7 @@ export type MyTierStatus = {
     tier1Insights: boolean;
     tier2Insights: boolean;
     tier3TrendRadar: boolean;
+    recurringStories?: boolean;
   };
 };
 
@@ -289,6 +290,7 @@ export const PREVIEW_SAMPLE_PLANS: TierPlan[] = [
       "Featured Explore slots eligibility",
       "City-wide Trend Radar before you book a venue",
       "VIP opt-in early-access list count & reduced platform fee badge",
+      "Recurring Stories — auto-republish daily or weekly on the Home strip",
     ],
     insightsUnlocked: [
       "Everything in Tier 2",
@@ -424,4 +426,14 @@ export async function detachEventPartnerShop(eventId: string, shopId: string) {
   return api(`/api/v1/events/${encodeURIComponent(eventId)}/partner-shops/${encodeURIComponent(shopId)}`, {
     method: "DELETE",
   });
+}
+
+/** Recurring Stories are exclusive to Premier Promoter (Tier 3). UI hint only; the API enforces this server-side. */
+export function tierEntitlements(activeTier: OrganizerTier | string | null | undefined) {
+  return {
+    tier1Insights: canUnlockSection(activeTier, "TIER_1"),
+    tier2Insights: canUnlockSection(activeTier, "TIER_2"),
+    tier3TrendRadar: canUnlockSection(activeTier, "TIER_3"),
+    recurringStories: (activeTier || "").toString().toUpperCase() === "TIER_3",
+  };
 }
