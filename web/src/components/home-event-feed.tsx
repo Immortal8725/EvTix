@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Bookmark, Building2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, X } from "lucide-react";
+import { Bookmark, Building2, ChevronLeft, ChevronRight, Heart, MessageCircle, Repeat2, Share2, X } from "lucide-react";
 import { api, getToken, getUser, money, rememberInterest, safeNext, SESSION_EVENT, when } from "@/lib/api";
 import { eventBlurb, nativeShare } from "@/lib/share";
 import { isExternal } from "@/lib/listing";
@@ -14,6 +14,7 @@ import { useLocalReaction, useSignedInId, useStoryLike, useStoryReplies } from "
 import { EventCard } from "@/components/events/EventCard";
 import { MentionText, SendEventButton } from "@/components/social-phases-ui";
 import { HomeCommunityPosts } from "@/components/home-community-posts";
+import { RepostModal, type RepostTarget } from "@/components/repost-share-modals";
 import { commentLinkLabel } from "@/lib/feed-card";
 import { UserStoriesStripItems } from "@/components/user-stories";
 import type { Event } from "@/types/event";
@@ -186,6 +187,49 @@ function SaveButton({ event }: { event: FeedEvent }) {
       </button>
       <Count n={state.saveCount} />
     </span>
+  );
+}
+
+/** Repost an event to your feed as a Social Post linked to the event (same Repost sheet as Social Posts). */
+function RepostEventButton({ event }: { event: FeedEvent }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [reposted, setReposted] = useState(false);
+  const target: RepostTarget = {
+    kind: "event",
+    id: event.id,
+    title: event.title,
+    subtitle: [event.venueName, event.city].filter(Boolean).join(" · ") || undefined,
+  };
+  return (
+    <>
+      <button
+        type="button"
+        aria-pressed={reposted}
+        aria-label={(reposted ? "Reposted " : "Repost ") + event.title + (reposted ? " to your feed" : "")}
+        title={reposted ? "Reposted" : "Repost"}
+        onClick={() => {
+          if (!getToken()) {
+            router.push("/login?next=" + encodeURIComponent(safeNext("/")) + "&reason=repost");
+            return;
+          }
+          setOpen(true);
+        }}
+        className={iconBtn}
+      >
+        <Repeat2
+          className={"size-6 " + (reposted ? "text-[#059669] [[data-theme=light]_&]:text-[#047857]" : "")}
+          aria-hidden="true"
+        />
+      </button>
+      <RepostModal
+        open={open}
+        onClose={() => setOpen(false)}
+        target={target}
+        successMessage="Reposted to your feed"
+        onReposted={() => setReposted(true)}
+      />
+    </>
   );
 }
 
@@ -786,8 +830,9 @@ function FeedPost({ event }: { event: FeedEvent }) {
         <button type="button" onClick={() => setCommentsOpen(true)} aria-label={"Comment on " + event.title} title="Comment" className={iconBtn}>
           <MessageCircle className="size-6" aria-hidden="true" />
         </button>
+        <RepostEventButton event={event} />
+        <SendEventButton eventId={event.id} eventTitle={event.title} returnPath="/" compact feedIcon />
         <ShareButton event={event} />
-              <SendEventButton eventId={event.id} eventTitle={event.title} returnPath="/" compact />
         <SaveButton event={event} />
       </div>
       <div className="space-y-3 px-4">

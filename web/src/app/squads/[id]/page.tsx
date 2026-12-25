@@ -22,7 +22,7 @@ import {
 import { SocialAvatar } from "@/components/social-ui";
 import { OutgoingTicks } from "@/components/chat-ticks";
 import type { DmMessage } from "@/lib/social-phases";
-import { MentionText, SharedEventPreview } from "@/components/social-phases-ui";
+import { ChatText, MentionText, SharedEventPreview } from "@/components/social-phases-ui";
 
 export default function SquadRoomPage() {
   const params = useParams<{ id: string }>();
@@ -210,7 +210,7 @@ ${joinUrl}`;
                 <div key={m.id} className={"flex flex-col " + (m.isMine ? "items-end" : "items-start")}>
                   {!m.isMine && <span className="mb-0.5 px-1 text-[11px] font-semibold text-gold">@{m.senderHandle}</span>}
                   <div className={"max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm " + (m.isMine ? "bg-gold text-ink" : "border border-line bg-[var(--card-bg)] text-paper")}>
-                    {m.body ? <p className="whitespace-pre-wrap">{m.isMine ? m.body : <MentionText text={m.body} />}</p> : null}
+                    {m.body ? <p className="whitespace-pre-wrap"><ChatText text={m.body} mentions={!m.isMine} /></p> : null}
                     {m.sharedEvent && <SharedEventPreview card={m.sharedEvent} />}
                   </div>
                   <span className="mt-1 inline-flex items-center gap-1 px-1 text-[10px] text-muted">

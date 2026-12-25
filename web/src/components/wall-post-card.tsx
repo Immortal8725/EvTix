@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { Calendar, EyeOff, Flame, Heart, MapPin, MoreHorizontal, UserX, MessageCircle, Repeat2, Send, Share2, SmilePlus, Star, Store, Trash2 } from "lucide-react";
 import { OrganiserTierBadge } from "@/components/organiser-tier-badge";
 import { commentLinkLabel, postAuthorLines, showsRoleBadge } from "@/lib/feed-card";
+import { postSharePreview, postShareText } from "@/lib/post-share";
+import { SendToModal } from "@/components/social-phases-ui";
 import { backgroundOption, feelingEmoji, showsBackgroundCard } from "@/lib/post-composer";
 import { getToken, getUser } from "@/lib/api";
 import {
@@ -99,6 +101,16 @@ export function WallPostCard({
   const showBadge = showsRoleBadge(post.authorRoleBadge);
   const inset = feed ? "px-4" : "";
   const isPreview = preview || Boolean(post.isPreviewSample);
+  // Paper-plane "Send to" opens the same DM / squad picker the Home Event cards use.
+  const [sendOpen, setSendOpen] = useState(false);
+
+  function openSendTo() {
+    if (!isPreview && !getToken()) {
+      askSignIn("Sign in to send this post to a friend or squad");
+      return;
+    }
+    setSendOpen(true);
+  }
 
   // Local copy so the card reacts instantly even if a parent does not track engagement state.
   const [local, setLocal] = useState<SocialPost>(post);
@@ -379,6 +391,7 @@ export function WallPostCard({
 
   return (
     <article
+      id={"post-" + post.id}
       data-layout={layout}
       className={
         feed
@@ -812,12 +825,35 @@ export function WallPostCard({
           </>
         )}
 
+        {feed && (
+          <button
+            type="button"
+            onClick={openSendTo}
+            aria-label={"Send post by @" + authorHandle + " to a friend or squad"}
+            title="Send to"
+            className={iconBtn}
+          >
+            <Send className="size-6" aria-hidden="true" />
+          </button>
+        )}
+
         {onShare && (
           <button type="button" onClick={() => onShare(post)} aria-label="Share" title="Share" className={iconBtn}>
             <Share2 className="size-6" aria-hidden="true" />
           </button>
         )}
       </div>
+
+      {feed && (
+        <SendToModal
+          open={sendOpen}
+          onClose={() => setSendOpen(false)}
+          eventId={post.id}
+          eventTitle={postSharePreview(post)}
+          kind="post"
+          shareText={postShareText(post, typeof window !== "undefined" ? window.location.origin : "")}
+        />
+      )}
 
       {signInPrompt && (
         <p className={"mt-2 text-xs text-muted " + inset} role="status">
