@@ -117,9 +117,9 @@ export function HomeCommunityPosts() {
     <section
       id="community-posts"
       aria-labelledby="home-community-posts-heading"
-      className="mx-auto w-full max-w-xl border-b border-line px-4 py-4"
+      className="mx-auto w-full max-w-xl border-b border-line pb-1"
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
         <div className="flex items-center gap-2">
           <Sparkles className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
           <h2 id="home-community-posts-heading" className="text-sm font-bold tracking-tight text-paper">
@@ -135,16 +135,17 @@ export function HomeCommunityPosts() {
         </Link>
       </div>
 
-      <div className="mb-3">
+      <div className="px-4 pb-1" data-testid="home-feed-mode-tabs">
         <FeedModeTabs mode={mode} onChange={setMode} size="sm" />
       </div>
 
       {mode === "following" && loaded && posts.length === 0 ? (
-        <FollowingEmptyState signedIn={signedIn} followingCount={followingCount} onShowForYou={() => setMode("for_you")} />
+        <div className="px-4 pt-2"><FollowingEmptyState signedIn={signedIn} followingCount={followingCount} onShowForYou={() => setMode("for_you")} /></div>
       ) : (
-      <div className="space-y-3">
+      <div className="flex flex-col">
         {posts.map((post) => (
           <WallPostCard
+            layout="feed"
             key={post.id}
             post={post}
             onPostChange={handlePostChange}

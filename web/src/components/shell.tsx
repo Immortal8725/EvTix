@@ -180,7 +180,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <header ref={headerRef} className="sticky top-0 z-30 border-b border-line bg-page text-paper">
+      <header ref={headerRef} className="sticky top-0 z-40 border-b border-line bg-page text-paper" style={{ backgroundColor: "var(--bg)" }}>
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 pb-1 pt-2 sm:flex sm:justify-between sm:gap-4 sm:py-2">
           <div className="col-start-1 row-start-1 flex items-center gap-1">
           <MenuDrawerButton user={user} />

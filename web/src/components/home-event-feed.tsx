@@ -14,6 +14,7 @@ import { useLocalReaction, useSignedInId, useStoryLike, useStoryReplies } from "
 import { EventCard } from "@/components/events/EventCard";
 import { MentionText, SendEventButton } from "@/components/social-phases-ui";
 import { HomeCommunityPosts } from "@/components/home-community-posts";
+import { commentLinkLabel } from "@/lib/feed-card";
 import { UserStoriesStripItems } from "@/components/user-stories";
 import type { Event } from "@/types/event";
 import { cleanReply, REACTIONS, reactionLabel, REPLY_MAX, type ReactionEmoji } from "@/lib/reactions";
@@ -384,7 +385,7 @@ function PostComments({ event, open, onOpen }: { event: FeedEvent; open: boolean
     <div className="space-y-2">
       {!open && (
         <button type="button" onClick={onOpen} className="text-sm text-muted hover:text-paper">
-          {total === 0 ? "Add a comment" : "View all " + countLabel(total, "comment", "comments")}
+          {commentLinkLabel(total)}
         </button>
       )}
       {open && (
@@ -720,6 +721,33 @@ function TicketSelect({ event }: { event: FeedEvent }) {
   );
 }
 
+/**
+ * Home feed poster. Renders at the poster's natural aspect ratio, full width, capped in height,
+ * with object-contain on a neutral backdrop, so wide landscape banners (e.g. "THE PROTEAS VS ENGLAND")
+ * always show their full headline instead of being cropped by a fixed 4:5 object-cover frame.
+ * Portrait and square posters still span the full width edge to edge.
+ */
+function FeedPoster({ src, title }: { src?: string | null; title: string }) {
+  const [broken, setBroken] = useState(false);
+  if (!src || broken) {
+    return <Banner src={undefined} title={title} className="feed-post-photo aspect-[4/5] h-auto" size="hero" />;
+  }
+  return (
+    <div className="flex w-full items-center justify-center bg-raised">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={"Poster for " + title}
+        loading="lazy"
+        decoding="async"
+        onError={() => setBroken(true)}
+        data-testid="feed-event-poster"
+        className="feed-post-photo block h-auto max-h-[520px] w-full object-contain"
+      />
+    </div>
+  );
+}
+
 function FeedPost({ event }: { event: FeedEvent }) {
   const page = eventPath(event);
   const external = isExternal(event);
@@ -751,7 +779,7 @@ function FeedPost({ event }: { event: FeedEvent }) {
       </header>
       <Link href={page} className="block bg-raised" aria-label={"Open " + event.title}>
         {/* On phones the photo is capped so the like row and Interested / Going sit above the fixed bottom tabs on first view. */}
-        <Banner src={event.bannerImageUrl} title={event.title} className="feed-post-photo aspect-[4/5] h-auto" size="hero" fit="cover" />
+        <FeedPoster src={event.bannerImageUrl} title={event.title} />
       </Link>
       <div className="flex items-center gap-1 px-2 pt-2">
         <LikeButton event={event} />
