@@ -14,6 +14,7 @@ import { CommentReactions, useLocalReaction, usePostReplies, useSignedInId, useS
 import { EventCard } from "@/components/events/EventCard";
 import { MentionText, SendEventButton } from "@/components/social-phases-ui";
 import { HomeCommunityPosts } from "@/components/home-community-posts";
+import { UserStoriesStripItems } from "@/components/user-stories";
 import type { Event } from "@/types/event";
 import { cleanReply, REACTIONS, reactionLabel, REPLY_MAX, type ReactionEmoji } from "@/lib/reactions";
 
@@ -635,30 +636,38 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<number | null>(null);
 
-  if (posts.length === 0) return <HomeCommunityPosts />;
+  const storiesStrip = (
+    <nav aria-label="Stories" className="border-b border-line" data-testid="home-stories-strip">
+      <ul className="mx-auto flex max-w-xl gap-3 overflow-x-auto px-4 py-4">
+        <UserStoriesStripItems />
+        {stories.map((s, i) => (
+          <li key={s.id} className="w-[4.5rem] shrink-0">
+            <button type="button" onClick={() => setOpen(i)} aria-label={"View story, " + s.title} className="flex w-full flex-col items-center gap-1">
+              <span className="block rounded-full bg-gold p-0.5">
+                <span className="block size-14 overflow-hidden rounded-full border-2 border-[var(--bg)] bg-raised">
+                  <Banner src={s.bannerImageUrl} title={s.title} className="h-full" size="thumb" />
+                </span>
+              </span>
+              <span className="line-clamp-2 w-full text-center text-xs leading-tight text-paper">{s.title}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+
+  if (posts.length === 0)
+    return (
+      <>
+        {storiesStrip}
+        <HomeCommunityPosts />
+      </>
+    );
 
   return (
     <section id="event-feed" aria-label="Upcoming events feed" className="bg-page text-paper">
       <h2 className="sr-only">Upcoming events</h2>
-      {stories.length > 0 && (
-        <nav aria-label="Event stories" className="border-b border-line">
-          <ul className="mx-auto flex max-w-xl gap-3 overflow-x-auto px-4 py-4">
-            {stories.map((s, i) => (
-              <li key={s.id} className="w-20 shrink-0">
-                <button type="button" onClick={() => setOpen(i)} aria-label={"View story, " + s.title} className="flex w-full flex-col items-center gap-1">
-                  <span className="block rounded-full bg-gold p-0.5">
-                    <span className="block size-14 overflow-hidden rounded-full border-2 border-[var(--bg)] bg-raised">
-                      <Banner src={s.bannerImageUrl} title={s.title} className="h-full" size="thumb" />
-                    </span>
-                  </span>
-                  <span className="w-full text-center text-xs leading-tight text-paper">{s.title}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
-
+      {storiesStrip}
       <HomeCommunityPosts />
 
       <div className="mx-auto flex w-full max-w-xl flex-col">

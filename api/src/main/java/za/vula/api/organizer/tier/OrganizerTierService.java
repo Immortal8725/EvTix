@@ -58,6 +58,23 @@ public class OrganizerTierService {
 		return res;
 	}
 
+	/** Postgres drivers may hand back timestamptz as OffsetDateTime or java.sql.Timestamp depending on version. */
+	static OffsetDateTime toOffset(Object v) {
+		if (v == null) {
+			return null;
+		}
+		if (v instanceof OffsetDateTime o) {
+			return o;
+		}
+		if (v instanceof java.sql.Timestamp t) {
+			return t.toInstant().atOffset(java.time.ZoneOffset.UTC);
+		}
+		if (v instanceof java.time.Instant i) {
+			return i.atOffset(java.time.ZoneOffset.UTC);
+		}
+		return null;
+	}
+
 	public Tier getEffectiveTier(UUID userId) {
 		if (userId == null) {
 			return Tier.FREE;
@@ -90,8 +107,8 @@ public class OrganizerTierService {
 		if (!rows.isEmpty()) {
 			Map<String, Object> r = rows.get(0);
 			status = String.valueOf(r.get("status"));
-			startedAt = (OffsetDateTime) r.get("started_at");
-			expiresAt = (OffsetDateTime) r.get("expires_at");
+			startedAt = toOffset(r.get("started_at"));
+			expiresAt = toOffset(r.get("expires_at"));
 			effective = OrganizerTierRules.effectiveTier(
 					(String) r.get("tier"), status, expiresAt, OffsetDateTime.now());
 		}
@@ -105,6 +122,7 @@ public class OrganizerTierService {
 		entitlements.put("tier1Insights", effective.isAtLeast(Tier.TIER_1));
 		entitlements.put("tier2Insights", effective.isAtLeast(Tier.TIER_2));
 		entitlements.put("tier3TrendRadar", effective.isAtLeast(Tier.TIER_3));
+		entitlements.put("recurringStories", effective.isAtLeast(Tier.TIER_3));
 
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("tier", effective.name());

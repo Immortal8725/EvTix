@@ -307,7 +307,8 @@ public final class OrganizerTierRules {
 							"Black & Gold Premier Crown emblem",
 							"Featured Explore slots eligibility",
 							"City-wide Trend Radar before you book a venue",
-							"VIP opt-in early-access list count & reduced platform fee badge"),
+							"VIP opt-in early-access list count & reduced platform fee badge",
+							"Recurring Stories — auto-republish daily or weekly on the Home strip"),
 					List.of(
 							"Everything in Tier 2",
 							"City-wide Trend Radar (heating-up areas & rising genres)",
