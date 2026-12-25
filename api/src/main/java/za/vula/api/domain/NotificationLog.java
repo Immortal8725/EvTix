@@ -25,6 +25,13 @@ public class NotificationLog {
 	private String body;
 	private String status = "sent";
 	private OffsetDateTime sentAt;
+	/** Where tapping the notification should take the user (engagement notifications). */
+	@Column(length = 400)
+	private String link;
+	private UUID actorUserId;
+	private String dedupeKey;
+	/** Null while unread (only engagement notifications start unread). */
+	private OffsetDateTime readAt;
 
 	@PrePersist
 	void persist() {

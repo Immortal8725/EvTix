@@ -21,6 +21,7 @@ import za.vula.api.organizer.tier.OrganizerTierRules.Tier;
 import za.vula.api.organizer.tier.OrganizerTierService;
 import za.vula.api.security.AccessPolicy;
 import za.vula.api.security.AuthUser;
+import za.vula.api.service.EngagementNotificationService;
 
 /**
  * Server-backed 24-hour Stories and Premier Promoter (Tier 3, R899/mo) Recurring Stories.
@@ -33,10 +34,13 @@ public class StoryService {
 
 	private final NamedParameterJdbcTemplate db;
 	private final OrganizerTierService tiers;
+	private final EngagementNotificationService engagementNotifications;
 
-	public StoryService(NamedParameterJdbcTemplate db, OrganizerTierService tiers) {
+	public StoryService(NamedParameterJdbcTemplate db, OrganizerTierService tiers,
+			EngagementNotificationService engagementNotifications) {
 		this.db = db;
 		this.tiers = tiers;
+		this.engagementNotifications = engagementNotifications;
 	}
 
 	public record CreateStoryRequest(
@@ -487,6 +491,7 @@ public class StoryService {
 					ON CONFLICT (story_id, user_id) DO UPDATE SET emoji = EXCLUDED.emoji, created_at = NOW()
 					""",
 					new MapSqlParameterSource("s", storyId).addValue("u", user.id()).addValue("e", emoji));
+			engagementNotifications.storyReaction(storyId, user.id(), emoji);
 		}
 		return reactionState(storyId, user.id());
 	}
@@ -532,6 +537,7 @@ public class StoryService {
 		db.update(
 				"INSERT INTO story_replies (id, story_id, user_id, body) VALUES (:id, :s, :u, :b)",
 				new MapSqlParameterSource("id", id).addValue("s", storyId).addValue("u", user.id()).addValue("b", body));
+		engagementNotifications.storyReply(storyId, user.id(), id, body);
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("id", id.toString());
 		out.put("storyId", storyId.toString());
