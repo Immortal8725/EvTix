@@ -11,6 +11,7 @@ import { SocialAvatar } from "@/components/social-ui";
 import { MentionText, SharedEventPreview } from "@/components/social-phases-ui";
 import { OutgoingTicks } from "@/components/chat-ticks";
 import type { DmMessage } from "@/lib/social-phases";
+import { readDraftParam } from "@/lib/market-grid";
 
 export default function MessageThreadPage() {
   const params = useParams<{ id: string }>();
@@ -24,6 +25,12 @@ export default function MessageThreadPage() {
   useEffect(() => {
     if (!threadId) return;
     fetchDmThread(threadId).then(setThread).catch(() => setThread(null));
+  }, [threadId]);
+
+  // Message Seller prefill: ?draft= fills the composer once, so the buyer can edit before sending.
+  useEffect(() => {
+    const draft = readDraftParam(window.location.search);
+    if (draft) setDraft((cur) => cur || draft);
   }, [threadId]);
 
   // Keep ticks current: re-read the thread quietly so delivered ticks turn gold once the other person reads.

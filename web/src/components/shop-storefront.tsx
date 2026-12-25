@@ -1,6 +1,7 @@
 "use client";
 
 import { WallPostCard } from "@/components/wall-post-card";
+import { messageSellerHref } from "@/lib/market-grid";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -41,7 +42,7 @@ import {
 
 type Tab = "menu" | "posts" | "ratings";
 
-function MenuItemCard({ item, shopName, phone }: { item: ShopItem; shopName: string; phone?: string | null }) {
+function MenuItemCard({ item, shopName, phone, sellerHandle }: { item: ShopItem; shopName: string; phone?: string | null; sellerHandle?: string | null }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
 
@@ -161,7 +162,7 @@ function MenuItemCard({ item, shopName, phone }: { item: ShopItem; shopName: str
             </a>
           ) : (
             <Link
-              href="/messages"
+              href={messageSellerHref(sellerHandle, item.name || shopName)}
               className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gold px-3.5 text-xs font-semibold text-ink hover:bg-gold-hover"
             >
               <MessageCircle className="size-3.5" aria-hidden="true" />
@@ -373,7 +374,7 @@ export function ShopStorefront({ slug }: { slug: string }) {
               </a>
             ) : (
               <Link
-                href="/messages"
+                href={messageSellerHref(shop.ownerHandle, shop.name)}
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover"
               >
                 <MessageCircle className="size-4" aria-hidden="true" />
@@ -447,7 +448,7 @@ export function ShopStorefront({ slug }: { slug: string }) {
                 <h3 className="font-display text-xl text-paper">{category}</h3>
                 <div className="space-y-3">
                   {catItems.map((item) => (
-                    <MenuItemCard key={item.id} item={item} shopName={shop.name} phone={shop.whatsappOrPhone} />
+                    <MenuItemCard key={item.id} item={item} shopName={shop.name} phone={shop.whatsappOrPhone} sellerHandle={shop.ownerHandle} />
                   ))}
                 </div>
               </section>

@@ -3,19 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Briefcase, Compass, Home, Plus, Ticket, UserRound } from "lucide-react";
+import { Briefcase, Compass, Home, Plus, Store, UserRound } from "lucide-react";
 import { CreateSheet } from "@/components/create-sheet";
 import { getToken, SESSION_EVENT } from "@/lib/api";
 import { fetchMyProfile } from "@/lib/social";
 
 /**
  * Main navigation tabs used in the desktop header (Home, Explore, Marketplace, Gigs, Profile).
+ * Marketplace opens the Azantix Market hub at /market.
  * On phones, the bottom bar balances 4 core tabs around a central gold "+" Create button.
  */
 export const HOME_TABS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/explore", label: "Explore", icon: Compass },
-  { href: "/resale", label: "Marketplace", icon: Ticket },
+  { href: "/market", label: "Marketplace", icon: Store },
   { href: "/jobs", label: "Gigs", icon: Briefcase },
   { href: "/profile", label: "Profile", icon: UserRound },
 ] as const;
@@ -26,13 +27,17 @@ const MOBILE_LEFT = [
 ] as const;
 
 const MOBILE_RIGHT = [
-  { href: "/resale", label: "Market", icon: Ticket },
+  { href: "/market", label: "Market", icon: Store },
   { href: "/profile", label: "Profile", icon: UserRound },
 ] as const;
 
 export function tabActive(path: string, href: string) {
   if (href === "/") return path === "/";
-  if (href === "/explore") return path.startsWith("/explore") || path.startsWith("/events/") || path.startsWith("/posts") || path.startsWith("/shops");
+  if (href === "/explore") return path.startsWith("/explore") || path.startsWith("/events/") || path.startsWith("/posts");
+  // The Market tab opens the /market hub; ticket resale (/resale) and shop pages live inside Market.
+  if (href === "/market") {
+    return path === "/market" || path.startsWith("/market/") || path === "/resale" || path.startsWith("/resale/") || path === "/shops" || path.startsWith("/shops/");
+  }
   if (href === "/profile" || href === "/tickets") {
     return path === "/profile" || path.startsWith("/u/") || path.startsWith("/tickets") || path.startsWith("/account");
   }

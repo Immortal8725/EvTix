@@ -9,6 +9,7 @@ import { searchPeople, type SocialProfile } from "@/lib/social";
 import { fetchDmThreads, startDmThread, type DmThreadSummary } from "@/lib/social-phases";
 import { SocialAvatar } from "@/components/social-ui";
 import { ChatTicks } from "@/components/chat-ticks";
+import { parseMessageSellerQuery } from "@/lib/market-grid";
 
 export default function MessagesInboxPage() {
   const router = useRouter();
@@ -19,6 +20,8 @@ export default function MessagesInboxPage() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SocialProfile[]>([]);
+  const [sellerIntent, setSellerIntent] = useState(false);
+  const [sellerError, setSellerError] = useState("");
 
   useEffect(() => {
     const signedIn = !!getToken();
@@ -46,6 +49,29 @@ export default function MessagesInboxPage() {
     return () => clearTimeout(timer);
   }, [query]);
 
+  // Message Seller from Market: /messages?to=@handle&about=Listing opens the chat with the seller
+  // and pre-fills "Hi, is [Listing] still available?" in the composer (never sent automatically).
+  useEffect(() => {
+    if (authed !== true) return;
+    const intent = parseMessageSellerQuery(window.location.search);
+    if (!intent) return;
+    let live = true;
+    setSellerIntent(true);
+    startDmThread(intent.handle)
+      .then((thread) => {
+        if (live) router.replace("/messages/" + thread.id + "?draft=" + encodeURIComponent(intent.draft));
+      })
+      .catch(() => {
+        if (!live) return;
+        setSellerIntent(false);
+        setSellerError("Could not open a chat with @" + intent.handle + " right now. Search for them above instead.");
+        setQuery("@" + intent.handle);
+      });
+    return () => {
+      live = false;
+    };
+  }, [authed, router]);
+
   async function openChatWith(handle: string) {
     try {
       const thread = await startDmThread(handle);
@@ -59,7 +85,7 @@ export default function MessagesInboxPage() {
     return (
       <div className="mx-auto max-w-lg space-y-4">
         <h1 className="font-display text-4xl">Messages</h1>
-        <p><Link href="/login?next=%2Fmessages" className="font-semibold text-gold underline">Sign in</Link> to message friends and share events.</p>
+        <p><Link href={"/login?next=" + encodeURIComponent("/messages" + (typeof window !== "undefined" ? window.location.search : ""))} className="font-semibold text-gold underline">Sign in</Link> to message friends and share events.</p>
       </div>
     );
   }
@@ -89,6 +115,15 @@ export default function MessagesInboxPage() {
           className="min-h-11 w-full bg-transparent text-sm text-paper placeholder:text-muted focus:outline-none"
         />
       </label>
+
+      {sellerIntent && (
+        <p role="status" className="rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-2 text-sm font-semibold text-[var(--gold-text)]">
+          Opening your chat with the seller…
+        </p>
+      )}
+      {sellerError && (
+        <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 px-3.5 py-2 text-sm text-danger">{sellerError}</p>
+      )}
 
       {results.length > 0 && (
         <ul className="divide-y divide-line rounded-2xl border border-line bg-[var(--card-bg)] px-3">

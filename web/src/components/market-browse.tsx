@@ -2,25 +2,30 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  CalendarDays,
+  CalendarPlus,
+  Check,
   ChefHat,
+  ChevronDown,
   Flame,
   MapPin,
+  MessageCircle,
   Scissors,
   Search,
   Shirt,
-  ShoppingBag,
   Sparkles,
-  Star,
   Store,
+  Tag,
   Ticket,
   UtensilsCrossed,
   Wrench,
+  X,
   type LucideIcon,
 } from "lucide-react";
+import { api } from "@/lib/api";
 import { browseShops, PREVIEW_SAMPLE_SHOPS, type ShopSummary } from "@/lib/shops";
+import { readFeedCity, saveFeedCity } from "@/lib/feed-algorithm";
 import type { DiscoveryEvent } from "@/lib/public-discovery";
 import {
   BUDGET_MAX_ZAR,
@@ -30,9 +35,9 @@ import {
   eventToListing,
   filterMarketListings,
   marketCategory,
-  marketCategoryCounts,
   marketParamsToQuery,
   parseMarketParams,
+  resaleToListing,
   resetSmartFilters,
   shopToListing,
   smartFiltersFor,
@@ -40,7 +45,15 @@ import {
   type MarketFilters,
   type MarketIcon,
   type MarketListing,
+  type MarketResaleSource,
 } from "@/lib/market-categories";
+import {
+  ALL_SA_LABEL,
+  MARKET_CITY_OPTIONS,
+  isNearbyListing,
+  marketCaption,
+  messageSellerHref,
+} from "@/lib/market-grid";
 
 const ICONS: Record<MarketIcon, LucideIcon> = {
   ticket: Ticket,
@@ -50,6 +63,17 @@ const ICONS: Record<MarketIcon, LucideIcon> = {
   wrench: Wrench,
   shirt: Shirt,
   store: Store,
+};
+
+/** Short labels for the horizontal category cards (the 7 canonical Azantix Market categories). */
+const SHORT_LABELS: Record<MarketCategorySlug, string> = {
+  tickets: "Tickets",
+  food: "Food & Drinks",
+  catering: "Catering",
+  beauty: "Beauty",
+  services: "Services",
+  fashion: "Fashion",
+  goods: "Local Shops",
 };
 
 /** Preview-only sample events, shown only when ?preview=sample is explicitly requested. */
@@ -72,16 +96,7 @@ const PREVIEW_SAMPLE_EXTRA_SHOPS: ShopSummary[] = [
   },
 ];
 
-function formatDate(iso?: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("en-ZA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Johannesburg" });
-}
-
-function formatRand(v: number): string {
-  return "R" + (Number.isInteger(v) ? v.toLocaleString("en-ZA") : v.toFixed(2));
-}
+type QuickFilter = "free" | "under200" | "resale" | null;
 
 export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[] }) {
   const searchParams = useSearchParams();
@@ -90,6 +105,23 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
   const [shops, setShops] = useState<ShopSummary[]>(isPreview ? [...PREVIEW_SAMPLE_SHOPS, ...PREVIEW_SAMPLE_EXTRA_SHOPS] : []);
   const [shopsLoading, setShopsLoading] = useState(!isPreview);
   const [shopsError, setShopsError] = useState("");
+  const [resale, setResale] = useState<MarketResaleSource[]>([]);
+  const [tab, setTab] = useState<"explore" | "local">("explore");
+  const [savedCity, setSavedCity] = useState("");
+  const [searchOpen, setSearchOpen] = useState(() => !!parseMarketParams(new URLSearchParams(searchParams.toString())).q);
+  const [cityOpen, setCityOpen] = useState(false);
+  const [sellOpen, setSellOpen] = useState(false);
+  const [quick, setQuick] = useState<QuickFilter>(null);
+  const [preview, setPreview] = useState<MarketListing | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setSavedCity(readFeedCity());
+  }, []);
+
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
 
   useEffect(() => {
     if (isPreview) return;
@@ -103,6 +135,14 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
       })
       .finally(() => {
         if (!cancelled) setShopsLoading(false);
+      });
+    // Fan resale tickets join the Tickets category; /resale itself stays exactly as it is.
+    api<{ listings: MarketResaleSource[] }>("/api/v1/resale")
+      .then((res) => {
+        if (!cancelled) setResale((res.listings || []).filter((r) => !r.status || r.status === "listed"));
+      })
+      .catch(() => {
+        if (!cancelled) setResale([]);
       });
     return () => {
       cancelled = true;
@@ -118,35 +158,75 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
     }
   }, [filters, isPreview]);
 
+  // Close sheets with Escape.
+  useEffect(() => {
+    if (!sellOpen && !preview && !cityOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setSellOpen(false);
+      setPreview(null);
+      setCityOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [sellOpen, preview, cityOpen]);
+
   const listings = useMemo<MarketListing[]>(() => {
     const events = isPreview ? PREVIEW_SAMPLE_EVENTS : initialEvents;
     return [
       ...events.map((e) => ({ ...eventToListing(e), isPreviewSample: isPreview || undefined })),
+      ...resale.map(resaleToListing),
       ...shops.map(shopToListing),
     ];
-  }, [initialEvents, shops, isPreview]);
+  }, [initialEvents, shops, resale, isPreview]);
 
-  const results = useMemo(() => filterMarketListings(listings, filters), [listings, filters]);
-  const counts = useMemo(() => marketCategoryCounts(listings, filters), [listings, filters]);
+  // "Local" narrows to the user's selected city, falling back to the city saved on Home.
+  const localCity = filters.city.trim() || savedCity.trim();
+  const effective = useMemo<MarketFilters>(
+    () => (tab === "local" && !filters.city.trim() && localCity ? { ...filters, city: localCity } : filters),
+    [filters, tab, localCity],
+  );
+
+  const results = useMemo(() => {
+    let out = filterMarketListings(listings, effective);
+    if (quick === "free") out = out.filter((l) => l.priceZar === 0);
+    if (quick === "under200") out = out.filter((l) => l.priceZar != null && l.priceZar > 0 && l.priceZar <= 200);
+    if (quick === "resale") out = out.filter((l) => l.kind === "resale");
+    // Price-first scanning: listings with a known rand price (or Free) come before listings whose
+    // price is only shown on the organiser's own ticket site. Order within each group is kept.
+    const priced = (l: MarketListing) => (l.priceZar != null && Number.isFinite(l.priceZar) ? 0 : 1);
+    return out
+      .map((l, i) => ({ l, i }))
+      .sort((a, b) => priced(a.l) - priced(b.l) || a.i - b.i)
+      .map((x) => x.l);
+  }, [listings, effective, quick]);
+
   const active = marketCategory(filters.cat);
   const smart = smartFiltersFor(filters.cat);
+  // Nearby badges compare against the chosen city, or the city saved on Home when browsing all of SA.
+  const nearbyCity = (tab === "local" ? localCity : filters.city.trim()) || savedCity.trim();
 
   const cities = useMemo(() => {
     const set = new Map<string, string>();
+    for (const c of MARKET_CITY_OPTIONS) set.set(c.toLowerCase(), c);
     for (const l of listings) {
       const c = l.city.trim();
       if (c && !set.has(c.toLowerCase())) set.set(c.toLowerCase(), c);
     }
-    return [...set.values()].sort((a, b) => a.localeCompare(b, "en-ZA"));
+    return [...set.values()];
   }, [listings]);
 
   const update = (patch: Partial<MarketFilters>) => setFilters((f) => ({ ...f, ...patch }));
-  const selectCat = (cat: MarketCategorySlug | "") =>
+  const selectCat = (cat: MarketCategorySlug | "") => {
+    setQuick(null);
     setFilters((f) => ({ ...resetSmartFilters(f), cat, sub: "" }));
+  };
+  const pickCity = (city: string) => {
+    update({ city });
+    if (city) saveFeedCity(city);
+    setCityOpen(false);
+  };
 
-  const pill = (on: boolean) =>
-    "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors " +
-    (on ? "border-gold bg-gold text-ink" : "border-line bg-[var(--surface)] text-paper hover:border-gold");
   const chip = (on: boolean) =>
     "inline-flex min-h-8 shrink-0 items-center rounded-full border px-3 text-[11px] font-semibold transition-colors " +
     (on ? "border-gold bg-gold/15 text-[var(--gold-text)]" : "border-line bg-[var(--surface)] text-muted hover:border-gold hover:text-paper");
@@ -158,117 +238,197 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
     filters.when !== "any" || filters.maxPrice != null || filters.addons || filters.guests != null || filters.urgent ||
     filters.houseCall || filters.budget || filters.rated || filters.condition !== "any";
 
+  const cityLabel = filters.city.trim() || (tab === "local" && localCity) || ALL_SA_LABEL;
+  const tabBtn = (on: boolean) =>
+    "inline-flex min-h-9 items-center rounded-full px-3.5 text-sm font-semibold transition-colors " +
+    (on ? "bg-gold/15 text-[var(--gold-text)]" : "text-muted hover:bg-input hover:text-paper");
+
   const previewSuffix = isPreview ? "?preview=sample" : "";
+  const listingHref = (l: MarketListing) => (l.isPreviewSample && l.kind === "shop" ? l.href + "?preview=sample" : l.href);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
-      {/* Header + unified search */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--gold-text)]">Azantix Market</p>
-          <h1 className="font-display text-3xl text-paper sm:text-4xl">Tickets, shops &amp; services</h1>
-          <p className="mt-1 text-sm text-muted">
-            One place to find event tickets, food, catering and backup, beauty, skills, fashion and local shops across South Africa.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={"/shops" + previewSuffix} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-[var(--surface)] px-3.5 text-sm font-semibold text-paper hover:border-gold">
-            <Store className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
-            Shops directory
-          </Link>
-          <Link href="/shops/manage" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-sm font-semibold text-ink hover:bg-gold-hover">
-            <ShoppingBag className="size-4" aria-hidden="true" />
-            Sell on Market
-          </Link>
-        </div>
+    <div className="-mx-4 -mt-6 mx-auto max-w-5xl md:mx-auto" data-testid="market-grid-page">
+      {/* Market header: bold title + expandable search (the hamburger lives in the app header, top-left). */}
+      <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-3">
+        <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-paper">Market</h1>
+        <button
+          type="button"
+          aria-label={searchOpen ? "Close Market search" : "Search the Market"}
+          aria-expanded={searchOpen}
+          aria-controls="market-search"
+          onClick={() => {
+            if (searchOpen) update({ q: "" });
+            setSearchOpen((v) => !v);
+          }}
+          className="inline-flex size-10 items-center justify-center rounded-full bg-[var(--surface)] text-paper hover:text-gold"
+        >
+          {searchOpen ? <X className="size-5" aria-hidden="true" /> : <Search className="size-5" aria-hidden="true" />}
+        </button>
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <label className="focus-shell flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-line bg-input px-3.5 text-muted focus-within:ring-2 focus-within:ring-gold">
-          <Search className="size-4 shrink-0" aria-hidden="true" />
-          <span className="sr-only">Search the Market</span>
-          <input
-            type="search"
-            value={filters.q}
-            onChange={(e) => update({ q: e.target.value })}
-            placeholder="Search events, kotas, caterers, barbers, merch…"
-            className="min-h-11 w-full bg-transparent text-sm text-paper placeholder:text-muted focus:outline-none"
-          />
-        </label>
-        <label className="focus-shell flex min-h-11 items-center gap-2 rounded-xl border border-line bg-input px-3 text-muted focus-within:ring-2 focus-within:ring-gold sm:w-56">
-          <MapPin className="size-4 shrink-0" aria-hidden="true" />
-          <span className="sr-only">City</span>
-          <input
-            type="text"
-            list="market-cities"
-            value={filters.city}
-            onChange={(e) => update({ city: e.target.value })}
-            placeholder="All cities"
-            className="min-h-11 w-full bg-transparent text-sm text-paper placeholder:text-muted focus:outline-none"
-          />
-          <datalist id="market-cities">
-            {cities.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-        </label>
+      {searchOpen && (
+        <div id="market-search" className="px-4 pb-1 pt-1">
+          <label className="focus-shell flex min-h-11 items-center gap-2 rounded-full border border-line bg-input px-4 text-muted focus-within:ring-2 focus-within:ring-gold">
+            <Search className="size-4 shrink-0" aria-hidden="true" />
+            <span className="sr-only">Search the Market</span>
+            <input
+              ref={searchRef}
+              type="search"
+              value={filters.q}
+              onChange={(e) => update({ q: e.target.value })}
+              placeholder="Search tickets, kotas, caterers, barbers, merch…"
+              className="min-h-11 w-full bg-transparent text-sm text-paper placeholder:text-muted focus:outline-none"
+            />
+          </label>
+        </div>
+      )}
+
+      {/* Sell / Explore / Local + city pin */}
+      <div className="flex items-center gap-1 px-3 pt-1">
+        <button type="button" onClick={() => setSellOpen(true)} className={tabBtn(false)} aria-haspopup="dialog">
+          Sell
+        </button>
+        <button type="button" aria-pressed={tab === "explore"} onClick={() => setTab("explore")} className={tabBtn(tab === "explore")}>
+          Explore
+        </button>
+        <button
+          type="button"
+          aria-pressed={tab === "local"}
+          onClick={() => {
+            setTab("local");
+            if (!filters.city.trim() && !savedCity.trim()) setCityOpen(true);
+          }}
+          className={tabBtn(tab === "local")}
+        >
+          Local
+        </button>
+        <div className="relative ml-auto">
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={cityOpen}
+            aria-label={"City: " + cityLabel}
+            onClick={() => setCityOpen((v) => !v)}
+            className="inline-flex min-h-9 max-w-[9.5rem] items-center gap-1 rounded-full px-2.5 text-sm font-semibold text-paper hover:bg-input"
+          >
+            <MapPin className="size-4 shrink-0 text-[var(--gold-text)]" aria-hidden="true" />
+            <span className="truncate">{cityLabel}</span>
+            <ChevronDown className="size-3.5 shrink-0 text-muted" aria-hidden="true" />
+          </button>
+          {cityOpen && (
+            <>
+              <button type="button" aria-label="Close city list" className="fixed inset-0 z-40 cursor-default" onClick={() => setCityOpen(false)} />
+              <ul role="listbox" aria-label="Choose a city" className="absolute right-0 z-50 mt-1 max-h-72 w-48 overflow-y-auto rounded-2xl border border-line bg-card p-1.5 shadow-xl">
+                {["", ...cities].map((c) => {
+                  const on = (filters.city.trim() || "").toLowerCase() === c.toLowerCase();
+                  return (
+                    <li key={c || "all"}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={on}
+                        onClick={() => pickCity(c)}
+                        className={"flex min-h-10 w-full items-center justify-between rounded-xl px-3 text-left text-sm " + (on ? "bg-input font-semibold text-[var(--gold-text)]" : "text-paper hover:bg-input")}
+                      >
+                        {c || ALL_SA_LABEL}
+                        {on && <Check className="size-4" aria-hidden="true" />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </div>
       </div>
 
       {isPreview && (
-        <div className="rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-2 text-xs font-semibold text-[var(--gold-text)]">
+        <div className="mx-4 mt-2 rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-2 text-xs font-semibold text-[var(--gold-text)]">
           Preview sample mode — every listing below is sample data for visual review, not a real event or shop.
         </div>
       )}
 
-      {/* Level-1 categories */}
-      <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]" role="tablist" aria-label="Market categories">
-        <div className="flex w-max items-center gap-2 pb-1">
-          <button type="button" role="tab" aria-selected={!filters.cat} onClick={() => selectCat("")} className={pill(!filters.cat)}>
-            <Sparkles className="size-3.5" aria-hidden="true" />
-            All
-            <span className="opacity-70">{counts.all ?? 0}</span>
+      {/* Horizontal category cards */}
+      <div className="mt-2 overflow-x-auto px-4 [scrollbar-width:none]" role="tablist" aria-label="Market categories">
+        <div className="flex w-max items-stretch gap-2 pb-1">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!filters.cat}
+            onClick={() => selectCat("")}
+            className={
+              "flex h-[74px] w-[84px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border text-center transition-colors " +
+              (!filters.cat ? "border-gold bg-gold/15 text-[var(--gold-text)]" : "border-line bg-[var(--surface)] text-paper hover:border-gold")
+            }
+          >
+            <Sparkles className="size-6" aria-hidden="true" />
+            <span className="text-[11px] font-semibold leading-tight">All</span>
           </button>
           {MARKET_CATEGORIES.map((c) => {
             const Icon = ICONS[c.icon];
             const on = filters.cat === c.slug;
             return (
-              <button key={c.slug} type="button" role="tab" aria-selected={on} onClick={() => selectCat(c.slug)} className={pill(on)}>
-                <Icon className="size-3.5" aria-hidden="true" />
-                {c.label}
-                <span className="opacity-70">{counts[c.slug] ?? 0}</span>
+              <button
+                key={c.slug}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => selectCat(on ? "" : c.slug)}
+                className={
+                  "flex h-[74px] w-[84px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 text-center transition-colors " +
+                  (on ? "border-gold bg-gold/15 text-[var(--gold-text)]" : "border-line bg-[var(--surface)] text-paper hover:border-gold")
+                }
+              >
+                <Icon className="size-6" aria-hidden="true" />
+                <span className="text-[11px] font-semibold leading-tight">{SHORT_LABELS[c.slug]}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Level-2 subcategories */}
-      {active && (
-        <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]" aria-label={active.label + " subcategories"}>
-          <div className="flex w-max items-center gap-1.5 pb-1">
-            <button type="button" aria-pressed={!filters.sub} onClick={() => update({ sub: "" })} className={chip(!filters.sub)}>
-              All {active.label}
+      {/* Quick chips + subcategories when a category is active */}
+      <div className="mt-2 overflow-x-auto px-4 [scrollbar-width:none]" aria-label="Quick filters">
+        <div className="flex w-max items-center gap-1.5 pb-1">
+          <button type="button" aria-pressed={quick === "free"} onClick={() => setQuick(quick === "free" ? null : "free")} className={chip(quick === "free")}>
+            Free
+          </button>
+          <button type="button" aria-pressed={quick === "under200"} onClick={() => setQuick(quick === "under200" ? null : "under200")} className={chip(quick === "under200")}>
+            Under R200
+          </button>
+          {(filters.cat === "tickets" || filters.cat === "") && (
+            <button type="button" aria-pressed={quick === "resale"} onClick={() => setQuick(quick === "resale" ? null : "resale")} className={chip(quick === "resale")}>
+              Resale
             </button>
-            {active.subcategories.map((s) => (
-              <button
-                key={s.slug}
-                type="button"
-                aria-pressed={filters.sub === s.slug}
-                onClick={() => update({ sub: filters.sub === s.slug ? "" : s.slug })}
-                className={chip(filters.sub === s.slug)}
-                title={s.slug === "urgent-backup" ? "Same-day / 3-hour rescue" : undefined}
-              >
-                {s.slug === "urgent-backup" && <Flame className="mr-1 size-3" aria-hidden="true" />}
-                {s.label}
-              </button>
-            ))}
-          </div>
+          )}
+          {quick === "resale" && (
+            <Link href="/resale" className="inline-flex min-h-8 shrink-0 items-center rounded-full px-2 text-[11px] font-semibold text-[var(--gold-text)] underline-offset-2 hover:underline">
+              Open resale page
+            </Link>
+          )}
+          {active && (
+            <>
+              <span className="mx-0.5 h-5 w-px shrink-0 bg-line" aria-hidden="true" />
+              {active.subcategories.map((s) => (
+                <button
+                  key={s.slug}
+                  type="button"
+                  aria-pressed={filters.sub === s.slug}
+                  onClick={() => update({ sub: filters.sub === s.slug ? "" : s.slug })}
+                  className={chip(filters.sub === s.slug)}
+                >
+                  {s.slug === "urgent-backup" && <Flame className="mr-1 size-3" aria-hidden="true" />}
+                  {s.label}
+                </button>
+              ))}
+            </>
+          )}
         </div>
-      )}
+      </div>
 
       {/* Category-aware smart filters */}
       {smart.length > 0 && (
-        <section aria-label="Smart filters" className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-card p-3">
+        <section aria-label="Smart filters" className="mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-card p-3">
           {smart.includes("when") && (
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Date">
               {([["any", "Any date"], ["weekend", "This weekend"], ["week", "This week"]] as const).map(([v, label]) => (
@@ -279,7 +439,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
             </div>
           )}
           {smart.includes("maxPrice") && (
-            <label className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper">
+            <label className="focus-shell inline-flex min-h-9 items-center gap-2 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper focus-within:ring-2 focus-within:ring-gold">
               Max price (R)
               <input
                 type="number"
@@ -345,12 +505,6 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
               ))}
             </div>
           )}
-          {smart.includes("nearby") && (
-            <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-muted">
-              <MapPin className="size-3.5" aria-hidden="true" />
-              {filters.city ? "Nearby: " + filters.city : "Nearby: pick a city above"}
-            </span>
-          )}
           {smartActive && (
             <button type="button" onClick={() => setFilters((f) => ({ ...resetSmartFilters(f), sub: f.sub }))} className="ml-auto text-xs font-semibold text-muted underline-offset-2 hover:text-paper hover:underline">
               Clear filters
@@ -359,100 +513,187 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
         </section>
       )}
 
-      <div className="flex items-center justify-between text-xs text-muted" aria-live="polite">
-        <span>
-          {results.length} {results.length === 1 ? "listing" : "listings"}
-          {active ? " in " + active.label : ""}
-        </span>
-        {shopsLoading && <span>Loading shops…</span>}
+      {/* Section heading */}
+      <div className="flex items-end justify-between gap-3 px-4 pb-2 pt-4" aria-live="polite">
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-paper">
+            {active ? active.label : tab === "local" ? "Near you" : "New for you"}
+          </h2>
+          <p className="truncate text-sm text-muted">
+            {results.length} {results.length === 1 ? "listing" : "listings"}
+            {nearbyCity ? " · near " + nearbyCity : " · Browse top picks near you."}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 text-xs text-muted">
+          {shopsLoading && <span>Loading…</span>}
+          <Link href={"/shops" + previewSuffix} className="font-semibold text-[var(--gold-text)] hover:underline">
+            Shops
+          </Link>
+        </div>
       </div>
 
       {shopsError && (
-        <div role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
+        <div role="alert" className="mx-4 mb-2 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
           Shops could not be loaded right now: {shopsError}
         </div>
       )}
 
+      {tab === "local" && !localCity && (
+        <div className="mx-4 mb-3 flex items-center justify-between gap-3 rounded-2xl border border-line bg-card p-3 text-sm text-muted">
+          <span>Pick your city to see local listings.</span>
+          <button type="button" onClick={() => setCityOpen(true)} className="inline-flex min-h-9 items-center rounded-full bg-gold px-3 text-xs font-semibold text-ink">
+            Choose city
+          </button>
+        </div>
+      )}
+
       {results.length === 0 && !shopsLoading ? (
-        <div className="rounded-2xl border border-line bg-card p-8 text-center">
+        <div className="mx-4 rounded-2xl border border-line bg-card p-8 text-center">
           <Sparkles className="mx-auto size-8 text-[var(--gold-text)]" aria-hidden="true" />
-          <h2 className="mt-3 font-display text-xl text-paper">Nothing here yet</h2>
+          <h2 className="mt-3 text-xl font-bold text-paper">Nothing here yet</h2>
           <p className="mt-1 text-sm text-muted">Try another category, clear a filter, or widen your search.</p>
           <button
             type="button"
-            onClick={() => setFilters({ ...EMPTY_MARKET_FILTERS })}
+            onClick={() => {
+              setQuick(null);
+              setTab("explore");
+              setFilters({ ...EMPTY_MARKET_FILTERS });
+            }}
             className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-line bg-[var(--surface)] px-4 text-sm font-semibold text-paper hover:border-gold"
           >
             Show all of Market
           </button>
         </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-x-2.5 gap-y-4 px-4 sm:grid-cols-3 lg:grid-cols-4" data-testid="market-grid">
           {results.map((l) => {
             const cat = marketCategory(l.category)!;
             const Icon = ICONS[cat.icon];
-            const sub = cat.subcategories.find((s) => s.slug === l.subcategory);
-            const href = l.isPreviewSample && l.kind === "shop" ? l.href + "?preview=sample" : l.href;
+            const cap = marketCaption(l);
+            const nearby = isNearbyListing(l.city, nearbyCity);
+            const canMessage = l.kind === "shop" && !!l.sellerHandle && !l.isPreviewSample;
             return (
-              <li key={l.id}>
-                <Link
-                  href={href}
-                  className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-card transition-colors hover:border-gold"
-                >
-                  <div className="relative flex aspect-[4/3] items-center justify-center bg-[var(--surface)]">
-                    {l.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={l.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
-                    ) : (
-                      <Icon className="size-9 text-[var(--gold-text)] opacity-70" aria-hidden="true" />
-                    )}
-                    <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-ink">
-                      <Icon className="size-3" aria-hidden="true" />
-                      {l.kind === "event" ? "Tickets" : cat.label}
-                    </span>
-                    {l.isPreviewSample && (
-                      <span className="absolute right-2 top-2 rounded-full border border-line bg-card px-2 py-0.5 text-[10px] font-semibold text-muted">
-                        Preview sample
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-1 flex-col gap-1 p-3">
-                    <h3 className="line-clamp-2 text-sm font-bold text-paper group-hover:text-[var(--gold-text)]">{l.title}</h3>
-                    {sub && <p className="text-[11px] font-semibold text-[var(--gold-text)]">{sub.label}</p>}
-                    {l.kind === "event" && l.startDateTime && (
-                      <p className="inline-flex items-center gap-1 text-[11px] text-muted">
-                        <CalendarDays className="size-3 shrink-0" aria-hidden="true" />
-                        {formatDate(l.startDateTime)}
-                      </p>
-                    )}
-                    {l.kind === "shop" && l.blurb && <p className="line-clamp-2 text-[11px] text-muted">{l.blurb}</p>}
-                    {l.urgent && (
-                      <p className="inline-flex w-fit items-center gap-1 rounded-full border border-gold/40 bg-gold/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--gold-text)]">
-                        <Flame className="size-3" aria-hidden="true" />
-                        Urgent backup ready
-                      </p>
-                    )}
-                    <div className="mt-auto flex items-center justify-between gap-2 pt-1.5 text-[11px] text-muted">
-                      <span className="inline-flex min-w-0 items-center gap-1 truncate">
-                        <MapPin className="size-3 shrink-0" aria-hidden="true" />
-                        <span className="truncate">{l.city || "South Africa"}</span>
-                      </span>
-                      {l.kind === "shop" && l.ratingCount ? (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-paper">
-                          <Star className="size-3 fill-[var(--gold)] text-[var(--gold)]" aria-hidden="true" />
-                          {Number(l.ratingAvg || 0).toFixed(1)}
-                        </span>
+              <li key={l.id} className="min-w-0">
+                <div className="relative">
+                  <Link href={listingHref(l)} className="group block overflow-hidden rounded-xl bg-[var(--surface)]" aria-label={cap.price + " · " + cap.title}>
+                    <div className="relative flex aspect-square items-center justify-center">
+                      {l.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={l.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+                      ) : (
+                        <Icon className="size-10 text-[var(--gold-text)] opacity-70" aria-hidden="true" />
+                      )}
+                      {nearby ? (
+                        <span className="absolute left-2 top-2 rounded-md bg-page/85 px-2 py-0.5 text-[11px] font-semibold text-paper shadow-sm backdrop-blur">Nearby</span>
+                      ) : l.kind === "resale" ? (
+                        <span className="absolute left-2 top-2 rounded-md bg-page/85 px-2 py-0.5 text-[11px] font-semibold text-paper shadow-sm backdrop-blur">Resale</span>
                       ) : null}
                     </div>
-                    <p className="text-xs font-bold text-paper">
-                      {l.priceZar == null ? (l.kind === "event" ? "See tickets" : "View") : l.priceZar === 0 ? "Free" : l.pricePrefix + formatRand(l.priceZar)}
-                    </p>
-                  </div>
+                  </Link>
+                  {canMessage && (
+                    <button
+                      type="button"
+                      aria-label={"Message seller about " + l.title}
+                      onClick={() => setPreview(l)}
+                      className="absolute bottom-2 right-2 inline-flex size-8 items-center justify-center rounded-full bg-page/85 text-paper shadow-sm backdrop-blur hover:text-gold"
+                    >
+                      <MessageCircle className="size-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                <Link href={listingHref(l)} className="mt-1.5 block min-w-0">
+                  <p className="truncate text-[15px] leading-snug text-paper">
+                    <span className="font-bold">{cap.price}</span>
+                    <span className="text-muted"> · </span>
+                    <span>{cap.title}</span>
+                  </p>
+                  <p className="truncate text-xs text-muted">
+                    {l.city || "South Africa"}
+                    {l.kind === "shop" && l.sellerName ? " · " + l.sellerName : l.kind === "resale" ? " · Fan resale" : ""}
+                  </p>
                 </Link>
               </li>
             );
           })}
         </ul>
+      )}
+
+      {/* Quick preview with one-tap Message Seller */}
+      {preview && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={"Preview " + preview.title}>
+          <button type="button" aria-label="Close preview" className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setPreview(null)} />
+          <div className="relative w-full max-w-md rounded-t-3xl border border-line bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-paper shadow-2xl sm:rounded-3xl">
+            <div className="flex gap-3">
+              <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--surface)]">
+                {preview.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={preview.imageUrl} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <Store className="size-7 text-[var(--gold-text)]" aria-hidden="true" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base text-paper">
+                  <span className="font-bold">{marketCaption(preview).price}</span> · {preview.title}
+                </p>
+                <p className="truncate text-xs text-muted">
+                  {[preview.city || "South Africa", preview.sellerName].filter(Boolean).join(" · ")}
+                </p>
+                {preview.blurb && <p className="mt-1 line-clamp-2 text-xs text-muted">{preview.blurb}</p>}
+              </div>
+              <button type="button" aria-label="Close preview" onClick={() => setPreview(null)} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface)]">
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Link
+                href={messageSellerHref(preview.sellerHandle, preview.title)}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-gold text-sm font-semibold text-ink hover:bg-gold-hover"
+              >
+                <MessageCircle className="size-4" aria-hidden="true" />
+                Message Seller
+              </Link>
+              <Link href={listingHref(preview)} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-[var(--surface)] text-sm font-semibold text-paper hover:border-gold">
+                View listing
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sell quick-action sheet */}
+      {sellOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label="Sell on Azantix Market">
+          <button type="button" aria-label="Close sell options" className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setSellOpen(false)} />
+          <div className="relative w-full max-w-md rounded-t-3xl border border-line bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-paper shadow-2xl sm:rounded-3xl">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-lg font-bold">Sell on Market</h2>
+              <button type="button" aria-label="Close sell options" onClick={() => setSellOpen(false)} className="inline-flex size-9 items-center justify-center rounded-full bg-[var(--surface)]">
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              {[
+                { href: "/shops/manage", label: "List a shop item", hint: "Food menus, fashion, beauty, services or goods", icon: Store },
+                { href: "/resale", label: "Resell a ticket", hint: "See fan resale, then list yours from My Tickets", icon: Tag },
+                { href: "/organizer/events/new", label: "Create an event", hint: "Launch tickets for your event", icon: CalendarPlus },
+              ].map(({ href, label, hint, icon: Icon }) => (
+                <Link key={href} href={href} onClick={() => setSellOpen(false)} className="flex items-center gap-3 rounded-2xl border border-line bg-[var(--surface)] p-3 hover:border-gold">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-[var(--gold-text)]">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{label}</span>
+                    <span className="block text-xs text-muted">{hint}</span>
+                  </span>
+                </Link>
+              ))}
+              <Link href="/resale" onClick={() => setSellOpen(false)} className="block pt-1 text-center text-xs font-semibold text-[var(--gold-text)] hover:underline">
+                Browse fan resale tickets
+              </Link>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
