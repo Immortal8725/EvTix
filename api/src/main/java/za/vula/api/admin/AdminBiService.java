@@ -15,6 +15,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import javax.sql.DataSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -39,6 +41,7 @@ public class AdminBiService {
 	private final NamedParameterJdbcTemplate db;
 	private final DataSource dataSource;
 	private final AdminService admin;
+	private static final Logger log = LoggerFactory.getLogger(AdminBiService.class);
 
 	public AdminBiService(NamedParameterJdbcTemplate db, DataSource dataSource, AdminService admin) {
 		this.db = db;
@@ -60,15 +63,17 @@ public class AdminBiService {
 		out.put("superAdmin", AccessPolicy.isSuperAdmin(me.getRole()));
 		out.put("generatedAtUtc", now.toString());
 
-		out.put("kpis", buildKpis(range, from, prevFrom, now, city));
-		out.put("revenueSeries", buildRevenueSeries(range, from, city));
-		out.put("eventsByCity", buildEventsByCity(from));
-		out.put("eventsByCategory", buildEventsByCategory(from, city));
-		out.put("topOrganisers", buildTopOrganisers(from, city));
-		out.put("payoutPipeline", buildPayoutPipeline(from));
-		out.put("systemHealth", buildSystemHealth(now));
+		// Each section is isolated: an unexpected failure in one query is logged and that
+		// section degrades to zeros/empty instead of failing the whole /admin dashboard with a 500.
+		out.put("kpis", section("kpis", () -> buildKpis(range, from, prevFrom, now, city), emptyKpis()));
+		out.put("revenueSeries", section("revenueSeries", () -> buildRevenueSeries(range, from, city), List.of()));
+		out.put("eventsByCity", section("eventsByCity", () -> buildEventsByCity(from), List.of()));
+		out.put("eventsByCategory", section("eventsByCategory", () -> buildEventsByCategory(from, city), List.of()));
+		out.put("topOrganisers", section("topOrganisers", () -> buildTopOrganisers(from, city), List.of()));
+		out.put("payoutPipeline", section("payoutPipeline", () -> buildPayoutPipeline(from), List.of()));
+		out.put("systemHealth", section("systemHealth", () -> buildSystemHealth(now), emptyHealth(now)));
 		out.put("trending", buildTrending(from, city));
-		out.put("powerBiEmbedUrl", getEmbedUrlRaw());
+		out.put("powerBiEmbedUrl", section("powerBiEmbedUrl", this::getEmbedUrlRaw, null));
 		return out;
 	}
 
@@ -197,39 +202,43 @@ public class AdminBiService {
 	// ---------- Overview builders ----------
 
 	private Map<String, Object> buildKpis(String range, Instant from, Instant prevFrom, Instant now, String city) {
-		Map<String, Object> curOrd = queryOrderTotals(from, null, city);
+		Map<String, Object> curOrd = section("kpis.orders", () -> queryOrderTotals(from, null, city), Map.of());
 		long grossRevenueCents = longVal(curOrd.get("gross_cents"));
 		long platformFeesCents = longVal(curOrd.get("fee_cents"));
-		long ticketsSold = queryTicketsSold(from, null, city);
-		long newUsers = queryNewUsers(from, null);
-		long activeUsers = queryActiveUsers(from, city);
+		long ticketsSold = section("kpis.ticketsSold", () -> queryTicketsSold(from, null, city), 0L);
+		long newUsers = section("kpis.newUsers", () -> queryNewUsers(from, null), 0L);
+		long activeUsers = section("kpis.activeUsers", () -> queryActiveUsers(from, city), 0L);
 
 		Double grossDelta = null;
 		Double ticketsDelta = null;
 		Double newUsersDelta = null;
 		if (!"all".equals(range) && from != null && prevFrom != null) {
-			Map<String, Object> prevOrd = queryOrderTotals(prevFrom, from, city);
-			grossDelta = computeDeltaPct(grossRevenueCents, longVal(prevOrd.get("gross_cents")));
-			ticketsDelta = computeDeltaPct(ticketsSold, queryTicketsSold(prevFrom, from, city));
-			newUsersDelta = computeDeltaPct(newUsers, queryNewUsers(prevFrom, from));
+			Map<String, Object> prevOrd = section("kpis.previousOrders", () -> queryOrderTotals(prevFrom, from, city), null);
+			if (prevOrd != null) grossDelta = computeDeltaPct(grossRevenueCents, longVal(prevOrd.get("gross_cents")));
+			Long prevTickets = section("kpis.previousTickets", () -> queryTicketsSold(prevFrom, from, city), null);
+			if (prevTickets != null) ticketsDelta = computeDeltaPct(ticketsSold, prevTickets);
+			Long prevUsers = section("kpis.previousNewUsers", () -> queryNewUsers(prevFrom, from), null);
+			if (prevUsers != null) newUsersDelta = computeDeltaPct(newUsers, prevUsers);
 		}
 
 		MapSqlParameterSource evParams = new MapSqlParameterSource();
-		String cityWhere = "";
+		final String cityWhere;
 		if (city != null) {
 			cityWhere = " WHERE LOWER(city) = LOWER(:city)";
 			evParams.addValue("city", city);
+		} else {
+			cityWhere = "";
 		}
-		Map<String, Object> evCounts = db.queryForMap(
+		Map<String, Object> evCounts = section("kpis.events", () -> db.queryForMap(
 				"SELECT COUNT(*) AS total_events, "
 						+ "COUNT(*) FILTER (WHERE status = 'published') AS published_events "
 						+ "FROM events" + cityWhere,
-				evParams);
+				evParams), Map.of());
 
-		Map<String, Object> pendingPayouts = db.queryForMap(
+		Map<String, Object> pendingPayouts = section("kpis.pendingPayouts", () -> db.queryForMap(
 				"SELECT COUNT(*) AS cnt, COALESCE(ROUND(SUM(amount) * 100), 0) AS cents "
 						+ "FROM payouts WHERE status IN ('pending', 'approved', 'scheduled')",
-				Map.of());
+				Map.of()), Map.of());
 
 		Map<String, Object> kpis = new LinkedHashMap<>();
 		kpis.put("grossRevenueCents", grossRevenueCents);
@@ -239,15 +248,15 @@ public class AdminBiService {
 		kpis.put("ticketsSoldDeltaPct", ticketsDelta);
 		kpis.put("publishedEvents", longVal(evCounts.get("published_events")));
 		kpis.put("totalEvents", longVal(evCounts.get("total_events")));
-		kpis.put("totalUsers", count("SELECT COUNT(*) FROM users"));
+		kpis.put("totalUsers", safeCount("kpis.totalUsers", "SELECT COUNT(*) FROM users"));
 		kpis.put("newUsersInRange", newUsers);
 		kpis.put("newUsersDeltaPct", newUsersDelta);
 		kpis.put("activeUsersInRange", activeUsers);
 		kpis.put("pendingPayoutsCents", longVal(pendingPayouts.get("cents")));
 		kpis.put("pendingPayoutsCount", longVal(pendingPayouts.get("cnt")));
-		kpis.put("openReportsCount", count("SELECT COUNT(*) FROM admin_reports WHERE status = 'open'"));
-		kpis.put("pendingApplicationsCount", count("SELECT COUNT(*) FROM organizers WHERE status = 'pending_review'"));
-		kpis.put("openSupportCount", count("SELECT COUNT(*) FROM support_requests WHERE status = 'open'"));
+		kpis.put("openReportsCount", safeCount("kpis.openReports", "SELECT COUNT(*) FROM admin_reports WHERE status = 'open'"));
+		kpis.put("pendingApplicationsCount", safeCount("kpis.pendingApplications", "SELECT COUNT(*) FROM organizers WHERE status = 'pending_review'"));
+		kpis.put("openSupportCount", safeCount("kpis.openSupport", "SELECT COUNT(*) FROM support_requests WHERE status = 'open'"));
 		return kpis;
 	}
 
@@ -397,7 +406,7 @@ public class AdminBiService {
 				+ "COALESCE((SELECT ROUND(SUM(o.total) * 100) FROM orders o JOIN events e3 ON e3.id = o.event_id "
 				+ "  WHERE COALESCE(NULLIF(TRIM(e3.city), ''), 'Unspecified') = COALESCE(NULLIF(TRIM(e.city), ''), 'Unspecified') "
 				+ "  AND o.status IN ('paid','completed')" + ordTime + "), 0) AS revenue_cents "
-				+ "FROM events e GROUP BY 1 ORDER BY revenue_cents DESC, tickets_sold DESC, events_count DESC LIMIT 12";
+				+ "FROM (SELECT ev.id, COALESCE(NULLIF(TRIM(ev.city), ''), 'Unspecified') AS city FROM events ev) e GROUP BY e.city ORDER BY revenue_cents DESC, tickets_sold DESC, events_count DESC LIMIT 12";
 
 		List<Map<String, Object>> rows = db.queryForList(sql, params);
 		List<Map<String, Object>> result = new ArrayList<>(rows.size());
@@ -430,7 +439,7 @@ public class AdminBiService {
 				+ "COALESCE((SELECT ROUND(SUM(o.total) * 100) FROM orders o JOIN events e3 ON e3.id = o.event_id "
 				+ "  WHERE COALESCE(NULLIF(TRIM(e3.category), ''), 'Other') = COALESCE(NULLIF(TRIM(e.category), ''), 'Other') "
 				+ "  AND o.status IN ('paid','completed')" + ordTime + cityAnd3 + "), 0) AS revenue_cents "
-				+ "FROM events e" + cityWhere + " GROUP BY 1 ORDER BY revenue_cents DESC, tickets_sold DESC, events_count DESC LIMIT 12";
+				+ "FROM (SELECT ev.id, ev.city, COALESCE(NULLIF(TRIM(ev.category), ''), 'Other') AS category FROM events ev) e" + cityWhere + " GROUP BY e.category ORDER BY revenue_cents DESC, tickets_sold DESC, events_count DESC LIMIT 12";
 
 		List<Map<String, Object>> rows = db.queryForList(sql, params);
 		List<Map<String, Object>> result = new ArrayList<>(rows.size());
@@ -523,24 +532,24 @@ public class AdminBiService {
 		Map<String, Object> health = new LinkedHashMap<>();
 		health.put("dbReachable", reachable);
 		health.put("dbLatencyMs", latencyMs);
-		health.put("totalPosts", count("SELECT COUNT(*) FROM social_posts"));
-		health.put("totalOrders", count("SELECT COUNT(*) FROM orders"));
-		health.put("totalEvents", count("SELECT COUNT(*) FROM events"));
-		health.put("pendingModerationCount", count("SELECT COUNT(*) FROM admin_reports WHERE status = 'open'"));
-		health.put("pendingDeletionsCount", count("SELECT COUNT(*) FROM data_deletion_requests WHERE status = 'pending'"));
-		health.put("pendingApplicationsCount", count("SELECT COUNT(*) FROM organizers WHERE status = 'pending_review'"));
-		health.put("openSupportCount", count("SELECT COUNT(*) FROM support_requests WHERE status = 'open'"));
+		health.put("totalPosts", safeCount("systemHealth.totalPosts", "SELECT COUNT(*) FROM social_posts"));
+		health.put("totalOrders", safeCount("systemHealth.totalOrders", "SELECT COUNT(*) FROM orders"));
+		health.put("totalEvents", safeCount("systemHealth.totalEvents", "SELECT COUNT(*) FROM events"));
+		health.put("pendingModerationCount", safeCount("systemHealth.pendingModerationCount", "SELECT COUNT(*) FROM admin_reports WHERE status = 'open'"));
+		health.put("pendingDeletionsCount", safeCount("systemHealth.pendingDeletionsCount", "SELECT COUNT(*) FROM data_deletion_requests WHERE status = 'pending'"));
+		health.put("pendingApplicationsCount", safeCount("systemHealth.pendingApplicationsCount", "SELECT COUNT(*) FROM organizers WHERE status = 'pending_review'"));
+		health.put("openSupportCount", safeCount("systemHealth.openSupportCount", "SELECT COUNT(*) FROM support_requests WHERE status = 'open'"));
 		health.put("serverTimestampUtc", now.toString());
 		return health;
 	}
 
 	private Map<String, Object> buildTrending(Instant from, String city) {
 		Map<String, Object> trending = new LinkedHashMap<>();
-		trending.put("topPosters", buildTopPosters(from, city));
-		trending.put("trendingEvents", buildTrendingEvents(from, city));
-		trending.put("trendingVenues", buildTrendingVenues(from, city));
-		trending.put("trendingCities", buildTrendingCities(from));
-		trending.put("topPosts", buildTopPosts(from, city));
+		trending.put("topPosters", section("trending.topPosters", () -> buildTopPosters(from, city), List.of()));
+		trending.put("trendingEvents", section("trending.trendingEvents", () -> buildTrendingEvents(from, city), List.of()));
+		trending.put("trendingVenues", section("trending.trendingVenues", () -> buildTrendingVenues(from, city), List.of()));
+		trending.put("trendingCities", section("trending.trendingCities", () -> buildTrendingCities(from), List.of()));
+		trending.put("topPosts", section("trending.topPosts", () -> buildTopPosts(from, city), List.of()));
 		return trending;
 	}
 
@@ -877,6 +886,51 @@ public class AdminBiService {
 
 	static String centsToZar(long cents) {
 		return BigDecimal.valueOf(cents, 2).toPlainString();
+	}
+
+	/**
+	 * Runs one dashboard section. On an unexpected runtime failure (e.g. a SQL error) logs a warning
+	 * with the section name and returns the fallback, so the rest of the overview still loads.
+	 */
+	private <T> T section(String name, java.util.function.Supplier<T> query, T fallback) {
+		try {
+			return query.get();
+		} catch (RuntimeException ex) {
+			Throwable root = ex;
+			while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+			log.warn("Admin BI section '{}' failed; returning fallback. {}: {}", name,
+					root.getClass().getSimpleName(), root.getMessage());
+			return fallback;
+		}
+	}
+
+	private long safeCount(String name, String sql) {
+		return section(name, () -> count(sql), 0L);
+	}
+
+	private static Map<String, Object> emptyKpis() {
+		Map<String, Object> kpis = new LinkedHashMap<>();
+		for (String k : List.of("grossRevenueCents", "platformFeesCents", "ticketsSold", "publishedEvents", "totalEvents",
+				"totalUsers", "newUsersInRange", "activeUsersInRange", "pendingPayoutsCents", "pendingPayoutsCount",
+				"openReportsCount", "pendingApplicationsCount", "openSupportCount")) {
+			kpis.put(k, 0L);
+		}
+		kpis.put("grossRevenueDeltaPct", null);
+		kpis.put("ticketsSoldDeltaPct", null);
+		kpis.put("newUsersDeltaPct", null);
+		return kpis;
+	}
+
+	private static Map<String, Object> emptyHealth(Instant now) {
+		Map<String, Object> health = new LinkedHashMap<>();
+		health.put("dbReachable", false);
+		health.put("dbLatencyMs", -1L);
+		for (String k : List.of("totalPosts", "totalOrders", "totalEvents", "pendingModerationCount",
+				"pendingDeletionsCount", "pendingApplicationsCount", "openSupportCount")) {
+			health.put(k, 0L);
+		}
+		health.put("serverTimestampUtc", now.toString());
+		return health;
 	}
 
 	private long count(String sql) {

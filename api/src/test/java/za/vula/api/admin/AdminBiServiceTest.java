@@ -139,4 +139,39 @@ class AdminBiServiceTest {
 		assertNull(AdminBiService.rangeStart("all", now));
 		assertThrows(ApiException.class, () -> AdminBiService.normalizeRange("365d"));
 	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void overviewDegradesOnlyTheFailingSectionInsteadOfReturning500() {
+		NamedParameterJdbcTemplate db = mock(NamedParameterJdbcTemplate.class);
+		DataSource ds = mock(DataSource.class);
+		AdminService admin = mock(AdminService.class);
+		User sup = new User();
+		sup.setId(UUID.randomUUID());
+		sup.grantRole("super_admin");
+		sup.setRole("super_admin");
+		when(admin.actor(StaffPermission.LOOKUP)).thenReturn(sup);
+
+		when(db.queryForMap(anyString(), any(MapSqlParameterSource.class)))
+				.thenReturn(Map.of("gross_cents", 1000L, "fee_cents", 50L, "total_events", 4L, "published_events", 3L));
+		when(db.queryForMap(anyString(), anyMap()))
+				.thenReturn(Map.of("cnt", 1L, "cents", 100L));
+		when(db.queryForObject(anyString(), any(MapSqlParameterSource.class), eq(Long.class))).thenReturn(2L);
+		when(db.queryForObject(anyString(), anyMap(), eq(Long.class))).thenReturn(7L);
+		when(db.queryForList(anyString(), any(MapSqlParameterSource.class))).thenReturn(List.of());
+		// Simulate the production failure in eventsByCity only.
+		when(db.queryForList(contains("AS events_count"), any(MapSqlParameterSource.class)))
+				.thenThrow(new org.springframework.jdbc.BadSqlGrammarException("eventsByCity", "SELECT",
+						new java.sql.SQLException("ERROR: subquery uses ungrouped column \"e.city\" from outer query")));
+		when(db.queryForList(anyString(), any(MapSqlParameterSource.class), eq(String.class))).thenReturn(List.of());
+
+		AdminBiService svc = new AdminBiService(db, ds, admin);
+		Map<String, Object> out = assertDoesNotThrow(() -> svc.overview("30d", null));
+		assertEquals(List.of(), out.get("eventsByCity"));
+		Map<String, Object> kpis = (Map<String, Object>) out.get("kpis");
+		assertEquals(1000L, kpis.get("grossRevenueCents"));
+		assertEquals(3L, kpis.get("publishedEvents"));
+		assertNotNull(out.get("trending"));
+		assertNotNull(out.get("systemHealth"));
+	}
 }
