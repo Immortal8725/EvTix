@@ -9,6 +9,13 @@ import { ExplorePreview, readGoingIds, readLikedIds } from "@/components/explore
 import { getToken, getUser, SESSION_EVENT } from "@/lib/api";
 import { placeLabel, type DiscoveryEvent } from "@/lib/public-discovery";
 import {
+  initialRotation,
+  mosaicSlots,
+  nextRotationSlot,
+  rotateSlot,
+  type RotationState,
+} from "@/lib/explore-tiles";
+import {
   LOCATION_STORAGE_KEY,
   cityPills,
   emptyProfile,
@@ -28,7 +35,10 @@ import {
 
 const PAGE = 30;
 const ROTATE_MS = 9000;
-const IDLE_MS = 4000;
+const FADE_EVERY_MS = 5000;
+const FADE_OUT_MS = 350;
+const FADE_IN_MS = 400;
+const INTERACT_PAUSE_MS = 2500;
 
 function currentUserId(): string | null {
   try {
@@ -175,7 +185,8 @@ export function ExploreGrid({
   const pills = useMemo(() => cityPills(events), [events]);
   const pillById = useMemo(() => new Map(ranked.map((r) => [r.event.id, r.pill])), [ranked]);
 
-  // Keep Explore alive: gently rotate recommended picks while the visitor is idle and no preview is open.
+  // Keep freshness current. Tile changes themselves use the fade rotation below,
+  // so the mosaic does not reshuffle underneath a visitor.
   useEffect(() => {
     if (tab !== "events" || q) return;
     const mark = () => {
@@ -185,8 +196,6 @@ export function ExploreGrid({
     names.forEach((n) => window.addEventListener(n, mark, { passive: true }));
     const timer = window.setInterval(() => {
       setNow(Date.now());
-      if (document.hidden || previewId || Date.now() - lastActive.current < IDLE_MS) return;
-      setSeed((s) => s + 1);
     }, ROTATE_MS);
     return () => {
       names.forEach((n) => window.removeEventListener(n, mark));
@@ -235,6 +244,108 @@ export function ExploreGrid({
     }
     positions.current = next;
   }, [ranked, shown, tab]);
+
+  const rankedIds = useMemo(() => ranked.map((r) => r.event.id), [ranked]);
+  const rankedKey = rankedIds.join("|") + "#" + shown;
+  const byId = useMemo(() => new Map(ranked.map((r) => [r.event.id, r])), [ranked]);
+  const [rotation, setRotation] = useState<RotationState>(() => initialRotation([], 0));
+  const [fade, setFade] = useState<{ slot: number; phase: "out" | "in" } | null>(null);
+  const rotationRef = useRef(rotation);
+  const fadeRef = useRef(fade);
+  const cursorRef = useRef(0);
+  const heldSlots = useRef(new Set<number>());
+  const interactUntil = useRef(0);
+  const reducedMotion = useRef(false);
+  const previewOpen = useRef(false);
+  useEffect(() => {
+    rotationRef.current = rotation;
+  }, [rotation]);
+  useEffect(() => {
+    fadeRef.current = fade;
+  }, [fade]);
+  useEffect(() => {
+    previewOpen.current = !!previewId;
+  }, [previewId]);
+
+  useEffect(() => {
+    setRotation(initialRotation(rankedIds, shown));
+    setFade(null);
+    cursorRef.current = 0;
+    // Reset the visible window when the ranked list or page size changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rankedKey]);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return;
+    const sync = () => {
+      reducedMotion.current = mq.matches;
+    };
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
+
+  // Disappear and appear: fade one tile out, swap in an off-screen event, fade it back in.
+  useEffect(() => {
+    if (tab !== "events") return;
+    let cancelled = false;
+    let outTimer = 0;
+    let inTimer = 0;
+
+    const busy = () =>
+      document.hidden ||
+      previewOpen.current ||
+      reducedMotion.current ||
+      Date.now() < interactUntil.current ||
+      Date.now() - lastActive.current < 1200 ||
+      heldSlots.current.size > 0;
+
+    const tick = () => {
+      if (cancelled || fadeRef.current || busy()) return;
+      const state = rotationRef.current;
+      if (state.pool.length === 0 || state.slots.length === 0) return;
+      const slot = nextRotationSlot(state.slots.length, cursorRef.current, heldSlots.current);
+      if (slot == null) return;
+      cursorRef.current = slot + 1;
+      setFade({ slot, phase: "out" });
+      outTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        // If the visitor grabbed this tile while it was fading out, put it back.
+        if (heldSlots.current.has(slot) || previewOpen.current) {
+          setFade(null);
+          return;
+        }
+        const swapped = rotateSlot(rotationRef.current, slot);
+        if (!swapped) {
+          setFade(null);
+          return;
+        }
+        rotationRef.current = swapped;
+        setRotation(swapped);
+        setFade({ slot, phase: "in" });
+        inTimer = window.setTimeout(() => {
+          if (!cancelled) setFade(null);
+        }, FADE_IN_MS);
+      }, FADE_OUT_MS);
+    };
+
+    const timer = window.setInterval(tick, FADE_EVERY_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.clearTimeout(outTimer);
+      window.clearTimeout(inTimer);
+    };
+  }, [tab, rankedKey]);
+
+  const markInteract = () => {
+    // Event handler, not render: the timestamp records when the visitor last interacted.
+    // eslint-disable-next-line react-hooks/purity
+    const t = Date.now();
+    interactUntil.current = t + INTERACT_PAUSE_MS;
+    lastActive.current = t;
+  };
 
   const previewIndex = previewId ? ranked.findIndex((r) => r.event.id === previewId) : -1;
   const previewItems = useMemo(() => ranked.map((r) => r.event), [ranked]);
@@ -371,33 +482,86 @@ export function ExploreGrid({
           {matches.length === 0 ? (
             <p className="px-4 py-10 text-center text-muted">{q ? "No events match your search." : "No upcoming public events are listed right now."}</p>
           ) : (
-            <ul ref={gridRef} className="explore-float-grid grid grid-cols-3 gap-1 px-1 pb-2" aria-label="Events">
-              {ranked.slice(0, shown).map((r, i) => {
-                const e = r.event;
-                const big = i % 9 === 2;
-                return (
-                  <li key={e.id} data-id={e.id} className={"explore-float-cell " + (big ? "col-span-2 row-span-2" : "")}>
-                    <button
-                      type="button"
-                      onClick={() => openPreview(e)}
-                      className="explore-float-tile group relative block aspect-square w-full overflow-hidden rounded-md bg-input text-left"
-                      style={{ animationDelay: "-" + ((i * 0.73) % 6).toFixed(2) + "s", animationDuration: (5.5 + ((i * 1.37) % 3)).toFixed(2) + "s" }}
-                      aria-label={"Preview " + e.title}
-                      aria-haspopup="dialog"
+            <ul
+              ref={gridRef}
+              className="explore-float-grid grid grid-flow-dense grid-cols-3 gap-1 px-1 pb-2"
+              aria-label="Events"
+              onScroll={markInteract}
+            >
+              {(() => {
+                const slotIds = rotation.slots.length ? rotation.slots : rankedIds.slice(0, shown);
+                const layout = mosaicSlots(slotIds.length);
+                return slotIds.map((id, i) => {
+                  const r = byId.get(id);
+                  if (!r) return null;
+                  const e = r.event;
+                  const slot = layout[i];
+                  const big = !!slot?.big;
+                  const fadingOut = fade?.slot === i && fade.phase === "out";
+                  const fadingIn = fade?.slot === i && fade.phase === "in";
+                  return (
+                    <li
+                      key={i}
+                      data-id={e.id}
+                      data-slot={i}
+                      className={
+                        "explore-float-cell " +
+                        (big ? "col-span-2 row-span-2 " : "") +
+                        (fadingOut ? "is-fading-out" : "") +
+                        (fadingIn ? " is-fading-in" : "")
+                      }
+                      style={
+                        slot
+                          ? {
+                              gridColumn: slot.colStart + " / span " + slot.colSpan,
+                              gridRow: slot.rowStart + " / span " + slot.rowSpan,
+                            }
+                          : undefined
+                      }
+                      onPointerEnter={() => {
+                        heldSlots.current.add(i);
+                        markInteract();
+                      }}
+                      onPointerLeave={() => {
+                        heldSlots.current.delete(i);
+                      }}
+                      onPointerDown={() => {
+                        heldSlots.current.add(i);
+                        markInteract();
+                      }}
+                      onPointerUp={() => {
+                        markInteract();
+                      }}
+                      onFocus={() => {
+                        heldSlots.current.add(i);
+                        markInteract();
+                      }}
+                      onBlur={() => {
+                        heldSlots.current.delete(i);
+                      }}
                     >
-                      <Banner src={e.bannerImageUrl} title={e.title} className="h-full w-full" size={big ? "hero" : "thumb"} fit="cover" />
-                      {r.pill && (
-                        <span className="absolute left-1 top-1 max-w-[calc(100%-0.5rem)] truncate rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--gold-2)] backdrop-blur">
-                          {r.pill}
+                      <button
+                        type="button"
+                        onClick={() => openPreview(e)}
+                        className="explore-float-tile group relative block aspect-square w-full overflow-hidden rounded-md bg-input text-left"
+                        style={{ animationDelay: "-" + ((i * 0.73) % 6).toFixed(2) + "s", animationDuration: (5.5 + ((i * 1.37) % 3)).toFixed(2) + "s" }}
+                        aria-label={"Preview " + e.title}
+                        aria-haspopup="dialog"
+                      >
+                        <Banner src={e.bannerImageUrl} title={e.title} className="h-full w-full" size={big ? "hero" : "thumb"} fit="cover" />
+                        {r.pill && (
+                          <span className="absolute left-1 top-1 max-w-[calc(100%-0.5rem)] truncate rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--gold-2)] backdrop-blur">
+                            {r.pill}
+                          </span>
+                        )}
+                        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-1.5 pb-1 pt-5 text-[11px] font-semibold leading-tight text-white">
+                          <span className="line-clamp-2">{e.title}</span>
                         </span>
-                      )}
-                      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-1.5 pb-1 pt-5 text-[11px] font-semibold leading-tight text-white">
-                        <span className="line-clamp-2">{e.title}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
+                      </button>
+                    </li>
+                  );
+                });
+              })()}
             </ul>
           )}
           {matches.length > shown && (
