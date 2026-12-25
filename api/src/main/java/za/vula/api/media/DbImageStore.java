@@ -31,7 +31,12 @@ public class DbImageStore implements ImageStore {
 		return "/api/v1/media/" + key;
 	}
 
-	@Override
+	/** Stored content type, e.g. video/mp4 for post videos. Null when missing. */
+	public String contentType(String key) {
+		var rows = db.queryForList("SELECT content_type FROM media_blobs WHERE storage_key = :k", new MapSqlParameterSource("k", key));
+		return rows.isEmpty() ? null : (String) rows.get(0).get("content_type");
+	}
+
 	public void delete(String key) {
 		db.update("DELETE FROM media_blobs WHERE storage_key = :k", new MapSqlParameterSource("k", key));
 	}

@@ -111,7 +111,15 @@ public class SocialPostService {
 			String feeling,
 			List<String> taggedHandles,
 			String backgroundStyle,
-			UUID eventId) {}
+			UUID eventId,
+			String videoUrl,
+			Integer videoDurationSec) {
+		/** Older callers (and tests) that do not send a video. */
+		public CreatePostRequest(UUID shopId, String caption, String imageUrl, String city, String postAs,
+				String feeling, List<String> taggedHandles, String backgroundStyle, UUID eventId) {
+			this(shopId, caption, imageUrl, city, postAs, feeling, taggedHandles, backgroundStyle, eventId, null, null);
+		}
+	}
 
 	public record RepostRequest(UUID postId, UUID shopId, UUID eventId, String caption, String postAs, UUID asShopId) {}
 
@@ -146,8 +154,13 @@ public class SocialPostService {
 		}
 		String caption = req.caption() == null ? "" : req.caption().trim();
 		String imageUrl = ShopRules.cleanUrl(req.imageUrl());
-		if (caption.isEmpty() && imageUrl == null) {
-			throw ApiException.bad("Add a caption or a photo to publish your post.");
+		String videoUrl = PostVideoRules.cleanVideoUrl(req.videoUrl());
+		Integer videoDurationSec = PostVideoRules.cleanDuration(videoUrl, req.videoDurationSec());
+		if (videoUrl != null && imageUrl != null) {
+			throw ApiException.bad("Add either a photo or a video, not both.");
+		}
+		if (caption.isEmpty() && imageUrl == null && videoUrl == null) {
+			throw ApiException.bad("Add a caption, a photo or a video to publish your post.");
 		}
 		if (caption.length() > 1500) {
 			caption = caption.substring(0, 1500);
@@ -158,7 +171,7 @@ public class SocialPostService {
 		ResolvedIdentity identity = resolveIdentity(userId, userRole, requestedPostAs, req.shopId(), req.city());
 
 		String feeling = PostComposerRules.cleanFeeling(req.feeling());
-		String backgroundStyle = PostComposerRules.cleanBackground(req.backgroundStyle(), imageUrl != null);
+		String backgroundStyle = PostComposerRules.cleanBackground(req.backgroundStyle(), imageUrl != null || videoUrl != null);
 		List<String> tagged = PostComposerRules.cleanTaggedHandles(req.taggedHandles());
 		if (!tagged.isEmpty()) {
 			// Only keep handles that belong to a real Azantix profile.
@@ -188,11 +201,13 @@ public class SocialPostService {
 		db.update("""
 				INSERT INTO social_posts (
 				  id, author_user_id, author_role_badge, shop_id, caption, image_url, city,
-				  feeling, tagged_handles, background_style, linked_event_id
+				  feeling, tagged_handles, background_style, linked_event_id,
+				  video_url, video_duration_sec
 				)
 				VALUES (
 				  :id, :authorId, :badge, :shopId, :caption, :imageUrl, :city,
-				  :feeling, :taggedHandles, :backgroundStyle, :linkedEventId
+				  :feeling, :taggedHandles, :backgroundStyle, :linkedEventId,
+				  :videoUrl, :videoDurationSec
 				)
 				""",
 				new MapSqlParameterSource("id", postId)
@@ -205,7 +220,9 @@ public class SocialPostService {
 						.addValue("feeling", feeling)
 						.addValue("taggedHandles", PostComposerRules.encodeTaggedHandles(tagged))
 						.addValue("backgroundStyle", backgroundStyle)
-						.addValue("linkedEventId", linkedEventId));
+						.addValue("linkedEventId", linkedEventId)
+						.addValue("videoUrl", videoUrl)
+						.addValue("videoDurationSec", videoDurationSec));
 
 		return fetchSinglePost(postId, userId);
 	}
@@ -531,6 +548,10 @@ public class SocialPostService {
 		m.put("shopType", rs.getString("shop_type"));
 		m.put("caption", rs.getString("caption"));
 		m.put("imageUrl", rs.getString("image_url"));
+		// Short video on a regular post (V77). Null for posts without a video.
+		m.put("videoUrl", rs.getString("video_url"));
+		int videoSeconds = rs.getInt("video_duration_sec");
+		m.put("videoDurationSec", rs.wasNull() ? null : videoSeconds);
 		m.put("city", rs.getString("city"));
 		// Optional composer metadata (V74). Null for older posts.
 		m.put("feeling", rs.getString("feeling"));

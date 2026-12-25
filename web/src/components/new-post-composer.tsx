@@ -14,6 +14,7 @@ import {
   Search,
   Smile,
   Tag,
+  Video,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -53,6 +54,14 @@ import {
   type BackgroundStyle,
   type OpenComposerDetail,
 } from "@/lib/post-composer";
+import {
+  VIDEO_ACCEPT,
+  VIDEO_MAX_SECONDS,
+  VIDEO_UPLOAD_PATH,
+  videoDurationProblem,
+  videoFileProblem,
+  videoSecondsForUpload,
+} from "@/lib/event-engagement";
 
 type LinkedEvent = { id: string; slug: string; title: string; city?: string | null; venueName?: string | null };
 type Panel = "location" | "feeling" | "tag" | "event" | "background" | null;
@@ -196,9 +205,17 @@ export function NewPostComposer({
   const [events, setEvents] = useState<LinkedEvent[]>([]);
   const [searching, setSearching] = useState(false);
 
+  const videoRef = useRef<HTMLInputElement>(null);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [videoDurationSec, setVideoDurationSec] = useState<number | null>(null);
+  const [videoPreview, setVideoPreview] = useState<string | null>(null);
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
+  const [videoError, setVideoError] = useState("");
+
   const photoBusy = photoProgress !== null;
+  const videoBusy = videoProgress !== null;
   const signedIn = !!getToken();
-  const ready = canPublishPost({ caption, imageUrl, photoBusy, signedIn });
+  const ready = canPublishPost({ caption, imageUrl: imageUrl || videoUrl, photoBusy: photoBusy || videoBusy, signedIn });
   const bg = !imageUrl && !localPreview ? backgroundOption(background) : null;
 
   useEffect(() => {
@@ -238,6 +255,7 @@ export function NewPostComposer({
       setPhotoError(problem);
       return;
     }
+    removeVideo();
     const objectUrl = URL.createObjectURL(file);
     setLocalPreview(objectUrl);
     setPhotoProgress(0);
@@ -327,6 +345,73 @@ export function NewPostComposer({
     el.style.height = Math.max(el.scrollHeight, 120) + "px";
   }
 
+  /** Reads the length of a picked video on the device before uploading. */
+  function readVideoSeconds(url: string): Promise<number | null> {
+    return new Promise((resolve) => {
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.muted = true;
+      const done = (n: number | null) => {
+        v.removeAttribute("src");
+        resolve(n);
+      };
+      v.onloadedmetadata = () => done(Number.isFinite(v.duration) ? v.duration : null);
+      v.onerror = () => done(null);
+      window.setTimeout(() => done(null), 8000);
+      v.src = url;
+    });
+  }
+
+  async function uploadVideo(file: File) {
+    setVideoError("");
+    setPhotoError("");
+    const problem = videoFileProblem(file);
+    if (problem) {
+      setVideoError(problem);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    const seconds = await readVideoSeconds(objectUrl);
+    const durationProblem = videoDurationProblem(seconds);
+    if (durationProblem) {
+      URL.revokeObjectURL(objectUrl);
+      setVideoError(durationProblem);
+      return;
+    }
+    if (localPreview) URL.revokeObjectURL(localPreview);
+    setLocalPreview(null);
+    setImageUrl("");
+    if (videoPreview) URL.revokeObjectURL(videoPreview);
+    setVideoPreview(objectUrl);
+    setVideoUrl("");
+    setVideoDurationSec(null);
+    setBackground(null);
+    setVideoProgress(0);
+    try {
+      const claimed = videoSecondsForUpload(seconds);
+      const path = VIDEO_UPLOAD_PATH + (claimed ? "?durationSeconds=" + claimed : "");
+      const r = await uploadWithProgress<{ url: string; durationSec?: number }>(path, file, file.name || "video.mp4", setVideoProgress);
+      if (!r?.url) throw new Error("The video uploaded but no link came back. Please try again.");
+      setVideoUrl(r.url);
+      setVideoDurationSec(typeof r.durationSec === "number" ? r.durationSec : claimed);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not upload that video.";
+      setVideoError(msg);
+      setVideoPreview(null);
+      URL.revokeObjectURL(objectUrl);
+    } finally {
+      setVideoProgress(null);
+    }
+  }
+
+  function removeVideo() {
+    if (videoPreview) URL.revokeObjectURL(videoPreview);
+    setVideoPreview(null);
+    setVideoUrl("");
+    setVideoDurationSec(null);
+    setVideoError("");
+  }
+
   function removePhoto() {
     setImageUrl("");
     setLocalPreview(null);
@@ -343,6 +428,8 @@ export function NewPostComposer({
         shopId: postAs === "SHOP" ? selectedShopId || myShops[0]?.id || null : null,
         caption: caption.trim(),
         imageUrl: imageUrl || null,
+        videoUrl: videoUrl || null,
+        videoDurationSec: videoUrl ? videoDurationSec : null,
         city: city.trim(),
         feeling,
         taggedHandles: tagged,
@@ -762,6 +849,44 @@ export function NewPostComposer({
               </div>
             </div>
           )}
+          {(videoPreview || videoUrl) && (
+            <div className="mx-4 mb-3 mt-2" data-testid="composer-video-preview">
+              <div className="relative overflow-hidden rounded-2xl border border-line bg-black">
+                <video
+                  src={videoPreview || videoUrl}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="max-h-[360px] w-full bg-black object-contain"
+                />
+                {videoBusy && (
+                  <div className="absolute inset-x-0 bottom-0 bg-black/60 px-3 py-2 text-sm font-semibold text-white">
+                    <div className="mb-1 flex justify-between">
+                      <span>Uploading video…</span>
+                      <span>{Math.round((videoProgress || 0) * 100)}%</span>
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-white/20" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((videoProgress || 0) * 100)} aria-label="Video upload progress">
+                      <div className="h-full rounded-full bg-action transition-[width]" style={{ width: Math.round((videoProgress || 0) * 100) + "%" }} />
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {videoDurationSec ? <span className="text-xs text-muted">{videoDurationSec}s video</span> : null}
+                <button type="button" onClick={() => videoRef.current?.click()} disabled={videoBusy} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper">
+                  <Video className="size-3.5" aria-hidden="true" /> Change
+                </button>
+                <button type="button" onClick={removeVideo} disabled={videoBusy} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper">
+                  <X className="size-3.5" aria-hidden="true" /> Remove
+                </button>
+              </div>
+            </div>
+          )}
+          {videoError && (
+            <p role="alert" className="mx-4 mb-2 text-sm text-red-500">
+              {videoError}
+            </p>
+          )}
           {photoError && (
             <p role="alert" className="mx-4 mb-2 text-sm text-red-500">
               {photoError}
@@ -809,7 +934,7 @@ export function NewPostComposer({
             {(imageUrl || localPreview) && <span className="shrink-0 text-xs text-muted">Backgrounds are for text-only posts.</span>}
           </div>
         )}
-        <div className="grid grid-cols-4 gap-2 px-4 pb-2" aria-label="Add to your post">
+        <div className="grid grid-cols-5 gap-1.5 px-3 pb-2" aria-label="Add to your post">
           <button type="button" onClick={() => galleryRef.current?.click()} disabled={photoBusy} className={trayItem}>
             <ImageIcon className="size-6 text-emerald-500" aria-hidden="true" />
             Gallery
@@ -817,6 +942,17 @@ export function NewPostComposer({
           <button type="button" onClick={() => cameraRef.current?.click()} disabled={photoBusy} className={trayItem}>
             <Camera className="size-6 text-[var(--gold-text)]" aria-hidden="true" />
             Camera
+          </button>
+          <button
+            type="button"
+            onClick={() => videoRef.current?.click()}
+            disabled={photoBusy || videoBusy}
+            aria-label={"Video (up to " + VIDEO_MAX_SECONDS + "s)"}
+            data-testid="composer-video-button"
+            className={trayItem + (videoUrl ? " border-gold" : "")}
+          >
+            <Video className="size-6 text-[var(--action-text)]" aria-hidden="true" />
+            <span className="text-center leading-tight">Video (up to 60s)</span>
           </button>
           <button
             type="button"
@@ -845,6 +981,20 @@ export function NewPostComposer({
         </div>
       </div>
 
+      <input
+        ref={videoRef}
+        type="file"
+        accept={VIDEO_ACCEPT}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        data-testid="composer-video-input"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void uploadVideo(f);
+        }}
+      />
       <input
         ref={galleryRef}
         {...GALLERY_INPUT_ATTRS}

@@ -98,7 +98,8 @@ public class MediaController {
 	@GetMapping("/media/**")
 	public ResponseEntity<byte[]> read(HttpServletRequest req) {
 		String key = req.getRequestURI().substring(req.getRequestURI().indexOf("/api/v1/media/") + "/api/v1/media/".length());
-		return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+		String type = media.readContentType(key);
+		return ResponseEntity.ok().contentType(MediaType.parseMediaType(type))
 				.cacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic().immutable())
 				.header("X-Content-Type-Options", "nosniff").body(media.read(key));
 	}

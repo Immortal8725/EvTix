@@ -186,6 +186,9 @@ export type SocialPost = {
   shopType?: ShopType | null;
   caption: string;
   imageUrl?: string | null;
+  /** Short video on a regular post (up to 60 seconds, API V77). */
+  videoUrl?: string | null;
+  videoDurationSec?: number | null;
   city: string;
   likeCount: number;
   likedByMe: boolean;
@@ -387,6 +390,8 @@ export async function createSocialPost(payload: {
   shopId?: string | null;
   caption: string;
   imageUrl?: string | null;
+  videoUrl?: string | null;
+  videoDurationSec?: number | null;
   city?: string;
   postAs?: PostAsRole;
   feeling?: string | null;

@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import za.vula.api.security.AuthUser;
 
 @RestController
-@RequestMapping("/api/v1/posts")
+@RequestMapping({"/api/v1/posts", "/api/v1/social/posts"})
 public class SocialPostController {
 	private final SocialPostService posts;
 	private final PostEngagementService engagement;
