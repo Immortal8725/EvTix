@@ -1,5 +1,7 @@
 "use client";
 
+import { WallPostCard } from "@/components/wall-post-card";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -8,7 +10,6 @@ import {
   CheckCircle2,
   Clock,
   Flame,
-  Heart,
   MapPin,
   MessageCircle,
   Plus,
@@ -30,9 +31,7 @@ import {
   PREVIEW_SAMPLE_DETAIL,
   pricingUnitLabel,
   rateShop,
-  roleBadgeMeta,
   shopTypeLabel,
-  togglePostLike,
   urgentBadgeText,
   type ShopAddon,
   type ShopDetailResponse,
@@ -258,19 +257,6 @@ export function ShopStorefront({ slug }: { slug: string }) {
     }
   }
 
-  async function handleLike(postId: string) {
-    if (!detail || isPreview) return;
-    try {
-      const res = await togglePostLike(postId);
-      setDetail({
-        ...detail,
-        posts: detail.posts.map((p) => (p.id === postId ? { ...p, likedByMe: res.liked, likeCount: res.likeCount } : p)),
-      });
-    } catch {
-      /* ignore unauthenticated */
-    }
-  }
-
   if (loading) {
     return <div className="mx-auto max-w-4xl py-10 text-sm text-muted">Loading shop storefront…</div>;
   }
@@ -478,37 +464,9 @@ export function ShopStorefront({ slug }: { slug: string }) {
               No posts from this shop yet.
             </div>
           ) : (
-            posts.map((post) => {
-              const badge = roleBadgeMeta(post.authorRoleBadge);
-              return (
-                <article key={post.id} className="rounded-2xl border border-line bg-card p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-paper">{post.authorName || shop.name}</span>
-                      <span className="rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--gold-text)]">
-                        {badge.label}
-                      </span>
-                    </div>
-                    {post.city && <span className="text-xs text-muted">{post.city}</span>}
-                  </div>
-                  <p className="mt-2 whitespace-pre-line text-sm text-paper">{post.caption}</p>
-                  {post.imageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={post.imageUrl} alt="" className="mt-3 max-h-96 w-full rounded-xl object-cover" />
-                  )}
-                  <div className="mt-3 flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => handleLike(post.id)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-[var(--gold-text)]"
-                    >
-                      <Heart className={"size-4 " + (post.likedByMe ? "fill-[var(--gold)] text-[var(--gold)]" : "")} />
-                      {post.likeCount}
-                    </button>
-                  </div>
-                </article>
-              );
-            })
+            posts.map((post) => (
+              <WallPostCard key={post.id} post={post} preview={isPreview} />
+            ))
           )}
         </div>
       )}

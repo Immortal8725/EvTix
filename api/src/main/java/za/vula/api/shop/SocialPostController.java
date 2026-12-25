@@ -3,6 +3,7 @@ package za.vula.api.shop;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,9 +17,11 @@ import za.vula.api.security.AuthUser;
 @RequestMapping("/api/v1/posts")
 public class SocialPostController {
 	private final SocialPostService posts;
+	private final PostEngagementService engagement;
 
-	public SocialPostController(SocialPostService posts) {
+	public SocialPostController(SocialPostService posts, PostEngagementService engagement) {
 		this.posts = posts;
+		this.engagement = engagement;
 	}
 
 	@GetMapping
@@ -58,9 +61,37 @@ public class SocialPostController {
 		return posts.repost(user.id(), user.role(), merged);
 	}
 
+	/** Backwards compatible: the old heart button behaves exactly like reacting with HEART. */
 	@PostMapping("/{id}/like")
 	public Map<String, Object> toggleLike(@PathVariable UUID id) {
-		AuthUser user = AuthUser.current();
-		return posts.toggleLike(user.id(), id);
+		AuthUser user = PostEngagementService.requireMember();
+		return engagement.react(user.id(), id, "HEART");
+	}
+
+	@PostMapping("/{id}/react")
+	public Map<String, Object> react(
+			@PathVariable UUID id,
+			@RequestBody(required = false) PostEngagementService.ReactRequest req) {
+		AuthUser user = PostEngagementService.requireMember();
+		return engagement.react(user.id(), id, req == null ? null : req.emoji());
+	}
+
+	@GetMapping("/{id}/comments")
+	public Map<String, Object> comments(@PathVariable UUID id) {
+		return engagement.listComments(id, AuthUser.optional().orElse(null));
+	}
+
+	@PostMapping("/{id}/comments")
+	public Map<String, Object> addComment(
+			@PathVariable UUID id,
+			@RequestBody(required = false) PostEngagementService.CommentRequest req) {
+		AuthUser user = PostEngagementService.requireMember();
+		return engagement.addComment(user, id, req == null ? null : req.body());
+	}
+
+	@DeleteMapping("/{id}/comments/{commentId}")
+	public Map<String, Object> deleteComment(@PathVariable UUID id, @PathVariable UUID commentId) {
+		AuthUser user = PostEngagementService.requireMember();
+		return engagement.deleteComment(user, id, commentId);
 	}
 }

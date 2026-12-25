@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { getToken, getUser } from "@/lib/api";
 import {
   fetchMyShops,
   listSocialPosts,
-  togglePostLike,
   type ShopSummary,
   type SocialPost,
 } from "@/lib/shops";
@@ -60,16 +59,11 @@ export function HomeCommunityPosts() {
       .catch(() => {});
   }, []);
 
-  async function handleLike(postId: string) {
-    try {
-      const res = await togglePostLike(postId);
-      setPosts((prev) =>
-        prev.map((p) => (p.id === postId ? { ...p, likedByMe: res.liked, likeCount: res.likeCount } : p)),
-      );
-    } catch {
-      /* unauthenticated */
-    }
-  }
+  // Reactions and comments are handled inside WallPostCard (optimistic update, rollback and
+  // a visible error toast). This keeps the Home list in sync with what the card shows.
+  const handlePostChange = useCallback((postId: string, patch: Partial<SocialPost>) => {
+    setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)));
+  }, []);
 
   if (!loaded || posts.length === 0) return null;
 
@@ -100,7 +94,7 @@ export function HomeCommunityPosts() {
           <WallPostCard
             key={post.id}
             post={post}
-            onLike={handleLike}
+            onPostChange={handlePostChange}
             onRepost={(p) =>
               setRepostTarget({
                 kind: "post",

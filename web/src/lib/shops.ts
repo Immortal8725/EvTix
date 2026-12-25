@@ -136,6 +136,32 @@ export type ShopSummary = {
   isPreviewSample?: boolean;
 };
 
+export type PostReactionEmoji = "HEART" | "FIRE" | "CLAP" | "LAUGH" | "HYPE";
+
+export type ReactionCounts = Record<PostReactionEmoji, number>;
+
+export type SocialPostComment = {
+  id: string;
+  postId: string;
+  authorUserId: string;
+  handle?: string | null;
+  name?: string | null;
+  avatarUrl?: string | null;
+  roleBadge?: RoleBadge | string | null;
+  body: string;
+  createdAt?: string | null;
+  canDelete?: boolean;
+};
+
+export type PostReactionResponse = {
+  postId: string;
+  myReaction: PostReactionEmoji | null;
+  reactionCounts: ReactionCounts;
+  totalReactions: number;
+  liked: boolean;
+  likeCount: number;
+};
+
 export type SocialPost = {
   id: string;
   authorUserId: string;
@@ -154,6 +180,10 @@ export type SocialPost = {
   city: string;
   likeCount: number;
   likedByMe: boolean;
+  myReaction?: PostReactionEmoji | null;
+  reactionCounts?: ReactionCounts;
+  totalReactions?: number;
+  commentCount?: number;
   repostCount?: number;
   repostedPost?: RepostedPostPreview | null;
   repostedShop?: RepostedShopPreview | null;
@@ -435,6 +465,39 @@ export function adaptiveProfileTabs(
 
 export async function togglePostLike(postId: string): Promise<{ postId: string; liked: boolean; likeCount: number }> {
   return api(`/api/v1/posts/${encodeURIComponent(postId)}/like`, { method: "POST" });
+}
+
+/** Adds, switches or removes (same emoji again) the signed-in member's reaction on a post. */
+export async function reactToSocialPost(postId: string, emoji: PostReactionEmoji): Promise<PostReactionResponse> {
+  return api(`/api/v1/posts/${encodeURIComponent(postId)}/react`, {
+    method: "POST",
+    body: JSON.stringify({ emoji }),
+  });
+}
+
+export async function listPostComments(
+  postId: string,
+): Promise<{ postId: string; comments: SocialPostComment[]; total: number; commentCount: number }> {
+  return api(`/api/v1/posts/${encodeURIComponent(postId)}/comments`);
+}
+
+export async function createPostComment(
+  postId: string,
+  body: string,
+): Promise<{ comment: SocialPostComment; commentCount: number }> {
+  return api(`/api/v1/posts/${encodeURIComponent(postId)}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ body }),
+  });
+}
+
+export async function deletePostComment(
+  postId: string,
+  commentId: string,
+): Promise<{ deleted: boolean; commentCount: number }> {
+  return api(`/api/v1/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`, {
+    method: "DELETE",
+  });
 }
 
 /**

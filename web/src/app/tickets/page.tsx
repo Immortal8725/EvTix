@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Bell, Grid3x3, Heart, Lock, QrCode, Repeat2, Ticket as TicketIcon, UserPlus } from "lucide-react";
 import { WallPostCard } from "@/components/wall-post-card";
-import { fetchUserWall, togglePostLike, type UserWallResponse } from "@/lib/shops";
+import { fetchUserWall, type UserWallResponse } from "@/lib/shops";
 import { WALLET_KEY, walletFrom, walletStamp } from "@/lib/reach";
 import { api, clearSession, getToken, getUser, isSessionRejected, safeNext, SESSION_EVENT, when, type User } from "@/lib/api";
 import { nativeShare } from "@/lib/share";
@@ -295,21 +295,6 @@ export default function TicketsPage() {
                 <WallPostCard
                   key={post.id}
                   post={post}
-                  onLike={async (postId) => {
-                    try {
-                      const res = await togglePostLike(postId);
-                      setMyWall((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              posts: prev.posts.map((p) =>
-                                p.id === postId ? { ...p, likedByMe: res.liked, likeCount: res.likeCount } : p,
-                              ),
-                            }
-                          : prev,
-                      );
-                    } catch { /* ignore */ }
-                  }}
                 />
               ))}
             </div>

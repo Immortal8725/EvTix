@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BadgeCheck,
   Calendar,
@@ -51,7 +51,6 @@ import {
   browseShops,
   PREVIEW_SAMPLE_WALL,
   shopTypeLabel,
-  togglePostLike,
   urgentBadgeText,
   type ShopSummary,
   type SocialPost,
@@ -270,6 +269,15 @@ export function InstagramProfile({
     };
   }, [discoverOpen, discoverLoaded, isPreview, profile]);
 
+  // Reactions and comments are handled inside WallPostCard (optimistic update, rollback and
+  // a visible error toast). Keep the grid list, reposts and the open post modal in sync.
+  const handlePostChange = useCallback((postId: string, patch: Partial<SocialPost>) => {
+    setWall((prev) =>
+      prev ? { ...prev, posts: prev.posts.map((p) => (p.id === postId ? { ...p, ...patch } : p)) } : prev,
+    );
+    setSelectedPost((prev) => (prev && prev.id === postId ? { ...prev, ...patch } : prev));
+  }, []);
+
   if (notFound) {
     return (
       <div className="mx-auto max-w-md space-y-4 px-4 py-12 text-center">
@@ -304,36 +312,6 @@ export function InstagramProfile({
   const { text: cleanBio, links: bioLinks } = extractBioLinks(profile.bio);
   const visibleDiscover = discoverCards.filter((c) => !dismissedIds.has(c.id));
 
-  async function handleLike(postId: string) {
-    if (isPreview) {
-      const updateList = (list: SocialPost[]) =>
-        list.map((p) =>
-          p.id === postId
-            ? { ...p, likedByMe: !p.likedByMe, likeCount: p.likedByMe ? Math.max(0, p.likeCount - 1) : p.likeCount + 1 }
-            : p,
-        );
-      setWall((prev) => (prev ? { ...prev, posts: updateList(prev.posts) } : prev));
-      setSelectedPost((prev) =>
-        prev && prev.id === postId
-          ? { ...prev, likedByMe: !prev.likedByMe, likeCount: prev.likedByMe ? Math.max(0, prev.likeCount - 1) : prev.likeCount + 1 }
-          : prev,
-      );
-      return;
-    }
-    try {
-      const res = await togglePostLike(postId);
-      setWall((prev) =>
-        prev
-          ? { ...prev, posts: prev.posts.map((p) => (p.id === postId ? { ...p, likedByMe: res.liked, likeCount: res.likeCount } : p)) }
-          : prev,
-      );
-      setSelectedPost((prev) =>
-        prev && prev.id === postId ? { ...prev, likedByMe: res.liked, likeCount: res.likeCount } : prev,
-      );
-    } catch {
-      /* unauthenticated */
-    }
-  }
 
   return (
     <div className="mx-auto w-full max-w-xl pb-24">
@@ -981,7 +959,8 @@ export function InstagramProfile({
                     <WallPostCard
                       key={post.id}
                       post={post}
-                      onLike={handleLike}
+                      onPostChange={handlePostChange}
+                      preview={isPreview}
                       onRepost={(p) =>
                         setRepostTarget({
                           kind: "post",
@@ -1044,7 +1023,8 @@ export function InstagramProfile({
             </div>
             <WallPostCard
               post={selectedPost}
-              onLike={handleLike}
+              onPostChange={handlePostChange}
+                      preview={isPreview}
               onRepost={(p) => {
                 setSelectedPost(null);
                 setRepostTarget({

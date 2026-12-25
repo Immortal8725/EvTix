@@ -17,7 +17,6 @@ import {
   PREVIEW_SAMPLE_POSTS,
   PREVIEW_SAMPLE_SHOPS,
   PREVIEW_SAMPLE_WALL,
-  togglePostLike,
   type PostAsRole,
   type RoleBadge,
   type ShopSummary,
@@ -150,24 +149,11 @@ export function PostsFeed() {
     }
   }
 
-  async function handleLike(postId: string) {
-    if (isPreview) {
-      setPosts((prev) =>
-        prev.map((p) =>
-          p.id === postId
-            ? { ...p, likedByMe: !p.likedByMe, likeCount: p.likedByMe ? Math.max(0, p.likeCount - 1) : p.likeCount + 1 }
-            : p,
-        ),
-      );
-      return;
-    }
-    try {
-      const res = await togglePostLike(postId);
-      setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, likedByMe: res.liked, likeCount: res.likeCount } : p)));
-    } catch {
-      /* ignore unauthenticated */
-    }
-  }
+  // Reactions and comments are handled inside WallPostCard (optimistic update, rollback and
+  // a visible error toast). This keeps the feed in sync with what the card shows.
+  const handlePostChange = useCallback((postId: string, patch: Partial<SocialPost>) => {
+    setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)));
+  }, []);
 
   const chip = (active: boolean) =>
     "inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 text-xs font-semibold transition-colors " +
@@ -334,7 +320,8 @@ export function PostsFeed() {
             <WallPostCard
               key={post.id}
               post={post}
-              onLike={handleLike}
+              onPostChange={handlePostChange}
+              preview={isPreview}
               onRepost={(p) =>
                 setRepostTarget({
                   kind: "post",
