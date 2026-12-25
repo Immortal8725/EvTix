@@ -1,4 +1,13 @@
-import { api } from "./api";
+import { api, ApiError, DEVICE } from "./api";
+import {
+  rankLocally,
+  type FeedMode,
+  type FeedbackAction,
+  type FeedInteractionAction,
+  type FeedTargetType,
+  type RankedFeedResponse,
+  type RankedPost,
+} from "./feed-algorithm";
 
 export type ShopType = "FOOD_MENU" | "CATERING" | "SERVICES" | "PRODUCTS";
 export type PricingUnit = "PER_ITEM" | "PER_PERSON" | "PER_PLATTER" | "PER_SESSION" | "STARTING_FROM";
@@ -498,6 +507,76 @@ export async function deletePostComment(
   return api(`/api/v1/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`, {
     method: "DELETE",
   });
+}
+
+// ---- For You / Following feed algorithm (V73) ----
+
+export async function fetchRankedFeed(params: {
+  mode?: FeedMode;
+  city?: string;
+  role?: string;
+  limit?: number;
+} = {}): Promise<RankedFeedResponse> {
+  const mode: FeedMode = params.mode === "following" ? "following" : "for_you";
+  const sp = new URLSearchParams();
+  sp.set("mode", mode);
+  if (params.city?.trim()) sp.set("city", params.city.trim());
+  if (params.role && params.role !== "ALL") sp.set("role", params.role);
+  if (params.limit) sp.set("limit", String(params.limit));
+  try {
+    const res = await api<RankedFeedResponse>("/api/v1/posts/feed?" + sp.toString());
+    return {
+      mode: res.mode || mode,
+      total: res.total ?? (res.posts || []).length,
+      followingCount: res.followingCount ?? 0,
+      city: res.city ?? null,
+      posts: res.posts || [],
+    };
+  } catch (err) {
+    // Older API without V73 (404) or a temporary failure: fall back to the plain newest-first list.
+    if (err instanceof ApiError && err.status === 401) throw err;
+    const plain = await listSocialPosts({ role: params.role, city: mode === "for_you" ? undefined : undefined });
+    let posts: RankedPost[] = plain.posts || [];
+    if (mode === "following") {
+      posts = [];
+    } else {
+      posts = rankLocally(posts, params.city || "");
+    }
+    if (params.limit) posts = posts.slice(0, params.limit);
+    return { mode, total: posts.length, followingCount: 0, city: params.city || null, posts, fallback: true };
+  }
+}
+
+export async function sendPostFeedback(
+  postId: string,
+  action: FeedbackAction,
+): Promise<{ postId: string; action: FeedbackAction; hiddenPost?: boolean; mutedAuthor?: boolean }> {
+  return api(`/api/v1/posts/${encodeURIComponent(postId)}/feedback`, {
+    method: "POST",
+    body: JSON.stringify({ action }),
+  });
+}
+
+/** Fire-and-forget interaction log (views, opens, clicks, shares). Never throws. */
+export function logFeedInteraction(input: {
+  targetType: FeedTargetType;
+  targetId: string;
+  action: FeedInteractionAction;
+  city?: string;
+}): void {
+  if (typeof window === "undefined") return;
+  if (!/^[0-9a-f-]{36}$/i.test(input.targetId)) return;
+  let visitorKey: string | null = null;
+  try {
+    visitorKey = localStorage.getItem(DEVICE);
+  } catch {
+    visitorKey = null;
+  }
+  api("/api/v1/feed/interactions", {
+    method: "POST",
+    keepalive: true,
+    body: JSON.stringify({ ...input, visitorKey }),
+  }).catch(() => {});
 }
 
 /**

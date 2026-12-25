@@ -6,10 +6,19 @@ import { ArrowRight, Sparkles } from "lucide-react";
 import { getToken, getUser } from "@/lib/api";
 import {
   fetchMyShops,
-  listSocialPosts,
+  fetchRankedFeed,
   type ShopSummary,
   type SocialPost,
 } from "@/lib/shops";
+import {
+  filterHiddenPosts,
+  readFeedCity,
+  type FeedMode,
+  type FeedbackAction,
+  type RankedPost,
+} from "@/lib/feed-algorithm";
+import { FeedModeTabs } from "@/components/feed-mode-tabs";
+import { FollowingEmptyState } from "@/components/following-empty-state";
 import { prependUniquePost, subscribePostCreated } from "@/lib/profile-grid";
 import { WallPostCard } from "@/components/wall-post-card";
 import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
@@ -17,7 +26,11 @@ import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/rep
 const HOME_POST_LIMIT = 5;
 
 export function HomeCommunityPosts() {
-  const [posts, setPosts] = useState<SocialPost[]>([]);
+  const [posts, setPosts] = useState<RankedPost[]>([]);
+  const [mode, setMode] = useState<FeedMode>("for_you");
+  const [followingCount, setFollowingCount] = useState(0);
+  const [signedIn, setSignedIn] = useState(false);
+  const [, setHiddenStack] = useState<{ post: RankedPost; index: number }[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [myShops, setMyShops] = useState<ShopSummary[]>([]);
   const [viewerCanOrg, setViewerCanOrg] = useState(false);
@@ -26,20 +39,26 @@ export function HomeCommunityPosts() {
 
   useEffect(() => {
     let live = true;
-    listSocialPosts({ role: "ALL" })
+    setSignedIn(Boolean(getToken()));
+    setLoaded(false);
+    fetchRankedFeed({ mode, role: "ALL", city: readFeedCity() || undefined, limit: HOME_POST_LIMIT + 3 })
       .then((res) => {
         if (live) {
-          setPosts((res.posts || []).slice(0, HOME_POST_LIMIT));
+          setPosts(filterHiddenPosts(res.posts || []).slice(0, HOME_POST_LIMIT));
+          setFollowingCount(res.followingCount ?? 0);
           setLoaded(true);
         }
       })
       .catch(() => {
-        if (live) setLoaded(true);
+        if (live) {
+          setPosts([]);
+          setLoaded(true);
+        }
       });
     return () => {
       live = false;
     };
-  }, []);
+  }, [mode]);
 
   // Instant update whenever a post is published from + Create or /posts
   useEffect(() => {
@@ -65,7 +84,34 @@ export function HomeCommunityPosts() {
     setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)));
   }, []);
 
-  if (!loaded || posts.length === 0) return null;
+  const handleFeedback = useCallback((post: SocialPost, action: FeedbackAction, undo: boolean) => {
+    const matches = (p: SocialPost) =>
+      action === "MUTE_AUTHOR" ? p.authorUserId === post.authorUserId : p.id === post.id;
+    if (undo) {
+      setHiddenStack((stack) => {
+        const restore = stack.filter((h) => matches(h.post));
+        if (restore.length > 0) {
+          setPosts((prev) => {
+            const next = [...prev];
+            for (const r of [...restore].sort((a, b) => a.index - b.index)) {
+              if (!next.some((p) => p.id === r.post.id)) next.splice(Math.min(r.index, next.length), 0, r.post);
+            }
+            return next;
+          });
+        }
+        return stack.filter((h) => !matches(h.post));
+      });
+      return;
+    }
+    setPosts((prev) => {
+      const removed = prev.map((p, index) => ({ post: p, index })).filter((e) => matches(e.post));
+      setHiddenStack((stack) => [...stack, ...removed]);
+      return prev.filter((p) => !matches(p));
+    });
+  }, []);
+
+  if (!loaded && posts.length === 0 && mode === "for_you") return null;
+  if (loaded && mode === "for_you" && posts.length === 0) return null;
 
   return (
     <section
@@ -77,7 +123,7 @@ export function HomeCommunityPosts() {
         <div className="flex items-center gap-2">
           <Sparkles className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
           <h2 id="home-community-posts-heading" className="text-sm font-bold tracking-tight text-paper">
-            Latest Community Posts
+            Community Posts
           </h2>
         </div>
         <Link
@@ -89,12 +135,20 @@ export function HomeCommunityPosts() {
         </Link>
       </div>
 
+      <div className="mb-3">
+        <FeedModeTabs mode={mode} onChange={setMode} size="sm" />
+      </div>
+
+      {mode === "following" && loaded && posts.length === 0 ? (
+        <FollowingEmptyState signedIn={signedIn} followingCount={followingCount} onShowForYou={() => setMode("for_you")} />
+      ) : (
       <div className="space-y-3">
         {posts.map((post) => (
           <WallPostCard
             key={post.id}
             post={post}
             onPostChange={handlePostChange}
+            onFeedback={handleFeedback}
             onRepost={(p) =>
               setRepostTarget({
                 kind: "post",
@@ -107,6 +161,7 @@ export function HomeCommunityPosts() {
           />
         ))}
       </div>
+      )}
 
       <RepostModal
         open={repostTarget !== null}
