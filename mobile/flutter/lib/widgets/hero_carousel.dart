@@ -163,7 +163,7 @@ class _Slide extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0x00000000), Color(0xCC0E0814)],
+                    colors: [Color(0x00000000), Color(0xCC121212)],
                     stops: [.35, 1],
                   ),
                 ),
@@ -175,8 +175,8 @@ class _Slide extends StatelessWidget {
                   child: Container(
                     key: const Key('hero-featured'),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: const Color(0xFFE7CCFF), borderRadius: BorderRadius.circular(99)),
-                    child: const Text('Featured', style: TextStyle(color: Color(0xFF1A1020), fontWeight: FontWeight.w700, fontSize: 12)),
+                    decoration: BoxDecoration(color: const Color(0xFFC5A880), borderRadius: BorderRadius.circular(99)),
+                    child: const Text('Featured', style: TextStyle(color: Color(0xFF121212), fontWeight: FontWeight.w700, fontSize: 12)),
                   ),
                 ),
               Positioned(
@@ -191,13 +191,13 @@ class _Slide extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontFamily: 'Fraunces', fontSize: 24, fontWeight: FontWeight.w600, color: Colors.white)),
                     Text([whenLabel(event.startDateTime), event.venueName, event.city].where((s) => s.isNotEmpty).join(' · '),
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFE9E1F0))),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFF5F2EB))),
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(color: const Color(0xFFE7CCFF), borderRadius: BorderRadius.circular(99)),
+                      decoration: BoxDecoration(color: const Color(0xFFC5A880), borderRadius: BorderRadius.circular(99)),
                       child: Text(event.isFree ? 'Get a free ticket' : 'Get tickets',
-                          style: const TextStyle(color: Color(0xFF1A1020), fontWeight: FontWeight.w700)),
+                          style: const TextStyle(color: Color(0xFF121212), fontWeight: FontWeight.w700)),
                     ),
                   ],
                 ),

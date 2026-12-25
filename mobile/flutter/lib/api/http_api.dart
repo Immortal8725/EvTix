@@ -131,6 +131,18 @@ class HttpEvtixApi implements EvtixApi {
     return (events: list, total: int.tryParse('${data['total']}') ?? list.length, hasMore: data['hasMore'] == true);
   }
 
+  static List<Map<String, dynamic>> _rows(Map<String, dynamic> data, String key) {
+    final rows = data[key] ?? data['items'];
+    if (rows is! List) return const [];
+    return rows.whereType<Map>().map(asJsonMap).toList();
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> marketShops() async => _rows(await _send('GET', '/api/v1/shops'), 'shops');
+
+  @override
+  Future<List<Map<String, dynamic>>> marketResale() async => _rows(await _send('GET', '/api/v1/resale'), 'listings');
+
   @override
   Future<EvtixEvent> event(String slug) async => EvtixEvent.fromJson(await _send('GET', '/api/v1/events/$slug'));
 

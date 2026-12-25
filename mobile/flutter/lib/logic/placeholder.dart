@@ -4,8 +4,8 @@ library;
 
 const placeholderTints = 6;
 
-/// Hues for the six tints (lavender family; greyed down in light mode).
-const placeholderHues = <double>[272, 258, 286, 300, 244, 316];
+/// Hues for the six tints (warm neutral / gold family on the Obsidian canvas; greyed down in light mode).
+const placeholderHues = <double>[38, 28, 46, 20, 52, 34];
 
 /// FNV-1a hash of the trimmed, lower-cased title (UTF-16 code units, like the web).
 int titleHash(String title) {

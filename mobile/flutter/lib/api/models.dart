@@ -198,6 +198,7 @@ class EvtixEvent {
     this.repeatRule = '',
     this.featured = false,
     this.posterVersion,
+    this.listingType = '',
   });
 
   /// The organiser keeps a register (free RSVP, class, society meeting, service…).
@@ -214,6 +215,9 @@ class EvtixEvent {
 
   /// Bumps when the poster changes, so cached images refresh.
   final int? posterVersion;
+
+  /// "drop_in" for drop-in activities (services, choir practice, social sport, community meetups).
+  final String listingType;
 
   bool get isSeries => repeatRule.isNotEmpty;
 
@@ -292,6 +296,7 @@ class EvtixEvent {
       repeatRule: repeatRule,
       featured: featured,
       posterVersion: posterVersion,
+      listingType: listingType,
     );
   }
 
@@ -334,6 +339,7 @@ class EvtixEvent {
       repeatRule: _s(json['repeatRule']),
       featured: _b(json['featured']),
       posterVersion: json['posterVersion'] == null ? null : _i(json['posterVersion']),
+      listingType: _s(json['listingType']),
     );
   }
 }

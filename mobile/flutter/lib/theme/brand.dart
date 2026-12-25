@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
-/// One set of brand colours for a brightness. Dark is lavender (hue 272);
-/// light is near-black on light grey (hue 104). All text roles pass WCAG AA
+/// One set of brand colours for a brightness. Dark is the Azantix identity:
+/// Obsidian Black canvas, Charcoal Slate surfaces, Cream White text, Rich Gold
+/// branding (wordmark, active nav, borders) and Deep Emerald engagement actions.
+/// Light is near-black on light grey (hue 104) and keeps its original look. All text roles pass WCAG AA
 /// on both the page and card colours; cards also get a border because the
 /// card and page colours are close.
 class EvtixPalette {
@@ -35,17 +37,17 @@ class EvtixPalette {
 
   static const dark = EvtixPalette(
     brightness: Brightness.dark,
-    bg: Color(0xFF0E0A12),
-    card: Color(0xFF151018),
-    paper: Color(0xFFF2EAFB),
-    paperMuted: Color(0xFFC9B9D8),
-    gold: Color(0xFFDAC2F0),
-    gold2: Color(0xFFE7CCFF),
-    ember: Color(0xFFE7CCFF),
+    bg: Color(0xFF121212),
+    card: Color(0xFF1E1E1E),
+    paper: Color(0xFFF5F2EB),
+    paperMuted: Color(0xFFA3A098),
+    gold: Color(0xFFC5A880),
+    gold2: Color(0xFFD8C3A3),
+    ember: Color(0xFFC5A880),
     error: Color(0xFFFF8A80),
     success: Color(0xFF7FD49B),
-    line: Color(0xFF6E5C80),
-    inputFill: Color(0xFF271D30),
+    line: Color(0xFF7A756A),
+    inputFill: Color(0xFF262626),
   );
 
   static const light = EvtixPalette(
@@ -72,11 +74,20 @@ abstract final class EvtixColors {
   static EvtixPalette get palette => _p;
   static void use(Brightness b) => _p = b == Brightness.light ? EvtixPalette.light : EvtixPalette.dark;
 
-  /// Label on primary fills: #1A1020 on lavender (dark), white on near-black (light).
-  static Color get ink => _p.brightness == Brightness.dark ? const Color(0xFF1A1020) : const Color(0xFFFFFFFF);
+  /// Label on primary fills: Obsidian #121212 on Deep Emerald (dark; 5.0:1, while white is
+  /// only 3.8:1), white on near-black (light).
+  static Color get ink => _p.brightness == Brightness.dark ? const Color(0xFF121212) : const Color(0xFFFFFFFF);
 
-  /// Primary action fill: lavender #E7CCFF (dark) or near-black #1F261D (light).
-  static Color get goldFill => _p.brightness == Brightness.dark ? const Color(0xFFE7CCFF) : const Color(0xFF1F261D);
+  /// Primary action fill for engagement CTAs (Get Tickets, Going, Confirm): Deep Emerald
+  /// #059669 in dark mode, near-black #1F261D in light mode (light styling unchanged).
+  static Color get goldFill => _p.brightness == Brightness.dark ? action : const Color(0xFF1F261D);
+
+  /// Deep Emerald engagement accent and its pressed/active highlight.
+  static const action = Color(0xFF059669);
+  static const actionHover = Color(0xFF10B981);
+
+  /// Rich Gold brand accent (wordmark, active nav icons, borders, VIP tags).
+  static const richGold = Color(0xFFC5A880);
   static Color get emberFill => goldFill;
 
   /// Dark label for the WhatsApp green, in both modes (about 9:1).
@@ -140,8 +151,9 @@ ThemeData evtixTheme([Brightness brightness = Brightness.dark]) {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: EvtixColors.bg,
-      indicatorColor: EvtixColors.goldFill,
+      backgroundColor: EvtixColors.card,
+      // Active nav is Rich Gold branding, not an engagement action: a soft gold pill.
+      indicatorColor: dark ? EvtixColors.richGold.withValues(alpha: 0.18) : EvtixColors.goldFill,
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(
@@ -153,7 +165,7 @@ ThemeData evtixTheme([Brightness brightness = Brightness.dark]) {
       }),
       iconTheme: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
-        return IconThemeData(color: selected ? EvtixColors.ink : EvtixColors.paper);
+        return IconThemeData(color: selected ? (dark ? EvtixColors.richGold : EvtixColors.ink) : EvtixColors.paperMuted);
       }),
     ),
     appBarTheme: AppBarTheme(

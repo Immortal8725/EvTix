@@ -187,10 +187,10 @@ class EventPlaceholder extends StatelessWidget {
     final hue = placeholderHues[placeholderTint(title)];
     final a = HSLColor.fromAHSL(1, hue, dark ? .34 : .09, dark ? .17 : .88).toColor();
     final b = HSLColor.fromAHSL(1, (hue + 18) % 360, dark ? .34 : .09, dark ? .09 : .80).toColor();
-    final fg = dark ? const Color(0xFFE7CCFF) : const Color(0xFF1F261D);
-    final mark = dark ? const Color(0xFFC9B9D8) : const Color(0xFF4A5247);
-    final spark = dark ? EvtixColors.emberHover : EvtixColors.emberDeep;
-    final ring = dark ? const Color(0x29E7CCFF) : const Color(0x241F261D);
+    final fg = dark ? const Color(0xFFF5F2EB) : const Color(0xFF1F261D);
+    final mark = dark ? const Color(0xFFA3A098) : const Color(0xFF4A5247);
+    final spark = dark ? EvtixColors.richGold : EvtixColors.emberDeep;
+    final ring = dark ? const Color(0x29C5A880) : const Color(0x241F261D);
     final small = height < 70;
     return Semantics(
       key: const Key('event-placeholder'),
