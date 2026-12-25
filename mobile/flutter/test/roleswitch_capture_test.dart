@@ -54,7 +54,7 @@ void main() {
     }
 
     await show(const AccountScreen(), 'roleswitch-1-account');
-    await show(StaffShell(mode: StaffMode.superAdmin, onBuyerView: () {}, body: const SizedBox.expand()), 'roleswitch-2-staff');
+    await show(StaffShell(mode: StaffMode.superAdmin, body: const Center(child: Text('Admin dashboard preview'))), 'roleswitch-2-staff');
     await show(const RolePickerScreen(), 'roleswitch-3-picker');
   });
 }

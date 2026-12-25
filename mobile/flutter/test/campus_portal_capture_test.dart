@@ -60,7 +60,7 @@ void main() {
       await shoot(tester, 'campus-1-societies-$tag');
       await show('buyer', const ManageSocietyScreen(id: 's3'), {'/api/v1/campus/societies/s3/manage': manageSociety()});
       await shoot(tester, 'campus-2-manage-$tag');
-      await show('ambassador', StaffShell(mode: StaffMode.ambassador, onBuyerView: () {}), {'/api/v1/ambassador/me': ambassadorMe()});
+      await show('ambassador', StaffShell(mode: StaffMode.ambassador), {'/api/v1/ambassador/me': ambassadorMe()});
       await shoot(tester, 'campus-3-ambassador-$tag');
       await show('admin', const Scaffold(body: SocietiesAdmin()), {'/api/v1/admin/societies': societiesAdmin()});
       await shoot(tester, 'campus-4-admin-societies-$tag');

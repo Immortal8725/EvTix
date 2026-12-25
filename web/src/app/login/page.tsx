@@ -7,8 +7,6 @@ import { toast } from "sonner";
 import {
   api,
   getReferral,
-  homeForRole,
-  roleLabel,
   safeNext,
   setSession,
   type AuthResult,
@@ -19,7 +17,7 @@ import { AzantixMark } from "@/components/azantix-mark";
 
 import type React from "react";
 
-type Step = "phone" | "otp" | "register" | "roles";
+type Step = "phone" | "otp" | "register";
 
 /** Azantix identity sign-in frame: the mark in a gold story ring, a short title and a quiet line under it, like an app sign-in. */
 function SignInFrame({ title, intro, children, footer }: { title: string; intro?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
@@ -46,7 +44,8 @@ function SignInFrame({ title, intro, children, footer }: { title: string; intro?
 /**
  * Sign in or register. The website offers the SMS code or the 6-digit passcode;
  * fingerprint / face unlock lives in the phone app. A new number registers once
- * (full name required), then a number with more than one granted role picks one.
+ * (full name required). Everyone lands in the same Azantix account; tools they can
+ * use appear in the Menu, so there is no role to pick.
  */
 export default function LoginPage() {
   const router = useRouter();
@@ -72,12 +71,7 @@ export default function LoginPage() {
     }
   }
 
-  function finish(u: User) {
-    const roles = u.roles ?? [u.role];
-    if (roles.length > 1) {
-      setStep("roles");
-      return;
-    }
+  function finish() {
     toast.success("You’re in");
     router.push(safeNext(new URLSearchParams(window.location.search).get("next")));
   }
@@ -89,7 +83,7 @@ export default function LoginPage() {
       setStep("register");
       return;
     }
-    finish(res.user);
+    finish();
   }
 
   const requestOtp = () =>
@@ -124,15 +118,7 @@ export default function LoginPage() {
       setSession(res.accessToken, res.user);
       setUser(res.user);
       toast.success("Welcome to Azantix. You can set a passcode on your account page.");
-      finish(res.user);
-    });
-
-  const pick = (role: string) =>
-    run(async () => {
-      const res = await api<AuthResult>("/api/v1/users/role", { method: "POST", body: JSON.stringify({ role }) });
-      setSession(res.accessToken, res.user);
-      toast.success(`Signed in as ${roleLabel(role)}`);
-      router.push(role === "buyer" ? safeNext(new URLSearchParams(window.location.search).get("next")) : homeForRole(role));
+      finish();
     });
 
   if (step === "register") {
@@ -153,27 +139,6 @@ export default function LoginPage() {
         <Button disabled={busy} onClick={register} className="w-full !rounded-lg">
           Create my account
         </Button>
-      </SignInFrame>
-    );
-  }
-
-  if (step === "roles") {
-    const roles = user?.roles ?? ["buyer"];
-    return (
-      <SignInFrame title="How are you using Azantix today?" intro={<>One number, {roles.length} roles. Only roles a super admin has granted to you are shown.</>}>
-        <div className="space-y-2">
-          {roles.map((r) => (
-            <button
-              key={r}
-              disabled={busy}
-              onClick={() => pick(r)}
-              className={`flex min-h-12 w-full items-center justify-between rounded-xl border bg-[var(--surface)] px-4 py-3 text-left hover:border-gold ${r === user?.role ? "border-gold" : "border-line"}`}
-            >
-              <span className="font-semibold">{roleLabel(r)}</span>
-              {r === user?.role ? <span className="text-xs font-bold text-gold">CURRENT</span> : <span aria-hidden>›</span>}
-            </button>
-          ))}
-        </div>
       </SignInFrame>
     );
   }

@@ -15,7 +15,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     return (
       <div className="card p-6">
         <p className="font-display text-2xl">Admins only</p>
-        <p className="mt-2 text-sm text-paper/70">{error}. Sign in with an admin number, then pick the admin role.</p>
+        <p className="mt-2 text-sm text-paper/70">{error}. Sign in with an admin number to open Admin &amp; BI.</p>
       </div>
     );
   }

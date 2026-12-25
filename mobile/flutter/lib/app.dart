@@ -35,8 +35,6 @@ import 'screens/ticket_screen.dart';
 import 'screens/stories_screen.dart';
 import 'screens/tickets_screen.dart';
 import 'session/session.dart';
-import 'logic/staff_mode.dart';
-import 'screens/staff/staff_shell.dart';
 import 'theme/brand.dart';
 import 'theme/theme_mode.dart';
 import 'l10n/lang.dart';
@@ -188,7 +186,6 @@ class _ShellBody extends StatefulWidget {
 
 class _ShellBodyState extends State<_ShellBody> {
   var _index = 0;
-  var _buyerView = false;
   String? _userId; // the signed-in token: changes only on sign-in or sign-out
   var _checked = false;
 
@@ -238,16 +235,10 @@ class _ShellBodyState extends State<_ShellBody> {
     // A different account always starts on its own home, never on a leftover buyer view.
     if (session.token != _userId) {
       _userId = session.token;
-      _buyerView = false;
       _index = 0;
     }
-    final mode = signedIn ? modeForRole(session.user?.role) : StaffMode.buyer;
-    if (mode != StaffMode.buyer && !_buyerView) {
-      return StaffShell(
-        mode: mode,
-        onBuyerView: () => Navigator.of(context).pushNamed(Routes.roles),
-      );
-    }
+    // Everyone lands on the same Azantix app. Organiser, admin and other tools open
+    // as direct actions from Account, only when the account can use them.
     return Scaffold(
       appBar: AppBar(
         title: const Text('Azantix'),
@@ -260,13 +251,6 @@ class _ShellBodyState extends State<_ShellBody> {
             ),
             icon: Icon(Icons.auto_stories_outlined, color: EvtixColors.gold),
           ),
-          if (signedIn && (session.user?.hasManyRoles ?? false))
-            IconButton(
-              key: const Key('switch-role'),
-              tooltip: 'Switch role',
-              onPressed: () => Navigator.of(context).pushNamed(Routes.roles),
-              icon: Icon(Icons.badge_outlined, color: EvtixColors.gold),
-            ),
           IconButton(
             tooltip: 'Privacy notice',
             onPressed: () => Navigator.of(context).pushNamed(Routes.privacy),

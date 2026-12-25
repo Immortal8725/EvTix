@@ -67,7 +67,8 @@ class _ApplicationsScreenState extends State<ApplicationsScreen> {
   void _act(Map<String, dynamic> a) {
     switch (applicationAction(a, _held)) {
       case AppAction.switchRole:
-        Navigator.of(context).pushNamed(Routes.roles);
+        // Approved tools appear on Account as direct actions; no role to switch.
+        Navigator.of(context).pushNamed(Routes.account);
       case AppAction.resendOrganiser:
         EvtixScope.of(context).openUrl(Uri.parse('$publicSite/organizer/apply'));
       case AppAction.askAgain:
@@ -199,7 +200,7 @@ class _AppCard extends StatelessWidget {
           GhostButton(
             key: Key('act-${a['role']}'),
             label: switch (action) {
-              AppAction.switchRole => 'Switch to ${roleLabel('${a['role']}')}',
+              AppAction.switchRole => 'Open from Account',
               AppAction.resendOrganiser => 'Update and resend on the web',
               AppAction.askAgain => 'Ask again',
               AppAction.none => '',

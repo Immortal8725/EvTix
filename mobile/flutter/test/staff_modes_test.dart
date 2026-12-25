@@ -40,9 +40,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   }
 
-  testWidgets('super admin lands on the dashboard with KPI cards and a More tab', (tester) async {
+
+  Future<void> openToolFromAccount(WidgetTester tester, String role) async {
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    final key = find.byKey(Key('account-tool-$role'));
+    await tester.ensureVisible(key);
+    await tester.tap(key);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('super admin lands on the one Azantix app and opens Admin & BI from Account', (tester) async {
     await pumpAs(tester, 'super_admin');
-    expect(find.text('SUPER ADMIN'), findsOneWidget);
+    // No role badge, no switcher: the everyday app.
+    expect(find.text('SUPER ADMIN'), findsNothing);
+    expect(find.byKey(const Key('switch-role')), findsNothing);
+    expect(find.text('Nearby'), findsWidgets);
+    await openToolFromAccount(tester, 'superAdmin');
     for (final k in ['kpi-applications', 'kpi-reports', 'kpi-payouts', 'kpi-sales', 'kpi-events']) {
       expect(find.byKey(Key(k)), findsOneWidget, reason: k);
     }
@@ -57,7 +71,9 @@ void main() {
 
   testWidgets('admin dashboard has no super admin tools', (tester) async {
     await pumpAs(tester, 'admin');
-    expect(find.text('ADMIN'), findsOneWidget);
+    await openToolFromAccount(tester, 'admin');
+    expect(find.text('ADMIN'), findsNothing);
+    expect(find.byKey(const Key('role-badge')), findsNothing);
     expect(find.text('Pending applications'), findsOneWidget);
     expect(find.text('Super admin only'), findsOneWidget);
     expect(find.text('More'), findsNothing);
@@ -67,6 +83,7 @@ void main() {
 
   testWidgets('KPI cards jump to their queue', (tester) async {
     await pumpAs(tester, 'super_admin');
+    await openToolFromAccount(tester, 'superAdmin');
     await tester.tap(find.byKey(const Key('kpi-reports')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Paid twice'), findsOneWidget);
@@ -75,9 +92,10 @@ void main() {
     expect(find.text('Audit log'), findsOneWidget);
   });
 
-  testWidgets('organiser gets organiser mode with events and in-app create', (tester) async {
+  testWidgets('organiser gets organiser tools with events and in-app create from Account', (tester) async {
     await pumpAs(tester, 'organizer');
-    expect(find.text('ORGANISER'), findsOneWidget);
+    expect(find.text('ORGANISER'), findsNothing);
+    await openToolFromAccount(tester, 'organiser');
     expect(find.text('Jazz on the Lawn'), findsOneWidget);
     expect(find.text('Create event'), findsOneWidget);
     expect(find.textContaining('website'), findsNothing);
@@ -85,7 +103,8 @@ void main() {
 
   testWidgets('crew sees shifts with check-in', (tester) async {
     await pumpAs(tester, 'crew');
-    expect(find.text('CREW'), findsOneWidget);
+    await openToolFromAccount(tester, 'crew');
+    expect(find.text('CREW'), findsNothing);
     expect(find.text('Check in for this shift'), findsOneWidget);
   });
 
@@ -96,11 +115,19 @@ void main() {
     expect(find.byKey(const Key('role-badge')), findsNothing);
   });
 
-  testWidgets('the switch button opens the role picker (server decides the role)', (tester) async {
+  testWidgets('tools opened from Account show no role switcher, and Back returns to the Azantix app', (tester) async {
     await pumpAs(tester, 'super_admin');
+    await openToolFromAccount(tester, 'superAdmin');
     expect(find.byKey(const Key('kpi-sales')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('buyer-view')));
+    expect(find.byKey(const Key('buyer-view')), findsNothing);
+    expect(find.byKey(const Key('role-switch-bar')), findsNothing);
+    expect(find.text('Switch role'), findsNothing);
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Switch role'), findsOneWidget);
+    expect(find.byKey(const Key('account-tool-superAdmin')), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('kpi-sales')), findsNothing);
+    expect(find.text('Nearby'), findsWidgets);
   });
 }

@@ -26,6 +26,12 @@ import {
   Users,
   X,
   BadgeCheck,
+  QrCode,
+  Sparkles,
+  Handshake,
+  Megaphone,
+  Award,
+  HardHat,
   type LucideIcon,
 } from "lucide-react";
 import { clearSession, getToken, SESSION_EVENT, type User } from "@/lib/api";
@@ -52,6 +58,12 @@ const ICONS: Record<MenuDrawerIcon, LucideIcon> = {
   stokvels: PiggyBank,
   jobs: Briefcase,
   admin: BadgeCheck,
+  scanner: QrCode,
+  plans: Sparkles,
+  vendor: Handshake,
+  affiliate: Megaphone,
+  ambassador: Award,
+  crew: HardHat,
 };
 
 const SHORTCUT_FALLBACK_ICONS: Record<string, LucideIcon> = {
@@ -356,7 +368,7 @@ export function MenuDrawerButton({ user }: { user: User | null }) {
                   { href: "/account/delete", label: "Delete my data" },
                 ])}
                 {section("subscriptions", "Subscriptions", BadgeCheck, [
-                  { href: "/organizer/tiers", label: "Organiser Tiers" },
+                  { href: "/organizer/tiers", label: "Organiser plans" },
                 ])}
               </div>
 

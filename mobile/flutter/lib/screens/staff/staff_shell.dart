@@ -4,7 +4,6 @@ import '../../logic/staff_mode.dart';
 import '../../routes.dart';
 import '../../scope.dart';
 import '../../theme/brand.dart';
-import '../../widgets/role_switch_bar.dart';
 import 'admin_mode.dart';
 import 'affiliate_mode.dart';
 import 'ambassador_mode.dart';
@@ -12,12 +11,12 @@ import 'crew_mode.dart';
 import 'vendor_mode.dart';
 import 'organiser_mode.dart';
 
-/// Home for signed-in organisers, admins, super admins and crew. Buyers never see it.
+/// Organiser, admin, super admin, crew, vendor, affiliate and ambassador tools, opened
+/// from Account as a direct action. Everyday users never see it, and it shows no role switcher.
 class StaffShell extends StatelessWidget {
-  const StaffShell({super.key, required this.mode, required this.onBuyerView, this.body});
+  const StaffShell({super.key, required this.mode, this.body});
 
   final StaffMode mode;
-  final VoidCallback onBuyerView;
 
   /// Test hook: a prebuilt body (used for screenshots).
   final Widget? body;
@@ -29,19 +28,8 @@ class StaffShell extends StatelessWidget {
       appBar: AppBar(
         toolbarHeight: 52,
         titleSpacing: 16,
-        title: Row(children: [
-          const Flexible(child: Text('Azantix', style: TextStyle(fontSize: 20), overflow: TextOverflow.ellipsis)),
-          const SizedBox(width: 10),
-          RoleBadge(mode),
-        ]),
+        title: const Text('Azantix', style: TextStyle(fontSize: 20), overflow: TextOverflow.ellipsis),
         actions: [
-          TextButton.icon(
-            key: const Key('buyer-view'),
-            style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-            onPressed: onBuyerView,
-            icon: Icon(Icons.swap_horiz, size: 18, color: EvtixColors.gold),
-            label: Text('Switch', style: TextStyle(color: EvtixColors.gold, fontWeight: FontWeight.w700)),
-          ),
           IconButton(
             tooltip: name.isEmpty ? 'Account' : name,
             onPressed: () => Navigator.of(context).pushNamed(Routes.account),
@@ -50,7 +38,6 @@ class StaffShell extends StatelessWidget {
         ],
       ),
       body: Column(children: [
-        const Padding(padding: EdgeInsets.fromLTRB(12, 8, 12, 4), child: RoleSwitchBar()),
         Expanded(
           child: body ??
           switch (mode) {

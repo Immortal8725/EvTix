@@ -236,7 +236,7 @@ export function CreateSheet({
                 <span className="text-xs font-semibold text-muted">Post as</span>
                 {myShops.length === 0 && (
                   <Link href="/shops/manage" onClick={onClose} className="text-[11px] font-semibold text-[var(--gold-text)] hover:underline">
-                    + Enable Shop role
+                    + Open a shop
                   </Link>
                 )}
               </div>
