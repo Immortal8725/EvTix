@@ -25,6 +25,7 @@ import {
   type SquadSummary,
 } from "@/lib/social-phases";
 import { SocialAvatar } from "@/components/social-ui";
+import { linkTarget, splitLinks } from "@/lib/post-share";
 
 /** Renders text with clickable gold @handle links to /u/[handle]. */
 export function MentionText({ text, className }: { text: string; className?: string }) {
@@ -41,6 +42,33 @@ export function MentionText({ text, className }: { text: string; className?: str
         ),
       )}
     </span>
+  );
+}
+
+/**
+ * Chat text with @mentions and tappable links, so a forwarded post link (/posts?post=<id>)
+ * opens the post straight from the DM or squad chat.
+ */
+export function ChatText({ text, mentions = true }: { text: string; mentions?: boolean }) {
+  const parts = splitLinks(text);
+  return (
+    <>
+      {parts.map((part, i) => {
+        if (!part.href) return mentions ? <MentionText key={i} text={part.text} /> : <span key={i}>{part.text}</span>;
+        const origin = typeof window !== "undefined" ? window.location.origin : "https://www.azantix.co.za";
+        const target = linkTarget(part.href, origin);
+        const cls = "break-all font-semibold underline underline-offset-2";
+        return target.internal ? (
+          <Link key={i} href={target.href} className={cls}>
+            {part.text}
+          </Link>
+        ) : (
+          <a key={i} href={target.href} target="_blank" rel="noopener noreferrer" className={cls}>
+            {part.text}
+          </a>
+        );
+      })}
+    </>
   );
 }
 
@@ -71,12 +99,18 @@ export function SendToModal({
   eventId,
   eventTitle,
   kind = "event",
+  shareText,
 }: {
   open: boolean;
   onClose: () => void;
   eventId: string;
   eventTitle: string;
-  kind?: "event" | "story";
+  kind?: "event" | "story" | "post";
+  /**
+   * Social posts have no shared-card field on the server, so a post is forwarded as text:
+   * a short author/caption preview plus its /posts?post=<id> link, which the recipient can tap.
+   */
+  shareText?: string;
 }) {
   const [query, setQuery] = useState("");
   const [note, setNote] = useState("");
@@ -99,11 +133,15 @@ export function SendToModal({
     setBusyId("u:" + person.userId);
     try {
       const thread = await startDmThread(person.handle);
-      await sendDmMessage(thread.id, {
-        body: note.trim(),
-        sharedEventId: kind === "event" ? eventId : undefined,
-        sharedStoryEventId: kind === "story" ? eventId : undefined,
-      });
+      if (kind === "post") {
+        await sendDmMessage(thread.id, { body: [note.trim(), shareText || ""].filter(Boolean).join("\n") });
+      } else {
+        await sendDmMessage(thread.id, {
+          body: note.trim(),
+          sharedEventId: kind === "event" ? eventId : undefined,
+          sharedStoryEventId: kind === "story" ? eventId : undefined,
+        });
+      }
       setSentIds((prev) => ({ ...prev, ["u:" + person.userId]: true }));
       toast.success("Sent to @" + person.handle);
     } catch (e) {
@@ -117,8 +155,11 @@ export function SendToModal({
     setBusyId("s:" + squad.id);
     try {
       await postSquadMessage(squad.id, {
-        body: note.trim() || (kind === "story" ? "Check out this story" : "Check out this event"),
-        sharedEventId: eventId,
+        body:
+          kind === "post"
+            ? [note.trim(), shareText || ""].filter(Boolean).join("\n")
+            : note.trim() || (kind === "story" ? "Check out this story" : "Check out this event"),
+        sharedEventId: kind === "post" ? undefined : eventId,
       });
       setSentIds((prev) => ({ ...prev, ["s:" + squad.id]: true }));
       toast.success("Sent to " + squad.name);
@@ -253,12 +294,15 @@ export function SendEventButton({
   kind = "event",
   returnPath = "/",
   compact = false,
+  feedIcon = false,
 }: {
   eventId: string;
   eventTitle: string;
   kind?: "event" | "story";
   returnPath?: string;
   compact?: boolean;
+  /** Home feed icon row: same 24px icon and hover as the neighbouring Like / Comment / Share icons. */
+  feedIcon?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -278,9 +322,14 @@ export function SendEventButton({
           type="button"
           onClick={trigger}
           aria-label={"Send " + eventTitle + " to a friend or squad"}
-          className="inline-flex size-11 items-center justify-center rounded-full text-paper hover:text-gold"
+          title="Send to"
+          className={
+            feedIcon
+              ? "inline-flex size-11 items-center justify-center rounded-full text-paper hover:bg-raised focus-visible:outline focus-visible:outline-2"
+              : "inline-flex size-11 items-center justify-center rounded-full text-paper hover:text-gold"
+          }
         >
-          <Send className="size-5" aria-hidden="true" />
+          <Send className={feedIcon ? "size-6" : "size-5"} aria-hidden="true" />
         </button>
       ) : (
         <button

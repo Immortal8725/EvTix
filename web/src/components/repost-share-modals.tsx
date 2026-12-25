@@ -29,6 +29,7 @@ export function RepostModal({
   myShops = [],
   isPreview = false,
   onReposted,
+  successMessage = "Reposted to your Wall",
 }: {
   open: boolean;
   onClose: () => void;
@@ -37,6 +38,8 @@ export function RepostModal({
   myShops?: ShopSummary[];
   isPreview?: boolean;
   onReposted?: (created: SocialPost) => void;
+  /** Toast shown after a successful repost. Home Event cards say "Reposted to your feed". */
+  successMessage?: string;
 }) {
   const [quote, setQuote] = useState("");
   const [postAs, setPostAs] = useState<PostAsRole>("PERSONAL");
@@ -77,7 +80,7 @@ export function RepostModal({
         postAs,
         asShopId: postAs === "SHOP" ? selectedShopId || myShops[0]?.id || null : null,
       });
-      toast.success("Reposted to your Wall");
+      toast.success(successMessage);
       onReposted?.(created);
       onClose();
     } catch (err) {

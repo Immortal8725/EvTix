@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { when } from "@/lib/api";
 import { acceptDmRequest, declineDmRequest, fetchDmThread, sendDmMessage, type DmThreadDetail } from "@/lib/social-phases";
 import { SocialAvatar } from "@/components/social-ui";
-import { MentionText, SharedEventPreview } from "@/components/social-phases-ui";
+import { ChatText, MentionText, SharedEventPreview } from "@/components/social-phases-ui";
 import { OutgoingTicks } from "@/components/chat-ticks";
 import type { DmMessage } from "@/lib/social-phases";
 import { readDraftParam } from "@/lib/market-grid";
@@ -139,7 +139,7 @@ export default function MessageThreadPage() {
               >
                 {m.body ? (
                   <p className="whitespace-pre-wrap">
-                    {m.isMine ? m.body : <MentionText text={m.body} />}
+                    <ChatText text={m.body} mentions={!m.isMine} />
                   </p>
                 ) : null}
                 {m.sharedEvent && <SharedEventPreview card={m.sharedEvent} />}

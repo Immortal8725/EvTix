@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, Sparkles, Store } from "lucide-react";
 import { getToken, getUser } from "@/lib/api";
 import { WallPostCard } from "@/components/wall-post-card";
@@ -10,6 +10,7 @@ import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/rep
 import { prependUniquePost, subscribePostCreated } from "@/lib/profile-grid";
 import { openPostComposer, signInHref } from "@/lib/post-composer";
 import { useRouter } from "next/navigation";
+import { linkedPostId } from "@/lib/post-share";
 import {
   fetchMyShops,
   fetchRankedFeed,
@@ -50,6 +51,9 @@ const PREVIEW_POSTS_WITH_REPOST: SocialPost[] = [
 export function PostsFeed() {
   const searchParams = useSearchParams();
   const isPreview = searchParams.get("preview") === "sample";
+  // /posts?post=<id> (notifications and forwarded "Send to" posts) opens that post at the top.
+  const linkedId = linkedPostId(searchParams.get("post"));
+  const scrolledTo = useRef<string | null>(null);
 
   const [role, setRole] = useState<"ALL" | RoleBadge>("ALL");
   const [city, setCity] = useState("");
@@ -67,6 +71,16 @@ export function PostsFeed() {
   // Repost & Share modals
   const [repostTarget, setRepostTarget] = useState<RepostTarget | null>(null);
   const [sharePost, setSharePost] = useState<SocialPost | null>(null);
+
+  useEffect(() => {
+    if (!linkedId || loading || scrolledTo.current === linkedId) return;
+    if (!posts.some((p) => p.id === linkedId)) return;
+    scrolledTo.current = linkedId;
+    const el = document.getElementById("post-" + linkedId);
+    if (!el) return;
+    el.scrollIntoView({ block: "start", behavior: "smooth" });
+    el.setAttribute("data-linked-post", "true");
+  }, [linkedId, loading, posts]);
 
   const load = useCallback(async () => {
     if (isPreview) {
@@ -273,7 +287,10 @@ export function PostsFeed() {
         </div>
       ) : (
         <div className="-mx-4 flex flex-col sm:mx-0">
-          {posts.map((post) => (
+          {(linkedId && posts.some((p) => p.id === linkedId)
+            ? [...posts.filter((p) => p.id === linkedId), ...posts.filter((p) => p.id !== linkedId)]
+            : posts
+          ).map((post) => (
             <WallPostCard
               layout="feed"
               key={post.id}
