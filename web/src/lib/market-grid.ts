@@ -95,7 +95,7 @@ export function readDraftParam(search: string | URLSearchParams): string {
 
 export type MenuDrawerItem = { href: string; label: string; icon: MenuDrawerIcon; adminOnly?: boolean };
 export type MenuDrawerIcon =
-  | "dashboard" | "messages" | "notifications" | "tickets" | "shop" | "organiser" | "communities" | "campus" | "stokvels" | "jobs" | "admin"
+  | "dashboard" | "messages" | "notifications" | "tickets" | "shop" | "service" | "organiser" | "communities" | "campus" | "stokvels" | "jobs" | "admin"
   | "scanner" | "plans" | "vendor" | "affiliate" | "ambassador" | "crew";
 
 /** Rows every Azantix account sees in the Slide-out Menu drawer, one tap each. No role labels. */
@@ -104,7 +104,8 @@ export const MENU_DRAWER_ITEMS: MenuDrawerItem[] = [
   { href: "/messages", label: "Messages", icon: "messages" },
   { href: "/account/notifications", label: "Notifications", icon: "notifications" },
   { href: "/tickets", label: "My Tickets", icon: "tickets" },
-  { href: "/shops/manage", label: "My Shop / Sell on Market", icon: "shop" },
+  { href: "/services/manage", label: "My Services", icon: "service" },
+  { href: "/shops/manage", label: "My Shop", icon: "shop" },
   { href: "/communities", label: "Communities & Squads", icon: "communities" },
   { href: "/campus", label: "Campus Hubs", icon: "campus" },
   { href: "/stokvels", label: "Stokvels & Split-Pay", icon: "stokvels" },

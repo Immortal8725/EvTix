@@ -26,6 +26,7 @@ import {
   Sparkles,
   Star,
   Store,
+  Scissors,
   Ticket,
   UserPlus,
   X,
@@ -415,13 +416,22 @@ export function InstagramProfile({
                 </button>
               )}
               <Link
+                href="/services/manage"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+                className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 font-medium hover:bg-[var(--surface)]"
+              >
+                <Scissors className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
+                My Services
+              </Link>
+              <Link
                 href="/shops/manage"
                 role="menuitem"
                 onClick={() => setMenuOpen(false)}
                 className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 font-medium hover:bg-[var(--surface)]"
               >
                 <Store className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
-                Shop Manager
+                My Shop
               </Link>
               <Link
                 href="/organizer/tiers"
@@ -1036,20 +1046,30 @@ export function InstagramProfile({
                 <div className="rounded-2xl border border-line bg-[var(--card-bg)] p-6 text-center">
                   <Store className="mx-auto size-7 text-[var(--gold-text)]" aria-hidden="true" />
                   <p className="mt-2.5 text-sm font-semibold text-paper">
-                    {profile.isSelf ? "Launch your Azantix Shop" : "No shop listed yet"}
+                    {profile.isSelf ? "Start selling on Azantix" : "No shop or services listed yet"}
                   </p>
                   <p className="mt-1 text-xs text-muted">
                     {profile.isSelf
-                      ? "Sell food, catering, beauty, skills, or merch right from your profile."
+                      ? "Offer a service, or open a shop for food, catering, fashion or merch, right from your profile."
                       : "@" + profile.handle + " hasn't opened a shop yet."}
                   </p>
                   {profile.isSelf && (
-                    <Link
-                      href="/shops/manage"
-                      className="mt-3.5 inline-flex min-h-10 items-center rounded-xl bg-action px-4 text-xs font-semibold text-action-fg hover:bg-action-hover"
-                    >
-                      Open Shop Manager
-                    </Link>
+                    <div className="mt-3.5 flex flex-wrap justify-center gap-2">
+                      <Link
+                        href="/services/manage"
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-xs font-semibold text-action-fg hover:bg-action-hover"
+                      >
+                        <Scissors className="size-3.5" aria-hidden="true" />
+                        My Services
+                      </Link>
+                      <Link
+                        href="/shops/manage"
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-gold/50 bg-gold/10 px-4 text-xs font-semibold text-[var(--gold-text)] hover:bg-gold/20"
+                      >
+                        <Store className="size-3.5" aria-hidden="true" />
+                        My Shop
+                      </Link>
+                    </div>
                   )}
                 </div>
               )}
