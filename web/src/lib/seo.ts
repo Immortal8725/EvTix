@@ -461,6 +461,6 @@ export const ROBOTS_DISALLOW = BLOCKED_PATHS;
 export function ticketButtonSnippet(slug: string, title: string, origin = canonicalOrigin()) {
   const url = `${absUrl(`/events/${slug}`, origin)}?src=button`;
   const safe = title.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c] as string);
-  return `<a href="${url}" target="_blank" rel="noopener" title="${safe} tickets on Azantix" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#e4b93b;color:#0c0906;font:600 16px/1 system-ui,sans-serif;text-decoration:none">Get tickets on Azantix</a>`;
+  return `<a href="${url}" target="_blank" rel="noopener" title="${safe} tickets on Azantix" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#059669;color:#121212;font:600 16px/1 system-ui,sans-serif;text-decoration:none">Get tickets on Azantix</a>`;
 }
 

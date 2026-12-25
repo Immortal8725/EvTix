@@ -95,8 +95,8 @@ export default function NewEvent() {
     setStep((n) => Math.min(STEPS.length - 1, n + 1));
   }
   function ticketCheck() {
+    if (repeatRule !== "none" && repeatUntil && repeatUntil < startDateTime.slice(0, 10)) return ["Repeat end must be on or after the first date"];
     if (dropIn) {
-      if (repeatRule !== "none" && repeatUntil && repeatUntil < startDateTime.slice(0, 10)) return ["Repeat end must be on or after the first activity date"];
       return [];
     }
     return external ? externalProblems(externalTicketUrl, externalTicketLabel) : ticketProblems(tiers);
@@ -143,6 +143,13 @@ export default function NewEvent() {
             : { ticketTypes: toPayload(tiers) }),
         }),
       });
+      if (!dropIn && repeatRule !== "none") {
+        // Ticketed, free, church and external listings: save the repeat through the series endpoint (no schema change).
+        await api(`/api/v1/organizer/events/${created.id}/series`, {
+          method: "PUT",
+          body: JSON.stringify({ repeatRule, repeatUntil: repeatUntil || null }),
+        });
+      }
       if (publish) {
         await api(`/api/v1/events/${created.id}/publish`, { method: "PUT" });
       }
@@ -299,9 +306,8 @@ export default function NewEvent() {
               }} />
               <span><strong>Drop-in activity (no tickets)</strong><br />For services, choir practice, social sport and community meetups. People can see the schedule and show up without booking.</span>
             </label>
-            {dropIn ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Repeat (South African time)">
+            <div className="grid gap-3 sm:grid-cols-2" data-testid="repeat-selector">
+              <Field label="Repeat (South African time)">
                   <Select value={repeatRule} onChange={(e) => setRepeat(e.target.value)}>
                     <option value="none">Once</option>
                     <option value="weekly">Every week</option>
@@ -311,8 +317,9 @@ export default function NewEvent() {
                 {repeatRule !== "none" && <Field label="Last day (optional)">
                   <Input type="date" min={startDateTime.slice(0, 10)} value={repeatUntil} onChange={(e) => setRepeatUntil(e.target.value)} />
                 </Field>}
-              </div>
-            ) : <ExternalListingFields
+              <p className="text-sm text-muted sm:col-span-2">Works for ticketed gigs, free events, church services and drop-in activities.</p>
+            </div>
+            {dropIn ? null : <ExternalListingFields
               external={external}
               onExternal={setExternal}
               url={externalTicketUrl}

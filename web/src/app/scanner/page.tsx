@@ -214,8 +214,8 @@ export default function ScannerPage() {
           <span className="text-xs">{online ? "Online" : "Offline cache"}</span>
         </div>
         {reentries.length > 0 && (
-          <section className="rounded-xl border-2 border-[#d9a520] bg-black/30 p-3 text-sm" aria-live="assertive">
-            <p className="font-semibold text-[#f3c74a]">Re-entry alerts ({reentries.length})</p>
+          <section className="rounded-xl border-2 border-[#C5A880] bg-black/30 p-3 text-sm" aria-live="assertive">
+            <p className="font-semibold text-[#C5A880]">Re-entry alerts ({reentries.length})</p>
             <p className="text-xs opacity-80">The first gate&apos;s admit counts. Check these guests.</p>
             <ul className="mt-2 space-y-1">
               {reentries.map((r, i) => (

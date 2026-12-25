@@ -27,6 +27,7 @@ import { ROBOTS_INDEX, ROBOTS_NOINDEX } from "@/lib/robots";
 import { T } from "@/lib/i18n";
 import { ExternalTickets } from "@/components/external-tickets";
 import { isDropIn, isExternal, isJunk } from "@/lib/listing";
+import { isRecurring, repeatBadge, repeatUntilLabel, upcomingSessions } from "@/lib/recurring";
 
 // Static at the edge: rebuilt at most every 30 s, so a rush of visitors is served by the CDN, not the API.
 export const revalidate = 30;
@@ -88,7 +89,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const bolt = `https://bolt.eu/en/`;
   const external = isExternal(event);
   const dropIn = isDropIn(event);
-  const repeatingActivity = dropIn && !!event.repeatRule && event.repeatRule !== "none";
+  // Any event with a repeat rule (ticketed, free, church, external or drop-in) shows its recurring schedule.
+  const repeatingActivity = isRecurring(event);
   const dates = repeatingActivity ? await fetchActivitySessions(event.id) : [];
   const dateLabel = dropIn ? activityWhen(event.startDateTime) : when(event.startDateTime);
   const prices = external ? [] : (event.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price));
@@ -163,6 +165,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           {event.activity && <Badge tone="moss">{event.activity}</Badge>}
           {event.studentGated && <Badge><T k="event.campusOnly" /></Badge>}
           {dropIn && <Badge tone="moss">No tickets needed</Badge>}
+          {repeatingActivity && <span data-testid="repeat-badge"><Badge>{repeatBadge(event)}</Badge></span>}
           {!external && !dropIn && event.musicRights && <Badge tone="mute">SAMRO / SAMPRA on checkout</Badge>}
           {!external && !dropIn && event.soldOut && <Badge tone="danger"><T k="event.soldOut" /></Badge>}
         </div>
@@ -240,7 +243,24 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 </ul>
               ) : <p className="mt-4">There aren’t any upcoming dates listed.</p>}
           </section>
-        ) : external ? (
+        ) : (
+          <>
+          {repeatingActivity && (
+            <section className="mb-4 rounded-2xl border border-line bg-card p-5" aria-label="Upcoming dates" data-testid="recurring-dates">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-2xl">Upcoming dates</h2>
+                <span className="rounded-full border border-gold/60 px-2 py-0.5 text-xs font-semibold text-gold">{repeatBadge(event)}</span>
+              </div>
+              <p className="mt-1 text-sm text-muted">{repeatUntilLabel(event)} · South African time</p>
+              {dates === null ? <p className="mt-3 text-sm">The schedule is temporarily unavailable. Check again before travelling.</p> :
+                upcomingSessions(dates).length ? (
+                  <ul className="mt-3 space-y-1.5 text-sm">
+                    {upcomingSessions(dates).map((d) => <li key={d.id}>{activityWhen(d.startsAt)}</li>)}
+                  </ul>
+                ) : <p className="mt-3 text-sm">Next: {dateLabel}</p>}
+            </section>
+          )}
+          {external ? (
           <ExternalTickets
             title={event.title}
             listingType={event.listingType}
@@ -250,8 +270,10 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             ended={past}
             cancelled={event.status === "cancelled"}
           />
-        ) : (
+          ) : (
           <SaleDesk event={event} />
+          )}
+          </>
         )}
       </div>
       {!dropIn && <StickyTickets

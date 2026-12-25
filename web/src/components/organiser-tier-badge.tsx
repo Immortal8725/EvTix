@@ -50,9 +50,9 @@ export function OrganiserTierBadge({ tier, size = "sm", compact = false }: Props
   return (
     <span
       title={meta.label}
-      className={`inline-flex items-center rounded-full border border-gold bg-[#14110b] font-semibold text-[#f3c969] shadow-sm ${pad}`}
+      className={`inline-flex items-center rounded-full border border-gold bg-[#14110b] font-semibold text-[#C5A880] shadow-sm ${pad}`}
     >
-      <Crown className={`${iconSize} text-[#f3c969]`} aria-hidden="true" />
+      <Crown className={`${iconSize} text-[#C5A880]`} aria-hidden="true" />
       <span>{text}</span>
     </span>
   );

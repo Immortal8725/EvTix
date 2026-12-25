@@ -31,8 +31,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
           width: "100%",
           height: "100%",
           display: "flex",
-          background: "#0e0a12",
-          color: "#f2eafb",
+          background: "#121212",
+          color: "#F5F2EB",
           position: "relative",
         }}
       >
@@ -44,14 +44,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
             width: 200,
             height: 200,
             borderRadius: 999,
-            border: "2px solid rgba(231, 204, 255, 0.35)",
-            background: "#271d30",
+            border: "2px solid rgba(197, 168, 128, 0.45)",
+            background: "#1E1E1E",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             fontFamily: "Fraunces",
             fontSize: 88,
-            color: "#e7ccff",
+            color: "#C5A880",
           }}
         >
           {placeholderInitials(title)}
@@ -69,22 +69,22 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
             padding: "48px",
           }}
         >
-          <div style={{ display: "flex", fontFamily: "Fraunces", fontSize: 64, lineHeight: 1.05, color: "#f2eafb" }}>
+          <div style={{ display: "flex", fontFamily: "Fraunces", fontSize: 64, lineHeight: 1.05, color: "#F5F2EB" }}>
             {title}
           </div>
-          <div style={{ display: "flex", marginTop: 28, fontFamily: "Outfit", fontSize: 32, color: "#e7ccff" }}>
+          <div style={{ display: "flex", marginTop: 28, fontFamily: "Outfit", fontSize: 32, color: "#C5A880" }}>
             {when}
           </div>
         </div>
         <div style={{ position: "absolute", left: 72, bottom: 56, display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", fontFamily: "Outfit", fontSize: 28, color: "#c9b9d8" }}>{place}</div>
+          <div style={{ display: "flex", fontFamily: "Outfit", fontSize: 28, color: "#A3A098" }}>{place}</div>
           {price ? (
             <div
               style={{
                 display: "flex",
                 marginTop: 18,
-                background: "#e7ccff",
-                color: "#1a1020",
+                background: "#059669",
+                color: "#121212",
                 fontFamily: "Outfit",
                 fontSize: 28,
                 fontWeight: 700,
@@ -97,7 +97,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
           ) : null}
         </div>
         <div style={{ position: "absolute", right: 72, bottom: 56, display: "flex", fontFamily: "Fraunces", fontSize: 36 }}>
-          Azantix<span style={{ color: "#ff8c5a" }}>.</span>
+          Azantix<span style={{ color: "#C5A880" }}>.</span>
         </div>
       </div>
     ),

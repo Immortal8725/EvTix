@@ -102,7 +102,7 @@ export default function DevelopersPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-line p-4">
           <span className="text-sm text-paper/75">Preview:</span>
-          <span className="rounded-full px-5 py-2.5 font-semibold" style={{ background: "#e7ccff", color: "#1c1530" }}>{label || "Buy tickets"}</span>
+          <span className="rounded-full px-5 py-2.5 font-semibold" style={{ background: "#059669", color: "#121212" }}>{label || "Buy tickets"}</span>
         </div>
         <Snippet label="Button (opens tickets in a pop-up on your page)" value={s.button} />
         <Snippet label="Ticket box (script)" value={s.script} />
