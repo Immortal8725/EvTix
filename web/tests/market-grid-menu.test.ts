@@ -44,8 +44,8 @@ test("Nearby badge matches the selected city only", () => {
   assert.equal(ALL_SA_LABEL, "All SA");
 });
 
-test("Market keeps all 7 canonical Azantix categories and adds fan resale as Tickets", () => {
-  assert.deepEqual(MARKET_CATEGORIES.map((c) => c.slug), ["tickets", "food", "catering", "beauty", "services", "fashion", "goods"]);
+test("Market keeps all 9 canonical Azantix categories and adds fan resale as Tickets", () => {
+  assert.deepEqual(MARKET_CATEGORIES.map((c) => c.slug), ["tickets", "churches", "activities", "food", "catering", "beauty", "services", "fashion", "goods"]);
   const r = resaleToListing({
     id: "r1", status: "listed", askingPrice: 380, ticketType: "General Admission",
     event: { id: "e1", title: "Amapiano After Dark", city: "Johannesburg", bannerImageUrl: "https://example.test/b.jpg" },

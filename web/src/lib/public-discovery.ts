@@ -14,6 +14,9 @@ export type DiscoveryEvent = {
   /** Organiser business name, used for interest-based Explore recommendations. */
   organiserName?: string;
   listingType?: string | null;
+  /** Repeat rule ("none" when the event happens once), used to place recurring events in Market. */
+  repeatRule?: string | null;
+  activity?: string | null;
   fromPrice?: number | null;
   currency?: string;
   bannerImageUrl?: string;

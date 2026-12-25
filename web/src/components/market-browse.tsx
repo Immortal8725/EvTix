@@ -7,6 +7,8 @@ import {
   CalendarPlus,
   Check,
   ChefHat,
+  Church,
+  Compass,
   ChevronDown,
   Flame,
   MapPin,
@@ -63,11 +65,15 @@ const ICONS: Record<MarketIcon, LucideIcon> = {
   wrench: Wrench,
   shirt: Shirt,
   store: Store,
+  church: Church,
+  compass: Compass,
 };
 
-/** Short labels for the horizontal category cards (the 7 canonical Azantix Market categories). */
+/** Short labels for the horizontal category cards (the 9 canonical Azantix Market categories). */
 const SHORT_LABELS: Record<MarketCategorySlug, string> = {
   tickets: "Tickets",
+  churches: "Churches",
+  activities: "Activities",
   food: "Food & Drinks",
   catering: "Catering",
   beauty: "Beauty",
@@ -357,7 +363,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
             aria-selected={!filters.cat}
             onClick={() => selectCat("")}
             className={
-              "flex h-[74px] w-[84px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border text-center transition-colors " +
+              "flex h-[74px] w-[80px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border text-center transition-colors " +
               (!filters.cat ? "border-gold bg-gold/15 text-[var(--gold-text)]" : "border-line bg-[var(--surface)] text-paper hover:border-gold")
             }
           >
@@ -375,7 +381,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
                 aria-selected={on}
                 onClick={() => selectCat(on ? "" : c.slug)}
                 className={
-                  "flex h-[74px] w-[84px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 text-center transition-colors " +
+                  "flex h-[74px] w-[80px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 text-center transition-colors " +
                   (on ? "border-gold bg-gold/15 text-[var(--gold-text)]" : "border-line bg-[var(--surface)] text-paper hover:border-gold")
                 }
               >

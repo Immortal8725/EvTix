@@ -1,11 +1,11 @@
-// Canonical Azantix Market taxonomy: 7 top-level categories, their subcategories,
+// Canonical Azantix Market taxonomy: 9 top-level categories, their subcategories,
 // deterministic classification of events and shops, category-aware filters and URL sync.
 // Pure functions only (no "@/" imports) so node:test can load this file directly.
 
-export type MarketCategorySlug = "tickets" | "food" | "catering" | "beauty" | "services" | "fashion" | "goods";
+export type MarketCategorySlug = "tickets" | "food" | "catering" | "beauty" | "services" | "fashion" | "goods" | "churches" | "activities";
 
 export type MarketIcon =
-  | "ticket" | "utensils" | "chef" | "scissors" | "wrench" | "shirt" | "store";
+  | "ticket" | "utensils" | "chef" | "scissors" | "wrench" | "shirt" | "store" | "church" | "compass";
 
 export type MarketSubcategory = {
   slug: string;
@@ -27,15 +27,38 @@ export const MARKET_CATEGORIES: MarketCategory[] = [
     slug: "tickets",
     label: "Tickets & Events",
     icon: "ticket",
-    blurb: "Concerts, festivals, nightlife, church, comedy and sport.",
+    blurb: "Concerts, festivals, nightlife, comedy and sport.",
     subcategories: [
       { slug: "concerts-amapiano", label: "Concerts & Amapiano", keywords: ["concert", "amapiano", "music", "live band", "album", "gig", "piano"] },
       { slug: "festivals", label: "Festivals", keywords: ["festival", "fest", "carnival"] },
       { slug: "nightlife-rooftops", label: "Nightlife & Rooftops", keywords: ["nightlife", "rooftop", "club", "party", "lounge", "day party", "groove"] },
-      { slug: "church-gospel", label: "Church & Gospel", keywords: ["religious", "church", "gospel", "worship", "praise", "revival", "crusade", "conference"] },
       { slug: "comedy-theatre", label: "Comedy & Theatre", keywords: ["comedy", "theatre", "theater", "stand-up", "standup", "show"] },
       { slug: "sport-campus", label: "Sport & Campus", keywords: ["sports", "sport", "campus", "university", "student", "rugby", "soccer", "football", "tournament", "marathon"] },
       { slug: "vip-tables", label: "VIP Tables", keywords: ["vip", "table", "bottle service", "booth"] },
+    ],
+  },
+  {
+    slug: "churches",
+    label: "Churches",
+    icon: "church",
+    blurb: "Sunday services, gospel concerts, revivals, conferences and faith communities.",
+    subcategories: [
+      { slug: "sunday-worship", label: "Sunday & Worship Services", keywords: ["church", "sunday service", "worship", "fellowship", "sermon", "ministry", "pastor", "chapel", "parish", "religious"] },
+      { slug: "gospel-concerts", label: "Gospel Concerts & Praise", keywords: ["gospel", "praise", "choir", "worship night", "live recording", "christian music"] },
+      { slug: "conferences-revivals", label: "Conferences & Revivals", keywords: ["revival", "crusade", "conference", "women's conference", "men's conference", "prayer", "all night", "retreat"] },
+      { slug: "youth-community", label: "Youth & Church Community", keywords: ["youth service", "youth camp", "sunday school", "outreach", "charity", "bible study", "cell group"] },
+    ],
+  },
+  {
+    slug: "activities",
+    label: "Activities",
+    icon: "compass",
+    blurb: "Recurring events, fitness clubs, hikes, workshops, game nights and local outings.",
+    subcategories: [
+      { slug: "recurring-weekly", label: "Recurring & Weekly Events", keywords: ["recurring", "weekly", "every sunday", "every saturday", "every friday", "monthly", "regular", "club", "meetup", "run club", "quiz night", "open mic"] },
+      { slug: "outdoors-fitness", label: "Outdoors, Hikes & Fitness", keywords: ["hike", "hiking", "trail", "run", "running", "marathon", "yoga", "bootcamp", "pilates", "padel", "cycling", "fitness", "wellness", "gym"] },
+      { slug: "workshops-classes", label: "Workshops & Creative Classes", keywords: ["workshop", "paint and sip", "paint & sip", "pottery", "cooking class", "masterclass", "class", "seminar", "networking"] },
+      { slug: "social-family", label: "Game Nights & Family Outings", keywords: ["game night", "board game", "trivia", "bowling", "picnic", "family", "kids", "market day", "craft market", "flea market", "tour", "experience"] },
     ],
   },
   {
@@ -133,8 +156,11 @@ export function marketSubcategory(cat: string | null | undefined, sub: string | 
   return c.subcategories.find((s) => s.slug === sub) ?? null;
 }
 
-/** Which categories may offer a subcategory: used by the shop manager pickers. */
-export const SHOP_MARKET_CATEGORIES = MARKET_CATEGORIES.filter((c) => c.slug !== "tickets");
+/** Top-level Market categories that hold events (and fan resale of those events). */
+export const EVENT_MARKET_CATEGORIES: MarketCategorySlug[] = ["tickets", "churches", "activities"];
+
+/** Which categories may offer a subcategory: used by the shop manager pickers. Event categories (Tickets, Churches, Activities) are left out. */
+export const SHOP_MARKET_CATEGORIES = MARKET_CATEGORIES.filter((c) => !EVENT_MARKET_CATEGORIES.includes(c.slug));
 
 // ---- Classification ---------------------------------------------------------
 
@@ -151,6 +177,12 @@ export type MarketEventInput = {
   category?: string | null;
   venueName?: string | null;
   description?: string | null;
+  /** Repeat rule from the organiser ("none" or empty when the event happens once). */
+  repeatRule?: string | null;
+  /** "drop_in" for drop-in activities (services, choir practice, social sport, community meetups). */
+  listingType?: string | null;
+  /** Optional activity label set by the organiser. */
+  activity?: string | null;
 };
 
 export type MarketShopInput = {
@@ -180,22 +212,86 @@ function matchedSubs(cat: MarketCategory, text: string): string[] {
   return cat.subcategories.filter((s) => s.keywords.some((k) => hasKeyword(text, k))).map((s) => s.slug);
 }
 
-/** Every event is a Tickets & Events listing; its subcategory comes from its category and title. */
+/**
+ * Church, gospel and faith keywords that move an event into Churches even when the organiser
+ * picked another category. Kept deliberately specific so ordinary events stay in Tickets & Events.
+ */
+const CHURCH_EVENT_WORDS = [
+  "religious", "church", "gospel", "worship", "praise", "revival", "crusade", "sermon", "pastor", "chapel", "parish",
+  "fellowship", "ministry", "choir", "christian", "bible", "sunday service", "sunday school", "prayer", "faith community",
+];
+
+/** True when an event belongs to the Churches category: organiser category "religious" or church/gospel keywords. */
+export function isChurchEvent(e: MarketEventInput): boolean {
+  if (norm(e.category) === "religious") return true;
+  const text = [e.title, e.category, e.venueName, e.description].map(norm).join(" ");
+  return CHURCH_EVENT_WORDS.some((k) => hasKeyword(text, k));
+}
+
+/**
+ * Activity signals that move an event into Activities. Broad subcategory words such as "club",
+ * "class", "tour", "experience", "family" or "regular" still tag listings inside Activities, but do
+ * not pull ordinary ticketed events (club nights, tours, theatre) out of Tickets & Events.
+ */
+const ACTIVITY_EVENT_WORDS = [
+  "recurring", "weekly", "every sunday", "every saturday", "every friday", "every week", "monthly", "meetup", "meet-up",
+  "run club", "running club", "book club", "quiz night", "open mic",
+  "hike", "hiking", "trail", "trail run", "parkrun", "yoga", "bootcamp", "boot camp", "pilates", "padel", "cycling", "fitness", "wellness",
+  "workshop", "paint and sip", "paint & sip", "pottery", "cooking class", "masterclass", "seminar", "networking",
+  "game night", "board game", "trivia", "bowling", "picnic", "market day", "craft market", "flea market", "family fun day", "kids",
+];
+
+/** True when the organiser set the event to repeat (daily, weekly, monthly, ...). */
+export function isRecurringEvent(e: MarketEventInput): boolean {
+  const rule = norm(e.repeatRule);
+  return !!rule && rule !== "none";
+}
+
+/** True when a non-church event belongs to Activities: it repeats, is a drop-in activity, or uses activity keywords. */
+export function isActivityEvent(e: MarketEventInput): boolean {
+  if (isRecurringEvent(e) || norm(e.listingType) === "drop_in") return true;
+  const text = [e.title, e.category, e.venueName, e.description, e.activity].map(norm).join(" ");
+  return ACTIVITY_EVENT_WORDS.some((k) => hasKeyword(text, k));
+}
+
+/**
+ * Events are Tickets & Events listings with a matching subcategory, except:
+ * - church, gospel and religious events (including recurring weekly services), listed under Churches;
+ * - recurring events, drop-in activities and activity listings, listed under Activities.
+ */
 export function classifyEvent(e: MarketEventInput): MarketClassification {
-  const tickets = MARKET_CATEGORIES[0];
   const cat = norm(e.category);
   const text = [e.title, e.category, e.venueName, e.description].map(norm).join(" ");
+  if (isChurchEvent(e)) {
+    const churches = marketCategory("churches")!;
+    const tags = matchedSubs(churches, text);
+    // The organiser category "religious" matches Sunday & Worship Services; prefer a more specific
+    // church subcategory (gospel, revival, youth) when its own keywords matched.
+    const primary = tags.find((t) => t !== "sunday-worship") ?? tags[0] ?? "sunday-worship";
+    return { category: "churches", subcategory: primary, tags: tags.length ? tags : [primary] };
+  }
+  if (isActivityEvent(e)) {
+    const activities = marketCategory("activities")!;
+    const activityText = [text, e.activity].map(norm).join(" ");
+    let tags = matchedSubs(activities, activityText);
+    const recurring = isRecurringEvent(e) || norm(e.listingType) === "drop_in";
+    if (recurring && !tags.includes("recurring-weekly")) tags = ["recurring-weekly", ...tags];
+    // A repeating event leads with "Recurring & Weekly Events"; otherwise use the first matched subcategory.
+    const primary = recurring ? "recurring-weekly" : tags[0] ?? "recurring-weekly";
+    if (!tags.includes(primary)) tags = [primary, ...tags];
+    return { category: "activities", subcategory: primary, tags };
+  }
+  const tickets = marketCategory("tickets")!;
   const tags = matchedSubs(tickets, text);
   const byCategory: Record<string, string> = {
     nightlife: "nightlife-rooftops",
     music: "concerts-amapiano",
-    religious: "church-gospel",
     sports: "sport-campus",
   };
   let primary: string | null = null;
   // A VIP mention is the most specific signal; otherwise trust the organiser's own category.
   if (tags.includes("vip-tables")) primary = "vip-tables";
-  else if (tags.includes("festivals") && cat !== "religious") primary = "festivals";
+  else if (tags.includes("festivals")) primary = "festivals";
   else if (byCategory[cat]) primary = byCategory[cat];
   else primary = tags.find((t) => t !== "vip-tables") ?? null;
   const ordered = primary ? [primary, ...tags.filter((t) => t !== primary)] : tags;
@@ -398,7 +494,9 @@ export type SmartFilterKey = "when" | "maxPrice" | "addons" | "guests" | "urgent
 /** Which smart filters make sense for the active category. */
 export function smartFiltersFor(cat: MarketCategorySlug | ""): SmartFilterKey[] {
   switch (cat) {
-    case "tickets": return ["when", "maxPrice"];
+    case "tickets":
+    case "churches":
+    case "activities": return ["when", "maxPrice"];
     case "food": return ["addons"];
     case "catering": return ["guests", "urgent"];
     case "beauty":
@@ -608,7 +706,8 @@ export function resaleToListing(r: MarketResaleSource): MarketListing {
     pricePrefix: "",
     startDateTime: r.event.startDateTime ?? null,
     urgent: false,
-    category: "tickets",
+    // Fan resale follows the event: Churches or Activities when the event is classified there, otherwise Tickets.
+    category: c.category,
     subcategory: c.subcategory,
     tags: c.tags,
     searchText: [r.event.title, r.ticketType, r.event.venueName, r.event.city, "resale"].map(norm).join(" "),
