@@ -1,5 +1,6 @@
 import { EventBrowse } from "@/components/event-browse";
 import { HomeSocialFeed } from "@/components/home-social-feed";
+import { HomePostStrip } from "@/components/home-post-strip";
 import { HomeEventFeed } from "@/components/home-event-feed";
 import type { FeedEvent } from "@/lib/home-feed";
 import type { Metadata } from "next";
@@ -36,6 +37,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   return (
     <div>
+      <HomePostStrip />
       {!loadError && (
         <HomeEventFeed
           events={events.map(

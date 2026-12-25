@@ -197,6 +197,11 @@ export type SocialPost = {
   repostedPost?: RepostedPostPreview | null;
   repostedShop?: RepostedShopPreview | null;
   repostedEvent?: RepostedEventPreview | null;
+  /** Optional New post composer metadata (API V74). Missing on older API responses. */
+  feeling?: string | null;
+  taggedHandles?: string[] | null;
+  backgroundStyle?: string | null;
+  linkedEvent?: RepostedEventPreview | null;
   createdAt?: string;
   isPreviewSample?: boolean;
 };
@@ -384,6 +389,10 @@ export async function createSocialPost(payload: {
   imageUrl?: string | null;
   city?: string;
   postAs?: PostAsRole;
+  feeling?: string | null;
+  taggedHandles?: string[] | null;
+  backgroundStyle?: string | null;
+  eventId?: string | null;
 }): Promise<SocialPost> {
   return api<SocialPost>("/api/v1/posts", { method: "POST", body: JSON.stringify(payload) });
 }

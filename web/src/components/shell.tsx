@@ -14,6 +14,7 @@ import { LanguageSwitcher } from "@/lib/i18n";
 import { Bell, Send } from "lucide-react";
 import { HomeBottomNav, HOME_TABS, tabActive } from "@/components/home-bottom-nav";
 import { CreateSheet, CreateTriggerButton } from "@/components/create-sheet";
+import { NewPostComposerHost } from "@/components/new-post-composer";
 
 type Menu = "events" | "account" | "workspace";
 
@@ -250,6 +251,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </footer>
       <HomeBottomNav />
       <CreateSheet open={desktopCreateOpen} onClose={() => setDesktopCreateOpen(false)} />
+      <NewPostComposerHost />
     </>
   );
 }

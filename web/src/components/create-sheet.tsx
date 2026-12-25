@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { PhotoPicker } from "@/components/photo-picker";
 import { getToken, getUser } from "@/lib/api";
 import { emitPostCreated } from "@/lib/profile-grid";
+import { openPostComposer } from "@/lib/post-composer";
 import {
   availablePostAsOptions,
   createSocialPost,
@@ -155,7 +156,14 @@ export function CreateSheet({
           <div className="mt-4 space-y-2.5">
             <button
               type="button"
-              onClick={() => setComposeOpen(true)}
+              onClick={() => {
+                onClose();
+                if (!getToken()) {
+                  router.push("/login?next=/");
+                  return;
+                }
+                openPostComposer({ intent: "write" });
+              }}
               className="flex w-full items-center gap-3.5 rounded-2xl border border-gold/40 bg-gold/10 p-3.5 text-left transition-colors hover:bg-gold/15"
             >
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gold text-ink">

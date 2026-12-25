@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Calendar, EyeOff, Flame, Heart, MapPin, MoreHorizontal, UserX, MessageCircle, Repeat2, Send, Share2, SmilePlus, Star, Store, Trash2 } from "lucide-react";
 import { OrganiserTierBadge } from "@/components/organiser-tier-badge";
+import { backgroundOption, feelingEmoji, showsBackgroundCard } from "@/lib/post-composer";
 import { getToken, getUser } from "@/lib/api";
 import {
   createPostComment,
@@ -392,6 +393,12 @@ export function WallPostCard({
                   @{post.authorHandle}
                 </Link>
               )}
+              {post.feeling && (
+                <span className="inline-flex items-center gap-0.5" data-testid="post-feeling">
+                  <span aria-hidden="true">{feelingEmoji(post.feeling)}</span>
+                  feeling {post.feeling}
+                </span>
+              )}
               {post.city && (
                 <span className="inline-flex items-center gap-0.5">
                   <MapPin className="size-3" aria-hidden="true" />
@@ -463,8 +470,36 @@ export function WallPostCard({
         </p>
       )}
 
-      {post.caption && (
-        <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-paper">{post.caption}</p>
+      {showsBackgroundCard(post) ? (
+        <div
+          className="mt-3 flex min-h-[220px] items-center justify-center rounded-xl px-6 py-8 text-center"
+          style={{
+            background: backgroundOption(post.backgroundStyle)?.background,
+            color: backgroundOption(post.backgroundStyle)?.color,
+          }}
+          data-testid="post-background-card"
+        >
+          <p className="whitespace-pre-line text-xl font-semibold leading-snug sm:text-2xl">{post.caption}</p>
+        </div>
+      ) : (
+        post.caption && (
+          <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-paper">{post.caption}</p>
+        )
+      )}
+
+      {(post.taggedHandles?.length ?? 0) > 0 && (
+        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted" data-testid="post-tagged-people">
+          <span>with</span>
+          {post.taggedHandles!.map((h) => (
+            <Link
+              key={h}
+              href={"/u/" + encodeURIComponent(h)}
+              className="inline-flex items-center rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 font-semibold text-[var(--gold-text)] hover:bg-gold/20"
+            >
+              @{h}
+            </Link>
+          ))}
+        </p>
       )}
 
       {post.imageUrl && (
@@ -547,6 +582,28 @@ export function WallPostCard({
               </div>
             </div>
             <span className="shrink-0 text-xs font-semibold text-[var(--gold-text)]">View shop →</span>
+          </div>
+        </Link>
+      )}
+
+      {/* Linked event chosen in the New post composer */}
+      {post.linkedEvent && (
+        <Link
+          href={"/events/" + encodeURIComponent(post.linkedEvent.slug)}
+          className="mt-3 block rounded-xl border border-line bg-[var(--surface)] p-3.5 transition-colors hover:border-gold"
+          data-testid="post-linked-event"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <Calendar className="size-3.5 text-[var(--gold-text)]" aria-hidden="true" />
+                <span className="truncate text-sm font-semibold text-paper">{post.linkedEvent.title}</span>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                {[post.linkedEvent.venueName, post.linkedEvent.city].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            <span className="shrink-0 text-xs font-semibold text-[var(--gold-text)]">View event →</span>
           </div>
         </Link>
       )}
