@@ -1,60 +1,59 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Camera, ImagePlus, RefreshCw, Trash2 } from "lucide-react";
 import { uploadWithProgress } from "@/lib/api";
 import {
-  canUploadAsIs,
   imageLinkOk,
   isPastedLink,
-  jpegName,
-  MAX_UPLOAD_BYTES,
-  PHOTO_JPEG_QUALITY,
   CAMERA_INPUT_ATTRS,
   CHOOSE_PHOTO_LABEL,
   GALLERY_INPUT_ATTRS,
   PHOTO_UPLOAD_PATH,
   TAKE_PHOTO_LABEL,
   photoFileProblem,
-  scaledSize,
+  preparePhoto,
+  takePickedFile,
 } from "@/lib/photo-picker";
 
-type Prepared = { blob: Blob; name: string };
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("That photo could not be opened. Try a JPG, PNG or WebP."));
-    img.src = src;
-  });
-}
-
 /**
- * Shrinks big phone photos in the browser (max 1400 px, JPEG ~0.82) before upload so they go up fast on mobile data.
- * Drawing through a canvas also drops EXIF/GPS on the device. GIF becomes a still JPEG.
+ * A button-looking <label> bound to a hidden file input. Native label activation opens the Android camera/gallery
+ * more reliably than a synthetic input.click() from a button handler. Keyboard users press Enter or Space.
  */
-async function prepare(file: File, preview: string): Promise<Prepared> {
-  const img = await loadImage(preview);
-  const w = img.naturalWidth;
-  const h = img.naturalHeight;
-  if (canUploadAsIs(file, w, h)) return { blob: file, name: file.name || "photo" };
-  const size = scaledSize(w, h);
-  const canvas = document.createElement("canvas");
-  canvas.width = size.width;
-  canvas.height = size.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return { blob: file, name: file.name || "photo" };
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, size.width, size.height);
-  ctx.drawImage(img, 0, 0, size.width, size.height);
-  let blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", PHOTO_JPEG_QUALITY));
-  if (blob && blob.size > MAX_UPLOAD_BYTES) {
-    blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.7));
+export function FilePickLabel({
+  htmlFor,
+  disabled = false,
+  className,
+  children,
+  ...rest
+}: {
+  htmlFor: string;
+  disabled?: boolean;
+  className: string;
+  children: ReactNode;
+  "data-testid"?: string;
+  "aria-label"?: string;
+}) {
+  function onKeyDown(e: KeyboardEvent<HTMLLabelElement>) {
+    if (disabled) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      document.getElementById(htmlFor)?.click();
+    }
   }
-  if (!blob) return { blob: file, name: file.name || "photo" };
-  if (blob.size > MAX_UPLOAD_BYTES) throw new Error("That photo is still too big after resizing. Please choose a smaller one.");
-  return { blob, name: jpegName(file.name) };
+  return (
+    <label
+      htmlFor={disabled ? undefined : htmlFor}
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled || undefined}
+      onKeyDown={onKeyDown}
+      className={className + " cursor-pointer" + (disabled ? " pointer-events-none opacity-60" : "")}
+      {...rest}
+    >
+      {children}
+    </label>
+  );
 }
 
 /**
@@ -83,13 +82,14 @@ export function PhotoPicker({
   uploadPath?: string;
 }) {
   const id = useId();
-  const input = useRef<HTMLInputElement>(null);
-  const camera = useRef<HTMLInputElement>(null);
   const [local, setLocal] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const busy = progress !== null;
+  const galleryId = id + "-gallery";
+  const cameraId = id + "-camera";
 
   useEffect(() => () => { if (local) URL.revokeObjectURL(local); }, [local]);
   useEffect(() => { onBusyChange?.(busy); }, [busy, onBusyChange]);
@@ -100,15 +100,20 @@ export function PhotoPicker({
     const problem = photoFileProblem(file);
     if (problem || !file) {
       setError(problem || "Choose a photo from your gallery or files");
-      if (input.current) input.current.value = "";
-      if (camera.current) camera.current.value = "";
       return;
     }
-    const objectUrl = URL.createObjectURL(file);
+    let objectUrl: string | null = null;
+    try {
+      objectUrl = URL.createObjectURL(file);
+    } catch {
+      objectUrl = null;
+    }
     setLocal(objectUrl);
+    setPreparing(true);
     setProgress(0);
     try {
-      const ready = await prepare(file, objectUrl);
+      const ready = await preparePhoto(file);
+      setPreparing(false);
       const r = await uploadWithProgress<{ url: string }>(uploadPath, ready.blob, ready.name, setProgress);
       if (!r?.url) throw new Error("The photo uploaded but no link came back. Please try again.");
       onChange(r.url);
@@ -118,9 +123,8 @@ export function PhotoPicker({
       const msg = (e as Error).message || "Upload failed. Please try again.";
       setError(msg.includes("Posters") ? msg.replace(/Posters/g, "Photos") : msg);
     } finally {
+      setPreparing(false);
       setProgress(null);
-      if (input.current) input.current.value = "";
-      if (camera.current) camera.current.value = "";
     }
   }
 
@@ -147,7 +151,7 @@ export function PhotoPicker({
             <img src={shown} alt={label + " preview"} className="absolute inset-0 h-full w-full object-cover" />
             {busy && (
               <span className="absolute inset-x-0 bottom-0 bg-ink/80 p-2.5" role="status" aria-live="polite">
-                <span className="mb-1 block text-xs text-paper">Uploading… {Math.round((progress || 0) * 100)}%</span>
+                <span className="mb-1 block text-xs text-paper">{preparing ? "Preparing photo…" : "Uploading… " + Math.round((progress || 0) * 100) + "%"}</span>
                 <span className="block h-1.5 overflow-hidden rounded-full bg-white/20">
                   <span className="block h-full bg-gold transition-all" style={{ width: Math.round((progress || 0) * 100) + "%" }} />
                 </span>
@@ -155,35 +159,32 @@ export function PhotoPicker({
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+            <FilePickLabel
+              htmlFor={galleryId}
               disabled={busy || disabled}
-              onClick={() => input.current?.click()}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-gold px-4 text-sm font-semibold text-[var(--gold-text)] hover:bg-gold/10 disabled:opacity-60"
             >
               <RefreshCw className="size-4" aria-hidden="true" />
               Change
-            </button>
-            <button
-              type="button"
+            </FilePickLabel>
+            <FilePickLabel
+              htmlFor={cameraId}
               disabled={busy || disabled}
-              onClick={() => camera.current?.click()}
               data-testid="retake-photo"
               className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-gold px-4 text-sm font-semibold text-[var(--gold-text)] hover:bg-gold/10 disabled:opacity-60"
             >
               <Camera className="size-4" aria-hidden="true" />
               Retake
-            </button>
+            </FilePickLabel>
             {local && !busy && error && (
-              <button
-                type="button"
+              <FilePickLabel
+                htmlFor={galleryId}
                 disabled={disabled}
-                onClick={() => input.current?.click()}
                 className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60"
               >
                 <ImagePlus className="size-4" aria-hidden="true" />
                 Try another photo
-              </button>
+              </FilePickLabel>
             )}
             <button
               type="button"
@@ -207,33 +208,31 @@ export function PhotoPicker({
           }
         >
           <div className="flex items-center gap-2" role="group" aria-labelledby={id + "-label"}>
-            <button
-              type="button"
+            <FilePickLabel
+              htmlFor={galleryId}
               disabled={disabled || busy}
-              onClick={() => input.current?.click()}
               data-testid="choose-photo"
               className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full bg-action px-4 text-sm font-semibold text-action-fg shadow-sm hover:bg-action-hover disabled:opacity-60 sm:px-5"
             >
               <ImagePlus className="size-5 shrink-0" aria-hidden="true" />
               {CHOOSE_PHOTO_LABEL}
-            </button>
-            <button
-              type="button"
+            </FilePickLabel>
+            <FilePickLabel
+              htmlFor={cameraId}
               disabled={disabled || busy}
-              onClick={() => camera.current?.click()}
               data-testid="take-photo"
               className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border border-gold bg-transparent px-4 text-sm font-semibold text-[var(--gold-text)] hover:bg-gold/10 disabled:opacity-60 sm:px-5"
             >
               <Camera className="size-5 shrink-0" aria-hidden="true" />
               {TAKE_PHOTO_LABEL}
-            </button>
+            </FilePickLabel>
           </div>
           <span className="basis-full text-xs text-muted sm:basis-auto">From your gallery or files, or take a new photo. JPG, PNG, WebP or GIF.</span>
         </div>
       )}
 
       <input
-        ref={input}
+        id={galleryId}
         type={GALLERY_INPUT_ATTRS.type}
         accept={GALLERY_INPUT_ATTRS.accept}
         className="sr-only"
@@ -241,10 +240,10 @@ export function PhotoPicker({
         disabled={disabled || busy}
         aria-label={label + ": choose a photo from your gallery or files"}
         data-testid="photo-file-input"
-        onChange={(e) => void pick(e.target.files?.[0])}
+        onChange={(e) => void pick(takePickedFile(e.currentTarget))}
       />
       <input
-        ref={camera}
+        id={cameraId}
         type={CAMERA_INPUT_ATTRS.type}
         accept={CAMERA_INPUT_ATTRS.accept}
         capture={CAMERA_INPUT_ATTRS.capture}
@@ -253,9 +252,12 @@ export function PhotoPicker({
         disabled={disabled || busy}
         aria-label={label + ": take a photo with your camera"}
         data-testid="photo-camera-input"
-        onChange={(e) => void pick(e.target.files?.[0])}
+        onChange={(e) => void pick(takePickedFile(e.currentTarget))}
       />
 
+      {busy && !shown && (
+        <p className="text-xs text-muted" role="status" aria-live="polite">{preparing ? "Preparing photo…" : "Uploading… " + Math.round((progress || 0) * 100) + "%"}</p>
+      )}
       {error && <p className="text-xs text-red-500" role="alert">{error}</p>}
 
       <details className="text-xs" open={isPastedLink(value) || (!!value && !imageLinkOk(value))}>

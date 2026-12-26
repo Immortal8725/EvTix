@@ -10,6 +10,7 @@ import {
   Camera,
   Home,
   Image as ImageIcon,
+  Loader2,
   ChevronRight,
   Flame,
   Grid3X3,
@@ -34,7 +35,7 @@ import {
 import { getToken, getUser, uploadWithProgress } from "@/lib/api";
 import { ThoughtNoteModal } from "@/components/thought-note-modal";
 import { openPostComposer, initialsFor } from "@/lib/post-composer";
-import { PHOTO_UPLOAD_PATH, photoFileProblem } from "@/lib/photo-picker";
+import { PHOTO_UPLOAD_PATH, photoFileProblem, preparePhoto, takePickedFile } from "@/lib/photo-picker";
 import { Skeleton } from "@/components/states";
 import {
   ConnectionsModal,
@@ -136,7 +137,8 @@ export function InstagramProfile({
   const [noteOpen, setNoteOpen] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
   const [coverError, setCoverError] = useState("");
-  const coverInputRef = useRef<HTMLInputElement>(null);
+  const coverInputId = "az-profile-cover-input";
+  const [coverPreparing, setCoverPreparing] = useState(false);
   const [listMode, setListMode] = useState<"followers" | "following" | null>(null);
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
   const [repostTarget, setRepostTarget] = useState<RepostTarget | null>(null);
@@ -296,13 +298,18 @@ export function InstagramProfile({
     }
     setCoverError("");
     setCoverBusy(true);
+    setCoverPreparing(true);
     try {
-      const uploaded = await uploadWithProgress<{ url: string }>(PHOTO_UPLOAD_PATH, file, file.name || "cover.jpg", () => {});
+      // Compress big phone camera shots under the 5 MB upload limit before sending.
+      const ready = await preparePhoto(file);
+      setCoverPreparing(false);
+      const uploaded = await uploadWithProgress<{ url: string }>(PHOTO_UPLOAD_PATH, ready.blob, ready.name, () => {});
       const updated = await updateMyProfile({ coverUrl: uploaded.url });
       setProfile((prev) => (prev ? { ...prev, ...updated, isSelf: true } : updated));
     } catch (err) {
       setCoverError(err instanceof Error ? err.message : "Could not upload cover photo.");
     } finally {
+      setCoverPreparing(false);
       setCoverBusy(false);
     }
   }
@@ -496,24 +503,35 @@ export function InstagramProfile({
           {profile.isSelf && !isPreview && (
             <>
               <input
-                ref={coverInputRef}
+                id={coverInputId}
                 type="file"
                 accept="image/*"
-                className="hidden"
+                className="sr-only"
+                tabIndex={-1}
+                disabled={coverBusy}
+                aria-label="Change cover photo"
+                data-testid="profile-cover-input"
                 onChange={(e) => {
-                  handleCoverFile(e.target.files?.[0]);
-                  e.currentTarget.value = "";
+                  void handleCoverFile(takePickedFile(e.currentTarget));
                 }}
               />
-              <button
-                type="button"
-                disabled={coverBusy}
-                onClick={() => coverInputRef.current?.click()}
+              <label
+                htmlFor={coverBusy ? undefined : coverInputId}
+                role="button"
+                tabIndex={coverBusy ? -1 : 0}
+                aria-disabled={coverBusy || undefined}
                 aria-label="Change cover photo"
-                className="absolute bottom-3 right-3 inline-flex size-9 items-center justify-center rounded-full border border-white/25 bg-black/65 text-white backdrop-blur transition-colors hover:border-gold hover:text-gold disabled:opacity-60"
+                onKeyDown={(e) => {
+                  if (coverBusy) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    document.getElementById(coverInputId)?.click();
+                  }
+                }}
+                className={"absolute bottom-3 right-3 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/65 text-white backdrop-blur transition-colors hover:border-gold hover:text-gold" + (coverBusy ? " pointer-events-none opacity-60" : "")}
               >
-                <Camera className="size-4" aria-hidden="true" />
-              </button>
+                {coverBusy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Camera className="size-4" aria-hidden="true" />}
+              </label>
             </>
           )}
         </div>
@@ -553,8 +571,13 @@ export function InstagramProfile({
             </div>
           </div>
 
+          {coverBusy && (
+            <p className="mt-2 text-center text-xs font-medium text-muted" role="status" aria-live="polite">
+              {coverPreparing ? "Preparing photo…" : "Uploading cover photo…"}
+            </p>
+          )}
           {coverError && (
-            <p className="mt-2 text-center text-xs font-medium text-rose-400">{coverError}</p>
+            <p className="mt-2 text-center text-xs font-medium text-rose-400" role="alert">{coverError}</p>
           )}
 
           {/* Centred Display Name, Role Badge, Stats & Bio */}

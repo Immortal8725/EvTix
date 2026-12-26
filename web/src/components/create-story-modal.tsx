@@ -1,10 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { Crown, ImagePlus, Repeat, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Camera, Crown, ImagePlus, Repeat, X } from "lucide-react";
 import { uploadWithProgress } from "@/lib/api";
-import { PHOTO_UPLOAD_PATH, photoFileProblem } from "@/lib/photo-picker";
+import {
+  CAMERA_INPUT_ATTRS,
+  CHOOSE_PHOTO_LABEL,
+  GALLERY_INPUT_ATTRS,
+  PHOTO_UPLOAD_PATH,
+  TAKE_PHOTO_LABEL,
+  photoFileProblem,
+  preparePhoto,
+  takePickedFile,
+} from "@/lib/photo-picker";
+import { FilePickLabel } from "@/components/photo-picker";
 import {
   STORY_BACKGROUNDS,
   STORY_CAPTION_MAX,
@@ -50,7 +60,11 @@ export function CreateStoryModal({
   const [days, setDays] = useState<StoryDay[]>(["FRI", "SAT", "SUN"]);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
+  const uid = useId();
+  const galleryId = uid + "-story-gallery";
+  const cameraId = uid + "-story-camera";
+  const statusRef = useRef<HTMLDivElement>(null);
+  const [preparing, setPreparing] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -76,25 +90,43 @@ export function CreateStoryModal({
 
   if (!open) return null;
 
+  const scrollToStatus = () =>
+    window.setTimeout(() => statusRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
+
   async function onFile(file: File | undefined) {
     if (!file) return;
     const problem = photoFileProblem(file);
     if (problem) {
       setError(problem);
+      scrollToStatus();
       return;
     }
     setError("");
-    setPreview(URL.createObjectURL(file));
+    let objectUrl: string | null = null;
+    try {
+      objectUrl = URL.createObjectURL(file);
+    } catch {
+      objectUrl = null;
+    }
+    setPreview(objectUrl);
+    setImageUrl(null);
+    setPreparing(true);
     setUploading(true);
     setProgress(0);
+    scrollToStatus();
     try {
-      const r = await uploadWithProgress<{ url: string }>(PHOTO_UPLOAD_PATH, file, file.name || "story.jpg", setProgress);
+      // Compress big phone camera shots (often 6–12 MB) under the 5 MB upload limit first.
+      const ready = await preparePhoto(file);
+      setPreparing(false);
+      const r = await uploadWithProgress<{ url: string }>(PHOTO_UPLOAD_PATH, ready.blob, ready.name, setProgress);
       if (!r?.url) throw new Error("The photo uploaded but no link came back. Please try again.");
       setImageUrl(r.url);
     } catch (e) {
       setPreview(null);
       setError(e instanceof Error ? e.message : "Could not upload that photo.");
+      scrollToStatus();
     } finally {
+      setPreparing(false);
       setUploading(false);
     }
   }
@@ -154,7 +186,7 @@ export function CreateStoryModal({
         </div>
 
         {/* Preview */}
-        <div className="mt-4 flex justify-center">
+        <div ref={statusRef} className="mt-4 flex justify-center">
           <div
             className="relative flex aspect-[9/14] w-32 items-center justify-center overflow-hidden rounded-2xl border border-gold/40"
             style={imageUrl || preview ? { background: "#121212" } : { background: bg.css }}
@@ -175,30 +207,52 @@ export function CreateStoryModal({
               </p>
             )}
             {uploading && (
-              <span className="absolute inset-x-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-center text-[11px] text-[#F5F2EB]">
-                Uploading {Math.round(progress * 100)}%
+              <span className="absolute inset-x-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-center text-[11px] text-[#F5F2EB]" role="status" aria-live="polite">
+                {preparing ? "Preparing photo…" : "Uploading " + Math.round(progress * 100) + "%"}
               </span>
             )}
           </div>
         </div>
 
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <input
-            ref={fileRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
+            id={galleryId}
+            {...GALLERY_INPUT_ATTRS}
             className="sr-only"
-            aria-label="Choose a story photo"
-            onChange={(e) => onFile(e.target.files?.[0])}
+            tabIndex={-1}
+            disabled={uploading}
+            aria-label="Choose a story photo from your gallery or files"
+            data-testid="story-gallery-input"
+            onChange={(e) => void onFile(takePickedFile(e.currentTarget))}
           />
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
+          <input
+            id={cameraId}
+            {...CAMERA_INPUT_ATTRS}
+            className="sr-only"
+            tabIndex={-1}
+            disabled={uploading}
+            aria-label="Take a story photo with your camera"
+            data-testid="story-camera-input"
+            onChange={(e) => void onFile(takePickedFile(e.currentTarget))}
+          />
+          <FilePickLabel
+            htmlFor={galleryId}
+            disabled={uploading}
+            data-testid="story-choose-photo"
             className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-gold/60 px-3 text-sm font-semibold text-[var(--gold-text)] hover:bg-gold/10"
           >
             <ImagePlus className="size-4" aria-hidden="true" />
-            {preview ? "Change photo" : "Add photo"}
-          </button>
+            {preview ? "Change photo" : CHOOSE_PHOTO_LABEL}
+          </FilePickLabel>
+          <FilePickLabel
+            htmlFor={cameraId}
+            disabled={uploading}
+            data-testid="story-take-photo"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-gold/60 px-3 text-sm font-semibold text-[var(--gold-text)] hover:bg-gold/10"
+          >
+            <Camera className="size-4" aria-hidden="true" />
+            {TAKE_PHOTO_LABEL}
+          </FilePickLabel>
           {preview && (
             <button
               type="button"

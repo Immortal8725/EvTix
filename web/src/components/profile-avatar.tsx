@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Plus, UserRound } from "lucide-react";
 import { getToken, getUser } from "@/lib/api";
 import { compressAvatarFile } from "@/lib/social";
+import { takePickedFile } from "@/lib/photo-picker";
 
 const PREFIX = "azantix.profile-picture.v1:";
 const CHANGED = "azantix:profile-picture";
@@ -107,8 +108,7 @@ export function ProfileAvatar({
               accept="image/*"
               className="sr-only"
               onChange={(e) => {
-                choose(e.target.files?.[0]);
-                e.target.value = "";
+                void choose(takePickedFile(e.target));
               }}
             />
           </>

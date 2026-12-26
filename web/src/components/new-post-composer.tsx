@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   CalendarDays,
   Camera,
@@ -31,13 +31,12 @@ import {
 import {
   CAMERA_INPUT_ATTRS,
   GALLERY_INPUT_ATTRS,
-  PHOTO_JPEG_QUALITY,
   PHOTO_UPLOAD_PATH,
-  canUploadAsIs,
-  jpegName,
   photoFileProblem,
-  scaledSize,
+  preparePhoto,
+  takePickedFile,
 } from "@/lib/photo-picker";
+import { FilePickLabel } from "@/components/photo-picker";
 import {
   MAX_TAGGED_PEOPLE,
   OPEN_COMPOSER_EVENT,
@@ -70,40 +69,6 @@ export const COMPOSER_GALLERY_INPUT_ID = "az-composer-gallery-input";
 
 /** A photo picked from the Home strip before the composer has mounted; the composer collects it on mount. */
 let pendingComposerFile: File | null = null;
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("That photo could not be opened. Try a JPG, PNG or WebP."));
-    img.src = src;
-  });
-}
-
-/** Same client-side resize as the photo picker: max 1400 px JPEG, which also drops EXIF/GPS on the device. */
-async function preparePhoto(file: File): Promise<{ blob: Blob; name: string }> {
-  const preview = URL.createObjectURL(file);
-  try {
-    const img = await loadImage(preview);
-    const w = img.naturalWidth;
-    const h = img.naturalHeight;
-    if (canUploadAsIs(file, w, h)) return { blob: file, name: file.name || "photo" };
-    const size = scaledSize(w, h);
-    const canvas = document.createElement("canvas");
-    canvas.width = size.width;
-    canvas.height = size.height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return { blob: file, name: file.name || "photo" };
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, size.width, size.height);
-    ctx.drawImage(img, 0, 0, size.width, size.height);
-    const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", PHOTO_JPEG_QUALITY));
-    if (!blob) return { blob: file, name: file.name || "photo" };
-    return { blob, name: jpegName(file.name) };
-  } finally {
-    URL.revokeObjectURL(preview);
-  }
-}
 
 /**
  * Mounted once in the app shell. Listens for azantix:open-composer so the Home strip,
@@ -148,8 +113,7 @@ export function NewPostComposerHost() {
         aria-hidden="true"
         data-testid="composer-host-gallery-input"
         onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
+          const file = takePickedFile(e.currentTarget);
           if (!file) return;
           if (!getToken()) {
             router.push(signInHref(pathname || "/"));
@@ -175,8 +139,10 @@ export function NewPostComposer({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const galleryRef = useRef<HTMLInputElement>(null);
-  const cameraRef = useRef<HTMLInputElement>(null);
+  const uid = useId();
+  const galleryId = uid + "-gallery";
+  const cameraId = uid + "-camera";
+  const photoStatusRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
   const [profile, setProfile] = useState<SocialProfile | null>(null);
@@ -189,6 +155,7 @@ export function NewPostComposer({
   const [imageUrl, setImageUrl] = useState("");
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [photoProgress, setPhotoProgress] = useState<number | null>(null);
+  const [photoPreparing, setPhotoPreparing] = useState(false);
   const [photoError, setPhotoError] = useState("");
   const [city, setCity] = useState("");
   const [feeling, setFeeling] = useState<string | null>(null);
@@ -253,22 +220,33 @@ export function NewPostComposer({
     const problem = photoFileProblem(file);
     if (problem) {
       setPhotoError(problem);
+      window.setTimeout(() => photoStatusRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
       return;
     }
     removeVideo();
-    const objectUrl = URL.createObjectURL(file);
+    let objectUrl: string | null = null;
+    try {
+      objectUrl = URL.createObjectURL(file);
+    } catch {
+      objectUrl = null;
+    }
     setLocalPreview(objectUrl);
+    setPhotoPreparing(true);
     setPhotoProgress(0);
     setBackground(null);
+    window.setTimeout(() => photoStatusRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
     try {
       const readyPhoto = await preparePhoto(file);
+      setPhotoPreparing(false);
       const r = await uploadWithProgress<{ url: string }>(PHOTO_UPLOAD_PATH, readyPhoto.blob, readyPhoto.name, setPhotoProgress);
       if (!r?.url) throw new Error("The photo uploaded but no link came back. Please try again.");
       setImageUrl(r.url);
     } catch (e) {
       const msg = (e as Error).message || "Upload failed. Please try again.";
       setPhotoError(msg.includes("Posters") ? msg.replace(/Posters/g, "Photos") : msg);
+      window.setTimeout(() => photoStatusRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
     } finally {
+      setPhotoPreparing(false);
       setPhotoProgress(null);
     }
   }, []);
@@ -825,24 +803,29 @@ export function NewPostComposer({
             />
           )}
 
-          {(localPreview || imageUrl) && (
-            <div className="mx-4 mb-3 mt-2" data-testid="composer-photo-preview">
+          {(localPreview || imageUrl || (photoBusy && !videoBusy)) && (
+            <div ref={photoStatusRef} className="mx-4 mb-3 mt-2" data-testid="composer-photo-preview">
+              {!(localPreview || imageUrl) && (
+                <p className="rounded-2xl border border-line bg-[var(--surface)] px-4 py-6 text-center text-sm font-semibold text-paper" role="status" aria-live="polite">
+                  Preparing photo…
+                </p>
+              )}
               <div className="relative overflow-hidden rounded-2xl border border-line bg-[var(--surface)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={localPreview || imageUrl} alt="Photo to post" className="max-h-[360px] w-full object-cover" />
                 {photoBusy && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-sm font-semibold text-white">
-                    Uploading… {Math.round((photoProgress || 0) * 100)}%
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-sm font-semibold text-white" role="status" aria-live="polite">
+                    {photoPreparing ? "Preparing photo…" : "Uploading… " + Math.round((photoProgress || 0) * 100) + "%"}
                   </div>
                 )}
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" onClick={() => galleryRef.current?.click()} disabled={photoBusy} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper">
+                <FilePickLabel htmlFor={galleryId} disabled={photoBusy} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper">
                   <ImageIcon className="size-3.5" aria-hidden="true" /> Change
-                </button>
-                <button type="button" onClick={() => cameraRef.current?.click()} disabled={photoBusy} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper">
+                </FilePickLabel>
+                <FilePickLabel htmlFor={cameraId} disabled={photoBusy} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper">
                   <Camera className="size-3.5" aria-hidden="true" /> Retake
-                </button>
+                </FilePickLabel>
                 <button type="button" onClick={removePhoto} disabled={photoBusy} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper">
                   <X className="size-3.5" aria-hidden="true" /> Remove
                 </button>
@@ -888,7 +871,7 @@ export function NewPostComposer({
             </p>
           )}
           {photoError && (
-            <p role="alert" className="mx-4 mb-2 text-sm text-red-500">
+            <p ref={localPreview || imageUrl ? undefined : photoStatusRef} role="alert" className="mx-4 mb-2 text-sm text-red-500">
               {photoError}
             </p>
           )}
@@ -935,14 +918,14 @@ export function NewPostComposer({
           </div>
         )}
         <div className="grid grid-cols-5 gap-1.5 px-3 pb-2" aria-label="Add to your post">
-          <button type="button" onClick={() => galleryRef.current?.click()} disabled={photoBusy} className={trayItem}>
+          <FilePickLabel htmlFor={galleryId} disabled={photoBusy} className={trayItem}>
             <ImageIcon className="size-6 text-emerald-500" aria-hidden="true" />
             Gallery
-          </button>
-          <button type="button" onClick={() => cameraRef.current?.click()} disabled={photoBusy} className={trayItem}>
+          </FilePickLabel>
+          <FilePickLabel htmlFor={cameraId} disabled={photoBusy} className={trayItem}>
             <Camera className="size-6 text-[var(--gold-text)]" aria-hidden="true" />
             Camera
-          </button>
+          </FilePickLabel>
           <button
             type="button"
             onClick={() => videoRef.current?.click()}
@@ -996,28 +979,26 @@ export function NewPostComposer({
         }}
       />
       <input
-        ref={galleryRef}
+        id={galleryId}
         {...GALLERY_INPUT_ATTRS}
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
         data-testid="composer-gallery-input"
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
+          const f = takePickedFile(e.currentTarget);
           if (f) void uploadFile(f);
         }}
       />
       <input
-        ref={cameraRef}
+        id={cameraId}
         {...CAMERA_INPUT_ATTRS}
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
         data-testid="composer-camera-input"
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
+          const f = takePickedFile(e.currentTarget);
           if (f) void uploadFile(f);
         }}
       />

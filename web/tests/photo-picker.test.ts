@@ -34,7 +34,8 @@ test("rejects non-images, HEIC and very large files with a clear message", () =>
   assert.equal(photoFileProblem(null), "Choose a photo from your gallery or files");
   assert.match(photoFileProblem({ type: "application/pdf", name: "a.pdf", size: 10 }) || "", /choose a photo/);
   assert.match(photoFileProblem({ type: "image/svg+xml", name: "a.svg", size: 10 }) || "", /choose a photo/);
-  assert.match(photoFileProblem({ type: "image/heic", name: "IMG.HEIC", size: 10 }) || "", /HEIC/);
+  // HEIC is allowed through so browsers that can decode it (Safari) get it transcoded to JPEG by preparePhoto.
+  assert.equal(photoFileProblem({ type: "image/heic", name: "IMG.HEIC", size: 10 }), null);
   assert.match(photoFileProblem({ type: "image/jpeg", name: "big.jpg", size: MAX_SOURCE_BYTES + 1 }) || "", /30 MB/);
   // Big phone photos under 30 MB are fine: the browser compresses them before upload.
   assert.equal(photoFileProblem({ type: "image/jpeg", name: "phone.jpg", size: 12 * 1024 * 1024 }), null);
@@ -95,7 +96,7 @@ test("PhotoPicker renders Choose photo and Take photo with separate hidden input
   assert.match(src, /capture=\{CAMERA_INPUT_ATTRS\.capture\}/);
   assert.match(src, /<Camera /);
   // Both inputs feed the same compress + upload flow.
-  const handlers = src.match(/onChange=\{\(e\) => void pick\(e\.target\.files\?\.\[0\]\)\}/g) || [];
+  const handlers = src.match(/onChange=\{\(e\) => void pick\(takePickedFile\(e\.currentTarget\)\)\}/g) || [];
   assert.equal(handlers.length, 2);
   // A chosen photo can be changed from the gallery, retaken with the camera, or removed.
   assert.match(src, /data-testid="retake-photo"/);
