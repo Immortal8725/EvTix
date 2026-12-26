@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { getToken } from "@/lib/api";
 import { PhotoPicker } from "@/components/photo-picker";
+import { LocationPinInput, EMPTY_PIN, type LocationPinValue } from "@/components/location-pin-input";
 import { ShopReservationsCard } from "@/components/shop-reservations-card";
 import { sectorBySlug, shopTypeForSector, isSector, type SectorSlug } from "@/lib/sectors";
 import {
@@ -125,6 +126,8 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
   const [city, setCity] = useState("");
   const [serviceAreas, setServiceAreas] = useState("");
   const [whatsappOrPhone, setWhatsappOrPhone] = useState("");
+  const [pinValue, setPinValue] = useState<LocationPinValue>(EMPTY_PIN);
+  const [pinCleared, setPinCleared] = useState(false);
   const [minGuests, setMinGuests] = useState("");
   const [maxGuests, setMaxGuests] = useState("");
   const [leadTimeHours, setLeadTimeHours] = useState("");
@@ -187,6 +190,8 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
       setCity("");
       setServiceAreas("");
       setWhatsappOrPhone("");
+      setPinValue(EMPTY_PIN);
+      setPinCleared(false);
       setMinGuests("");
       setMaxGuests("");
       setLeadTimeHours("");
@@ -208,6 +213,12 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
     setCity(shop.city || "");
     setServiceAreas(shop.serviceAreas || "");
     setWhatsappOrPhone(shop.whatsappOrPhone || "");
+    setPinValue({
+      latitude: shop.latitude != null ? Number(shop.latitude) : null,
+      longitude: shop.longitude != null ? Number(shop.longitude) : null,
+      mapsUrl: shop.mapsUrl || null,
+    });
+    setPinCleared(false);
     setMinGuests(shop.minGuests != null ? String(shop.minGuests) : "");
     setMaxGuests(shop.maxGuests != null ? String(shop.maxGuests) : "");
     setLeadTimeHours(shop.leadTimeHours != null ? String(shop.leadTimeHours) : "");
@@ -277,6 +288,12 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
       urgentLeadTimeHours: urgentAvailable && urgentLeadTimeHours ? parseInt(urgentLeadTimeHours, 10) : null,
       // Only send the sector when the owner came through the sector-first flow or picked a sub-category.
       ...(sectorChoice ? { sector: sectorChoice, subCategory: subCategoryChoice } : {}),
+      // Optional map pin: send it when set, or ask the server to clear a pin the owner removed.
+      ...(pinValue.latitude != null || pinValue.longitude != null || pinValue.mapsUrl
+        ? { latitude: pinValue.latitude, longitude: pinValue.longitude, mapsUrl: pinValue.mapsUrl }
+        : pinCleared
+          ? { clearLocation: true }
+          : {}),
     };
     try {
       if (editing) {
@@ -636,6 +653,23 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
               />
             </label>
           </div>
+
+          <details className="group rounded-xl" data-testid="shop-location-pin" key={pinValue.latitude != null || !!pinValue.mapsUrl ? "pinned" : "nopin"} {...(pinValue.latitude != null || pinValue.mapsUrl ? { open: true } : {})}>
+            <summary className={summaryCls}>
+              <span>Map pin for directions (optional)</span>
+            </summary>
+            <div className="mt-2">
+              <LocationPinInput
+                value={pinValue}
+                onChange={(next) => {
+                  setPinCleared(next.latitude == null && next.longitude == null && !next.mapsUrl);
+                  setPinValue(next);
+                }}
+                label="Help customers find you"
+                city={city}
+              />
+            </div>
+          </details>
 
           <details className="group rounded-xl">
             <summary className={summaryCls}>
@@ -1012,6 +1046,23 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
           {bioField}
           {areasField}
           {photoFields}
+
+          <details className="group rounded-xl" data-testid="shop-location-pin" key={pinValue.latitude != null || !!pinValue.mapsUrl ? "pinned" : "nopin"} {...(pinValue.latitude != null || pinValue.mapsUrl ? { open: true } : {})}>
+            <summary className={summaryCls}>
+              <span>Map pin for directions (optional)</span>
+            </summary>
+            <div className="mt-2">
+              <LocationPinInput
+                value={pinValue}
+                onChange={(next) => {
+                  setPinCleared(next.latitude == null && next.longitude == null && !next.mapsUrl);
+                  setPinValue(next);
+                }}
+                label="Help customers find you"
+                city={city}
+              />
+            </div>
+          </details>
 
           <details className="group">
             <summary className={summaryCls}>

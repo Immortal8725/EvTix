@@ -155,6 +155,10 @@ export type ShopSummary = {
   /** Sector used for browsing: the stored choice or the automatic placement. */
   effectiveSector?: string | null;
   effectiveSubCategory?: string | null;
+  /** Optional GPS pin and Google Maps share link (V83). */
+  latitude?: number | null;
+  longitude?: number | null;
+  mapsUrl?: string | null;
 };
 
 export type PostReactionEmoji = "HEART" | "FIRE" | "CLAP" | "LAUGH" | "HYPE";

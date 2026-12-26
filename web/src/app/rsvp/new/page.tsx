@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isSector, sectorBySlug, type SectorSlug } from "@/lib/sectors";
+import { LocationPinInput, EMPTY_PIN, type LocationPinValue } from "@/components/location-pin-input";
+import { AzantixVenuePicker } from "@/components/azantix-venue-picker";
 import {
   ArrowLeft,
   ArrowRight,
@@ -41,6 +43,7 @@ export default function NewRsvpPage() {
   const [eventDate, setEventDate] = useState("");
   const [venueName, setVenueName] = useState("");
   const [city, setCity] = useState("");
+  const [pinValue, setPinValue] = useState<LocationPinValue>(EMPTY_PIN);
   const [themeLabel, setThemeLabel] = useState("");
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<RsvpVisibility>("INVITE_ONLY");
@@ -102,6 +105,9 @@ export default function NewRsvpPage() {
         posterUrl: posterUrl || null,
         venueName: venueName.trim(),
         city: city.trim(),
+        latitude: pinValue.latitude,
+        longitude: pinValue.longitude,
+        mapsUrl: pinValue.mapsUrl,
         eventDate: eventDate || null,
         themeLabel: themeLabel.trim(),
         visibility,
@@ -309,6 +315,14 @@ export default function NewRsvpPage() {
             </label>
           </div>
 
+          <AzantixVenuePicker
+            onPick={(v) => {
+              setVenueName(v.name);
+              if (v.city) setCity(v.city);
+              setPinValue({ latitude: v.latitude, longitude: v.longitude, mapsUrl: v.mapsUrl });
+            }}
+          />
+
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-paper">Venue</span>
@@ -333,6 +347,8 @@ export default function NewRsvpPage() {
               />
             </label>
           </div>
+
+          <LocationPinInput value={pinValue} onChange={setPinValue} venue={venueName} city={city} />
 
           <label className="block space-y-1">
             <span className="text-xs font-semibold text-paper">Short note for guests (optional)</span>

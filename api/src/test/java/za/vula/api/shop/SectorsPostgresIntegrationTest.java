@@ -53,7 +53,7 @@ class SectorsPostgresIntegrationTest {
 	@Test
 	void flywayReachedV82AndColumnsExist() {
 		String latest = db.queryForObject("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1", Map.of(), String.class);
-		assertEquals("82", latest);
+		assertEquals("83", latest);
 		Integer cols = db.queryForObject("""
 				SELECT COUNT(*) FROM information_schema.columns
 				WHERE (table_name = 'shops' AND column_name IN ('sector', 'sub_category'))
