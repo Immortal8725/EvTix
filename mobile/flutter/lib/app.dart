@@ -36,6 +36,7 @@ import 'screens/stories_screen.dart';
 import 'screens/tickets_screen.dart';
 import 'session/session.dart';
 import 'theme/brand.dart';
+import 'logic/home_parity.dart';
 import 'theme/theme_mode.dart';
 import 'l10n/lang.dart';
 
@@ -116,7 +117,10 @@ Route<dynamic> evtixRoute(RouteSettings settings) {
   }
   final link = parseAppLink(settings.name ?? '');
   if (link?.kind == 'split') {
-    return MaterialPageRoute<void>(settings: settings, builder: (_) => SplitScreen(groupId: link!.id));
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: (_) => SplitScreen(groupId: link!.id),
+    );
   }
   if (link?.kind == 'event') {
     return MaterialPageRoute<void>(
@@ -240,6 +244,10 @@ class _ShellBodyState extends State<_ShellBody> {
     // Everyone lands on the same Azantix app. Organiser, admin and other tools open
     // as direct actions from Account, only when the account can use them.
     return Scaffold(
+      drawer: _MenuDrawer(
+        signedIn: signedIn,
+        onTab: (i) => setState(() => _index = i),
+      ),
       appBar: AppBar(
         title: const Text('Azantix'),
         actions: [
@@ -316,6 +324,137 @@ class _ShellBodyState extends State<_ShellBody> {
             label: 'Following',
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Role-free Menu drawer, matching the website: My Services and My Shop are separate rows.
+class _MenuDrawer extends StatelessWidget {
+  const _MenuDrawer({required this.signedIn, required this.onTab});
+  final bool signedIn;
+  final ValueChanged<int> onTab;
+
+  static IconData _icon(String icon) => switch (icon) {
+    'tickets' => Icons.qr_code_2_outlined,
+    'service' => Icons.handyman_outlined,
+    'shop' => Icons.storefront_outlined,
+    'market' => Icons.grid_view_rounded,
+    'jobs' => Icons.work_outline,
+    'stokvels' => Icons.groups_outlined,
+    _ => Icons.campaign_outlined,
+  };
+
+  void _open(BuildContext context, MenuLink link) {
+    Navigator.of(context).pop(); // close the drawer
+    if (link.path.isNotEmpty) {
+      EvtixScope.of(context).openUrl(Uri.parse(siteUrl(link.path)));
+      return;
+    }
+    switch (link.label) {
+      case 'My Tickets':
+        onTab(3);
+      case 'Market':
+        onTab(1);
+      case 'Stokvels & Split-Pay':
+        Navigator.of(context).pushNamed(Routes.stokvels);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Drawer(
+      key: const Key('menu-drawer'),
+      backgroundColor: EvtixColors.bg,
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Menu',
+                      style: TextStyle(
+                        color: EvtixColors.paper,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context)
+                          .pushNamed(signedIn ? Routes.account : Routes.signIn);
+                    },
+                    child: Text(
+                      signedIn ? 'Account' : 'Sign in',
+                      style: TextStyle(
+                        color: EvtixColors.gold,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            for (final link in menuDrawerLinks)
+              ListTile(
+                key: Key(
+                  'menu-${link.label.toLowerCase().replaceAll(RegExp(r'[^a-z]+'), '-')}',
+                ),
+                leading: Icon(_icon(link.icon), color: EvtixColors.gold),
+                title: Text(
+                  link.label,
+                  style: TextStyle(
+                    color: EvtixColors.paper,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                trailing: link.path.isEmpty
+                    ? null
+                    : Icon(
+                        Icons.open_in_new,
+                        size: 16,
+                        color: EvtixColors.paperMuted,
+                      ),
+                onTap: () => _open(context, link),
+              ),
+            const Divider(),
+            ListTile(
+              leading: Icon(
+                Icons.auto_stories_outlined,
+                color: EvtixColors.gold,
+              ),
+              title: Text(
+                'Azantix blog',
+                style: TextStyle(
+                  color: EvtixColors.paper,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StoriesScreen(),
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.privacy_tip_outlined),
+              title: const Text('Privacy notice'),
+              onTap: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pushNamed(Routes.privacy);
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
