@@ -248,6 +248,22 @@ export function ShopStorefront({ slug }: { slug: string }) {
     void load();
   }, [load]);
 
+  const shopId = detail?.shop?.id;
+  useEffect(() => {
+    if (!shopId) return;
+    let active = true;
+    fetchShopReservations(shopId)
+      .then((res) => {
+        if (active) setReservations(res);
+      })
+      .catch(() => {
+        if (active) setReservations(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [shopId]);
+
   // Pre-fill the review form with the signed-in reviewer's existing review so updating it keeps their photo.
   const myReview = useMemo(() => {
     const me = typeof window !== "undefined" ? getUser() : null;
