@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Clock,
@@ -33,6 +33,16 @@ import {
   type ShopType,
 } from "@/lib/shops";
 import { isServiceProfile, type ListingMode } from "@/lib/listing-modes";
+import { classifyShop } from "@/lib/market-categories";
+import { SectorPills, SectorTag } from "@/components/sector-pills";
+import {
+  parseSectorParams,
+  placeShop,
+  sectorCta,
+  sectorPillLabel,
+  type SectorPlacement,
+  type SectorSlug,
+} from "@/lib/sectors";
 
 type ModeFilter = "ALL" | ShopType;
 
@@ -59,6 +69,7 @@ function ModeIcon({ type }: { type: ShopType }) {
 export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMode }) {
   const isServices = directory === "services";
   const searchParams = useSearchParams();
+  const router = useRouter();
   const isPreview = searchParams.get("preview") === "sample";
 
   // Old links such as /shops?type=SERVICES still work: they show Services on the Shops page.
@@ -80,6 +91,27 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
   const [error, setError] = useState("");
   const [signedIn, setSignedIn] = useState(false);
   const [savedOnly, setSavedOnly] = useState(searchParams.get("saved") === "1");
+  // 5-sector browsing. Default: this directory's own sector (Services or Shops); other sectors open Market.
+  const ownSector: SectorSlug = isServices ? "services" : "shops";
+  const [sectorSel, setSectorSel] = useState<{ sector: SectorSlug | ""; subCategory: string }>(() => {
+    const p = parseSectorParams(new URLSearchParams(searchParams.toString()));
+    return p.sector ? p : { sector: isServices ? "services" : "shops", subCategory: "" };
+  });
+  const placementOf = (s: ShopSummary): SectorPlacement => {
+    if (s.effectiveSector && ["events", "restaurants", "services", "shops", "churches"].includes(s.effectiveSector) && !s.isPreviewSample) {
+      return { sector: s.effectiveSector as SectorSlug, subCategory: s.effectiveSubCategory ?? null };
+    }
+    const c = classifyShop(s);
+    return placeShop({
+      category: c.category,
+      subcategory: c.subcategory,
+      shopType: s.shopType,
+      name: s.name,
+      bio: s.bio,
+      storedSector: s.sector,
+      storedSubCategory: s.subCategory,
+    });
+  };
   const [savedShops, setSavedShops] = useState<ShopSummary[]>([]);
   const [savedLoading, setSavedLoading] = useState(false);
   const [savedError, setSavedError] = useState("");
@@ -191,6 +223,17 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
       return true;
     });
   }, [savedOnly, shops, savedShops, isServices, mode, query]);
+  const sectorShops = useMemo(() => {
+    if (!sectorSel.sector || sectorSel.sector === ownSector) {
+      if (!sectorSel.subCategory) return visibleShops;
+      return visibleShops.filter((s) => placementOf(s).subCategory === sectorSel.subCategory);
+    }
+    // Restaurants are food profiles placed in Restaurants & Lounges; show them here too.
+    return visibleShops.filter((s) => {
+      const p = placementOf(s);
+      return p.sector === sectorSel.sector && (!sectorSel.subCategory || p.subCategory === sectorSel.subCategory);
+    });
+  }, [visibleShops, sectorSel, ownSector]);
   const listLoading = savedOnly ? savedLoading : loading;
 
   const chip = (active: boolean) =>
@@ -246,6 +289,19 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
           </Link>
         </div>
       </div>
+
+      <SectorPills
+        sector={sectorSel.sector}
+        subCategory={sectorSel.subCategory}
+        onSector={(next) => {
+          if (next && next !== ownSector && !(next === "restaurants" && ownSector === "shops")) {
+            router.push("/market?sector=" + next + (isPreview ? "&preview=sample" : ""));
+            return;
+          }
+          setSectorSel({ sector: next || ownSector, subCategory: "" });
+        }}
+        onSubCategory={(sub) => setSectorSel((v) => ({ ...v, subCategory: sub }))}
+      />
 
       {isPreview && (
         <div className="rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-2 text-xs font-semibold text-[var(--gold-text)]">
@@ -447,7 +503,7 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
             <div key={n} className="h-48 animate-pulse rounded-2xl border border-line bg-card" />
           ))}
         </div>
-      ) : visibleShops.length === 0 ? (
+      ) : sectorShops.length === 0 ? (
         <div className="rounded-2xl border border-line bg-card p-8 text-center">
           <Sparkles className="mx-auto size-8 text-[var(--gold-text)]" aria-hidden="true" />
           <h3 className="mt-3 font-display text-xl text-paper">
@@ -475,7 +531,7 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {visibleShops.map((shop) => {
+          {sectorShops.map((shop) => {
             const urgentText = urgentBadgeText(shop);
             const href = isPreview
               ? `/shops/${encodeURIComponent(shop.slug)}?preview=sample`
@@ -493,6 +549,7 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
                         <ModeIcon type={shop.shopType} />
                         {shopTypeLabel(shop.shopType)}
                       </span>
+                      <SectorTag text={sectorPillLabel(placementOf(shop))} />
                       {shop.isPreviewSample && (
                         <span className="rounded-full border border-line bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-muted">
                           Preview sample
@@ -537,8 +594,11 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
                       {shop.serviceAreas ? ` · ${shop.serviceAreas}` : ""}
                     </span>
                   </span>
-                  <span className="shrink-0 font-semibold text-paper">
-                    {shop.minPriceCents != null ? `From ${formatZar(shop.minPriceCents)}` : isServices ? "View services" : "View menu"}
+                  <span className="flex shrink-0 items-center gap-2">
+                    {shop.minPriceCents != null && <span className="font-semibold text-paper">From {formatZar(shop.minPriceCents)}</span>}
+                    <span className="inline-flex min-h-7 items-center rounded-full bg-[#059669] px-2.5 text-[11px] font-semibold text-[#121212]">
+                      {sectorCta(placementOf(shop).sector, "shop")}
+                    </span>
                   </span>
                 </div>
               </Link>

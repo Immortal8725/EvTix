@@ -149,6 +149,12 @@ export type ShopSummary = {
   saveCount?: number;
   /** Whether the signed-in viewer saved it (omitted for signed-out visitors). */
   savedByMe?: boolean;
+  /** Sector chosen by the owner (V82); null when placed automatically. */
+  sector?: string | null;
+  subCategory?: string | null;
+  /** Sector used for browsing: the stored choice or the automatic placement. */
+  effectiveSector?: string | null;
+  effectiveSubCategory?: string | null;
 };
 
 export type PostReactionEmoji = "HEART" | "FIRE" | "CLAP" | "LAUGH" | "HYPE";

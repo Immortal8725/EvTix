@@ -34,7 +34,6 @@ import {
   BUDGET_MAX_ZAR,
   EMPTY_MARKET_FILTERS,
   GUEST_CAPACITY_OPTIONS,
-  MARKET_CATEGORIES,
   eventToListing,
   filterMarketListings,
   marketCategory,
@@ -44,12 +43,23 @@ import {
   resetSmartFilters,
   shopToListing,
   smartFiltersFor,
-  type MarketCategorySlug,
   type MarketFilters,
   type MarketIcon,
   type MarketListing,
   type MarketResaleSource,
 } from "@/lib/market-categories";
+import { SectorPills, SectorTag } from "@/components/sector-pills";
+import {
+  SECTOR_CREATE_OPTIONS,
+  parseSectorParams,
+  placeEvent,
+  placeShop,
+  sectorBySlug,
+  sectorCta,
+  sectorPillLabel,
+  type SectorPlacement,
+  type SectorSlug,
+} from "@/lib/sectors";
 import {
   ALL_SA_LABEL,
   MARKET_CITY_OPTIONS,
@@ -70,18 +80,6 @@ const ICONS: Record<MarketIcon, LucideIcon> = {
   compass: Compass,
 };
 
-/** Short labels for the horizontal category cards (the 9 canonical Azantix Market categories). */
-const SHORT_LABELS: Record<MarketCategorySlug, string> = {
-  tickets: "Tickets",
-  churches: "Churches",
-  activities: "Activities",
-  food: "Food & Drinks",
-  catering: "Catering",
-  beauty: "Beauty",
-  services: "Services",
-  fashion: "Fashion",
-  goods: "Local Shops",
-};
 
 /** Preview-only sample events, shown only when ?preview=sample is explicitly requested. */
 const PREVIEW_SAMPLE_EVENTS: DiscoveryEvent[] = [
@@ -106,6 +104,7 @@ const PREVIEW_SAMPLE_EXTRA_SHOPS: ShopSummary[] = [
 type QuickFilter = "free" | "under200" | "resale" | null;
 
 const SELL_ICONS = { service: Scissors, shop: Store, event: CalendarPlus, resale: Tag } as const;
+const SECTOR_ICONS = { calendar: CalendarPlus, utensils: UtensilsCrossed, scissors: Scissors, store: Store, church: Church } as const;
 
 export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[] }) {
   const searchParams = useSearchParams();
@@ -121,6 +120,14 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
   const [cityOpen, setCityOpen] = useState(false);
   const [sellOpen, setSellOpen] = useState(false);
   const [quick, setQuick] = useState<QuickFilter>(null);
+  // 5-sector browsing. An older ?cat= link maps onto its sector; the old category filter still applies.
+  const [sectorSel, setSectorSel] = useState<{ sector: SectorSlug | ""; subCategory: string }>(() =>
+    parseSectorParams(new URLSearchParams(searchParams.toString())),
+  );
+  // Older ?cat= links keep their exact old results: the sector filter only applies when ?sector= is explicit.
+  const [legacyCatOnly, setLegacyCatOnly] = useState(
+    () => !searchParams.get("sector") && !!parseMarketParams(new URLSearchParams(searchParams.toString())).cat,
+  );
   const [preview, setPreview] = useState<MarketListing | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -160,12 +167,15 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
 
   // Keep the address bar in sync so filtered views can be shared or bookmarked.
   useEffect(() => {
-    const qs = marketParamsToQuery(filters, isPreview ? { preview: "sample" } : {});
+    let qs = marketParamsToQuery(filters, isPreview ? { preview: "sample" } : {});
+    if (sectorSel.sector) {
+      qs += (qs ? "&" : "?") + "sector=" + sectorSel.sector + (sectorSel.subCategory ? "&subCategory=" + sectorSel.subCategory : "");
+    }
     const next = "/market" + qs;
     if (window.location.pathname + window.location.search !== next) {
       window.history.replaceState(window.history.state, "", next);
     }
-  }, [filters, isPreview]);
+  }, [filters, isPreview, sectorSel]);
 
   // Close sheets with Escape.
   useEffect(() => {
@@ -196,8 +206,39 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
     [filters, tab, localCity],
   );
 
+  // Sector + sub-category for every listing (stored owner choice wins, otherwise mapped from the old categories).
+  const placements = useMemo(() => {
+    const shopById = new Map(shops.map((s) => ["shop-" + s.id, s as ShopSummary & { sector?: string | null; subCategory?: string | null }]));
+    const m = new Map<string, SectorPlacement>();
+    for (const l of listings) {
+      if (l.kind === "shop") {
+        const s = shopById.get(l.id);
+        m.set(l.id, placeShop({
+          category: l.category,
+          subcategory: l.subcategory,
+          shopType: s?.shopType,
+          name: l.title,
+          bio: l.blurb,
+          searchText: l.searchText,
+          storedSector: s?.sector,
+          storedSubCategory: s?.subCategory,
+        }));
+      } else {
+        m.set(l.id, placeEvent({ category: l.category, subcategory: l.subcategory, title: l.title, searchText: l.searchText }));
+      }
+    }
+    return m;
+  }, [listings, shops]);
+
   const results = useMemo(() => {
     let out = filterMarketListings(listings, effective);
+    if (sectorSel.sector && !legacyCatOnly) {
+      out = out.filter((l) => {
+        const p = placements.get(l.id);
+        if (!p || p.sector !== sectorSel.sector) return false;
+        return !sectorSel.subCategory || p.subCategory === sectorSel.subCategory;
+      });
+    }
     if (quick === "free") out = out.filter((l) => l.priceZar === 0);
     if (quick === "under200") out = out.filter((l) => l.priceZar != null && l.priceZar > 0 && l.priceZar <= 200);
     if (quick === "resale") out = out.filter((l) => l.kind === "resale");
@@ -208,7 +249,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
       .map((l, i) => ({ l, i }))
       .sort((a, b) => priced(a.l) - priced(b.l) || a.i - b.i)
       .map((x) => x.l);
-  }, [listings, effective, quick]);
+  }, [listings, effective, quick, sectorSel, placements, legacyCatOnly]);
 
   const active = marketCategory(filters.cat);
   const smart = smartFiltersFor(filters.cat);
@@ -226,10 +267,6 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
   }, [listings]);
 
   const update = (patch: Partial<MarketFilters>) => setFilters((f) => ({ ...f, ...patch }));
-  const selectCat = (cat: MarketCategorySlug | "") => {
-    setQuick(null);
-    setFilters((f) => ({ ...resetSmartFilters(f), cat, sub: "" }));
-  };
   const pickCity = (city: string) => {
     update({ city });
     if (city) saveFeedCity(city);
@@ -369,43 +406,22 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
         </div>
       )}
 
-      {/* Horizontal category cards */}
-      <div className="mt-2 overflow-x-auto px-4 [scrollbar-width:none]" role="tablist" aria-label="Market categories">
-        <div className="flex w-max items-stretch gap-2 pb-1">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!filters.cat}
-            onClick={() => selectCat("")}
-            className={
-              "flex h-[74px] w-[80px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border text-center transition-colors " +
-              (!filters.cat ? "border-gold bg-gold/15 text-[var(--gold-text)]" : "border-line bg-[var(--surface)] text-paper hover:border-gold")
-            }
-          >
-            <Sparkles className="size-6" aria-hidden="true" />
-            <span className="text-[11px] font-semibold leading-tight">All</span>
-          </button>
-          {MARKET_CATEGORIES.map((c) => {
-            const Icon = ICONS[c.icon];
-            const on = filters.cat === c.slug;
-            return (
-              <button
-                key={c.slug}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => selectCat(on ? "" : c.slug)}
-                className={
-                  "flex h-[74px] w-[80px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 text-center transition-colors " +
-                  (on ? "border-gold bg-gold/15 text-[var(--gold-text)]" : "border-line bg-[var(--surface)] text-paper hover:border-gold")
-                }
-              >
-                <Icon className="size-6" aria-hidden="true" />
-                <span className="text-[11px] font-semibold leading-tight">{SHORT_LABELS[c.slug]}</span>
-              </button>
-            );
-          })}
-        </div>
+      {/* 5 sectors + sub-categories (two clean rows, horizontal scroll on phones) */}
+      <div className="mt-2 px-4">
+        <SectorPills
+          sector={sectorSel.sector}
+          subCategory={legacyCatOnly ? "" : sectorSel.subCategory}
+          onSector={(next) => {
+            setQuick(null);
+            setLegacyCatOnly(false);
+            setSectorSel({ sector: next, subCategory: "" });
+            setFilters((f) => ({ ...resetSmartFilters(f), cat: "", sub: "" }));
+          }}
+          onSubCategory={(sub) => {
+            setLegacyCatOnly(false);
+            setSectorSel((v) => ({ ...v, subCategory: sub }));
+          }}
+        />
       </div>
 
       {/* Quick chips + subcategories when a category is active */}
@@ -426,23 +442,6 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
             <Link href="/resale" className="inline-flex min-h-8 shrink-0 items-center rounded-full px-2 text-[11px] font-semibold text-[var(--gold-text)] underline-offset-2 hover:underline">
               Open resale page
             </Link>
-          )}
-          {active && (
-            <>
-              <span className="mx-0.5 h-5 w-px shrink-0 bg-line" aria-hidden="true" />
-              {active.subcategories.map((s) => (
-                <button
-                  key={s.slug}
-                  type="button"
-                  aria-pressed={filters.sub === s.slug}
-                  onClick={() => update({ sub: filters.sub === s.slug ? "" : s.slug })}
-                  className={chip(filters.sub === s.slug)}
-                >
-                  {s.slug === "urgent-backup" && <Flame className="mr-1 size-3" aria-hidden="true" />}
-                  {s.label}
-                </button>
-              ))}
-            </>
           )}
         </div>
       </div>
@@ -538,7 +537,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
       <div className="flex items-end justify-between gap-3 px-4 pb-2 pt-4" aria-live="polite">
         <div className="min-w-0">
           <h2 className="text-lg font-bold text-paper">
-            {active ? active.label : tab === "local" ? "Near you" : "New for you"}
+            {sectorSel.sector ? sectorBySlug(sectorSel.sector)?.label : active ? active.label : tab === "local" ? "Near you" : "New for you"}
           </h2>
           <p className="truncate text-sm text-muted">
             {results.length} {results.length === 1 ? "listing" : "listings"}
@@ -623,6 +622,11 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
                   )}
                 </div>
                 <Link href={listingHref(l)} className="mt-1.5 block min-w-0">
+                  {placements.get(l.id) && (
+                    <span className="mb-1 flex">
+                      <SectorTag text={sectorPillLabel(placements.get(l.id)!)} />
+                    </span>
+                  )}
                   <p className="truncate text-[15px] leading-snug text-paper">
                     <span className="font-bold">{cap.price}</span>
                     <span className="text-muted"> · </span>
@@ -632,6 +636,11 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
                     {l.city || "South Africa"}
                     {l.kind === "shop" && l.sellerName ? " · " + l.sellerName : l.kind === "resale" ? " · Fan resale" : ""}
                   </p>
+                  {placements.get(l.id) && (
+                    <span className="mt-1.5 inline-flex min-h-7 items-center rounded-full bg-[#059669] px-2.5 text-[11px] font-semibold text-[#121212]">
+                      {sectorCta(placements.get(l.id)!.sector, l.kind)}
+                    </span>
+                  )}
                 </Link>
               </li>
             );
@@ -688,12 +697,32 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
           <button type="button" aria-label="Close sell options" className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setSellOpen(false)} />
           <div className="relative w-full max-w-md rounded-t-3xl border border-line bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-paper shadow-2xl sm:rounded-3xl">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Sell on Market</h2>
+              <h2 className="text-lg font-bold">What would you like to list?</h2>
               <button type="button" aria-label="Close sell options" onClick={() => setSellOpen(false)} className="inline-flex size-9 items-center justify-center rounded-full bg-[var(--surface)]">
                 <X className="size-4" aria-hidden="true" />
               </button>
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2" data-testid="sector-create-options">
+              <p className="text-xs text-muted">Pick what you want to list. You only see the fields that fit.</p>
+              {SECTOR_CREATE_OPTIONS.map(({ href, label, hint, icon }) => {
+                const Icon = SECTOR_ICONS[icon];
+                return (
+                  <Link key={href} href={href} onClick={() => setSellOpen(false)} className="flex items-center gap-3 rounded-2xl border border-line bg-[var(--surface)] p-3 hover:border-gold">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-[var(--gold-text)]">
+                      <Icon className="size-5" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold">{label}</span>
+                      <span className="block text-xs text-muted">{hint}</span>
+                    </span>
+                  </Link>
+                );
+              })}
+              <details className="group pt-1 [&:not([open])>div]:hidden">
+                <summary className="cursor-pointer list-none text-center text-xs font-semibold text-muted hover:text-paper [&::-webkit-details-marker]:hidden">
+                  More ways to list
+                </summary>
+                <div className="mt-2 space-y-2">
               {MARKET_SELL_OPTIONS.map((o) => ({ ...o, icon: SELL_ICONS[o.icon] })).map(({ href, label, hint, icon: Icon }) => (
                 <Link key={href} href={href} onClick={() => setSellOpen(false)} className="flex items-center gap-3 rounded-2xl border border-line bg-[var(--surface)] p-3 hover:border-gold">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold/15 text-[var(--gold-text)]">
@@ -705,6 +734,8 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
                   </span>
                 </Link>
               ))}
+                </div>
+              </details>
               <Link href="/resale" onClick={() => setSellOpen(false)} className="block pt-1 text-center text-xs font-semibold text-[var(--gold-text)] hover:underline">
                 Browse fan resale tickets
               </Link>

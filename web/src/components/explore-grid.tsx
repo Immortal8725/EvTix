@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SectorPills } from "@/components/sector-pills";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LocateFixed, MapPin, RefreshCw, Search, Sparkles, Users } from "lucide-react";
 import { Banner } from "@/components/banner";
@@ -448,6 +449,18 @@ export function ExploreGrid({
           Clubs
         </Link>
       </div>
+
+      {tab === "events" && (
+        <nav aria-label="Browse by sector" className="mx-4 mb-3" data-testid="explore-sectors">
+          <SectorPills
+            sector=""
+            subCategory=""
+            hrefFor={(sec, sub) =>
+              sec ? "/market?sector=" + sec + (sub ? "&subCategory=" + sub : "") : "/market"
+            }
+          />
+        </nav>
+      )}
 
       {tab === "people" ? (
         <PeopleSearchPanel initialQuery={initialQuery} />

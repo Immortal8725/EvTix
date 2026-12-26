@@ -258,10 +258,12 @@ test("URL query sync accepts ?cat=churches and ?cat=activities with their subcat
   assert.equal(parseMarketParams({ cat: "activities", sub: "barbers" }).sub, "");
 });
 
-test("Market category cards render the Church and Compass icons for the new categories", () => {
+test("Market now browses by the 5 sectors, with Churches & Faith and Events & Activities as sector pills", () => {
   const src = readFileSync(join(__dirname, "..", "..", "src", "components", "market-browse.tsx"), "utf8");
-  assert.match(src, /church: Church,/);
-  assert.match(src, /compass: Compass,/);
-  assert.match(src, /churches: "Churches",/);
-  assert.match(src, /activities: "Activities",/);
+  const pills = readFileSync(join(__dirname, "..", "..", "src", "components", "sector-pills.tsx"), "utf8");
+  const sectors = readFileSync(join(__dirname, "..", "..", "src", "lib", "sectors.ts"), "utf8");
+  assert.match(src, /<SectorPills/);
+  assert.match(pills, /church: Church,/);
+  assert.match(sectors, /label: "Churches & Faith"/);
+  assert.match(sectors, /label: "Events & Activities"/);
 });

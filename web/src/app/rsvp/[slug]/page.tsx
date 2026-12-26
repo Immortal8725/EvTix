@@ -364,6 +364,11 @@ export default function RsvpDetailPage() {
                 Theme: {gathering.themeLabel}
               </span>
             )}
+            {gathering.serviceSchedule && (
+              <span className="rounded-full border border-gold/40 bg-gold/10 px-2.5 py-0.5 text-xs font-semibold text-[var(--gold-text)]">
+                {gathering.serviceSchedule}
+              </span>
+            )}
             <span className="rounded-full border border-line bg-[var(--surface)] px-2.5 py-0.5 text-xs text-muted">
               {gathering.visibility === "INVITE_ONLY" ? "Invite-only" : "Public RSVP"}
             </span>

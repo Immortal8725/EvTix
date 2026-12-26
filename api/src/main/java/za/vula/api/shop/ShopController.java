@@ -30,9 +30,11 @@ public class ShopController {
 			@RequestParam(required = false) String q,
 			@RequestParam(required = false) Integer guests,
 			@RequestParam(required = false) Integer neededWithinHours,
-			@RequestParam(required = false, defaultValue = "false") boolean urgentOnly) {
+			@RequestParam(required = false, defaultValue = "false") boolean urgentOnly,
+			@RequestParam(required = false) String sector,
+			@RequestParam(required = false) String subCategory) {
 		UUID viewerId = AuthUser.optional().map(AuthUser::id).orElse(null);
-		List<Map<String, Object>> list = shops.browseShops(type, city, q, guests, neededWithinHours, urgentOnly, viewerId);
+		List<Map<String, Object>> list = shops.browseShops(type, city, q, guests, neededWithinHours, urgentOnly, viewerId, sector, subCategory);
 		return Map.of("shops", list, "total", list.size());
 	}
 
