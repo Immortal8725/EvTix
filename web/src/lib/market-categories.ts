@@ -387,6 +387,8 @@ export type MarketEventSource = MarketEventInput & {
   bannerImageUrl?: string | null;
   fromPrice?: number | null;
   interestedCount?: number | null;
+  averageRating?: number | null;
+  ratingCount?: number | null;
 };
 
 export type MarketShopSource = MarketShopInput & {
@@ -422,6 +424,8 @@ export function eventToListing(e: MarketEventSource): MarketListing {
     city: e.city ?? "",
     priceZar: typeof e.fromPrice === "number" && Number.isFinite(e.fromPrice) ? e.fromPrice : null,
     pricePrefix: e.fromPrice === 0 ? "" : "From ",
+    ratingAvg: e.averageRating ?? null,
+    ratingCount: e.ratingCount ?? null,
     startDateTime: e.startDateTime ?? null,
     urgent: false,
     category: c.category,

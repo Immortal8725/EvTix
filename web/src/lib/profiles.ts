@@ -38,6 +38,8 @@ export type Profile = {
   genres: string[];
   socials: Record<string, string>;
   followerCount: number;
+  organiserAverageRating?: number | null;
+  organiserRatingCount?: number | null;
   following?: boolean;
   canPost?: boolean;
   events: ProfileEvent[];

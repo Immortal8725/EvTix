@@ -56,6 +56,8 @@ import za.vula.api.wallet.WalletSigner;
 @Service
 public class GrowthService {
 	private static final DateTimeFormatter ICS = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss");
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private za.vula.api.ratings.EventRatingService ratings;
 	private final PromoCodeRepo promos;
 	private final PromoRedemptionRepo redemptions;
 	private final ReferralRepo referrals;
@@ -806,6 +808,12 @@ public class GrowthService {
 		view.put("businessName", org.getBusinessName());
 		view.put("followerCount", follows.countByOrganizerId(org.getId()));
 		view.put("events", upcoming);
+		if (ratings != null) {
+			var summary = ratings.organiserSummaries(java.util.List.of(org.getId()))
+					.getOrDefault(org.getId(), za.vula.api.ratings.EventRatingService.Summary.NONE);
+			view.put("organiserAverageRating", summary.average());
+			view.put("organiserRatingCount", summary.count());
+		}
 		if (viewerId != null) {
 			view.put("following", follows.existsByUserIdAndOrganizerId(viewerId, org.getId()));
 		}

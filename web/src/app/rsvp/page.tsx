@@ -12,6 +12,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { toast } from "sonner";
+import { RatingBadge } from "@/components/ratings-reviews";
 import { getToken } from "@/lib/api";
 import {
   buildInviteUrl,
@@ -161,6 +162,9 @@ export default function MyRsvpsPage() {
                           <Users className="size-3.5" aria-hidden="true" />
                           {g.goingCount ?? 0} going · {g.tableCount ?? 0} tables
                         </span>
+                        {g.visibility === "PUBLIC" && (g.ratingCount ?? 0) > 0 && (
+                          <RatingBadge average={g.averageRating} count={g.ratingCount} />
+                        )}
                       </div>
                     </div>
 

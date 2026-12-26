@@ -34,6 +34,8 @@ import za.vula.api.service.NotifyService;
 public class FollowService {
 	private static final Logger log = LoggerFactory.getLogger(FollowService.class);
 	private final NamedParameterJdbcTemplate db;
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private za.vula.api.ratings.EventRatingService ratings;
 	private final UserRepo users;
 	private final NotifyService notify;
 
@@ -103,6 +105,12 @@ public class FollowService {
 		out.put("followerCount", followerCount(k, id));
 		out.put("events", upcoming(k, id, (String) r.get("slug")));
 		out.put("url", "/" + k + "/" + r.get("slug"));
+		if (ratings != null && "organiser".equals(k)) {
+			var summary = ratings.organiserSummaries(List.of(id))
+					.getOrDefault(id, za.vula.api.ratings.EventRatingService.Summary.NONE);
+			out.put("organiserAverageRating", summary.average());
+			out.put("organiserRatingCount", summary.count());
+		}
 		if (viewer != null) {
 			out.put("following", isFollowing(viewer.getId(), k, id));
 			out.put("canPost", canManage(viewer, r));

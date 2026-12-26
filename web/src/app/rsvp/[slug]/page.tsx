@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { RatingBadge, RatingsReviews } from "@/components/ratings-reviews";
 import { GetDirectionsLink } from "@/components/get-directions-link";
 import { getToken } from "@/lib/api";
 import {
@@ -376,6 +377,11 @@ export default function RsvpDetailPage() {
           </div>
 
           <h1 className="font-display text-3xl text-paper">{gathering.title}</h1>
+          {gathering.visibility === "PUBLIC" && (gathering.ratingCount ?? 0) > 0 && (
+            <p className="flex">
+              <RatingBadge average={gathering.averageRating} count={gathering.ratingCount} label="Rating" />
+            </p>
+          )}
           {gathering.description && <p className="text-sm text-muted">{gathering.description}</p>}
 
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted">
@@ -918,6 +924,13 @@ export default function RsvpDetailPage() {
             })}
           </div>
         </section>
+      )}
+      {gathering.visibility === "PUBLIC" && (
+        <RatingsReviews
+          path={"/api/v1/rsvp/" + encodeURIComponent(gathering.slug) + "/ratings"}
+          subjectName={gathering.title}
+          kind="gathering"
+        />
       )}
     </main>
   );

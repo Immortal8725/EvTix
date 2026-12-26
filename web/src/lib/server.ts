@@ -45,6 +45,8 @@ export type Event = {
   activity?: string;
   audience?: string;
   interestedCount?: number;
+  averageRating?: number | null;
+  ratingCount?: number | null;
   holdersCount?: number;
   lat?: number;
   lng?: number;

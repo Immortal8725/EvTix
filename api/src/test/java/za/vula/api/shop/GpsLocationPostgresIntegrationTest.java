@@ -71,8 +71,9 @@ class GpsLocationPostgresIntegrationTest {
 
 	@Test
 	void flywayReachedV83AndColumnsExist() {
-		String latest = db.queryForObject("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1", Map.of(), String.class);
-		assertEquals("83", latest);
+		// Later migrations (V84 ratings) sit on top of V83, so check that V83 itself was applied.
+		Integer v83 = db.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success AND version = '83'", Map.of(), Integer.class);
+		assertEquals(1, v83);
 		Integer cols = db.queryForObject("""
 				SELECT COUNT(*) FROM information_schema.columns
 				WHERE (table_name = 'shops' AND column_name IN ('latitude', 'longitude', 'maps_url'))

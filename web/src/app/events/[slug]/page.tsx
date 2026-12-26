@@ -12,6 +12,7 @@ import { MemoryWall } from "@/components/memory-wall";
 import { EventCommunityPhotos } from "@/components/event-community-photos";
 import { EventGallery } from "@/components/event-gallery";
 import { EventReviews } from "@/components/event-reviews";
+import { EventRatingSummary, OrganiserRatingBadge, RatingsReviews } from "@/components/ratings-reviews";
 import { PlanWithFriendsButton, SendEventButton } from "@/components/social-phases-ui";
 import { EventSupport } from "@/components/event-support";
 import { Badge } from "@/components/ui";
@@ -144,6 +145,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               )}
               <p className="truncate text-xs text-muted">{event.venueName}, {event.city}</p>
             </div>
+            <OrganiserRatingBadge eventId={event.id} />
           </div>
         )}
         <div className="overflow-hidden bg-input md:rounded-2xl md:border md:border-[var(--line)]">
@@ -152,6 +154,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <div className="px-4 md:px-0">
         <p className="mt-4 text-sm font-semibold text-gold">{dropIn ? dateLabel : sastDateTime(event.startDateTime)}</p>
         <h1 className="mt-1 font-display text-3xl md:text-4xl">{event.title}</h1>
+        <EventRatingSummary eventId={event.id} />
         <p className="mt-2 text-sm text-muted">
           {event.venueName} · {event.venueAddress} · {event.city}
           {event.country && event.country !== "ZA" ? ` · ${event.country}` : ""}
@@ -229,7 +232,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <EventGallery eventId={event.id} />
         {!external && event.status === "published" && <EventCommunityPhotos key={event.id} eventId={event.id} />}
         <MemoryWall eventId={event.id} readOnly />
-        <EventReviews eventId={event.id} />
+        <RatingsReviews path={"/api/v1/events/" + event.id + "/ratings"} subjectName={event.title} kind="event" />
+        <EventReviews eventId={event.id} hideWhenEmpty />
         {!external && !dropIn && <EventSupport eventId={event.id} organiser={event.organizer} />}
         </div>
       </div>

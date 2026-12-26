@@ -23,6 +23,9 @@ import za.vula.api.social.SocialService;
 @Service
 public class RsvpService {
 	private final NamedParameterJdbcTemplate db;
+	/** Ratings for public gatherings / churches (V84). */
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private za.vula.api.ratings.EventRatingService ratings;
 	private final SocialService social;
 	private final EngagementNotificationService notifications;
 
@@ -362,6 +365,8 @@ public class RsvpService {
 			invitedOut.add(item);
 		}
 
+		applyGatheringRatings(hostedOut);
+		applyGatheringRatings(invitedOut);
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("hosted", hostedOut);
 		out.put("invited", invitedOut);
@@ -550,6 +555,7 @@ public class RsvpService {
 		gathering.put("hostAvatar", gRow.get("host_avatar"));
 
 		Map<String, Object> out = new LinkedHashMap<>();
+		applyGatheringRatings(List.of(gathering));
 		out.put("gathering", gathering);
 		out.put("isHost", isHost);
 		out.put("tables", tablesOut);
@@ -1337,6 +1343,26 @@ public class RsvpService {
 			db.update("UPDATE dm_threads SET updated_at = NOW() WHERE id = :id", Map.of("id", threadId));
 		} catch (Exception ignored) {
 			// Notification already delivered; do not fail invite if DM mirror encounters a constraint
+		}
+	}
+
+	/** Adds averageRating / ratingCount to public gatherings in one grouped query; private ones stay un-rated. */
+	private void applyGatheringRatings(List<Map<String, Object>> gatherings) {
+		if (ratings == null || gatherings.isEmpty()) return;
+		List<UUID> ids = new ArrayList<>();
+		for (Map<String, Object> g : gatherings) {
+			if ("PUBLIC".equalsIgnoreCase(String.valueOf(g.get("visibility"))) && g.get("id") instanceof UUID id) ids.add(id);
+		}
+		var summaries = ratings.gatheringSummaries(ids);
+		for (Map<String, Object> g : gatherings) {
+			boolean pub = "PUBLIC".equalsIgnoreCase(String.valueOf(g.get("visibility")));
+			g.put("rateable", pub);
+			if (!pub) continue;
+			var s = g.get("id") instanceof UUID id
+					? summaries.getOrDefault(id, za.vula.api.ratings.EventRatingService.Summary.NONE)
+					: za.vula.api.ratings.EventRatingService.Summary.NONE;
+			g.put("averageRating", s.average());
+			g.put("ratingCount", s.count());
 		}
 	}
 

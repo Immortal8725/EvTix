@@ -23,6 +23,9 @@ export type DiscoveryEvent = {
   interestedCount?: number;
   lat?: number | null;
   lng?: number | null;
+  /** Event ratings (V84): average to 1 decimal, null when nobody has rated yet. */
+  averageRating?: number | null;
+  ratingCount?: number | null;
 };
 
 export function placeLabel(value?: string | null) {
