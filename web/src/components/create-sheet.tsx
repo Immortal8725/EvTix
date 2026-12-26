@@ -179,6 +179,23 @@ export function CreateSheet({
             </button>
 
             <Link
+              href="/rsvp/new"
+              onClick={onClose}
+              className="flex w-full items-center gap-3.5 rounded-2xl border border-line bg-[var(--surface)] p-3.5 text-left transition-colors hover:border-gold"
+            >
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-[var(--card-bg)] text-[var(--gold-text)]">
+                <CalendarPlus className="size-5" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-paper">Host a Party / RSVP</span>
+                <span className="block text-xs text-muted">
+                  Parties, weddings &amp; dinners with tables, theme checks &amp; invites
+                </span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+            </Link>
+
+            <Link
               href="/services/manage"
               onClick={onClose}
               className="flex w-full items-center gap-3.5 rounded-2xl border border-line bg-[var(--surface)] p-3.5 text-left transition-colors hover:border-gold"

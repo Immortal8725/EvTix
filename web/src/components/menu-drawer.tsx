@@ -52,6 +52,7 @@ const ICONS: Record<MenuDrawerIcon, LucideIcon> = {
   messages: MessageCircle,
   notifications: Bell,
   tickets: Ticket,
+  rsvp: CalendarDays,
   shop: Store,
   service: Scissors,
   organiser: BarChart3,

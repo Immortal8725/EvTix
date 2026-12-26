@@ -103,7 +103,8 @@ test("Market page renders the 2-column square photo grid with Sell / Explore / L
 
 test("Slide-out Menu drawer lists the core rows and hides Admin & BI from non-admins", () => {
   assert.deepEqual(MENU_DRAWER_ITEMS.map((i) => i.label), [
-    "Creator Dashboard", "Messages", "Notifications", "My Tickets", "My Services", "My Shop",
+    "Creator Dashboard", "Messages", "Notifications", "My Tickets",
+      "Parties & Table RSVPs", "My Services", "My Shop",
     "Communities & Squads", "Campus Hubs", "Stokvels & Split-Pay", "Event Crew (Gigs)",
   ]);
   assert.equal(menuDrawerItemsFor("buyer").some((i) => i.href === "/admin"), false);
