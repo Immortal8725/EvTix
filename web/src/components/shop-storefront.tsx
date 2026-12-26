@@ -23,8 +23,10 @@ import {
   Store,
   Users,
 } from "lucide-react";
-import { getToken } from "@/lib/api";
+import { getToken, getUser } from "@/lib/api";
 import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
+import { PhotoPicker } from "@/components/photo-picker";
+import { ShopSaveButton } from "@/components/shop-save-button";
 import { BookingRequestModal } from "@/components/booking-request-modal";
 import {
   buildWhatsAppInquiryUrl,
@@ -35,6 +37,7 @@ import {
   PREVIEW_SAMPLE_DETAIL,
   pricingUnitLabel,
   rateShop,
+  isSafeReviewPhotoUrl,
   shopTypeLabel,
   urgentBadgeText,
   type ShopAddon,
@@ -208,6 +211,9 @@ export function ShopStorefront({ slug }: { slug: string }) {
   const [quoteOpen, setQuoteOpen] = useState(searchParams.get("quote") === "1");
   const [quoteItem, setQuoteItem] = useState<ShopItem | null>(null);
   const [myShops, setMyShops] = useState<ShopSummary[]>([]);
+  const [reviewPhoto, setReviewPhoto] = useState("");
+  const [reviewPhotoBusy, setReviewPhotoBusy] = useState(false);
+  const [savedOverride, setSavedOverride] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!isPreview && getToken()) {
@@ -237,6 +243,22 @@ export function ShopStorefront({ slug }: { slug: string }) {
     void load();
   }, [load]);
 
+  // Pre-fill the review form with the signed-in reviewer's existing review so updating it keeps their photo.
+  const myReview = useMemo(() => {
+    const me = typeof window !== "undefined" ? getUser() : null;
+    if (!me || !detail) return null;
+    return detail.ratings.find((r) => r.userId === me.id) ?? null;
+  }, [detail]);
+  const [prefilled, setPrefilled] = useState(false);
+  useEffect(() => {
+    if (prefilled || !myReview) return;
+    setStars(myReview.stars || 5);
+    setComment(myReview.comment || "");
+    setOnTime(Boolean(myReview.onTimeVerified));
+    setReviewPhoto(myReview.photoUrl || "");
+    setPrefilled(true);
+  }, [myReview, prefilled]);
+
   const groupedItems = useMemo(() => {
     const map = new Map<string, ShopItem[]>();
     for (const item of detail?.items ?? []) {
@@ -258,14 +280,15 @@ export function ShopStorefront({ slug }: { slug: string }) {
     setSavingRating(true);
     setRatingMsg("");
     try {
-      const res = await rateShop(detail.shop.id, { stars, comment, onTimeVerified: onTime });
+      // The form is pre-filled with the reviewer's existing photo, so "" means they removed it.
+      const res = await rateShop(detail.shop.id, { stars, comment, onTimeVerified: onTime, photoUrl: reviewPhoto || "" });
       setDetail({
         ...detail,
         shop: { ...detail.shop, ratingAvg: res.ratingAvg, ratingCount: res.ratingCount },
         ratings: res.ratings,
       });
       setComment("");
-      setRatingMsg("Thanks! Your rating has been saved.");
+      setRatingMsg("Thanks! Your review has been saved.");
     } catch (err) {
       setRatingMsg(err instanceof Error ? err.message : "Could not save rating.");
     } finally {
@@ -354,6 +377,20 @@ export function ShopStorefront({ slug }: { slug: string }) {
           </div>
 
           <div className="flex flex-wrap gap-2">
+            <ShopSaveButton
+              shopId={shop.id}
+              shopName={shop.name}
+              saved={savedOverride ?? shop.savedByMe === true}
+              saveCount={shop.saveCount}
+              variant="labelled"
+              preview={isPreview}
+              onChange={(res) => {
+                setSavedOverride(res.saved);
+                setDetail((prev) =>
+                  prev ? { ...prev, shop: { ...prev.shop, savedByMe: res.saved, saveCount: res.saveCount } } : prev,
+                );
+              }}
+            />
             <button
               type="button"
               onClick={() =>
@@ -517,7 +554,7 @@ export function ShopStorefront({ slug }: { slug: string }) {
       {/* Ratings */}
       {tab === "ratings" && (
         <div className="space-y-4">
-          {!isOwner && !isPreview && (
+          {!isOwner && (
             <form onSubmit={submitRating} className="rounded-2xl border border-line bg-card p-4 space-y-3">
               <h3 className="text-base font-bold text-paper">Rate {shop.name}</h3>
               <div className="flex items-center gap-1.5">
@@ -543,6 +580,13 @@ export function ShopStorefront({ slug }: { slug: string }) {
                 placeholder="How was the food, service, or turnaround time?"
                 className="w-full rounded-xl border border-line bg-input p-3 text-sm text-paper placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-gold"
               />
+              <PhotoPicker
+                value={reviewPhoto}
+                onChange={setReviewPhoto}
+                label="Add photo (optional)"
+                hint="Show off the food, setup or finished work — take a photo or choose one from your gallery."
+                onBusyChange={setReviewPhotoBusy}
+              />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-paper">
                   <input
@@ -555,10 +599,10 @@ export function ShopStorefront({ slug }: { slug: string }) {
                 </label>
                 <button
                   type="submit"
-                  disabled={savingRating}
+                  disabled={savingRating || reviewPhotoBusy}
                   className="inline-flex min-h-9 items-center rounded-xl bg-action px-4 text-xs font-semibold text-action-fg hover:bg-action-hover disabled:opacity-60"
                 >
-                  {savingRating ? "Saving…" : "Submit rating"}
+                  {savingRating ? "Saving…" : reviewPhotoBusy ? "Uploading photo…" : "Submit review"}
                 </button>
               </div>
               {ratingMsg && <p className="text-xs font-semibold text-[var(--gold-text)]">{ratingMsg}</p>}
@@ -591,6 +635,23 @@ export function ShopStorefront({ slug }: { slug: string }) {
                   </div>
                 </div>
                 {r.comment && <p className="mt-2 text-sm text-muted">{r.comment}</p>}
+                {r.photoUrl && isSafeReviewPhotoUrl(r.photoUrl) && (
+                  <a
+                    href={r.photoUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 block w-fit overflow-hidden rounded-xl border border-line bg-[var(--surface)]"
+                    aria-label={`Open photo from ${r.reviewerName || "this reviewer"}'s review`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={r.photoUrl}
+                      alt={`Photo from ${r.reviewerName || "a reviewer"}'s review of ${shop.name}`}
+                      loading="lazy"
+                      className="max-h-72 w-auto max-w-full object-cover"
+                    />
+                  </a>
+                )}
               </div>
             ))
           )}

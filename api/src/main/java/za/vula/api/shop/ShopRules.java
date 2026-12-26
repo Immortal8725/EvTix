@@ -77,6 +77,47 @@ public final class ShopRules {
 		throw ApiException.bad("Image URL must start with https:// or http://");
 	}
 
+	/**
+	 * Optional photo attached to a Service/Shop review. Blank means no photo (null). Otherwise it must be a
+	 * safe https:// link (for example a Supabase public URL) or an uploaded /api/v1/media/... path.
+	 */
+	public static String cleanReviewPhotoUrl(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return null;
+		}
+		String s = raw.trim();
+		if (s.length() > 1000) {
+			throw ApiException.bad("Photo link is too long.");
+		}
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (Character.isWhitespace(c) || Character.isISOControl(c) || c == '"' || c == '\'' || c == '<' || c == '>' || c == '\\') {
+				throw ApiException.bad("Review photo must be an uploaded photo or a safe https:// link.");
+			}
+		}
+		if (s.contains("..")) {
+			throw ApiException.bad("Review photo must be an uploaded photo or a safe https:// link.");
+		}
+		if (s.startsWith("/api/v1/media/") && s.length() > "/api/v1/media/".length()) {
+			return s;
+		}
+		if (s.regionMatches(true, 0, "https://", 0, 8)) {
+			String rest = s.substring(8);
+			int end = rest.length();
+			for (char sep : new char[] { '/', '?', '#' }) {
+				int idx = rest.indexOf(sep);
+				if (idx >= 0 && idx < end) {
+					end = idx;
+				}
+			}
+			String host = rest.substring(0, end);
+			if (!host.isEmpty() && !host.contains("@") && host.matches("[A-Za-z0-9.-]+(:[0-9]{1,5})?")) {
+				return s;
+			}
+		}
+		throw ApiException.bad("Review photo must be an uploaded photo or a safe https:// link.");
+	}
+
 	public static List<ShopAddon> sanitizeAddons(List<ShopAddon> raw) {
 		if (raw == null || raw.isEmpty()) {
 			return List.of();

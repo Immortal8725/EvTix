@@ -16,9 +16,14 @@ import {
   Scissors,
   Package,
   MessageSquare,
+  Bookmark,
 } from "lucide-react";
+import { getToken } from "@/lib/api";
+import { ShopSaveButton } from "@/components/shop-save-button";
 import {
+  applySaveResult,
   browseShops,
+  fetchSavedShops,
   formatZar,
   matchesUrgentCatering,
   PREVIEW_SAMPLE_SHOPS,
@@ -73,6 +78,57 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
   const [shops, setShops] = useState<ShopSummary[]>(isPreview ? PREVIEW_SAMPLE_SHOPS : []);
   const [loading, setLoading] = useState(!isPreview);
   const [error, setError] = useState("");
+  const [signedIn, setSignedIn] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(searchParams.get("saved") === "1");
+  const [savedShops, setSavedShops] = useState<ShopSummary[]>([]);
+  const [savedLoading, setSavedLoading] = useState(false);
+  const [savedError, setSavedError] = useState("");
+
+  useEffect(() => {
+    setSignedIn(isPreview || Boolean(getToken()));
+  }, [isPreview]);
+
+  useEffect(() => {
+    if (!savedOnly) return;
+    if (isPreview) {
+      setSavedShops(
+        PREVIEW_SAMPLE_SHOPS.map((s, i) => ({ ...s, savedByMe: s.savedByMe ?? i % 2 === 0, saveCount: s.saveCount ?? (i % 2 === 0 ? 3 + i : i) })).filter(
+          (s) => s.savedByMe,
+        ),
+      );
+      return;
+    }
+    if (!getToken()) {
+      setSavedShops([]);
+      return;
+    }
+    let cancelled = false;
+    setSavedLoading(true);
+    setSavedError("");
+    fetchSavedShops()
+      .then((res) => {
+        if (!cancelled) setSavedShops((res.shops || []).map((s) => ({ ...s, savedByMe: true })));
+      })
+      .catch((e) => {
+        if (!cancelled) setSavedError(e instanceof Error ? e.message : "Could not load your saved list right now.");
+      })
+      .finally(() => {
+        if (!cancelled) setSavedLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [savedOnly, isPreview]);
+
+  function onSaveChange(result: { shopId: string; saved: boolean; saveCount: number }) {
+    setShops((prev) => applySaveResult(prev, result));
+    setSavedShops((prev) => {
+      if (!result.saved) return prev.filter((s) => s.id !== result.shopId);
+      if (prev.some((s) => s.id === result.shopId)) return applySaveResult(prev, result);
+      const found = shops.find((s) => s.id === result.shopId);
+      return found ? [{ ...found, savedByMe: true, saveCount: result.saveCount }, ...prev] : prev;
+    });
+  }
 
   const parsedGuests = useMemo(() => {
     const n = parseInt(guests, 10);
@@ -94,7 +150,7 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
         if (q && !s.name.toLowerCase().includes(q) && !s.bio.toLowerCase().includes(q)) return false;
         return matchesUrgentCatering(s, parsedGuests, parsedHours, urgentOnly);
       });
-      setShops(filtered);
+      setShops(isPreview ? filtered.map((s, i) => ({ ...s, savedByMe: s.savedByMe ?? i % 2 === 0, saveCount: s.saveCount ?? (i % 2 === 0 ? 3 + i : i) })) : filtered);
       setLoading(false);
       setError("");
       return;
@@ -124,6 +180,18 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
   useEffect(() => {
     void load();
   }, [load]);
+
+  const visibleShops = useMemo(() => {
+    if (!savedOnly) return shops;
+    const q = query.trim().toLowerCase();
+    return savedShops.filter((s) => {
+      if (isServices ? !isServiceProfile(s) : isServiceProfile(s)) return false;
+      if (!isServices && mode !== "ALL" && s.shopType !== mode) return false;
+      if (q && !s.name.toLowerCase().includes(q) && !(s.bio || "").toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [savedOnly, shops, savedShops, isServices, mode, query]);
+  const listLoading = savedOnly ? savedLoading : loading;
 
   const chip = (active: boolean) =>
     "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors " +
@@ -328,6 +396,26 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
         </section>
       )}
 
+      {/* Saved shortlist pill (signed-in explorers) */}
+      {signedIn && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={savedOnly}
+            onClick={() => setSavedOnly((v) => !v)}
+            className={chip(savedOnly)}
+          >
+            <Bookmark className={"size-3.5 " + (savedOnly ? "fill-current" : "")} aria-hidden="true" />
+            Saved
+          </button>
+          {savedOnly && (
+            <span className="text-xs text-muted">
+              {isServices ? "Your bookmarked service providers" : "Your bookmarked shops and caterers"}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Search bar */}
       <label className="focus-shell flex min-h-11 items-center gap-2 rounded-xl border border-line bg-input px-3.5 text-muted focus-within:ring-2 focus-within:ring-gold">
         <Search className="size-4 shrink-0" aria-hidden="true" />
@@ -341,24 +429,36 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
         />
       </label>
 
+      {savedOnly && savedError && (
+        <div role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
+          {savedError}
+        </div>
+      )}
+
       {error && (
         <div role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
           {error}
         </div>
       )}
 
-      {loading ? (
+      {listLoading ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {[1, 2, 3, 4].map((n) => (
             <div key={n} className="h-48 animate-pulse rounded-2xl border border-line bg-card" />
           ))}
         </div>
-      ) : shops.length === 0 ? (
+      ) : visibleShops.length === 0 ? (
         <div className="rounded-2xl border border-line bg-card p-8 text-center">
           <Sparkles className="mx-auto size-8 text-[var(--gold-text)]" aria-hidden="true" />
-          <h3 className="mt-3 font-display text-xl text-paper">{isServices ? "No matching services yet" : "No matching shops yet"}</h3>
+          <h3 className="mt-3 font-display text-xl text-paper">
+            {savedOnly
+              ? isServices ? "No saved services yet" : "No saved shops yet"
+              : isServices ? "No matching services yet" : "No matching shops yet"}
+          </h3>
           <p className="mt-1 text-sm text-muted">
-            {parsedGuests || parsedHours || city || query
+            {savedOnly
+              ? "Tap the bookmark on any " + (isServices ? "service" : "shop") + " to keep it in your shortlist and find it here in one tap."
+              : parsedGuests || parsedHours || city || query
               ? "Try widening your area, guest count, or turnaround hours."
               
               : isServices
@@ -375,7 +475,7 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {shops.map((shop) => {
+          {visibleShops.map((shop) => {
             const urgentText = urgentBadgeText(shop);
             const href = isPreview
               ? `/shops/${encodeURIComponent(shop.slug)}?preview=sample`
@@ -399,10 +499,20 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
                         </span>
                       )}
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-paper">
-                      <Star className="size-3.5 fill-[var(--gold)] text-[var(--gold)]" aria-hidden="true" />
-                      {Number(shop.ratingAvg || 0).toFixed(1)}
-                      <span className="font-normal text-muted">({shop.ratingCount || 0})</span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-paper">
+                        <Star className="size-3.5 fill-[var(--gold)] text-[var(--gold)]" aria-hidden="true" />
+                        {Number(shop.ratingAvg || 0).toFixed(1)}
+                        <span className="font-normal text-muted">({shop.ratingCount || 0})</span>
+                      </span>
+                      <ShopSaveButton
+                        shopId={shop.id}
+                        shopName={shop.name}
+                        saved={shop.savedByMe === true}
+                        saveCount={shop.saveCount}
+                        preview={isPreview}
+                        onChange={onSaveChange}
+                      />
                     </span>
                   </div>
 

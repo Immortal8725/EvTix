@@ -31,7 +31,16 @@ public class ShopController {
 			@RequestParam(required = false) Integer guests,
 			@RequestParam(required = false) Integer neededWithinHours,
 			@RequestParam(required = false, defaultValue = "false") boolean urgentOnly) {
-		List<Map<String, Object>> list = shops.browseShops(type, city, q, guests, neededWithinHours, urgentOnly);
+		UUID viewerId = AuthUser.optional().map(AuthUser::id).orElse(null);
+		List<Map<String, Object>> list = shops.browseShops(type, city, q, guests, neededWithinHours, urgentOnly, viewerId);
+		return Map.of("shops", list, "total", list.size());
+	}
+
+	/** The signed-in user's saved Services & Shops shortlist, newest saved first. */
+	@GetMapping("/saved")
+	public Map<String, Object> saved() {
+		AuthUser user = AuthUser.current();
+		List<Map<String, Object>> list = shops.savedShops(user.id());
 		return Map.of("shops", list, "total", list.size());
 	}
 
@@ -79,6 +88,13 @@ public class ShopController {
 	public Map<String, Object> deleteItem(@PathVariable UUID id, @PathVariable UUID itemId) {
 		AuthUser user = AuthUser.current();
 		return shops.deleteItem(user.id(), user.isAdmin(), id, itemId);
+	}
+
+	/** Toggles saving this Service/Shop to the signed-in user's shortlist. */
+	@PostMapping("/{id}/save")
+	public Map<String, Object> toggleSave(@PathVariable UUID id) {
+		AuthUser user = AuthUser.current();
+		return shops.toggleSave(user.id(), id);
 	}
 
 	@PostMapping("/{id}/ratings")
