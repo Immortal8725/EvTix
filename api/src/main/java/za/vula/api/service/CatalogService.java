@@ -55,6 +55,10 @@ public class CatalogService {
 	private final OrganizerFollowRepo follows;
 	private final za.vula.api.seo.IndexNowPinger indexNow;
 
+	/** Event & organiser rating badges (V84). Optional so unit tests that build this service by hand keep working. */
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private za.vula.api.ratings.EventRatingService ratings;
+
 	public CatalogService(OrganizerRepo organizers, EventRepo events, TicketTypeRepo types, UserRepo users,
 			StaffRepo staffRepo, PayoutRepo payouts, JwtService jwt,
 			org.springframework.security.crypto.password.PasswordEncoder encoder, GeoNoticeService cityNotices,
@@ -555,6 +559,11 @@ public class CatalogService {
 			for (Event e : list) if (ExternalListing.isDropIn(e) && SeriesService.isSeries(e) && e.getId() != null) dropInIds.add(e.getId());
 			lk.nextDropIn.putAll(series.nextFor(dropInIds));
 		}
+		if (ratings != null) {
+			// Two grouped queries for the whole list: event rating and organiser rating badges.
+			lk.eventRatings.putAll(ratings.eventSummaries(ids));
+			lk.organiserRatings.putAll(ratings.organiserSummaries(orgIds));
+		}
 		List<Map<String, Object>> out = new ArrayList<>(list.size());
 		for (Event e : list) out.add(buildEventView(e, includeInternal, viewerId, lk));
 		return out;
@@ -567,6 +576,8 @@ public class CatalogService {
 		final java.util.Set<UUID> viewerInterested = new java.util.HashSet<>();
 		final Map<UUID, List<TicketType>> types = new HashMap<>();
 		final Map<UUID, Organizer> organizers = new HashMap<>();
+		final Map<UUID, za.vula.api.ratings.EventRatingService.Summary> eventRatings = new HashMap<>();
+		final Map<UUID, za.vula.api.ratings.EventRatingService.Summary> organiserRatings = new HashMap<>();
 		final Map<UUID, Long> followerCounts = new HashMap<>();
 		final java.util.Set<UUID> following = new java.util.HashSet<>();
 		final Map<UUID, za.vula.api.domain.EventSession> todaySession = new HashMap<>();
@@ -590,6 +601,9 @@ public class CatalogService {
 		Map<String, Object> m = new HashMap<>();
 		m.put("id", e.getId());
 		m.put("title", e.getTitle());
+		var evRating = lk.eventRatings.getOrDefault(e.getId(), za.vula.api.ratings.EventRatingService.Summary.NONE);
+		m.put("averageRating", evRating.average());
+		m.put("ratingCount", evRating.count());
 		m.put("slug", e.getSlug());
 		m.put("description", e.getDescription());
 		m.put("category", e.getCategory());
@@ -682,6 +696,9 @@ public class CatalogService {
 			org.put("businessName", o.getBusinessName());
 			org.put("slug", o.getSlug() == null ? "" : o.getSlug());
 			org.put("followerCount", lk.followerCounts.getOrDefault(o.getId(), 0L));
+			var orgRating = lk.organiserRatings.getOrDefault(o.getId(), za.vula.api.ratings.EventRatingService.Summary.NONE);
+			org.put("organiserAverageRating", orgRating.average());
+			org.put("organiserRatingCount", orgRating.count());
 			if (viewerId != null) {
 				org.put("following", lk.following.contains(o.getId()));
 			}

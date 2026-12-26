@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { browseShops, PREVIEW_SAMPLE_SHOPS, type ShopSummary } from "@/lib/shops";
+import { RatingBadge } from "@/components/ratings-reviews";
 import { MARKET_SELL_OPTIONS } from "@/lib/listing-modes";
 import { readFeedCity, saveFeedCity } from "@/lib/feed-algorithm";
 import type { DiscoveryEvent } from "@/lib/public-discovery";
@@ -636,6 +637,11 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
                     {l.city || "South Africa"}
                     {l.kind === "shop" && l.sellerName ? " · " + l.sellerName : l.kind === "resale" ? " · Fan resale" : ""}
                   </p>
+                  {l.kind !== "resale" && (l.ratingCount ?? 0) > 0 && (
+                    <span className="mt-1 flex">
+                      <RatingBadge average={l.ratingAvg} count={l.ratingCount} />
+                    </span>
+                  )}
                   {placements.get(l.id) && (
                     <span className="mt-1.5 inline-flex min-h-7 items-center rounded-full bg-[#059669] px-2.5 text-[11px] font-semibold text-[#121212]">
                       {sectorCta(placements.get(l.id)!.sector, l.kind)}

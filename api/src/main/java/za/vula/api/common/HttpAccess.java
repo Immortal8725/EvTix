@@ -42,7 +42,9 @@ public final class HttpAccess {
 			"/api/v1/organizer/tiers/plans",
 			"/api/v1/stories",
 			"/api/v1/rsvp/shop/*",
-			"/api/v1/rsvp/*"
+			"/api/v1/rsvp/*",
+			"/api/v1/rsvp/*/ratings",
+			"/api/v1/organizers/*/rating-summary"
 	};
 
 	private HttpAccess() {}

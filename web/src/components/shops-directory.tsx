@@ -557,11 +557,13 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
                       )}
                     </div>
                     <span className="flex shrink-0 items-center gap-2">
-                      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-paper">
-                        <Star className="size-3.5 fill-[var(--gold)] text-[var(--gold)]" aria-hidden="true" />
-                        {Number(shop.ratingAvg || 0).toFixed(1)}
-                        <span className="font-normal text-muted">({shop.ratingCount || 0})</span>
-                      </span>
+                      {(shop.ratingCount || 0) > 0 && (
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-paper">
+                          <Star className="size-3.5 fill-[var(--gold)] text-[var(--gold)]" aria-hidden="true" />
+                          {Number(shop.ratingAvg || 0).toFixed(1)}
+                          <span className="font-normal text-muted">({shop.ratingCount || 0})</span>
+                        </span>
+                      )}
                       <ShopSaveButton
                         shopId={shop.id}
                         shopName={shop.name}

@@ -12,6 +12,7 @@ export async function fetchPublicDiscovery(): Promise<DiscoveryEvent[] | null> {
         listingType: e.listingType, repeatRule: e.repeatRule ?? null, activity: e.activity ?? null, currency: e.currency, category: e.category, organiserName: e.organizer?.businessName, bannerImageUrl: e.bannerImageUrl,
         interestedCount: e.interestedCount, fromPrice: prices.length ? Math.min(...prices) : null,
         lat: e.lat, lng: e.lng,
+        averageRating: e.averageRating ?? null, ratingCount: e.ratingCount ?? null,
       };
     });
   } catch {

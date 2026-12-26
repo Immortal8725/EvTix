@@ -14,7 +14,7 @@ type Reviews = { average: number | null; count: number; reviews: Review[]; canRe
 const dateLabel = (iso: string) => new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Johannesburg" });
 
 /** Ratings for one event, or every event by an organiser. Attendees can review once the event is over. */
-export function EventReviews({ eventId, organiserSlug }: { eventId?: string; organiserSlug?: string }) {
+export function EventReviews({ eventId, organiserSlug, hideWhenEmpty }: { eventId?: string; organiserSlug?: string; hideWhenEmpty?: boolean }) {
   const path = eventId ? `/api/v1/events/${eventId}/reviews` : `/api/v1/organiser-reviews/${organiserSlug}`;
   const [data, setData] = useState<Reviews | null>(null);
   const [rating, setRating] = useState(0);
@@ -49,6 +49,8 @@ export function EventReviews({ eventId, organiserSlug }: { eventId?: string; org
   }
 
   if (!data) return null;
+  // Event pages now lead with Ratings & reviews; older ticket-holder reviews only show when there are some.
+  if (hideWhenEmpty && data.count === 0 && !(data.canReview && getToken())) return null;
   const returnPath = window.location.pathname + "#reviews-title";
 
   return (

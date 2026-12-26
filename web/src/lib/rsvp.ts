@@ -38,6 +38,10 @@ export type RsvpGathering = {
   hostHandle?: string | null;
   hostName?: string | null;
   hostAvatar?: string | null;
+  /** Public gatherings / churches only: private and invite-only gatherings are never rated. */
+  rateable?: boolean;
+  averageRating?: number | null;
+  ratingCount?: number | null;
   createdAt?: string | null;
   // Optional summary fields on /mine
   tableCount?: number;

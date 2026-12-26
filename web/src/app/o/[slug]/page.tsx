@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { api, getToken, when } from "@/lib/api";
 import { FollowOrganiser } from "@/components/follow-organiser";
 import { EventReviews } from "@/components/event-reviews";
+import { RatingBadge } from "@/components/ratings-reviews";
 
 type Profile = {
   id: string;
@@ -14,6 +15,8 @@ type Profile = {
   followerCount: number;
   following?: boolean;
   events: { id: string; slug: string; title: string; city: string; startDateTime: string }[];
+  organiserAverageRating?: number | null;
+  organiserRatingCount?: number | null;
 };
 
 export default function OrganiserPage() {
@@ -32,6 +35,9 @@ export default function OrganiserPage() {
     <div className="space-y-6">
       <p className="text-xs uppercase tracking-[0.2em] text-gold">Organiser</p>
       <h1 className="font-display text-5xl">{profile.businessName}</h1>
+      {(profile.organiserRatingCount ?? 0) > 0 && (
+        <RatingBadge average={profile.organiserAverageRating} count={profile.organiserRatingCount} label="Organiser rating" />
+      )}
       <FollowOrganiser
         organizerId={profile.id}
         slug={profile.slug}

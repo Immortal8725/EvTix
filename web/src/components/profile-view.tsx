@@ -6,6 +6,7 @@ import { api, getToken, when } from "@/lib/api";
 import { whatsAppHref } from "@/lib/share";
 import { Badge } from "@/components/ui";
 import { FollowButton } from "@/components/follow-button";
+import { RatingBadge } from "@/components/ratings-reviews";
 import { ProfileWall } from "@/components/profile-wall";
 import { KIND_LABEL, Profile, profilePath, shareText } from "@/lib/profiles";
 
@@ -47,6 +48,11 @@ export function ProfileView({ initial, pageUrl }: { initial: Profile; pageUrl: s
             )}
           </h1>
           {p.genres.length > 0 && <p className="mt-1 text-sm text-muted">{p.genres.join(" · ")}</p>}
+          {p.kind === "organiser" && (p.organiserRatingCount ?? 0) > 0 && (
+            <p className="mt-1.5 flex">
+              <RatingBadge average={p.organiserAverageRating} count={p.organiserRatingCount} label="Organiser rating" />
+            </p>
+          )}
         </div>
       </div>
       <FollowButton
