@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
+import { LocationPinInput } from "@/components/location-pin-input";
+import { AzantixVenuePicker } from "@/components/azantix-venue-picker";
 import { BannerUpload } from "@/components/banner-upload";
 import { TicketTypesEditor } from "@/components/ticket-types-editor";
 import { DRAFT_KEY, STEPS, externalProblems, stepProblems } from "@/lib/create-steps";
@@ -36,6 +38,7 @@ export default function NewEvent() {
   const [activity, setActivity] = useState("");
   const country = "ZA";
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [mapsUrl, setMapsUrl] = useState<string | null>(null);
   const [tiers, setTiers] = useState<TicketDraft[]>([blankTicket()]);
   // Listing only: the organiser sells the tickets on another site and Azantix links out.
   const [external, setExternal] = useState(false);
@@ -127,6 +130,7 @@ export default function NewEvent() {
           venueAddress,
           city,
           ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
+          ...(mapsUrl ? { mapsUrl } : {}),
           startDateTime: activityDate(startDateTime),
           endDateTime: activityDate(endDateTime),
           ageRestriction,
@@ -279,6 +283,16 @@ export default function NewEvent() {
         )}
         {step === 1 && (
           <div className="grid gap-3 md:grid-cols-2">
+            <div className="md:col-span-2">
+              <AzantixVenuePicker
+                onPick={(v) => {
+                  setVenueName(v.name);
+                  if (v.city) setCity(v.city);
+                  setPin(v.latitude != null && v.longitude != null ? { lat: v.latitude, lng: v.longitude } : null);
+                  setMapsUrl(v.mapsUrl);
+                }}
+              />
+            </div>
             <Field label="Venue name">
               <Input value={venueName} onChange={(e) => setVenueName(e.target.value)} />
             </Field>
@@ -287,6 +301,17 @@ export default function NewEvent() {
             </Field>
             <div className="md:col-span-2">
               <PlacePin city={city} address={venueAddress} onAddress={setVenueAddress} pin={pin} onPin={setPin} />
+              <div className="mt-3">
+                <LocationPinInput
+                  value={{ latitude: pin?.lat ?? null, longitude: pin?.lng ?? null, mapsUrl }}
+                  onChange={(next) => {
+                    setPin(next.latitude != null && next.longitude != null ? { lat: next.latitude, lng: next.longitude } : null);
+                    setMapsUrl(next.mapsUrl);
+                  }}
+                  venue={venueName}
+                  city={city}
+                />
+              </div>
             </div>
             <Field label="Starts">
               <Input type="datetime-local" value={startDateTime} onChange={(e) => setStart(e.target.value)} />

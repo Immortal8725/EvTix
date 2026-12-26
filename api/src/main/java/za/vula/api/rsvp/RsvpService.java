@@ -58,7 +58,21 @@ public class RsvpService {
 			String seatingMode,
 			String sector,
 			String subCategory,
-			String serviceSchedule) {
+			String serviceSchedule,
+			Double latitude,
+			Double longitude,
+			String mapsUrl) {
+		/** Callers from the sectors release create a gathering without a GPS pin. */
+		public CreateRsvpRequest(
+				String kind, UUID shopId, String title, String description, String posterUrl, String venueName,
+				String city, String eventDate, String themeLabel, String visibility, List<TableSpec> initialTables,
+				Integer tableCount, Integer seatsPerTable, Integer maxCapacity, String seatingMode,
+				String sector, String subCategory, String serviceSchedule) {
+			this(kind, shopId, title, description, posterUrl, venueName, city, eventDate, themeLabel, visibility,
+					initialTables, tableCount, seatsPerTable, maxCapacity, seatingMode, sector, subCategory, serviceSchedule,
+					null, null, null);
+		}
+
 		/** Older callers (before sectors) create a gathering without a sector choice. */
 		public CreateRsvpRequest(
 				String kind,
@@ -122,6 +136,8 @@ public class RsvpService {
 		String serviceSchedule = req.serviceSchedule() == null || req.serviceSchedule().isBlank()
 				? null
 				: req.serviceSchedule().trim().substring(0, Math.min(120, req.serviceSchedule().trim().length()));
+		var pin = za.vula.api.common.MapsLocationRules.check(req.latitude(), req.longitude(), req.mapsUrl());
+		boolean pinGiven = !pin.isEmpty();
 
 		UUID shopId = req.shopId();
 		if (shopId != null) {
@@ -166,6 +182,9 @@ public class RsvpService {
 						    visibility = :vis,
 						    max_capacity = COALESCE(:maxCap, max_capacity),
 						    seating_mode = :seating,
+						    latitude = CASE WHEN :pinGiven THEN :latitude ELSE latitude END,
+						    longitude = CASE WHEN :pinGiven THEN :longitude ELSE longitude END,
+						    maps_url = CASE WHEN :pinGiven THEN :mapsUrl ELSE maps_url END,
 						    updated_at = NOW()
 						WHERE id = :id
 						""",
@@ -178,7 +197,11 @@ public class RsvpService {
 								.addValue("theme", themeLabel)
 								.addValue("vis", visibility)
 								.addValue("maxCap", maxCapacity)
-								.addValue("seating", seatingMode));
+								.addValue("seating", seatingMode)
+								.addValue("pinGiven", pinGiven)
+								.addValue("latitude", pin.latitude())
+								.addValue("longitude", pin.longitude())
+								.addValue("mapsUrl", pin.mapsUrl()));
 				insertInitialTables(existingId, req.initialTables(), req.tableCount(), req.seatsPerTable());
 				return getBySlug(existingSlug, null, me);
 			}
@@ -192,12 +215,14 @@ public class RsvpService {
 				  slug, host_user_id, shop_id, kind, title, description, poster_url,
 				  venue_name, city, event_date, theme_label, visibility, invite_code,
 				  max_capacity, seating_mode,
-				  sector, sub_category, service_schedule
+				  sector, sub_category, service_schedule,
+				  latitude, longitude, maps_url
 				) VALUES (
 				  :slug, :host, :shopId, :kind, :title, :desc, :poster,
 				  :venue, :city, :eventDate, :theme, :vis, :code,
 				  :maxCap, :seating,
-				  :sector, :subCategory, :serviceSchedule
+				  :sector, :subCategory, :serviceSchedule,
+				  :latitude, :longitude, :mapsUrl
 				)
 				RETURNING id
 				""",
@@ -218,7 +243,10 @@ public class RsvpService {
 						.addValue("seating", seatingMode)
 						.addValue("sector", sector != null ? sector : (RsvpRules.KIND_RESTAURANT.equals(kind) ? "restaurants" : null))
 						.addValue("subCategory", subCategory)
-						.addValue("serviceSchedule", serviceSchedule),
+						.addValue("serviceSchedule", serviceSchedule)
+						.addValue("latitude", pin.latitude())
+						.addValue("longitude", pin.longitude())
+						.addValue("mapsUrl", pin.mapsUrl()),
 				UUID.class);
 
 		insertInitialTables(gatheringId, req.initialTables(), req.tableCount(), req.seatsPerTable());
@@ -1362,6 +1390,9 @@ public class RsvpService {
 		m.put("sector", r.get("sector"));
 		m.put("subCategory", r.get("sub_category"));
 		m.put("serviceSchedule", r.get("service_schedule"));
+		m.put("latitude", r.get("latitude"));
+		m.put("longitude", r.get("longitude"));
+		m.put("mapsUrl", r.get("maps_url"));
 		if (includeInviteCode) {
 			m.put("inviteCode", code);
 			m.put("invitePath", "/rsvp/" + slug + "?code=" + code);

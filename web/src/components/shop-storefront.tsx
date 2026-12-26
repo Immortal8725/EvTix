@@ -28,6 +28,7 @@ import { getToken, getUser } from "@/lib/api";
 import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
 import { PhotoPicker } from "@/components/photo-picker";
 import { ShopSaveButton } from "@/components/shop-save-button";
+import { GetDirectionsLink } from "@/components/get-directions-link";
 import { BookingRequestModal } from "@/components/booking-request-modal";
 import { RestaurantReservationModal } from "@/components/restaurant-reservation-modal";
 import { fetchShopReservations, type RsvpShopResponse } from "@/lib/rsvp";
@@ -394,6 +395,15 @@ export function ShopStorefront({ slug }: { slug: string }) {
                 {shop.city || "South Africa"}
                 {shop.serviceAreas ? ` · Serves ${shop.serviceAreas}` : ""}
               </span>
+            </div>
+            <div className="mt-3">
+              <GetDirectionsLink
+                latitude={shop.latitude}
+                longitude={shop.longitude}
+                mapsUrl={shop.mapsUrl}
+                venue={shop.name}
+                city={shop.city}
+              />
             </div>
           </div>
 

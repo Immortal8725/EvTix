@@ -50,6 +50,7 @@ export type Event = {
   holdersCount?: number;
   lat?: number;
   lng?: number;
+  mapsUrl?: string | null;
   /** Set by the radius filter (API or client fallback). */
   distanceKm?: number;
   ageRestriction: string;

@@ -39,6 +39,9 @@ public class Event {
 	/** pin (an organiser dropped it) | geocoded (found from the venue by a backfill) | null (no point). */
 	private String geoSource;
 	private String geoNote;
+	/** Optional Google Maps share link saved by the organiser (V83). */
+	@Column(name = "maps_url")
+	private String mapsUrl;
 	private String ageRestriction = "none";
 	private String status = "draft";
 	private int totalCapacity;

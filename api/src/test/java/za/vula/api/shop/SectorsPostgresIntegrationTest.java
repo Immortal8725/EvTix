@@ -52,7 +52,7 @@ class SectorsPostgresIntegrationTest {
 
 	@Test
 	void flywayReachedV82AndColumnsExist() {
-		// Later migrations (V84 ratings) may sit on top of V82, so check that V82 itself was applied.
+		// Later migrations (V83 GPS, V84 ratings) sit on top of V82, so check that V82 itself was applied.
 		Integer v82 = db.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success AND version = '82'", Map.of(), Integer.class);
 		assertEquals(1, v82);
 		Integer cols = db.queryForObject("""
