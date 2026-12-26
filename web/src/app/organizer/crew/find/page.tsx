@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CrewSummary } from "@/components/crew-card";
+import { ServicesBridgeBanner } from "@/components/services-bridge-banner";
 import { Badge, Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { api, when, zar } from "@/lib/api";
 import { CREW_ROLES, CREW_SHIFTS, crewLabel, type CrewCard, type HireRequest } from "@/lib/crew";
@@ -77,6 +78,7 @@ export default function FindCrew() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
+          <p className="text-xs uppercase tracking-[0.2em] text-gold">Event Crew (Gigs)</p>
           <h1 className="font-display text-4xl">Find crew</h1>
           <p className="text-paper/70">Search by skill and distance from your venue. You&apos;ll get their number once they accept.</p>
         </div>
@@ -84,6 +86,7 @@ export default function FindCrew() {
           ← Crew desk
         </Link>
       </div>
+      <ServicesBridgeBanner />
 
       <div className="card grid gap-3 p-4 md:grid-cols-3">
         <Field label="Event">

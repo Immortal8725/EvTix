@@ -191,9 +191,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
           <nav aria-label="Main tabs" className="hidden md:flex md:items-center md:gap-1">
             {HOME_TABS.map(({ href, label, icon: Icon }) => {
+              const fullLabel = href === "/jobs" ? "Event Crew (Gigs)" : label;
               const on = tabActive(path, href);
               return (
-                <Link key={label} href={href} aria-current={on ? "page" : undefined} onClick={() => setMenu(null)}
+                <Link key={label} href={href} aria-current={on ? "page" : undefined} aria-label={fullLabel !== label ? fullLabel : undefined} title={fullLabel !== label ? fullLabel : undefined} onClick={() => setMenu(null)}
                   className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold hover:bg-input ${on ? "text-gold" : "text-paper"}`}>
                   <Icon className="size-5" aria-hidden="true" />
                   {label}
@@ -327,7 +328,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <a href={`mailto:${supportEmail}`} className="break-all hover:text-gold">{supportEmail}</a>
           <Link href="/blog" className="hover:text-gold">Blog</Link>
           <Link href="/organizer" className="hover:text-gold">For organisers</Link>
-          <Link href="/jobs" className="hover:text-gold">Crew</Link>
+          <Link href="/jobs" className="hover:text-gold">Event Crew (Gigs)</Link>
           <Link href="/vendor" className="hover:text-gold">Vendors</Link>
           <Link href="/affiliate" className="hover:text-gold">Affiliates</Link>
           <Link href="/privacy" className="hover:text-gold">Privacy notice</Link>
