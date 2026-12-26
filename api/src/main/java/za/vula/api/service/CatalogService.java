@@ -605,6 +605,9 @@ public class CatalogService {
 		m.put("lat", e.getLat());
 		m.put("lng", e.getLng());
 		m.put("geoSource", e.getGeoSource());
+		m.put("latitude", e.getLat());
+		m.put("longitude", e.getLng());
+		m.put("mapsUrl", e.getMapsUrl());
 		m.put("ageRestriction", e.getAgeRestriction());
 		m.put("status", e.getStatus());
 		m.put("totalCapacity", e.getTotalCapacity());
@@ -700,13 +703,22 @@ public class CatalogService {
 		if (body.containsKey("venueName")) e.setVenueName(str(body, "venueName"));
 		if (body.containsKey("venueAddress")) e.setVenueAddress(str(body, "venueAddress"));
 		if (body.containsKey("city")) e.setCity(str(body, "city"));
-		if (body.get("lat") != null || body.get("lng") != null) {
-			if (body.get("lat") == null || body.get("lng") == null) {
+		// GPS pins: accept the existing lat/lng names and the latitude/longitude aliases.
+		Object latIn = body.get("lat") != null ? body.get("lat") : body.get("latitude");
+		Object lngIn = body.get("lng") != null ? body.get("lng") : body.get("longitude");
+		if (Boolean.TRUE.equals(body.get("clearLocation")) || "true".equals(String.valueOf(body.get("clearLocation")))) {
+			e.setLat(null);
+			e.setLng(null);
+			e.setMapsUrl(null);
+			e.setGeoSource(null);
+			e.setGeoNote(null);
+		} else if (latIn != null || lngIn != null) {
+			if (latIn == null || lngIn == null) {
 				throw ApiException.bad("Drop one pin for the place");
 			}
 			try {
-				double[] pin = za.vula.api.campus.VenuePin.place(Double.parseDouble(body.get("lat").toString()),
-						Double.parseDouble(body.get("lng").toString()));
+				double[] pin = za.vula.api.campus.VenuePin.place(Double.parseDouble(latIn.toString()),
+						Double.parseDouble(lngIn.toString()));
 				e.setLat(new BigDecimal(Double.toString(pin[0])));
 				e.setLng(new BigDecimal(Double.toString(pin[1])));
 				e.setGeoSource("pin");
@@ -714,6 +726,10 @@ public class CatalogService {
 			} catch (IllegalArgumentException ex) {
 				throw ApiException.bad("Drop one pin for the place");
 			}
+		}
+		if (body.containsKey("mapsUrl") && !Boolean.TRUE.equals(body.get("clearLocation"))) {
+			Object mu = body.get("mapsUrl");
+			e.setMapsUrl(za.vula.api.common.MapsLocationRules.cleanMapsUrl(mu == null ? null : mu.toString()));
 		}
 		if (body.containsKey("ageRestriction")) e.setAgeRestriction(str(body, "ageRestriction"));
 		if (body.containsKey("feeAbsorbed")) e.setFeeAbsorbed(Boolean.parseBoolean(body.get("feeAbsorbed").toString()));

@@ -1,4 +1,5 @@
 import { FriendsGoing } from "@/components/friends-going";
+import { GetDirectionsLink } from "@/components/get-directions-link";
 import type { Metadata } from "next";
 import { TrackingPixels } from "@/components/tracking-pixels";
 import { UtmCapture } from "@/components/utm-capture";
@@ -81,7 +82,6 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   // Event data is left out (not faked) when the start date is unusable; the breadcrumb always goes in.
   const jsonLd = [eventJsonLd(event), breadcrumbJsonLd(crumbs)].filter(Boolean);
   const cityLanding = LANDINGS.find((l) => l.path.startsWith("/events/") && l.match(event)) || landingFor("/events/johannesburg");
-  const maps = event.lat && event.lng ? `${event.lat},${event.lng}` : encodeURIComponent(`${event.venueName}, ${event.city}`);
   const uber =
     `https://m.uber.com/ul/?action=setPickup&pickup=my_location&dropoff[formatted_address]=${encodeURIComponent(event.venueName + ", " + event.city)}` +
     (event.lat && event.lng ? `&dropoff[latitude]=${event.lat}&dropoff[longitude]=${event.lng}` : "");
@@ -211,9 +211,13 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             Get a Bolt there
           </a>
           <span className="w-full text-xs text-muted">For Bolt, set the drop-off to {event.venueName}, {event.venueAddress}.</span>
-          <a className="text-gold underline" href={`https://maps.google.com/?q=${maps}`} target="_blank" rel="noreferrer">
-            Directions
-          </a>
+          <GetDirectionsLink
+            lat={event.lat}
+            lng={event.lng}
+            mapsUrl={event.mapsUrl}
+            venue={[event.venueName, event.venueAddress].filter(Boolean).join(", ")}
+            city={event.city}
+          />
           {!external && !dropIn && (
             <Link href={`/stokvels/new?event=${event.slug}`} className="text-gold underline">
               Save with a stokvel

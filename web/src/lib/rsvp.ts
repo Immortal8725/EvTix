@@ -16,6 +16,9 @@ export type RsvpGathering = {
   sector?: string | null;
   subCategory?: string | null;
   serviceSchedule?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  mapsUrl?: string | null;
   id: string;
   slug: string;
   hostUserId: string;
@@ -210,6 +213,9 @@ export function createRsvpGathering(body: {
   sector?: string | null;
   subCategory?: string | null;
   serviceSchedule?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  mapsUrl?: string | null;
 }) {
   return api<RsvpDetailResponse>("/api/v1/rsvp", {
     method: "POST",

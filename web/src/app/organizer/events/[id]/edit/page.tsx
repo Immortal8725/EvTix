@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { api, getToken } from "@/lib/api";
 import { Button, Field, Input, Select } from "@/components/ui";
 import { PlacePin } from "@/components/place-pin";
+import { LocationPinInput } from "@/components/location-pin-input";
+import { AzantixVenuePicker } from "@/components/azantix-venue-picker";
 import { ActionGrid, ActionLink } from "@/components/action-link";
 import { Armchair, ArrowLeft, CalendarClock, ListChecks, Printer, ScanLine, Store, Users } from "lucide-react";
 import { BannerUpload } from "@/components/banner-upload";
@@ -30,6 +32,7 @@ type OrgEvent = {
   city?: string;
   lat?: number | null;
   lng?: number | null;
+  mapsUrl?: string | null;
   bannerImageUrl?: string | null;
   ticketTypes?: Parameters<typeof fromApi>[0][];
   listingType?: string;
@@ -48,6 +51,8 @@ export default function EditPlace() {
   const [venueAddress, setVenueAddress] = useState("");
   const [city, setCity] = useState("");
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [mapsUrl, setMapsUrl] = useState<string | null>(null);
+  const [pinCleared, setPinCleared] = useState(false);
   const [missing, setMissing] = useState("");
   const [banner, setBanner] = useState("");
   const [tickets, setTickets] = useState<TicketDraft[]>([]);
@@ -94,6 +99,7 @@ export default function EditPlace() {
         if (event.lat != null && event.lng != null) {
           setPin({ lat: Number(event.lat), lng: Number(event.lng) });
         }
+        if (event.mapsUrl) setMapsUrl(event.mapsUrl);
       })
       .catch((e) => setMissing(e.message));
   }, [params.id]);
@@ -106,7 +112,8 @@ export default function EditPlace() {
           venueName,
           venueAddress,
           city,
-          ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
+          ...(pin ? { lat: pin.lat, lng: pin.lng } : pinCleared ? { clearLocation: true } : {}),
+          ...(mapsUrl ? { mapsUrl } : {}),
         }),
       });
       toast.success("Place saved");
@@ -201,6 +208,15 @@ export default function EditPlace() {
         </ActionGrid>
       </nav>
       <div id="place" className="card scroll-mt-24 space-y-4 p-5">
+        <AzantixVenuePicker
+          onPick={(v) => {
+            setVenueName(v.name);
+            if (v.city) setCity(v.city);
+            setPin(v.latitude != null && v.longitude != null ? { lat: v.latitude, lng: v.longitude } : null);
+            setMapsUrl(v.mapsUrl);
+            setPinCleared(v.latitude == null && v.longitude == null && !v.mapsUrl);
+          }}
+        />
         <Field label="Place">
           <Input value={venueName} onChange={(e) => setVenueName(e.target.value)} />
         </Field>
@@ -208,6 +224,16 @@ export default function EditPlace() {
           <Input value={city} onChange={(e) => setCity(e.target.value)} />
         </Field>
         <PlacePin city={city} address={venueAddress} onAddress={setVenueAddress} pin={pin} onPin={setPin} />
+        <LocationPinInput
+          value={{ latitude: pin?.lat ?? null, longitude: pin?.lng ?? null, mapsUrl }}
+          onChange={(next) => {
+            setPin(next.latitude != null && next.longitude != null ? { lat: next.latitude, lng: next.longitude } : null);
+            setMapsUrl(next.mapsUrl);
+            setPinCleared(next.latitude == null && next.longitude == null && !next.mapsUrl);
+          }}
+          venue={venueName}
+          city={city}
+        />
         <Button onClick={save}>Save place</Button>
       </div>
       <div className="card space-y-4 p-5">

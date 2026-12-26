@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { GetDirectionsLink } from "@/components/get-directions-link";
 import { getToken } from "@/lib/api";
 import {
   addRsvpTable,
@@ -394,6 +395,15 @@ export default function RsvpDetailPage() {
               <Users className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
               {stats.goingCount} going · {tables.length} table{tables.length === 1 ? "" : "s"}
             </span>
+          </div>
+          <div className="mt-3">
+            <GetDirectionsLink
+              latitude={gathering.latitude}
+              longitude={gathering.longitude}
+              mapsUrl={gathering.mapsUrl}
+              venue={gathering.venueName}
+              city={gathering.city}
+            />
           </div>
         </div>
       </section>

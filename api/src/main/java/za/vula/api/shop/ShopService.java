@@ -50,7 +50,22 @@ public class ShopService {
 			Integer urgentMaxGuests,
 			Integer urgentLeadTimeHours,
 			String sector,
-			String subCategory) {}
+			String subCategory,
+			Double latitude,
+			Double longitude,
+			String mapsUrl,
+			Boolean clearLocation) {
+		/** Older callers (before GPS pins) save a profile without location fields. */
+		public UpsertShopRequest(
+				String name, String slug, String shopType, String bio, String logoUrl, String coverUrl,
+				String city, String serviceAreas, String whatsappOrPhone, Boolean active,
+				Integer minGuests, Integer maxGuests, Integer leadTimeHours, Boolean urgentAvailable,
+				Integer urgentMaxGuests, Integer urgentLeadTimeHours, String sector, String subCategory) {
+			this(name, slug, shopType, bio, logoUrl, coverUrl, city, serviceAreas, whatsappOrPhone, active,
+					minGuests, maxGuests, leadTimeHours, urgentAvailable, urgentMaxGuests, urgentLeadTimeHours,
+					sector, subCategory, null, null, null, null);
+		}
+	}
 
 	public record UpsertItemRequest(
 			String category,
@@ -239,6 +254,7 @@ public class ShopService {
 		validateCapacity(req.minGuests(), req.maxGuests(), req.leadTimeHours(), urgent, req.urgentMaxGuests(), req.urgentLeadTimeHours());
 		String newSector = SectorRules.cleanSector(req.sector());
 		String newSub = SectorRules.cleanSubCategory(newSector, req.subCategory());
+		var pin = za.vula.api.common.MapsLocationRules.check(req.latitude(), req.longitude(), req.mapsUrl());
 
 		UUID id = UUID.randomUUID();
 		String slug = baseSlug;
@@ -251,13 +267,15 @@ public class ShopService {
 						  city, service_areas, whatsapp_or_phone, active,
 						  min_guests, max_guests, lead_time_hours,
 						  urgent_available, urgent_max_guests, urgent_lead_time_hours,
-						  sector, sub_category
+						  sector, sub_category,
+						  latitude, longitude, maps_url
 						) VALUES (
 						  :id, :ownerId, :slug, :name, :shopType, :bio, :logoUrl, :coverUrl,
 						  :city, :serviceAreas, :whatsappOrPhone, :active,
 						  :minGuests, :maxGuests, :leadTimeHours,
 						  :urgentAvailable, :urgentMaxGuests, :urgentLeadTimeHours,
-						  :sector, :subCategory
+						  :sector, :subCategory,
+						  :latitude, :longitude, :mapsUrl
 						)
 						""",
 						new MapSqlParameterSource("id", id)
@@ -279,7 +297,10 @@ public class ShopService {
 								.addValue("urgentMaxGuests", urgent ? req.urgentMaxGuests() : null)
 								.addValue("urgentLeadTimeHours", urgent ? req.urgentLeadTimeHours() : null)
 								.addValue("sector", newSector)
-								.addValue("subCategory", newSub));
+								.addValue("subCategory", newSub)
+								.addValue("latitude", pin.latitude())
+								.addValue("longitude", pin.longitude())
+								.addValue("mapsUrl", pin.mapsUrl()));
 				slug = trySlug;
 				break;
 			} catch (DataIntegrityViolationException ex) {
@@ -305,6 +326,12 @@ public class ShopService {
 		boolean subSet = req.subCategory() != null;
 		String updSector = SectorRules.cleanSector(req.sector());
 		String updSub = SectorRules.cleanSubCategory(updSector, req.subCategory());
+		boolean clearPin = Boolean.TRUE.equals(req.clearLocation());
+		// Location is only touched when the owner sends a pin, a link, or asks to clear it.
+		boolean pinSet = clearPin || req.latitude() != null || req.longitude() != null || req.mapsUrl() != null;
+		var pin = clearPin
+				? new za.vula.api.common.MapsLocationRules.Location(null, null, null)
+				: za.vula.api.common.MapsLocationRules.check(req.latitude(), req.longitude(), req.mapsUrl());
 
 		db.update("""
 				UPDATE shops
@@ -325,6 +352,9 @@ public class ShopService {
 				    urgent_lead_time_hours = :urgentLeadTimeHours,
 				    sector = CASE WHEN :sectorSet THEN :sector ELSE sector END,
 				    sub_category = CASE WHEN :subSet THEN :subCategory ELSE sub_category END,
+				    latitude = CASE WHEN :pinSet THEN :latitude ELSE latitude END,
+				    longitude = CASE WHEN :pinSet THEN :longitude ELSE longitude END,
+				    maps_url = CASE WHEN :pinSet THEN :mapsUrl ELSE maps_url END,
 				    updated_at = NOW()
 				WHERE id = :id
 				""",
@@ -347,7 +377,11 @@ public class ShopService {
 						.addValue("sectorSet", sectorSet)
 						.addValue("sector", updSector)
 						.addValue("subSet", subSet)
-						.addValue("subCategory", updSub));
+						.addValue("subCategory", updSub)
+						.addValue("pinSet", pinSet)
+						.addValue("latitude", pin.latitude())
+						.addValue("longitude", pin.longitude())
+						.addValue("mapsUrl", pin.mapsUrl()));
 		return getShopById(shopId);
 	}
 
@@ -673,6 +707,9 @@ public class ShopService {
 		String effSector = SectorRules.effectiveSector(storedSector, rs.getString("shop_type"), rs.getString("name"), rs.getString("bio"));
 		m.put("effectiveSector", effSector);
 		m.put("effectiveSubCategory", SectorRules.effectiveSubCategory(effSector, storedSub, rs.getString("shop_type"), rs.getString("name"), rs.getString("bio")));
+		m.put("latitude", rs.getObject("latitude", Double.class));
+		m.put("longitude", rs.getObject("longitude", Double.class));
+		m.put("mapsUrl", rs.getString("maps_url"));
 		m.put("createdAt", rs.getObject("created_at", OffsetDateTime.class));
 		m.put("updatedAt", rs.getObject("updated_at", OffsetDateTime.class));
 		return m;
