@@ -109,7 +109,7 @@ export const MENU_DRAWER_ITEMS: MenuDrawerItem[] = [
   { href: "/communities", label: "Communities & Squads", icon: "communities" },
   { href: "/campus", label: "Campus Hubs", icon: "campus" },
   { href: "/stokvels", label: "Stokvels & Split-Pay", icon: "stokvels" },
-  { href: "/jobs", label: "Crew & Jobs", icon: "jobs" },
+  { href: "/jobs", label: "Event Crew (Gigs)", icon: "jobs" },
 ];
 
 export function isAdminRole(role: string | null | undefined, roles?: readonly string[] | null): boolean {

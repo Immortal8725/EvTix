@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { api, getToken, zar } from "@/lib/api";
 import { crewLabel, CREW_ROLES, CREW_SHIFTS } from "@/lib/crew";
 import { Button, Field, Input, Select } from "@/components/ui";
+import { ServicesBridgeBanner } from "@/components/services-bridge-banner";
 
 type CrewPerson = { id: string; name: string; city: string; roles: string[]; dayRate?: number };
 type ResponseRow = { id: string; name: string; city: string; kind: string; amount?: number; note: string; status: string };
@@ -71,7 +72,7 @@ export default function OrganizerCrewPage() {
   return (
     <div className="space-y-8">
       <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-gold">Azantix roster</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-gold">Event Crew (Gigs)</p>
         <h1 className="font-display text-5xl">Hire crew</h1>
         <Link href="/organizer/crew/find" className="mt-2 inline-block rounded-full bg-action px-4 py-2 text-sm font-semibold text-action-fg">
           Find crew by skill and distance →
@@ -79,6 +80,7 @@ export default function OrganizerCrewPage() {
         <p className="mt-2 max-w-2xl text-paper/70">
           Post a call on an event, or hire someone already on the Azantix roster. Bids and interest show up here. You pick who works the show.
         </p>
+        <ServicesBridgeBanner className="mt-3" />
       </div>
 
       <form

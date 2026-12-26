@@ -45,8 +45,9 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
             <p className="text-sm"><span className="block text-lg font-semibold text-paper">{people.length}</span><span className="text-muted">on roster</span></p>
           </div>
         </div>
-        <h1 className="mt-3 text-base font-semibold text-paper">Gigs</h1>
-        <p className="text-sm text-paper">Crew calls from Azantix organisers. Show interest for a role and a shift.</p>
+        <h1 className="mt-3 text-base font-semibold text-paper">Event Crew (Gigs)</h1>
+        <p className="text-sm text-paper">Work paid shifts at Azantix events. Crew calls from Azantix organisers: show interest for a role and a shift.</p>
+        <ServicesBridge className="mt-2" />
         <details className="text-sm text-muted">
           <summary className="inline-flex min-h-8 cursor-pointer items-center font-semibold text-gold">How crew gigs work</summary>
           <p className="pb-1">Register on the roster. When an organiser has a show, they hire you through Azantix or post a call. You bid, or show interest, for a role and a shift.</p>
@@ -64,7 +65,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
         ))}
       </nav>
 
-      <div className="grid grid-cols-2 border-b border-line" role="tablist" aria-label="Gigs views">
+      <div className="grid grid-cols-2 border-b border-line" role="tablist" aria-label="Event Crew (Gigs) views">
         <Link href={link({ role: filter })} role="tab" aria-selected={!roster} className={"inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold " + (roster ? "border-b-2 border-transparent text-muted" : "border-b-2 border-paper text-paper")}>
           <Grid3x3 className="size-4" aria-hidden="true" /> Open calls
         </Link>
@@ -118,7 +119,21 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
           )}
         </section>
       )}
+
+      <footer className="px-4 pb-6 pt-5">
+        <ServicesBridge />
+      </footer>
     </div>
+  );
+}
+
+/** Cross-link to the public Services storefront, so crew shifts are never confused with advertising your own services. */
+function ServicesBridge({ className = "" }: { className?: string }) {
+  return (
+    <p className={"rounded-xl border border-line bg-card px-3 py-2 text-xs text-muted " + className}>
+      Want to advertise your own services to everyday customers?{" "}
+      <Link href="/services/manage" className="font-semibold text-gold hover:underline">Set up My Services →</Link>
+    </p>
   );
 }
 

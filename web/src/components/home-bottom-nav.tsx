@@ -9,7 +9,7 @@ import { getToken, SESSION_EVENT } from "@/lib/api";
 import { fetchMyProfile } from "@/lib/social";
 
 /**
- * Main navigation tabs used in the desktop header (Home, Explore, Marketplace, Gigs, Profile).
+ * Main navigation tabs used in the desktop header (Home, Explore, Marketplace, Event Crew, Profile).
  * Marketplace opens the Azantix Market hub at /market.
  * On phones, the bottom bar balances 4 core tabs around a central gold "+" Create button.
  */
@@ -17,7 +17,7 @@ export const HOME_TABS = [
   { href: "/", label: "Home", icon: Home },
   { href: "/explore", label: "Explore", icon: Compass },
   { href: "/market", label: "Marketplace", icon: Store },
-  { href: "/jobs", label: "Gigs", icon: Briefcase },
+  { href: "/jobs", label: "Event Crew", icon: Briefcase },
   { href: "/profile", label: "Profile", icon: UserRound },
 ] as const;
 
