@@ -46,6 +46,8 @@ export default function NewRsvpPage() {
 
   // Step 2: Tables
   const [tables, setTables] = useState<RsvpTableSpec[]>(() => buildPresetTables(4, 8));
+  const [seatingMode, setSeatingMode] = useState<"PICK_YOUR_OWN" | "HOST_ASSIGNED">("PICK_YOUR_OWN");
+  const [maxCapacity, setMaxCapacity] = useState("");
   const [saving, setSaving] = useState(false);
 
   // Step 3: Created + Invite friends
@@ -93,6 +95,8 @@ export default function NewRsvpPage() {
         themeLabel: themeLabel.trim(),
         visibility,
         initialTables: tables.filter((t) => t.name.trim()),
+        seatingMode,
+        maxCapacity: maxCapacity.trim() ? Math.max(1, Number(maxCapacity) || 1) : null,
       });
       setCreated(res);
       setStep(3);
@@ -321,6 +325,52 @@ export default function NewRsvpPage() {
               Guests can see which friends are seated at each table and request to join them. You can rename or add tables anytime.
             </p>
           </div>
+
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-paper">How should seats be chosen?</span>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setSeatingMode("PICK_YOUR_OWN")}
+                className={
+                  "rounded-xl border p-3 text-left transition-colors " +
+                  (seatingMode === "PICK_YOUR_OWN"
+                    ? "border-gold bg-gold/10 text-paper"
+                    : "border-line bg-[var(--surface)] text-muted hover:border-gold/50")
+                }
+              >
+                <span className="block text-sm font-semibold text-paper">Pick your own seat</span>
+                <span className="block text-xs text-muted">Great for parties and lounges — guests claim a seat straight away.</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSeatingMode("HOST_ASSIGNED")}
+                className={
+                  "rounded-xl border p-3 text-left transition-colors " +
+                  (seatingMode === "HOST_ASSIGNED"
+                    ? "border-gold bg-gold/10 text-paper"
+                    : "border-line bg-[var(--surface)] text-muted hover:border-gold/50")
+                }
+              >
+                <span className="block text-sm font-semibold text-paper">Host assigns seats</span>
+                <span className="block text-xs text-muted">Great for weddings — guests request a table and you approve.</span>
+              </button>
+            </div>
+          </div>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-semibold text-paper">Event capacity (optional)</span>
+            <input
+              type="number"
+              min={1}
+              max={10000}
+              value={maxCapacity}
+              onChange={(e) => setMaxCapacity(e.target.value)}
+              placeholder="Leave blank for no limit"
+              className="w-full rounded-xl border border-line bg-[var(--surface)] px-3.5 py-2.5 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none"
+            />
+            <span className="block text-xs text-muted">When the event is full, new Going RSVPs join the waitlist automatically.</span>
+          </label>
 
           <div className="flex flex-wrap gap-2">
             <button

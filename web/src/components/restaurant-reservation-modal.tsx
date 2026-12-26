@@ -9,6 +9,8 @@ import {
   buildInviteUrl,
   formatSeatSummary,
   respondToRsvp,
+  POPIA_NOTICE,
+  WAITLIST_MESSAGE,
   type RsvpDetailResponse,
 } from "@/lib/rsvp";
 
@@ -34,6 +36,7 @@ export function RestaurantReservationModal({
   const [selectedTableId, setSelectedTableId] = useState<string>(reservations.tables[0]?.id || "");
   const [complyingWithTheme, setComplyingWithTheme] = useState<boolean>(true);
   const [note, setNote] = useState("");
+  const [showName, setShowName] = useState(true);
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
 
@@ -60,6 +63,7 @@ export function RestaurantReservationModal({
         note: note.trim(),
         requestedTableId: selectedTableId || null,
         inviteCode: gathering.inviteCode || null,
+        showNameToGuests: showName,
       });
       setConfirmed(true);
       toast.success(`Table request sent to ${shopName}!`);
@@ -236,7 +240,7 @@ export function RestaurantReservationModal({
                       (complyingWithTheme ? "border-action bg-action text-action-fg" : "border-line text-paper")
                     }
                   >
-                    Yes, on theme
+                    Dressing to theme
                   </button>
                   <button
                     type="button"
@@ -246,11 +250,24 @@ export function RestaurantReservationModal({
                       (!complyingWithTheme ? "border-gold bg-gold text-ink" : "border-line text-paper")
                     }
                   >
-                    No, off theme
+                    Doing my own thing
                   </button>
                 </div>
               </div>
             )}
+
+            <label className="flex items-start gap-2 rounded-xl border border-line bg-[var(--surface)] p-3 text-sm text-paper">
+              <input
+                type="checkbox"
+                checked={showName}
+                onChange={(e) => setShowName(e.target.checked)}
+                className="mt-0.5 accent-[var(--gold)]"
+              />
+              <span>
+                <span className="block text-xs font-semibold">Show my name &amp; table to other guests</span>
+                <span className="mt-0.5 block text-xs text-muted">{POPIA_NOTICE}</span>
+              </span>
+            </label>
 
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-muted">Note (optional)</span>

@@ -50,7 +50,9 @@ public class RsvpService {
 			String visibility,
 			List<TableSpec> initialTables,
 			Integer tableCount,
-			Integer seatsPerTable) {}
+			Integer seatsPerTable,
+			Integer maxCapacity,
+			String seatingMode) {}
 
 	public record RespondRsvpRequest(
 			String rsvpStatus,
@@ -59,7 +61,8 @@ public class RsvpService {
 			String reservationTime,
 			String note,
 			UUID requestedTableId,
-			String inviteCode) {}
+			String inviteCode,
+			Boolean showNameToGuests) {}
 
 	public record TableRequestBody(UUID tableId, String note, String inviteCode) {}
 
@@ -85,6 +88,8 @@ public class RsvpService {
 		String city = RsvpRules.cleanCity(req.city());
 		OffsetDateTime eventDate = RsvpRules.parseEventDate(req.eventDate());
 		String themeLabel = RsvpRules.cleanThemeLabel(req.themeLabel());
+		Integer maxCapacity = RsvpRules.cleanMaxCapacity(req.maxCapacity());
+		String seatingMode = RsvpRules.normalizeSeatingMode(req.seatingMode());
 
 		UUID shopId = req.shopId();
 		if (shopId != null) {
@@ -127,6 +132,8 @@ public class RsvpService {
 						    city = :city,
 						    theme_label = :theme,
 						    visibility = :vis,
+						    max_capacity = COALESCE(:maxCap, max_capacity),
+						    seating_mode = :seating,
 						    updated_at = NOW()
 						WHERE id = :id
 						""",
@@ -137,7 +144,9 @@ public class RsvpService {
 								.addValue("venue", venueName)
 								.addValue("city", city)
 								.addValue("theme", themeLabel)
-								.addValue("vis", visibility));
+								.addValue("vis", visibility)
+								.addValue("maxCap", maxCapacity)
+								.addValue("seating", seatingMode));
 				insertInitialTables(existingId, req.initialTables(), req.tableCount(), req.seatsPerTable());
 				return getBySlug(existingSlug, null, me);
 			}
@@ -149,10 +158,12 @@ public class RsvpService {
 		UUID gatheringId = db.queryForObject("""
 				INSERT INTO rsvp_gatherings (
 				  slug, host_user_id, shop_id, kind, title, description, poster_url,
-				  venue_name, city, event_date, theme_label, visibility, invite_code
+				  venue_name, city, event_date, theme_label, visibility, invite_code,
+				  max_capacity, seating_mode
 				) VALUES (
 				  :slug, :host, :shopId, :kind, :title, :desc, :poster,
-				  :venue, :city, :eventDate, :theme, :vis, :code
+				  :venue, :city, :eventDate, :theme, :vis, :code,
+				  :maxCap, :seating
 				)
 				RETURNING id
 				""",
@@ -168,7 +179,9 @@ public class RsvpService {
 						.addValue("eventDate", eventDate)
 						.addValue("theme", themeLabel)
 						.addValue("vis", visibility)
-						.addValue("code", inviteCode),
+						.addValue("code", inviteCode)
+						.addValue("maxCap", maxCapacity)
+						.addValue("seating", seatingMode),
 				UUID.class);
 
 		insertInitialTables(gatheringId, req.initialTables(), req.tableCount(), req.seatsPerTable());
@@ -387,6 +400,7 @@ public class RsvpService {
 		int maybeCount = 0;
 		int declinedCount = 0;
 		int invitedCount = 0;
+		int waitlistCount = 0;
 		int complyingCount = 0;
 		int offThemeCount = 0;
 
@@ -394,6 +408,8 @@ public class RsvpService {
 			UUID uid = (UUID) gr.get("user_id");
 			boolean isFriend = uid != null && friendIds.contains(uid);
 			Map<String, Object> gm = mapGuest(gr, isFriend);
+			boolean self = viewerId != null && viewerId.equals(uid);
+			maskPrivateGuest(gr, gm, isHost, self);
 			mappedGuests.add(gm);
 
 			if (viewerId != null && viewerId.equals(uid)) {
@@ -407,6 +423,7 @@ public class RsvpService {
 				case RsvpRules.STATUS_MAYBE -> maybeCount += pSize;
 				case RsvpRules.STATUS_DECLINED -> declinedCount++;
 				case RsvpRules.STATUS_INVITED -> invitedCount++;
+				case RsvpRules.STATUS_WAITLIST -> waitlistCount += pSize;
 				default -> {}
 			}
 			if (!RsvpRules.STATUS_DECLINED.equals(st)) {
@@ -460,6 +477,7 @@ public class RsvpService {
 		stats.put("maybeCount", maybeCount);
 		stats.put("declinedCount", declinedCount);
 		stats.put("invitedCount", invitedCount);
+		stats.put("waitlistCount", waitlistCount);
 		stats.put("complyingCount", complyingCount);
 		stats.put("offThemeCount", offThemeCount);
 		stats.put("pendingRequestsCount", pendingRequests.size());
@@ -485,10 +503,11 @@ public class RsvpService {
 		if (req == null) {
 			throw ApiException.bad("RSVP response payload is required.");
 		}
-		Map<String, Object> g = requireGathering(gatheringId);
+		Map<String, Object> g = lockGathering(gatheringId);
 		UUID hostUserId = (UUID) g.get("host_user_id");
 		String visibility = String.valueOf(g.get("visibility"));
 		String inviteCode = String.valueOf(g.get("invite_code"));
+		String seatingMode = seatingModeOf(g);
 
 		boolean alreadyGuest = guestExists(gatheringId, me);
 		if (!RsvpRules.canViewGathering(visibility, hostUserId, inviteCode, me, alreadyGuest, req.inviteCode())) {
@@ -502,17 +521,39 @@ public class RsvpService {
 
 		UUID requestedTableId = req.requestedTableId();
 		if (requestedTableId != null) {
-			requireTableInGathering(gatheringId, requestedTableId);
+			lockTable(gatheringId, requestedTableId);
 		}
 
 		String handle = social.ensureProfile(me);
 		String displayName = lookupDisplayName(me, handle);
 
-		String reqStatus = requestedTableId != null ? RsvpRules.REQ_PENDING : RsvpRules.REQ_NONE;
-
 		List<Map<String, Object>> existing = db.queryForList(
-				"SELECT id, table_id, requested_table_id, request_status FROM rsvp_guests WHERE gathering_id = :gid AND user_id = :uid",
+				"SELECT id, table_id, requested_table_id, request_status, rsvp_status, show_name_to_guests FROM rsvp_guests WHERE gathering_id = :gid AND user_id = :uid",
 				Map.of("gid", gatheringId, "uid", me));
+		UUID existingGuestId = existing.isEmpty() ? null : (UUID) existing.get(0).get("id");
+
+		boolean waitlisted = false;
+		if (RsvpRules.STATUS_GOING.equals(status)) {
+			Integer maxCapacity = intOrNull(g.get("max_capacity"));
+			int others = goingHeadcountExcluding(gatheringId, existingGuestId);
+			if (RsvpRules.wouldExceedEventCapacity(maxCapacity, others, partySize)) {
+				status = RsvpRules.STATUS_WAITLIST;
+				waitlisted = true;
+			}
+		}
+
+		boolean showName = req.showNameToGuests() != null
+				? req.showNameToGuests()
+				: (existing.isEmpty() || !Boolean.FALSE.equals(existing.get(0).get("show_name_to_guests")));
+
+		boolean pickOwn = RsvpRules.SEATING_PICK_YOUR_OWN.equals(seatingMode);
+		boolean canSeatNow = requestedTableId != null && pickOwn && RsvpRules.STATUS_GOING.equals(status);
+		String reqStatus = requestedTableId == null
+				? RsvpRules.REQ_NONE
+				: (canSeatNow ? RsvpRules.REQ_APPROVED : RsvpRules.REQ_PENDING);
+		if (waitlisted) {
+			reqStatus = RsvpRules.REQ_NONE;
+		}
 
 		UUID guestId;
 		if (existing.isEmpty()) {
@@ -520,11 +561,11 @@ public class RsvpService {
 					INSERT INTO rsvp_guests (
 					  gathering_id, user_id, guest_name, guest_handle, rsvp_status,
 					  complying_with_theme, party_size, reservation_time,
-					  requested_table_id, request_status, note
+					  table_id, requested_table_id, request_status, note, show_name_to_guests
 					) VALUES (
 					  :gid, :uid, :name, :handle, :status,
 					  :theme, :partySize, :resTime,
-					  :reqTableId, :reqStatus, :note
+					  :tableId, :reqTableId, :reqStatus, :note, :showName
 					)
 					RETURNING id
 					""",
@@ -536,19 +577,30 @@ public class RsvpService {
 							.addValue("theme", req.complyingWithTheme())
 							.addValue("partySize", partySize)
 							.addValue("resTime", reservationTime)
-							.addValue("reqTableId", requestedTableId)
+							.addValue("tableId", canSeatNow ? requestedTableId : null)
+							.addValue("reqTableId", canSeatNow || waitlisted ? null : requestedTableId)
 							.addValue("reqStatus", reqStatus)
-							.addValue("note", note),
+							.addValue("note", note)
+							.addValue("showName", showName),
 					UUID.class);
+			if (canSeatNow) {
+				assertTableHasRoom(gatheringId, requestedTableId, guestId, partySize);
+			}
 		} else {
-			guestId = (UUID) existing.get(0).get("id");
-			UUID keepTableId = RsvpRules.STATUS_DECLINED.equals(status) ? null : (UUID) existing.get(0).get("table_id");
+			guestId = existingGuestId;
+			UUID keepTableId = (RsvpRules.STATUS_DECLINED.equals(status) || waitlisted)
+					? null
+					: (UUID) existing.get(0).get("table_id");
+			if (canSeatNow) {
+				assertTableHasRoom(gatheringId, requestedTableId, guestId, partySize);
+				keepTableId = requestedTableId;
+			}
 			UUID effectiveReqTable = requestedTableId != null
-					? requestedTableId
-					: (RsvpRules.STATUS_DECLINED.equals(status) ? null : (UUID) existing.get(0).get("requested_table_id"));
+					? (canSeatNow || waitlisted ? null : requestedTableId)
+					: ((RsvpRules.STATUS_DECLINED.equals(status) || waitlisted) ? null : (UUID) existing.get(0).get("requested_table_id"));
 			String effectiveReqStatus = requestedTableId != null
-					? RsvpRules.REQ_PENDING
-					: (RsvpRules.STATUS_DECLINED.equals(status) ? RsvpRules.REQ_NONE : String.valueOf(existing.get(0).get("request_status")));
+					? reqStatus
+					: ((RsvpRules.STATUS_DECLINED.equals(status) || waitlisted) ? RsvpRules.REQ_NONE : String.valueOf(existing.get(0).get("request_status")));
 
 			db.update("""
 					UPDATE rsvp_guests
@@ -562,6 +614,7 @@ public class RsvpService {
 					    requested_table_id = :reqTableId,
 					    request_status = :reqStatus,
 					    note = :note,
+					    show_name_to_guests = :showName,
 					    updated_at = NOW()
 					WHERE id = :id
 					""",
@@ -575,16 +628,19 @@ public class RsvpService {
 							.addValue("tableId", keepTableId)
 							.addValue("reqTableId", effectiveReqTable)
 							.addValue("reqStatus", effectiveReqStatus)
-							.addValue("note", note));
+							.addValue("note", note)
+							.addValue("showName", showName));
 		}
 
 		if (!me.equals(hostUserId)) {
 			String slug = String.valueOf(g.get("slug"));
 			String title = String.valueOf(g.get("title"));
 			String kind = String.valueOf(g.get("kind"));
-			String summary = RsvpRules.KIND_RESTAURANT.equals(kind)
-					? "@" + handle + " requested a table for " + partySize + " at " + title + "."
-					: "@" + handle + " responded " + status + " to " + title + ".";
+			String summary = waitlisted
+					? "@" + handle + " joined the waitlist for " + title + "."
+					: RsvpRules.KIND_RESTAURANT.equals(kind)
+						? "@" + handle + " requested a table for " + partySize + " at " + title + "."
+						: "@" + handle + " responded " + status + " to " + title + ".";
 			notifications.notifyOwner(
 					hostUserId,
 					me,
@@ -594,42 +650,59 @@ public class RsvpService {
 					gatheringId + ":" + me + ":" + status + ":" + requestedTableId);
 		}
 
-		return fetchGuestResult(gatheringId, guestId, me);
+		Map<String, Object> out = fetchGuestResult(gatheringId, guestId, me);
+		out.put("waitlisted", waitlisted);
+		if (waitlisted) {
+			out.put("message", RsvpRules.WAITLIST_MESSAGE);
+		}
+		return out;
 	}
 
 	@Transactional
 	public Map<String, Object> requestTable(UUID me, UUID gatheringId, TableRequestBody req) {
 		if (req == null || req.tableId() == null) {
-			throw ApiException.bad("Please choose a table to request.");
+			throw ApiException.bad("Please choose a table.");
 		}
-		Map<String, Object> g = requireGathering(gatheringId);
+		Map<String, Object> g = lockGathering(gatheringId);
 		UUID hostUserId = (UUID) g.get("host_user_id");
 		String visibility = String.valueOf(g.get("visibility"));
 		String inviteCode = String.valueOf(g.get("invite_code"));
+		boolean pickOwn = RsvpRules.SEATING_PICK_YOUR_OWN.equals(seatingModeOf(g));
 
 		boolean alreadyGuest = guestExists(gatheringId, me);
 		if (!RsvpRules.canViewGathering(visibility, hostUserId, inviteCode, me, alreadyGuest, req.inviteCode())) {
 			throw ApiException.forbidden("This gathering is invite-only.");
 		}
 
-		Map<String, Object> table = requireTableInGathering(gatheringId, req.tableId());
+		Map<String, Object> table = lockTable(gatheringId, req.tableId());
 		String handle = social.ensureProfile(me);
 		String displayName = lookupDisplayName(me, handle);
 		String note = RsvpRules.cleanNote(req.note());
 
 		List<Map<String, Object>> existing = db.queryForList(
-				"SELECT id FROM rsvp_guests WHERE gathering_id = :gid AND user_id = :uid",
+				"SELECT id, party_size, rsvp_status FROM rsvp_guests WHERE gathering_id = :gid AND user_id = :uid",
 				Map.of("gid", gatheringId, "uid", me));
 
 		UUID guestId;
+		int partySize = existing.isEmpty() ? 1 : Math.max(1, num(existing.get(0).get("party_size")));
+		String currentStatus = existing.isEmpty() ? RsvpRules.STATUS_GOING : String.valueOf(existing.get(0).get("rsvp_status"));
+		boolean waitlisted = RsvpRules.STATUS_WAITLIST.equals(currentStatus);
+
 		if (existing.isEmpty()) {
+			Integer maxCapacity = intOrNull(g.get("max_capacity"));
+			int others = goingHeadcountExcluding(gatheringId, null);
+			if (RsvpRules.wouldExceedEventCapacity(maxCapacity, others, 1)) {
+				waitlisted = true;
+			}
+			String status = waitlisted ? RsvpRules.STATUS_WAITLIST : RsvpRules.STATUS_GOING;
+			boolean seatNow = pickOwn && !waitlisted;
 			guestId = db.queryForObject("""
 					INSERT INTO rsvp_guests (
 					  gathering_id, user_id, guest_name, guest_handle, rsvp_status,
-					  party_size, requested_table_id, request_status, note
+					  party_size, table_id, requested_table_id, request_status, note
 					) VALUES (
-					  :gid, :uid, :name, :handle, 'GOING',
-					  1, :reqTableId, 'PENDING', :note
+					  :gid, :uid, :name, :handle, :status,
+					  1, :tableId, :reqTableId, :reqStatus, :note
 					)
 					RETURNING id
 					""",
@@ -637,37 +710,74 @@ public class RsvpService {
 							.addValue("uid", me)
 							.addValue("name", displayName)
 							.addValue("handle", handle)
-							.addValue("reqTableId", req.tableId())
+							.addValue("status", status)
+							.addValue("tableId", seatNow ? req.tableId() : null)
+							.addValue("reqTableId", seatNow || waitlisted ? null : req.tableId())
+							.addValue("reqStatus", seatNow ? RsvpRules.REQ_APPROVED : (waitlisted ? RsvpRules.REQ_NONE : RsvpRules.REQ_PENDING))
 							.addValue("note", note),
 					UUID.class);
+			if (seatNow) {
+				assertTableHasRoom(gatheringId, req.tableId(), guestId, partySize);
+			}
 		} else {
 			guestId = (UUID) existing.get(0).get("id");
+			if (waitlisted) {
+				throw ApiException.bad("You're on the waitlist, so you can't claim a table until the host promotes you to Going.");
+			}
+			boolean seatNow = pickOwn;
+			if (seatNow) {
+				assertTableHasRoom(gatheringId, req.tableId(), guestId, partySize);
+			}
 			db.update("""
 					UPDATE rsvp_guests
-					SET requested_table_id = :reqTableId,
-					    request_status = 'PENDING',
+					SET table_id = CASE WHEN :seatNow THEN :reqTableId ELSE table_id END,
+					    requested_table_id = CASE WHEN :seatNow THEN NULL ELSE :reqTableId END,
+					    request_status = CASE WHEN :seatNow THEN 'APPROVED' ELSE 'PENDING' END,
 					    rsvp_status = CASE WHEN rsvp_status IN ('INVITED', 'DECLINED') THEN 'GOING' ELSE rsvp_status END,
 					    note = CASE WHEN :note <> '' THEN :note ELSE note END,
 					    updated_at = NOW()
 					WHERE id = :id
 					""",
 					new MapSqlParameterSource("id", guestId)
+							.addValue("seatNow", seatNow)
 							.addValue("reqTableId", req.tableId())
 							.addValue("note", note));
+			// If they were INVITED/DECLINED and become GOING, re-check event capacity.
+			if (RsvpRules.STATUS_INVITED.equals(currentStatus) || RsvpRules.STATUS_DECLINED.equals(currentStatus)) {
+				Integer maxCapacity = intOrNull(g.get("max_capacity"));
+				int others = goingHeadcountExcluding(gatheringId, guestId);
+				if (RsvpRules.wouldExceedEventCapacity(maxCapacity, others, partySize)) {
+					db.update("""
+							UPDATE rsvp_guests
+							SET rsvp_status = 'WAITLIST', table_id = NULL, requested_table_id = NULL, request_status = 'NONE', updated_at = NOW()
+							WHERE id = :id
+							""", Map.of("id", guestId));
+					waitlisted = true;
+				}
+			}
 		}
 
 		if (!me.equals(hostUserId)) {
 			String slug = String.valueOf(g.get("slug"));
+			String msg = pickOwn && !waitlisted
+					? "@" + handle + " claimed a seat at " + table.get("name") + "."
+					: "@" + handle + " requested to sit at " + table.get("name") + ".";
 			notifications.notifyOwner(
 					hostUserId,
 					me,
 					"rsvp_table_request",
-					"@" + handle + " requested to sit at " + table.get("name") + ".",
+					msg,
 					"/rsvp/" + slug,
 					gatheringId + ":tblreq:" + me + ":" + req.tableId());
 		}
 
-		return fetchGuestResult(gatheringId, guestId, me);
+		Map<String, Object> out = fetchGuestResult(gatheringId, guestId, me);
+		out.put("waitlisted", waitlisted);
+		out.put("seated", pickOwn && !waitlisted);
+		if (waitlisted) {
+			out.put("message", RsvpRules.WAITLIST_MESSAGE);
+		}
+		return out;
 	}
 
 	@Transactional
@@ -675,7 +785,8 @@ public class RsvpService {
 		if (req == null) {
 			throw ApiException.bad("Decision payload is required.");
 		}
-		Map<String, Object> g = requireHost(gatheringId, hostId);
+		requireHost(gatheringId, hostId);
+		Map<String, Object> g = lockGathering(gatheringId);
 		String action = RsvpRules.normalizeDecisionAction(req.action());
 
 		List<Map<String, Object>> rows = db.queryForList(
@@ -687,6 +798,33 @@ public class RsvpService {
 		Map<String, Object> guest = rows.get(0);
 		int partySize = num(guest.get("party_size"));
 		UUID guestUserId = (UUID) guest.get("user_id");
+
+		if (RsvpRules.ACTION_PROMOTE.equals(action)) {
+			if (!RsvpRules.STATUS_WAITLIST.equals(String.valueOf(guest.get("rsvp_status")))) {
+				throw ApiException.bad("Only waitlisted guests can be promoted to Going.");
+			}
+			Integer maxCapacity = intOrNull(g.get("max_capacity"));
+			int others = goingHeadcountExcluding(gatheringId, guestId);
+			if (RsvpRules.wouldExceedEventCapacity(maxCapacity, others, partySize)) {
+				throw ApiException.bad("There isn't enough space to promote this guest to Going yet.");
+			}
+			db.update("""
+					UPDATE rsvp_guests
+					SET rsvp_status = 'GOING',
+					    updated_at = NOW()
+					WHERE id = :id
+					""", Map.of("id", guestId));
+			if (guestUserId != null && !guestUserId.equals(hostId)) {
+				notifications.notifyOwner(
+						guestUserId,
+						hostId,
+						"rsvp_promoted",
+						"You're off the waitlist and marked as Going for " + g.get("title") + "!",
+						"/rsvp/" + g.get("slug"),
+						guestId + ":PROMOTED");
+			}
+			return fetchGuestResult(gatheringId, guestId, hostId);
+		}
 
 		if (RsvpRules.ACTION_DECLINE.equals(action)) {
 			db.update("""
@@ -722,7 +860,7 @@ public class RsvpService {
 			throw ApiException.bad("No target table specified to approve or assign.");
 		}
 
-		Map<String, Object> table = requireTableInGathering(gatheringId, targetTableId);
+		Map<String, Object> table = lockTable(gatheringId, targetTableId);
 		int capacity = num(table.get("capacity"));
 		Integer seatedExcluding = db.queryForObject("""
 				SELECT COALESCE(SUM(party_size), 0)
@@ -731,6 +869,7 @@ public class RsvpService {
 				  AND table_id = :tid
 				  AND id <> :guestId
 				  AND rsvp_status <> 'DECLINED'
+				  AND rsvp_status <> 'WAITLIST'
 				""",
 				Map.of("gid", gatheringId, "tid", targetTableId, "guestId", guestId),
 				Integer.class);
@@ -792,7 +931,7 @@ public class RsvpService {
 
 		if (existingOff.isEmpty()) {
 			offTableCap = Math.min(RsvpRules.MAX_TABLE_CAPACITY, Math.max(12, totalSeats));
-			offTableName = "Off-Theme Group";
+			offTableName = RsvpRules.FREE_STYLE_TABLE;
 			Integer maxOrder = db.queryForObject(
 					"SELECT COALESCE(MAX(sort_order), -1) FROM rsvp_tables WHERE gathering_id = :gid",
 					Map.of("gid", gatheringId),
@@ -958,6 +1097,73 @@ public class RsvpService {
 		return out;
 	}
 
+	private Map<String, Object> lockGathering(UUID id) {
+		List<Map<String, Object>> rows = db.queryForList(
+				"SELECT * FROM rsvp_gatherings WHERE id = :id FOR UPDATE",
+				Map.of("id", id));
+		if (rows.isEmpty()) {
+			throw ApiException.notFound("Gathering not found.");
+		}
+		return rows.get(0);
+	}
+
+	private Map<String, Object> lockTable(UUID gatheringId, UUID tableId) {
+		List<Map<String, Object>> rows = db.queryForList(
+				"SELECT * FROM rsvp_tables WHERE id = :tid AND gathering_id = :gid FOR UPDATE",
+				Map.of("tid", tableId, "gid", gatheringId));
+		if (rows.isEmpty()) {
+			throw ApiException.notFound("Table not found for this gathering.");
+		}
+		return rows.get(0);
+	}
+
+	private int goingHeadcountExcluding(UUID gatheringId, UUID guestId) {
+		Integer n;
+		if (guestId == null) {
+			n = db.queryForObject("""
+					SELECT COALESCE(SUM(party_size), 0)
+					FROM rsvp_guests
+					WHERE gathering_id = :gid AND rsvp_status = 'GOING'
+					""", Map.of("gid", gatheringId), Integer.class);
+		} else {
+			n = db.queryForObject("""
+					SELECT COALESCE(SUM(party_size), 0)
+					FROM rsvp_guests
+					WHERE gathering_id = :gid AND rsvp_status = 'GOING' AND id <> :guestId
+					""", Map.of("gid", gatheringId, "guestId", guestId), Integer.class);
+		}
+		return n == null ? 0 : n;
+	}
+
+	private void assertTableHasRoom(UUID gatheringId, UUID tableId, UUID guestId, int partySize) {
+		Map<String, Object> table = lockTable(gatheringId, tableId);
+		Integer seatedExcluding = db.queryForObject("""
+				SELECT COALESCE(SUM(party_size), 0)
+				FROM rsvp_guests
+				WHERE gathering_id = :gid
+				  AND table_id = :tid
+				  AND id <> :guestId
+				  AND rsvp_status <> 'DECLINED'
+				  AND rsvp_status <> 'WAITLIST'
+				""",
+				Map.of("gid", gatheringId, "tid", tableId, "guestId", guestId),
+				Integer.class);
+		RsvpRules.requireSeatCapacity(
+				seatedExcluding == null ? 0 : seatedExcluding,
+				partySize,
+				num(table.get("capacity")),
+				String.valueOf(table.get("name")));
+	}
+
+	private static String seatingModeOf(Map<String, Object> g) {
+		Object mode = g.get("seating_mode");
+		return mode == null ? RsvpRules.SEATING_PICK_YOUR_OWN : String.valueOf(mode);
+	}
+
+	private static Integer intOrNull(Object v) {
+		return v instanceof Number n ? n.intValue() : null;
+	}
+
 	private Map<String, Object> requireGathering(UUID id) {
 		List<Map<String, Object>> rows = db.queryForList(
 				"SELECT * FROM rsvp_gatherings WHERE id = :id",
@@ -1091,12 +1297,26 @@ public class RsvpService {
 		m.put("eventDate", toIso(r.get("event_date")));
 		m.put("themeLabel", r.get("theme_label"));
 		m.put("visibility", r.get("visibility"));
+		m.put("maxCapacity", r.get("max_capacity"));
+		m.put("seatingMode", r.get("seating_mode") == null ? RsvpRules.SEATING_PICK_YOUR_OWN : r.get("seating_mode"));
 		if (includeInviteCode) {
 			m.put("inviteCode", code);
 			m.put("invitePath", "/rsvp/" + slug + "?code=" + code);
 		}
 		m.put("createdAt", toIso(r.get("created_at")));
 		return m;
+	}
+
+	private static void maskPrivateGuest(Map<String, Object> row, Map<String, Object> mapped, boolean isHost, boolean self) {
+		if (isHost || self) return;
+		if (!Boolean.FALSE.equals(row.get("show_name_to_guests"))) return;
+		mapped.put("guestName", RsvpRules.PRIVATE_GUEST);
+		mapped.put("guestHandle", null);
+		mapped.put("avatarUrl", null);
+		mapped.put("userId", null);
+		mapped.put("note", "");
+		mapped.put("isFriend", false);
+		mapped.put("privateGuest", true);
 	}
 
 	private static Map<String, Object> mapGuest(Map<String, Object> r, boolean isFriend) {
@@ -1122,6 +1342,7 @@ public class RsvpService {
 		m.put("requestedTableName", r.get("requested_table_name"));
 		m.put("requestStatus", r.get("request_status"));
 		m.put("note", r.get("note"));
+		m.put("showNameToGuests", !Boolean.FALSE.equals(r.get("show_name_to_guests")));
 		m.put("isFriend", isFriend);
 		m.put("updatedAt", toIso(r.get("updated_at")));
 		return m;

@@ -67,7 +67,9 @@ class RsvpPostgresIntegrationTest {
 						new RsvpService.TableSpec("Uni Friends", 2, false),
 						new RsvpService.TableSpec("Family Table", 6, false)),
 				null,
-				null));
+				null,
+				null,
+				"HOST_ASSIGNED"));
 
 		Map<String, Object> gathering = (Map<String, Object>) created.get("gathering");
 		UUID gatheringId = (UUID) gathering.get("id");
@@ -89,7 +91,7 @@ class RsvpPostgresIntegrationTest {
 
 		// friendA RSVPs Going + following theme + requests Uni Friends
 		Map<String, Object> fResp = rsvp.respond(friendA, gatheringId, new RsvpService.RespondRsvpRequest(
-				"GOING", true, 1, null, "Can't wait!", uniTableId, code));
+				"GOING", true, 1, null, "Can't wait!", uniTableId, code, null));
 		UUID friendGuestId = (UUID) ((Map<String, Object>) fResp.get("guest")).get("id");
 
 		// Host approves friendA at Uni Friends
@@ -108,7 +110,7 @@ class RsvpPostgresIntegrationTest {
 
 		// offThemeGuest RSVPs Going, NOT complying with theme, tries to join full Uni Friends (cap 2) -> capacity error on approve
 		Map<String, Object> offResp = rsvp.respond(offThemeGuest, gatheringId, new RsvpService.RespondRsvpRequest(
-				"GOING", false, 1, null, "Wearing denim", uniTableId, code));
+				"GOING", false, 1, null, "Wearing denim", uniTableId, code, null));
 		UUID offGuestId = (UUID) ((Map<String, Object>) offResp.get("guest")).get("id");
 		assertThrows(ApiException.class,
 				() -> rsvp.decideGuest(host, gatheringId, offGuestId, new RsvpService.GuestDecisionRequest("APPROVE", null)));
@@ -138,7 +140,7 @@ class RsvpPostgresIntegrationTest {
 		// Non-owner cannot enable reservations
 		assertThrows(ApiException.class, () -> rsvp.create(diner, new RsvpService.CreateRsvpRequest(
 				"RESTAURANT", shopId, "Mpho Tables", "", null, "Mpho Shisanyama", "Pretoria", null, "", "PUBLIC",
-				List.of(new RsvpService.TableSpec("Patio 4-Seater", 4, false)), null, null)));
+				List.of(new RsvpService.TableSpec("Patio 4-Seater", 4, false)), null, null, null, "HOST_ASSIGNED")));
 
 		// Owner enables restaurant table reservations
 		Map<String, Object> enabled = rsvp.create(owner, new RsvpService.CreateRsvpRequest(
@@ -147,7 +149,7 @@ class RsvpPostgresIntegrationTest {
 				List.of(
 						new RsvpService.TableSpec("Patio 4-Seater", 4, false),
 						new RsvpService.TableSpec("VIP Booth 8-Seater", 8, false)),
-				null, null));
+				null, null, null, "HOST_ASSIGNED"));
 
 		Map<String, Object> byShop = rsvp.byShop(shopId, diner);
 		assertEquals(true, byShop.get("enabled"));
@@ -159,10 +161,124 @@ class RsvpPostgresIntegrationTest {
 
 		// Diner reserves a table for 3 at 19:30
 		Map<String, Object> res = rsvp.respond(diner, gatheringId, new RsvpService.RespondRsvpRequest(
-				"GOING", true, 3, "Fri 19:30", "Birthday dinner", patioId, null));
+				"GOING", true, 3, "Fri 19:30", "Birthday dinner", patioId, null, null));
 		Map<String, Object> guest = (Map<String, Object>) res.get("guest");
 		assertEquals("PENDING", guest.get("requestStatus"));
 		assertEquals(3, guest.get("partySize"));
 		assertEquals("Fri 19:30", guest.get("reservationTime"));
 	}
+	@Test
+	@SuppressWarnings("unchecked")
+	void capacityWaitlistPrivacyPickYourOwnAndFreeStyle() {
+		String suf = UUID.randomUUID().toString().substring(0, 6);
+		UUID host = newUser("cap_host_" + suf, "Host");
+		UUID a = newUser("cap_a_" + suf, "A Guest");
+		UUID b = newUser("cap_b_" + suf, "B Guest");
+		UUID c = newUser("cap_c_" + suf, "C Guest");
+		UUID viewer = newUser("cap_v_" + suf, "Viewer");
+
+		Map<String, Object> created = rsvp.create(host, new RsvpService.CreateRsvpRequest(
+				"PARTY", null, "Capacity Party", "", null, "Hall", "Pretoria", null, "All White", "PUBLIC",
+				List.of(new RsvpService.TableSpec("Table 1", 2, false)),
+				null, null, 2, "PICK_YOUR_OWN"));
+		Map<String, Object> gathering = (Map<String, Object>) created.get("gathering");
+		UUID gatheringId = (UUID) gathering.get("id");
+		String slug = (String) gathering.get("slug");
+		assertEquals("PICK_YOUR_OWN", gathering.get("seatingMode"));
+		assertEquals(2, ((Number) gathering.get("maxCapacity")).intValue());
+		UUID tableId = (UUID) ((List<Map<String, Object>>) created.get("tables")).get(0).get("id");
+
+		Map<String, Object> aResp = rsvp.respond(a, gatheringId, new RsvpService.RespondRsvpRequest(
+				"GOING", true, 2, null, "", null, null, false));
+		assertEquals("GOING", ((Map<String, Object>) aResp.get("guest")).get("rsvpStatus"));
+		assertEquals(false, aResp.get("waitlisted"));
+
+		Map<String, Object> bResp = rsvp.respond(b, gatheringId, new RsvpService.RespondRsvpRequest(
+				"GOING", false, 1, null, "", null, null, true));
+		Map<String, Object> bGuest = (Map<String, Object>) bResp.get("guest");
+		assertEquals("WAITLIST", bGuest.get("rsvpStatus"));
+		assertEquals(true, bResp.get("waitlisted"));
+		assertEquals(RsvpRules.WAITLIST_MESSAGE, bResp.get("message"));
+		UUID bGuestId = (UUID) bGuest.get("id");
+
+		// Privacy: guest A hid their name, so another guest sees "Private guest".
+		rsvp.requestTable(a, gatheringId, new RsvpService.TableRequestBody(tableId, null, null));
+		Map<String, Object> asViewer = rsvp.getBySlug(slug, null, viewer);
+		List<Map<String, Object>> tables = (List<Map<String, Object>>) asViewer.get("tables");
+		List<Map<String, Object>> seated = (List<Map<String, Object>>) tables.get(0).get("guests");
+		assertEquals(1, seated.size());
+		assertEquals("Private guest", seated.get(0).get("guestName"));
+		assertNull(seated.get(0).get("guestHandle"));
+		assertNull(seated.get(0).get("avatarUrl"));
+		assertEquals(2, tables.get(0).get("seatedSeats"));
+
+		Map<String, Object> asHost = rsvp.getBySlug(slug, null, host);
+		List<Map<String, Object>> hostSeated = (List<Map<String, Object>>) ((List<Map<String, Object>>) asHost.get("tables")).get(0).get("guests");
+		assertEquals("A Guest", hostSeated.get(0).get("guestName"));
+		assertEquals(1, ((Number) ((Map<String, Object>) asHost.get("stats")).get("waitlistCount")).intValue());
+
+		// Pick your own seats immediately, and a full table rejects the next claim.
+		Map<String, Object> claimed = rsvp.requestTable(a, gatheringId, new RsvpService.TableRequestBody(tableId, null, null));
+		assertEquals("APPROVED", ((Map<String, Object>) claimed.get("guest")).get("requestStatus"));
+		assertEquals(tableId, ((Map<String, Object>) claimed.get("guest")).get("tableId"));
+
+		// Free Style grouping
+		Map<String, Object> grouped = rsvp.groupOffTheme(host, gatheringId);
+		Map<String, Object> free = (Map<String, Object>) grouped.get("table");
+		assertEquals("Free Style", free.get("name"));
+
+		// Promote waitlisted guest after the going guest declines and frees capacity.
+		rsvp.respond(a, gatheringId, new RsvpService.RespondRsvpRequest(
+				"DECLINED", true, 2, null, "", null, null, false));
+		Map<String, Object> promoted = rsvp.decideGuest(host, gatheringId, bGuestId,
+				new RsvpService.GuestDecisionRequest("PROMOTE", null));
+		assertEquals("GOING", ((Map<String, Object>) promoted.get("guest")).get("rsvpStatus"));
+
+		// c is unused except to keep a signed-in outsider path simple
+		assertNotNull(c);
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void concurrentClaimsNeverExceedTableCapacity() throws Exception {
+		String suf = UUID.randomUUID().toString().substring(0, 6);
+		UUID host = newUser("lock_host_" + suf, "Host");
+		UUID g1 = newUser("lock_1_" + suf, "One");
+		UUID g2 = newUser("lock_2_" + suf, "Two");
+		Map<String, Object> created = rsvp.create(host, new RsvpService.CreateRsvpRequest(
+				"PARTY", null, "Lock Party", "", null, "", "", null, "", "PUBLIC",
+				List.of(new RsvpService.TableSpec("Tiny", 1, false)),
+				null, null, null, "PICK_YOUR_OWN"));
+		UUID gatheringId = (UUID) ((Map<String, Object>) created.get("gathering")).get("id");
+		UUID tableId = (UUID) ((List<Map<String, Object>>) created.get("tables")).get(0).get("id");
+
+		java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+		java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+		java.util.concurrent.atomic.AtomicInteger ok = new java.util.concurrent.atomic.AtomicInteger();
+		java.util.concurrent.atomic.AtomicInteger rejected = new java.util.concurrent.atomic.AtomicInteger();
+		java.util.List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
+		for (UUID guest : List.of(g1, g2)) {
+			futures.add(pool.submit(() -> {
+				try {
+					start.await();
+					rsvp.requestTable(guest, gatheringId, new RsvpService.TableRequestBody(tableId, null, null));
+					ok.incrementAndGet();
+				} catch (ApiException ex) {
+					rejected.incrementAndGet();
+				} catch (InterruptedException ex) {
+					Thread.currentThread().interrupt();
+				}
+			}));
+		}
+		start.countDown();
+		for (var f : futures) f.get();
+		pool.shutdown();
+		assertEquals(1, ok.get());
+		assertEquals(1, rejected.get());
+		Integer seated = db.queryForObject(
+				"SELECT COALESCE(SUM(party_size), 0) FROM rsvp_guests WHERE table_id = :tid AND rsvp_status = 'GOING'",
+				Map.of("tid", tableId), Integer.class);
+		assertEquals(1, seated);
+	}
+
 }

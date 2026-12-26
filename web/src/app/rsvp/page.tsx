@@ -139,7 +139,7 @@ export default function MyRsvpsPage() {
                         )}
                         {(g.offThemeCount ?? 0) > 0 && (
                           <span className="rounded-full border border-gold/40 bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-semibold text-paper">
-                            {g.offThemeCount} off-theme
+                            {g.offThemeCount} Free Style
                           </span>
                         )}
                       </div>

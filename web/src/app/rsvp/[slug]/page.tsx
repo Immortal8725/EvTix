@@ -31,6 +31,10 @@ import {
   parseHandlesInput,
   requestRsvpTable,
   respondToRsvp,
+  tableActionLabel,
+  FREE_STYLE_HELPER,
+  POPIA_NOTICE,
+  WAITLIST_MESSAGE,
   type RsvpDetailResponse,
   type RsvpTable,
 } from "@/lib/rsvp";
@@ -55,6 +59,7 @@ export default function RsvpDetailPage() {
   const [partySize, setPartySize] = useState(1);
   const [reservationTime, setReservationTime] = useState("");
   const [note, setNote] = useState("");
+  const [showName, setShowName] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   // Host controls
@@ -79,6 +84,7 @@ export default function RsvpDetailPage() {
         setPartySize(res.myGuest.partySize || 1);
         setReservationTime(res.myGuest.reservationTime || "");
         setNote(res.myGuest.note || "");
+        setShowName(res.myGuest.showNameToGuests !== false);
       }
       if (res.isHost && res.pendingRequests.length > 0) {
         setHostTab("requests");
@@ -111,21 +117,22 @@ export default function RsvpDetailPage() {
     setComplying(comp);
     setBusyAction("rsvp");
     try {
-      await respondToRsvp(data.gathering.id, {
+      const saved = await respondToRsvp(data.gathering.id, {
         rsvpStatus: st,
         complyingWithTheme: data.gathering.themeLabel ? comp : null,
         partySize,
         reservationTime: reservationTime.trim() || null,
         note: note.trim(),
         inviteCode: code || data.gathering.inviteCode || null,
+        showNameToGuests: showName,
       });
-      toast.success(
-        st === "GOING"
-          ? "You're marked as Going!"
-          : st === "MAYBE"
-            ? "Marked as Maybe."
-            : "RSVP updated.",
-      );
+      if (saved.waitlisted) {
+        toast.message(saved.message || WAITLIST_MESSAGE);
+      } else {
+        toast.success(
+          st === "GOING" ? "You're marked as Going!" : st === "MAYBE" ? "Marked as Maybe." : "RSVP updated.",
+        );
+      }
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save your RSVP.");
@@ -138,12 +145,18 @@ export default function RsvpDetailPage() {
     if (!data || !requireSignIn()) return;
     setBusyAction(`table-${table.id}`);
     try {
-      await requestRsvpTable(data.gathering.id, {
+      const res = await requestRsvpTable(data.gathering.id, {
         tableId: table.id,
         note: note.trim(),
         inviteCode: code || data.gathering.inviteCode || null,
       });
-      toast.success(`Requested to sit at ${table.name} — the host will confirm shortly.`);
+      if (res.waitlisted) {
+        toast.message(res.message || WAITLIST_MESSAGE);
+      } else if (data.gathering.seatingMode === "HOST_ASSIGNED") {
+        toast.success(`Requested to sit at ${table.name} — the host will confirm shortly.`);
+      } else {
+        toast.success(`You're seated at ${table.name}!`);
+      }
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not request this table.");
@@ -152,7 +165,7 @@ export default function RsvpDetailPage() {
     }
   }
 
-  async function handleDecision(guestId: string, action: "APPROVE" | "DECLINE" | "ASSIGN", tableId?: string | null) {
+  async function handleDecision(guestId: string, action: "APPROVE" | "DECLINE" | "ASSIGN" | "PROMOTE", tableId?: string | null) {
     if (!data) return;
     setBusyAction(`dec-${guestId}`);
     try {
@@ -162,7 +175,9 @@ export default function RsvpDetailPage() {
           ? "Table request approved!"
           : action === "DECLINE"
             ? "Table request declined."
-            : "Table assignment updated.",
+            : action === "PROMOTE"
+              ? "Guest promoted to Going."
+              : "Table assignment updated.",
       );
       await load();
     } catch (err) {
@@ -179,12 +194,12 @@ export default function RsvpDetailPage() {
       const res = await groupOffThemeGuests(data.gathering.id);
       toast.success(
         res.movedCount > 0
-          ? `Moved ${res.movedCount} off-theme guest${res.movedCount === 1 ? "" : "s"} to ${res.table.name}!`
-          : `${res.table.name} is ready — no off-theme guests to move yet.`,
+          ? `Moved ${res.movedCount} Free Style guest${res.movedCount === 1 ? "" : "s"} to ${res.table.name}!`
+          : `${res.table.name} is ready — no Free Style guests to move yet.`,
       );
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not group off-theme guests.");
+      toast.error(err instanceof Error ? err.message : "Could not group Free Style guests.");
     } finally {
       setBusyAction(null);
     }
@@ -409,6 +424,7 @@ export default function RsvpDetailPage() {
             <div className="space-y-3 rounded-2xl border border-line bg-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display text-xl text-paper">Guest list</h2>
+              <p className="text-xs font-semibold text-[var(--gold-text)]">Waitlist: {stats.waitlistCount ?? 0}</p>
                 <p className="text-xs text-muted">
                   {stats.goingCount} going · {stats.maybeCount} maybe · {stats.invitedCount} invited
                 </p>
@@ -436,12 +452,12 @@ export default function RsvpDetailPage() {
                           )}
                           {g.complyingWithTheme === true && (
                             <span className="rounded-full bg-action/15 px-2 py-0.5 text-[11px] font-semibold text-paper">
-                              On theme
+                              Dressing to theme
                             </span>
                           )}
                           {g.complyingWithTheme === false && (
                             <span className="rounded-full border border-gold bg-gold/20 px-2 py-0.5 text-[11px] font-semibold text-[var(--gold-text)]">
-                              Off theme
+                              Doing my own thing
                             </span>
                           )}
                         </div>
@@ -452,6 +468,16 @@ export default function RsvpDetailPage() {
                         )}
                       </div>
 
+                      {g.rsvpStatus === "WAITLIST" && (
+                        <button
+                          type="button"
+                          disabled={busyAction === `dec-${g.id}`}
+                          onClick={() => handleDecision(g.id, "PROMOTE")}
+                          className="inline-flex min-h-9 items-center rounded-full bg-action px-4 text-xs font-semibold text-action-fg disabled:opacity-60"
+                        >
+                          Promote to Going
+                        </button>
+                      )}
                       {tables.length > 0 && (
                         <select
                           aria-label={`Assign table for ${g.guestName}`}
@@ -528,7 +554,7 @@ export default function RsvpDetailPage() {
 
           {hostTab === "theme" && (
             <div className="space-y-4">
-              {/* Theme Compliance & One-tap Off-Theme Grouping */}
+              {/* Theme Compliance & One-tap Free Styleing */}
               <div className="space-y-3 rounded-2xl border border-gold/40 bg-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -536,15 +562,15 @@ export default function RsvpDetailPage() {
                       Theme Check{gathering.themeLabel ? ` — ${gathering.themeLabel}` : ""}
                     </h2>
                     <p className="mt-1 text-xs text-muted">
-                      Group everyone who isn&apos;t following the dress code into one dedicated Off-Theme table with one tap.
+                      Group everyone doing their own thing into one friendly Free Style table with one tap.
                     </p>
                   </div>
                   <div className="flex gap-2 text-xs font-semibold">
                     <span className="rounded-full bg-action/15 px-3 py-1 text-paper">
-                      Following: {stats.complyingCount}
+                      Dressing to theme: {stats.complyingCount}
                     </span>
                     <span className="rounded-full border border-gold/40 bg-gold/15 px-3 py-1 text-[var(--gold-text)]">
-                      Not following: {stats.offThemeCount}
+                      Free Style: {stats.offThemeCount}
                     </span>
                   </div>
                 </div>
@@ -557,7 +583,7 @@ export default function RsvpDetailPage() {
                   <Sparkles className="size-4" aria-hidden="true" />
                   {busyAction === "group-off-theme"
                     ? "Grouping…"
-                    : "Group all off-theme guests together"}
+                    : "Group Free Style guests together"}
                 </button>
               </div>
 
@@ -620,7 +646,7 @@ export default function RsvpDetailPage() {
                     onChange={(e) => setNewTableOffTheme(e.target.checked)}
                     className="accent-[var(--gold)]"
                   />
-                  Mark as Off-Theme Group table
+                  Mark as Free Style table
                 </label>
               </form>
             </div>
@@ -672,7 +698,7 @@ export default function RsvpDetailPage() {
           {gathering.themeLabel && (
             <div className="space-y-2 rounded-xl border border-gold/30 bg-[var(--surface)] p-4">
               <p className="text-sm font-semibold text-paper">
-                Following the theme (<span className="text-[var(--gold-text)]">{gathering.themeLabel}</span>)?
+                Dress code: <span className="text-[var(--gold-text)]">{gathering.themeLabel}</span>
               </p>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -686,7 +712,7 @@ export default function RsvpDetailPage() {
                       : "border-line bg-[var(--card-bg)] text-paper hover:border-gold")
                   }
                 >
-                  Yes, on theme
+                  Dressing to theme
                 </button>
                 <button
                   type="button"
@@ -699,11 +725,11 @@ export default function RsvpDetailPage() {
                       : "border-line bg-[var(--card-bg)] text-paper hover:border-gold")
                   }
                 >
-                  No, off theme
+                  Doing my own thing
                 </button>
               </div>
               <p className="text-xs text-muted">
-                No stress if you can&apos;t match the theme — the host can group off-theme guests together at their own table.
+                Doing your own thing? No stress — the host can group you with the <span className="font-semibold text-paper">Free Style</span> crew.
               </p>
             </div>
           )}
@@ -744,6 +770,25 @@ export default function RsvpDetailPage() {
               />
             </label>
           </div>
+
+          <label className="flex items-start gap-2 rounded-xl border border-line bg-[var(--surface)] p-3 text-sm text-paper">
+            <input
+              type="checkbox"
+              checked={showName}
+              onChange={(e) => setShowName(e.target.checked)}
+              className="mt-0.5 accent-[var(--gold)]"
+            />
+            <span>
+              <span className="block font-semibold">Show my name &amp; table to other guests</span>
+              <span className="mt-0.5 block text-xs text-muted">{POPIA_NOTICE}</span>
+            </span>
+          </label>
+
+          {myGuest?.rsvpStatus === "WAITLIST" && (
+            <p className="rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-sm font-semibold text-[var(--gold-text)]">
+              {WAITLIST_MESSAGE}
+            </p>
+          )}
 
           <div className="flex justify-end">
             <button
@@ -791,7 +836,7 @@ export default function RsvpDetailPage() {
                       <div className="flex flex-wrap gap-1.5">
                         {t.offThemeGroup && (
                           <span className="rounded-full border border-gold bg-gold/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--gold-text)]">
-                            Off-Theme Group
+                            Free Style
                           </span>
                         )}
                         {t.friendsHereCount > 0 && (
@@ -848,9 +893,7 @@ export default function RsvpDetailPage() {
                             ? "Table full"
                             : busyAction === `table-${t.id}`
                               ? "Requesting…"
-                              : t.friendsHereCount > 0
-                                ? "Request to sit with friends"
-                                : "Request this table"}
+                              : tableActionLabel(gathering.seatingMode, t.friendsHereCount)}
                         </button>
                       )}
                     </div>

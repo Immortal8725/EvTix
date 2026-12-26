@@ -7,6 +7,11 @@ import {
   DEFAULT_RESTAURANT_TABLES,
   formatSeatSummary,
   parseHandlesInput,
+  tableActionLabel,
+  themeChoiceLabels,
+  POPIA_NOTICE,
+  FREE_STYLE_HELPER,
+  WAITLIST_MESSAGE,
 } from "../src/lib/rsvp";
 import { MENU_DRAWER_ITEMS } from "../src/lib/market-grid";
 import { isPrivatePath } from "../src/lib/private-paths";
@@ -47,5 +52,15 @@ describe("RSVP, Tables & Restaurant Reservations helpers", () => {
     );
     assert.equal(isPrivatePath("/rsvp/new"), true);
     assert.equal(isPrivatePath("/rsvp/leratos-30th-abc123"), false);
+  });
+  it("uses friendly Free Style wording, seating-mode button copy, waitlist and POPIA lines", () => {
+    assert.deepEqual(themeChoiceLabels(), { yes: "Dressing to theme", no: "Doing my own thing" });
+    assert.equal(tableActionLabel("PICK_YOUR_OWN"), "Claim a seat");
+    assert.equal(tableActionLabel("HOST_ASSIGNED"), "Request this table");
+    assert.equal(tableActionLabel("HOST_ASSIGNED", 2), "Request to sit with friends");
+    assert.equal(tableActionLabel(undefined), "Claim a seat");
+    assert.equal(WAITLIST_MESSAGE, "Event is full — you're on the waitlist!");
+    assert.ok(POPIA_NOTICE.includes("POPIA"));
+    assert.ok(FREE_STYLE_HELPER.includes("Free Style"));
   });
 });

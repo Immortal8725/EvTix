@@ -19,6 +19,13 @@ public final class RsvpRules {
 	public static final String STATUS_MAYBE = "MAYBE";
 	public static final String STATUS_DECLINED = "DECLINED";
 	public static final String STATUS_INVITED = "INVITED";
+	public static final String STATUS_WAITLIST = "WAITLIST";
+
+	public static final String SEATING_PICK_YOUR_OWN = "PICK_YOUR_OWN";
+	public static final String SEATING_HOST_ASSIGNED = "HOST_ASSIGNED";
+	public static final String FREE_STYLE_TABLE = "Free Style";
+	public static final String PRIVATE_GUEST = "Private guest";
+	public static final String WAITLIST_MESSAGE = "Event is full — you're on the waitlist!";
 
 	public static final String REQ_NONE = "NONE";
 	public static final String REQ_PENDING = "PENDING";
@@ -28,6 +35,7 @@ public final class RsvpRules {
 	public static final String ACTION_APPROVE = "APPROVE";
 	public static final String ACTION_DECLINE = "DECLINE";
 	public static final String ACTION_ASSIGN = "ASSIGN";
+	public static final String ACTION_PROMOTE = "PROMOTE";
 
 	public static final int MAX_TITLE_LEN = 120;
 	public static final int MAX_DESC_LEN = 1200;
@@ -213,8 +221,33 @@ public final class RsvpRules {
 			case ACTION_APPROVE -> ACTION_APPROVE;
 			case ACTION_DECLINE -> ACTION_DECLINE;
 			case ACTION_ASSIGN -> ACTION_ASSIGN;
-			default -> throw ApiException.bad("Action must be APPROVE, DECLINE, or ASSIGN.");
+			case ACTION_PROMOTE -> ACTION_PROMOTE;
+			default -> throw ApiException.bad("Action must be APPROVE, DECLINE, ASSIGN, or PROMOTE.");
 		};
+	}
+
+	public static String normalizeSeatingMode(String raw) {
+		if (raw == null || raw.isBlank()) return SEATING_PICK_YOUR_OWN;
+		String up = raw.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+		return switch (up) {
+			case SEATING_PICK_YOUR_OWN, "PICK", "OWN" -> SEATING_PICK_YOUR_OWN;
+			case SEATING_HOST_ASSIGNED, "HOST", "ASSIGNED" -> SEATING_HOST_ASSIGNED;
+			default -> throw ApiException.bad("Seating mode must be PICK_YOUR_OWN or HOST_ASSIGNED.");
+		};
+	}
+
+	public static Integer cleanMaxCapacity(Integer raw) {
+		if (raw == null) return null;
+		if (raw < 1 || raw > 10000) {
+			throw ApiException.bad("Event capacity must be between 1 and 10000 guests.");
+		}
+		return raw;
+	}
+
+	/** True when adding this party to the current GOING headcount would exceed the event capacity. */
+	public static boolean wouldExceedEventCapacity(Integer maxCapacity, int goingExcludingGuest, int partySize) {
+		if (maxCapacity == null) return false;
+		return goingExcludingGuest + partySize > maxCapacity;
 	}
 
 	public static String cleanHandle(String raw) {
