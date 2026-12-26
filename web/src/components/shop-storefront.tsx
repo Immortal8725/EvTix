@@ -22,12 +22,15 @@ import {
   Star,
   Store,
   Users,
+  UtensilsCrossed,
 } from "lucide-react";
 import { getToken, getUser } from "@/lib/api";
 import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
 import { PhotoPicker } from "@/components/photo-picker";
 import { ShopSaveButton } from "@/components/shop-save-button";
 import { BookingRequestModal } from "@/components/booking-request-modal";
+import { RestaurantReservationModal } from "@/components/restaurant-reservation-modal";
+import { fetchShopReservations, type RsvpShopResponse } from "@/lib/rsvp";
 import {
   buildWhatsAppInquiryUrl,
   calculateItemTotalCents,
@@ -209,6 +212,8 @@ export function ShopStorefront({ slug }: { slug: string }) {
   const [repostTarget, setRepostTarget] = useState<RepostTarget | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(searchParams.get("quote") === "1");
+  const [reservations, setReservations] = useState<RsvpShopResponse | null>(null);
+  const [reserveOpen, setReserveOpen] = useState(false);
   const [quoteItem, setQuoteItem] = useState<ShopItem | null>(null);
   const [myShops, setMyShops] = useState<ShopSummary[]>([]);
   const [reviewPhoto, setReviewPhoto] = useState("");
@@ -414,6 +419,16 @@ export function ShopStorefront({ slug }: { slug: string }) {
               <Share2 className="size-4" aria-hidden="true" />
               Share
             </button>
+            {reservations?.enabled && (
+              <button
+                type="button"
+                onClick={() => setReserveOpen(true)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
+              >
+                <UtensilsCrossed className="size-4" aria-hidden="true" />
+                Reserve a table
+              </button>
+            )}
             {(!isOwner || isPreview) && (
               <button
                 type="button"
@@ -683,6 +698,19 @@ export function ShopStorefront({ slug }: { slug: string }) {
         previewOnly={isPreview}
         onClose={() => setQuoteOpen(false)}
       />
+
+      {reservations?.enabled && (
+        <RestaurantReservationModal
+          open={reserveOpen}
+          onClose={() => setReserveOpen(false)}
+          shopName={shop.name}
+          shopSlug={shop.slug}
+          reservations={reservations}
+          onBooked={() => {
+            fetchShopReservations(shop.id).then(setReservations).catch(() => {});
+          }}
+        />
+      )}
     </div>
   );
 }

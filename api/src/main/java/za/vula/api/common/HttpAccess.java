@@ -40,7 +40,9 @@ public final class HttpAccess {
 			"/api/v1/social/posts/*/comments",
 			"/api/v1/posts/feed",
 			"/api/v1/organizer/tiers/plans",
-			"/api/v1/stories"
+			"/api/v1/stories",
+			"/api/v1/rsvp/shop/*",
+			"/api/v1/rsvp/*"
 	};
 
 	private HttpAccess() {}

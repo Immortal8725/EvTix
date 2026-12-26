@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { getToken } from "@/lib/api";
 import { PhotoPicker } from "@/components/photo-picker";
+import { ShopReservationsCard } from "@/components/shop-reservations-card";
 import {
   addShopItem,
   createShop,
@@ -1014,6 +1015,11 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
             {posting ? "Publishing…" : "Post to the Home feed"}
           </button>
         </form>
+      )}
+
+      {/* Restaurant / Lounge Table Reservations card on My Shop */}
+      {!isServices && activeShop && (
+        <ShopReservationsCard shopId={activeShop.id} shopName={activeShop.name} shopCity={activeShop.city} />
       )}
 
       {/* Gentle bridge to Event Crew (Gigs): paid organiser shifts, separate from your public Services storefront. */}
