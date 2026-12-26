@@ -1,54 +1,116 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ArrowLeft, Send } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft, Calendar, Send } from "lucide-react";
 import { toast } from "sonner";
 import { when } from "@/lib/api";
-import { acceptDmRequest, declineDmRequest, fetchDmThread, sendDmMessage, type DmThreadDetail } from "@/lib/social-phases";
+import {
+  acceptDmRequest,
+  declineDmRequest,
+  fetchDmThread,
+  sendDmMessage,
+  type DmMessage,
+  type DmThreadDetail,
+} from "@/lib/social-phases";
+import {
+  fetchBookingRequests,
+  PREVIEW_BOOKING_REQUESTS,
+  type BookingRequestItem,
+} from "@/lib/booking-requests";
 import { SocialAvatar } from "@/components/social-ui";
-import { ChatText, MentionText, SharedEventPreview } from "@/components/social-phases-ui";
+import { ChatText, SharedEventPreview } from "@/components/social-phases-ui";
 import { OutgoingTicks } from "@/components/chat-ticks";
-import type { DmMessage } from "@/lib/social-phases";
+import { BookingRequestCard } from "@/components/booking-request-card";
 import { readDraftParam } from "@/lib/market-grid";
 
-export default function MessageThreadPage() {
+const PREVIEW_THREAD: DmThreadDetail = {
+  id: "t1",
+  status: "ACTIVE",
+  isIncomingRequest: false,
+  peer: {
+    userId: "u1",
+    handle: "rebecca_d",
+    displayName: "Rebecca Dhlamini",
+    avatarUrl: null,
+  },
+  messages: [
+    {
+      id: "m1",
+      senderId: "u1",
+      senderHandle: "rebecca_d",
+      senderName: "Rebecca Dhlamini",
+      isMine: false,
+      body: "Quote request for Full-Day Event Photography & Reels (Kasi Lens Studio)\nDate: 16 Jan 2027\nCity: Johannesburg\nBudget: R4 500\nNotes: 21st birthday rooftop celebration in Maboneng, 90 guests, 14:00 to 21:00.",
+      createdAt: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
+    },
+    {
+      id: "m2",
+      senderId: "me",
+      senderHandle: "sandile_za",
+      senderName: "Sandile",
+      isMine: true,
+      body: "Sharp Rebecca! Let me confirm the crew schedule and accept your quote right here.",
+      createdAt: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+      tickState: "READ",
+    },
+  ],
+};
+
+function MessageThreadInner() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const threadId = typeof params?.id === "string" ? params.id : "";
+  const isPreview = searchParams.get("preview") === "sample";
 
-  const [thread, setThread] = useState<DmThreadDetail | null>(null);
+  const [thread, setThread] = useState<DmThreadDetail | null>(isPreview ? PREVIEW_THREAD : null);
+  const [bookings, setBookings] = useState<BookingRequestItem[]>(
+    isPreview ? PREVIEW_BOOKING_REQUESTS.filter((b) => b.threadId === "t1") : [],
+  );
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    if (!threadId) return;
+    if (isPreview || !threadId) return;
     fetchDmThread(threadId).then(setThread).catch(() => setThread(null));
-  }, [threadId]);
+  }, [threadId, isPreview]);
+
+  useEffect(() => {
+    if (isPreview || !thread?.peer?.userId) return;
+    fetchBookingRequests({ peerUserId: thread.peer.userId })
+      .then((res) => setBookings(res.requests || []))
+      .catch(() => {});
+  }, [thread?.peer?.userId, isPreview]);
 
   // Message Seller prefill: ?draft= fills the composer once, so the buyer can edit before sending.
   useEffect(() => {
-    const draft = readDraftParam(window.location.search);
-    if (draft) setDraft((cur) => cur || draft);
+    const draftParam = readDraftParam(window.location.search);
+    if (draftParam) setDraft((cur) => cur || draftParam);
   }, [threadId]);
 
   // Keep ticks current: re-read the thread quietly so delivered ticks turn gold once the other person reads.
   useEffect(() => {
-    if (!threadId) return;
+    if (isPreview || !threadId) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      fetchDmThread(threadId).then((fresh) => setThread((prev) => (prev ? { ...fresh, messages: [...fresh.messages, ...prev.messages.filter((m) => m.pending)] } : fresh))).catch(() => {});
+      fetchDmThread(threadId)
+        .then((fresh) =>
+          setThread((prev) =>
+            prev ? { ...fresh, messages: [...fresh.messages, ...prev.messages.filter((m) => m.pending)] } : fresh,
+          ),
+        )
+        .catch(() => {});
     }, 8000);
     return () => window.clearInterval(timer);
-  }, [threadId]);
+  }, [threadId, isPreview]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!draft.trim() || !thread) return;
     const body = draft.trim();
     const pendingId = "pending-" + Date.now();
-    // Optimistic bubble with one muted tick until the server confirms the send.
     const optimistic: DmMessage = {
       id: pendingId,
       senderId: "",
@@ -57,14 +119,20 @@ export default function MessageThreadPage() {
       isMine: true,
       body,
       createdAt: new Date().toISOString(),
-      pending: true,
+      pending: !isPreview,
+      tickState: isPreview ? "DELIVERED" : null,
     };
     setThread((prev) => (prev ? { ...prev, messages: [...prev.messages, optimistic] } : prev));
     setDraft("");
+    if (isPreview) return;
+
     setSending(true);
     try {
       const updated = await sendDmMessage(thread.id, { body });
-      setThread((prev) => ({ ...updated, messages: [...updated.messages, ...(prev?.messages.filter((m) => m.pending && m.id !== pendingId) ?? [])] }));
+      setThread((prev) => ({
+        ...updated,
+        messages: [...updated.messages, ...(prev?.messages.filter((m) => m.pending && m.id !== pendingId) ?? [])],
+      }));
     } catch (err) {
       setThread((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== pendingId) } : prev));
       setDraft((cur) => cur || body);
@@ -75,20 +143,31 @@ export default function MessageThreadPage() {
   }
 
   async function handleAccept() {
-    if (!thread) return;
+    if (!thread || isPreview) return;
     try {
       const updated = await acceptDmRequest(thread.id);
       setThread(updated);
       toast.success("Message request accepted");
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   async function handleDecline() {
-    if (!thread) return;
+    if (!thread || isPreview) return;
     try {
       await declineDmRequest(thread.id);
       router.push("/messages");
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function handleBookingUpdated(updated: BookingRequestItem) {
+    setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+    if (!isPreview && threadId) {
+      fetchDmThread(threadId).then(setThread).catch(() => {});
+    }
   }
 
   if (!thread) {
@@ -96,9 +175,13 @@ export default function MessageThreadPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col gap-4">
+    <div className="mx-auto flex max-w-lg flex-col gap-4 pb-24">
       <header className="flex items-center gap-3 border-b border-line pb-3">
-        <Link href="/messages" aria-label="Back to messages" className="inline-flex size-9 items-center justify-center rounded-full bg-[var(--surface)] text-paper">
+        <Link
+          href={isPreview ? "/messages?preview=sample" : "/messages"}
+          aria-label="Back to messages"
+          className="inline-flex size-9 items-center justify-center rounded-full bg-[var(--surface)] text-paper"
+        >
           <ArrowLeft className="size-4" aria-hidden="true" />
         </Link>
         <Link href={"/u/" + encodeURIComponent(thread.peer.handle)} className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -115,14 +198,39 @@ export default function MessageThreadPage() {
           <p className="text-sm font-semibold text-paper">Message request from @{thread.peer.handle}</p>
           <p className="mt-0.5 text-xs text-muted">Accept to move this chat to your Messages inbox.</p>
           <div className="mt-3 flex gap-2">
-            <button type="button" onClick={handleAccept} className="inline-flex min-h-9 flex-1 items-center justify-center rounded-lg bg-action text-xs font-semibold text-action-fg">
+            <button
+              type="button"
+              onClick={handleAccept}
+              className="inline-flex min-h-9 flex-1 items-center justify-center rounded-lg bg-action text-xs font-semibold text-action-fg"
+            >
               Accept
             </button>
-            <button type="button" onClick={handleDecline} className="inline-flex min-h-9 flex-1 items-center justify-center rounded-lg border border-line bg-[var(--card-bg)] text-xs font-semibold text-paper">
+            <button
+              type="button"
+              onClick={handleDecline}
+              className="inline-flex min-h-9 flex-1 items-center justify-center rounded-lg border border-line bg-[var(--card-bg)] text-xs font-semibold text-paper"
+            >
               Decline
             </button>
           </div>
         </div>
+      )}
+
+      {bookings.length > 0 && (
+        <section aria-label="Booking and quote requests" className="space-y-2.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+            <Calendar className="size-3.5 text-[var(--gold-text)]" aria-hidden="true" />
+            <span>Booking &amp; quote requests</span>
+          </div>
+          {bookings.slice(0, 3).map((req) => (
+            <BookingRequestCard
+              key={req.id}
+              request={req}
+              previewOnly={isPreview}
+              onUpdated={handleBookingUpdated}
+            />
+          ))}
+        </section>
       )}
 
       <div className="space-y-3">
@@ -162,11 +270,23 @@ export default function MessageThreadPage() {
           placeholder="Message…"
           className="min-h-11 flex-1 rounded-full border border-line bg-input px-4 text-sm text-paper placeholder:text-muted focus:border-gold focus:outline-none"
         />
-        <button type="submit" disabled={sending || !draft.trim()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-action px-4 text-sm font-semibold text-action-fg disabled:opacity-50">
+        <button
+          type="submit"
+          disabled={sending || !draft.trim()}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-action px-4 text-sm font-semibold text-action-fg disabled:opacity-50"
+        >
           <Send className="size-4" aria-hidden="true" />
           <span>Send</span>
         </button>
       </form>
     </div>
+  );
+}
+
+export default function MessageThreadPage() {
+  return (
+    <Suspense fallback={<p className="py-10 text-center text-sm text-muted">Loading conversation…</p>}>
+      <MessageThreadInner />
+    </Suspense>
   );
 }

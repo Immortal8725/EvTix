@@ -9,6 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
+  Calendar,
   CheckCircle2,
   Clock,
   Flame,
@@ -26,6 +27,7 @@ import { getToken, getUser } from "@/lib/api";
 import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
 import { PhotoPicker } from "@/components/photo-picker";
 import { ShopSaveButton } from "@/components/shop-save-button";
+import { BookingRequestModal } from "@/components/booking-request-modal";
 import {
   buildWhatsAppInquiryUrl,
   calculateItemTotalCents,
@@ -46,7 +48,7 @@ import {
 
 type Tab = "menu" | "posts" | "ratings";
 
-function MenuItemCard({ item, shopName, phone, sellerHandle }: { item: ShopItem; shopName: string; phone?: string | null; sellerHandle?: string | null }) {
+function MenuItemCard({ item, shopName, phone, sellerHandle, onRequestQuote }: { item: ShopItem; shopName: string; phone?: string | null; sellerHandle?: string | null; onRequestQuote?: (item: ShopItem) => void }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
 
@@ -154,23 +156,33 @@ function MenuItemCard({ item, shopName, phone, sellerHandle }: { item: ShopItem;
             <span className="block text-[11px] text-muted">Estimated total</span>
             <span className="text-sm font-bold text-paper">{formatZar(totalCents)}</span>
           </div>
+          {onRequestQuote && (
+            <button
+              type="button"
+              onClick={() => onRequestQuote(item)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-action px-3.5 text-xs font-semibold text-action-fg hover:bg-action-hover"
+            >
+              <Calendar className="size-3.5" aria-hidden="true" />
+              Request a quote
+            </button>
+          )}
           {waUrl ? (
             <a
               href={waUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-action px-3.5 text-xs font-semibold text-action-fg hover:bg-action-hover"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper hover:border-gold"
             >
               <MessageCircle className="size-3.5" aria-hidden="true" />
-              Send order inquiry
+              WhatsApp
             </a>
           ) : (
             <Link
               href={messageSellerHref(sellerHandle, item.name || shopName)}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-action px-3.5 text-xs font-semibold text-action-fg hover:bg-action-hover"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-line bg-[var(--surface)] px-3 text-xs font-semibold text-paper hover:border-gold"
             >
               <MessageCircle className="size-3.5" aria-hidden="true" />
-              Message shop
+              Message
             </Link>
           )}
         </div>
@@ -196,6 +208,8 @@ export function ShopStorefront({ slug }: { slug: string }) {
   const [ratingMsg, setRatingMsg] = useState("");
   const [repostTarget, setRepostTarget] = useState<RepostTarget | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(searchParams.get("quote") === "1");
+  const [quoteItem, setQuoteItem] = useState<ShopItem | null>(null);
   const [myShops, setMyShops] = useState<ShopSummary[]>([]);
   const [reviewPhoto, setReviewPhoto] = useState("");
   const [reviewPhotoBusy, setReviewPhotoBusy] = useState(false);
@@ -400,23 +414,36 @@ export function ShopStorefront({ slug }: { slug: string }) {
               <Share2 className="size-4" aria-hidden="true" />
               Share
             </button>
+            {(!isOwner || isPreview) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuoteItem(null);
+                  setQuoteOpen(true);
+                }}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
+              >
+                <Calendar className="size-4" aria-hidden="true" />
+                Request a quote
+              </button>
+            )}
             {directWa ? (
               <a
                 href={directWa}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-[var(--surface)] px-4 text-sm font-semibold text-paper hover:border-gold"
               >
-                <MessageCircle className="size-4" aria-hidden="true" />
-                WhatsApp Shop
+                <MessageCircle className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
+                {isServiceProfile(shop) ? "WhatsApp" : "WhatsApp Shop"}
               </a>
             ) : (
               <Link
                 href={messageSellerHref(shop.ownerHandle, shop.name)}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-action px-4 text-sm font-semibold text-action-fg hover:bg-action-hover"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-line bg-[var(--surface)] px-4 text-sm font-semibold text-paper hover:border-gold"
               >
-                <MessageCircle className="size-4" aria-hidden="true" />
-                Message Shop
+                <MessageCircle className="size-4 text-[var(--gold-text)]" aria-hidden="true" />
+                Message Seller
               </Link>
             )}
           </div>
@@ -486,7 +513,21 @@ export function ShopStorefront({ slug }: { slug: string }) {
                 <h3 className="font-display text-xl text-paper">{category}</h3>
                 <div className="space-y-3">
                   {catItems.map((item) => (
-                    <MenuItemCard key={item.id} item={item} shopName={shop.name} phone={shop.whatsappOrPhone} sellerHandle={shop.ownerHandle} />
+                    <MenuItemCard
+                      key={item.id}
+                      item={item}
+                      shopName={shop.name}
+                      phone={shop.whatsappOrPhone}
+                      sellerHandle={shop.ownerHandle}
+                      onRequestQuote={
+                        !isOwner || isPreview
+                          ? (picked) => {
+                              setQuoteItem(picked);
+                              setQuoteOpen(true);
+                            }
+                          : undefined
+                      }
+                    />
                   ))}
                 </div>
               </section>
@@ -632,6 +673,15 @@ export function ShopStorefront({ slug }: { slug: string }) {
         text={`Check out ${shop.name} (${shopTypeLabel(shop.shopType)}) on Azantix`}
         url={`/shops/${encodeURIComponent(shop.slug)}`}
         isPreview={isPreview}
+      />
+
+      <BookingRequestModal
+        open={quoteOpen}
+        shop={shop}
+        items={items}
+        initialItem={quoteItem}
+        previewOnly={isPreview}
+        onClose={() => setQuoteOpen(false)}
       />
     </div>
   );

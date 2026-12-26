@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { MessageCircle, Plus, Search, Send, Users } from "lucide-react";
+import { Calendar, MessageCircle, Plus, Search, Send, Users } from "lucide-react";
 import { getToken } from "@/lib/api";
 import { searchPeople, type SocialProfile } from "@/lib/social";
 import { fetchDmThreads, startDmThread, type DmThreadSummary } from "@/lib/social-phases";
@@ -17,6 +17,8 @@ import { SocialAvatar } from "@/components/social-ui";
 import { ChatTicks } from "@/components/chat-ticks";
 import { ThoughtNoteModal } from "@/components/thought-note-modal";
 import { parseMessageSellerQuery } from "@/lib/market-grid";
+import { fetchBookingRequests, PREVIEW_BOOKING_REQUESTS, type BookingRequestItem } from "@/lib/booking-requests";
+import { BookingRequestCard } from "@/components/booking-request-card";
 
 const PREVIEW_NOTES: DmNotesResponse = {
   myNote: {
@@ -98,7 +100,8 @@ function MessagesInboxInner() {
   const isPreview = searchParams.get("preview") === "sample";
 
   const [authed, setAuthed] = useState<boolean | null>(isPreview ? true : null);
-  const [tab, setTab] = useState<"messages" | "requests">("messages");
+  const [tab, setTab] = useState<"messages" | "requests" | "bookings">("messages");
+  const [bookingRequests, setBookingRequests] = useState<BookingRequestItem[]>(isPreview ? PREVIEW_BOOKING_REQUESTS : []);
   const [active, setActive] = useState<DmThreadSummary[]>(isPreview ? PREVIEW_ACTIVE : []);
   const [requests, setRequests] = useState<DmThreadSummary[]>(isPreview ? PREVIEW_REQUESTS : []);
   const [notes, setNotes] = useState<DmNotesResponse | null>(isPreview ? PREVIEW_NOTES : null);
@@ -114,14 +117,17 @@ function MessagesInboxInner() {
     const signedIn = !!getToken();
     setAuthed(signedIn);
     if (!signedIn) return;
-    Promise.allSettled([fetchDmThreads(), fetchDmNotes()])
-      .then(([threadsRes, notesRes]) => {
+    Promise.allSettled([fetchDmThreads(), fetchDmNotes(), fetchBookingRequests()])
+      .then(([threadsRes, notesRes, bookingsRes]) => {
         if (threadsRes.status === "fulfilled") {
           setActive(threadsRes.value.active || []);
           setRequests(threadsRes.value.requests || []);
         }
         if (notesRes.status === "fulfilled") {
           setNotes(notesRes.value);
+        }
+        if (bookingsRes.status === "fulfilled") {
+          setBookingRequests(bookingsRes.value.requests || []);
         }
       })
       .finally(() => setLoading(false));
@@ -195,6 +201,10 @@ function MessagesInboxInner() {
   }
 
   const list = tab === "messages" ? active : requests;
+  const pendingIncomingBookings = bookingRequests.filter((b) => b.direction === "INCOMING" && b.status === "PENDING");
+  function handleBookingUpdated(updated: BookingRequestItem) {
+    setBookingRequests((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+  }
   const myNote = notes?.myNote ?? null;
   const contacts: NoteContact[] = notes?.contacts ?? [];
 
@@ -322,8 +332,42 @@ function MessagesInboxInner() {
         </div>
       </section>
 
-      {/* Tabs: Chats / Message requests */}
-      <div className="flex items-center gap-2">
+      {/* Compact Booking Requests strip when there are pending incoming requests */}
+      {pendingIncomingBookings.length > 0 && tab !== "bookings" && (
+        <section aria-label="Pending booking requests" className="space-y-2.5 rounded-2xl border border-[#059669]/35 bg-[#059669]/8 p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Calendar className="size-4 text-[#059669] dark:text-[#34d399]" aria-hidden="true" />
+              <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-paper">
+                Booking requests ({pendingIncomingBookings.length})
+              </h2>
+            </div>
+            {bookingRequests.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setTab("bookings")}
+                className="text-xs font-semibold text-[var(--gold-text)] hover:underline"
+              >
+                View all ({bookingRequests.length})
+              </button>
+            )}
+          </div>
+          <div className="space-y-2.5">
+            {pendingIncomingBookings.slice(0, 2).map((req) => (
+              <BookingRequestCard
+                key={req.id}
+                request={req}
+                showChatLink
+                previewOnly={isPreview}
+                onUpdated={handleBookingUpdated}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Tabs: Chats / Message requests / Bookings */}
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setTab("messages")}
@@ -343,10 +387,46 @@ function MessagesInboxInner() {
             </span>
           )}
         </button>
+        <button
+          type="button"
+          onClick={() => setTab("bookings")}
+          className={"inline-flex min-h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-colors " + (tab === "bookings" ? "bg-gold text-ink" : "border border-line bg-[var(--surface)] text-paper hover:border-gold")}
+        >
+          <span>Bookings</span>
+          {bookingRequests.length > 0 && (
+            <span className="rounded-full bg-[#059669]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#047857] dark:text-[#34d399]">
+              {bookingRequests.length}
+            </span>
+          )}
+        </button>
       </div>
 
-      {/* Chat List */}
-      {loading ? (
+      {/* Chat List / Bookings List */}
+      {tab === "bookings" ? (
+        loading ? (
+          <p className="py-6 text-sm text-muted">Loading booking requests…</p>
+        ) : bookingRequests.length === 0 ? (
+          <div className="rounded-2xl border border-line bg-[var(--surface)] p-6 text-center">
+            <Calendar className="mx-auto size-7 text-[var(--gold-text)]" aria-hidden="true" />
+            <p className="mt-2 font-semibold text-paper">No booking or quote requests yet</p>
+            <p className="mt-1 text-xs text-muted">
+              Tap Request a quote on any Service or Shop storefront to start a booking here.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {bookingRequests.map((req) => (
+              <BookingRequestCard
+                key={req.id}
+                request={req}
+                showChatLink
+                previewOnly={isPreview}
+                onUpdated={handleBookingUpdated}
+              />
+            ))}
+          </div>
+        )
+      ) : loading ? (
         <p className="py-6 text-sm text-muted">Loading conversations…</p>
       ) : list.length === 0 ? (
         <div className="rounded-2xl border border-line bg-[var(--surface)] p-6 text-center">

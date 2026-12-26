@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  BriefcaseBusiness,
   ChevronDown,
   ExternalLink,
   Flame,
@@ -1013,6 +1014,23 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
             {posting ? "Publishing…" : "Post to the Home feed"}
           </button>
         </form>
+      )}
+
+      {/* Gentle bridge to Event Crew (Gigs): paid organiser shifts, separate from your public Services storefront. */}
+      {isServices && (
+        <aside
+          data-testid="services-crew-bridge"
+          aria-label="Event Crew (Gigs)"
+          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-line bg-[var(--surface)] px-3.5 py-2.5 text-xs text-muted"
+        >
+          <span className="inline-flex items-center gap-2">
+            <BriefcaseBusiness className="size-4 shrink-0 text-[var(--gold-text)]" aria-hidden="true" />
+            Also open to working paid event shifts?
+          </span>
+          <Link href="/jobs" className="font-semibold text-[var(--gold-text)] hover:underline">
+            Join the Event Crew roster →
+          </Link>
+        </aside>
       )}
     </div>
   );
