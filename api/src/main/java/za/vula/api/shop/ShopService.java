@@ -48,7 +48,9 @@ public class ShopService {
 			Integer leadTimeHours,
 			Boolean urgentAvailable,
 			Integer urgentMaxGuests,
-			Integer urgentLeadTimeHours) {}
+			Integer urgentLeadTimeHours,
+			String sector,
+			String subCategory) {}
 
 	public record UpsertItemRequest(
 			String category,
@@ -71,7 +73,7 @@ public class ShopService {
 			Integer guests,
 			Integer neededWithinHours,
 			boolean urgentOnly) {
-		return browseShops(type, city, q, guests, neededWithinHours, urgentOnly, null);
+		return browseShops(type, city, q, guests, neededWithinHours, urgentOnly, null, null, null);
 	}
 
 	public List<Map<String, Object>> browseShops(
@@ -82,6 +84,20 @@ public class ShopService {
 			Integer neededWithinHours,
 			boolean urgentOnly,
 			UUID viewerId) {
+		return browseShops(type, city, q, guests, neededWithinHours, urgentOnly, viewerId, null, null);
+	}
+
+	/** Browse with optional ?sector= and ?subCategory= filtering (stored choice, or automatic placement for older profiles). */
+	public List<Map<String, Object>> browseShops(
+			String type,
+			String city,
+			String q,
+			Integer guests,
+			Integer neededWithinHours,
+			boolean urgentOnly,
+			UUID viewerId,
+			String sector,
+			String subCategory) {
 		StringBuilder sql = new StringBuilder("""
 				SELECT s.*,
 				       up.handle AS owner_handle,
@@ -124,7 +140,11 @@ public class ShopService {
 
 		List<Map<String, Object>> rows = db.query(sql.toString(), params, (rs, i) -> mapShopRow(rs));
 
+		String wantSector = SectorRules.cleanSector(sector);
+		String wantSub = subCategory == null || subCategory.isBlank() ? null : subCategory.trim().toLowerCase(Locale.ROOT);
 		return rows.stream()
+				.filter(row -> wantSector == null || wantSector.equals(row.get("effectiveSector")))
+				.filter(row -> wantSub == null || wantSub.equals(row.get("effectiveSubCategory")))
 				.filter(row -> ShopRules.matchesCateringUrgent(capacityOf(row), guests, neededWithinHours, urgentOnly))
 				.peek(row -> row.put("urgentMatch", ShopRules.isUrgentMatch(capacityOf(row), guests, neededWithinHours)))
 				.peek(row -> applyViewerSave(row, viewerId))
@@ -217,6 +237,8 @@ public class ShopService {
 		String baseSlug = ShopRules.slugify(req.slug() != null && !req.slug().isBlank() ? req.slug() : name);
 		boolean urgent = Boolean.TRUE.equals(req.urgentAvailable());
 		validateCapacity(req.minGuests(), req.maxGuests(), req.leadTimeHours(), urgent, req.urgentMaxGuests(), req.urgentLeadTimeHours());
+		String newSector = SectorRules.cleanSector(req.sector());
+		String newSub = SectorRules.cleanSubCategory(newSector, req.subCategory());
 
 		UUID id = UUID.randomUUID();
 		String slug = baseSlug;
@@ -228,12 +250,14 @@ public class ShopService {
 						  id, owner_user_id, slug, name, shop_type, bio, logo_url, cover_url,
 						  city, service_areas, whatsapp_or_phone, active,
 						  min_guests, max_guests, lead_time_hours,
-						  urgent_available, urgent_max_guests, urgent_lead_time_hours
+						  urgent_available, urgent_max_guests, urgent_lead_time_hours,
+						  sector, sub_category
 						) VALUES (
 						  :id, :ownerId, :slug, :name, :shopType, :bio, :logoUrl, :coverUrl,
 						  :city, :serviceAreas, :whatsappOrPhone, :active,
 						  :minGuests, :maxGuests, :leadTimeHours,
-						  :urgentAvailable, :urgentMaxGuests, :urgentLeadTimeHours
+						  :urgentAvailable, :urgentMaxGuests, :urgentLeadTimeHours,
+						  :sector, :subCategory
 						)
 						""",
 						new MapSqlParameterSource("id", id)
@@ -253,7 +277,9 @@ public class ShopService {
 								.addValue("leadTimeHours", req.leadTimeHours())
 								.addValue("urgentAvailable", urgent)
 								.addValue("urgentMaxGuests", urgent ? req.urgentMaxGuests() : null)
-								.addValue("urgentLeadTimeHours", urgent ? req.urgentLeadTimeHours() : null));
+								.addValue("urgentLeadTimeHours", urgent ? req.urgentLeadTimeHours() : null)
+								.addValue("sector", newSector)
+								.addValue("subCategory", newSub));
 				slug = trySlug;
 				break;
 			} catch (DataIntegrityViolationException ex) {
@@ -275,6 +301,10 @@ public class ShopService {
 		String shopType = ShopRules.requireShopType(req.shopType());
 		boolean urgent = Boolean.TRUE.equals(req.urgentAvailable());
 		validateCapacity(req.minGuests(), req.maxGuests(), req.leadTimeHours(), urgent, req.urgentMaxGuests(), req.urgentLeadTimeHours());
+		boolean sectorSet = req.sector() != null;
+		boolean subSet = req.subCategory() != null;
+		String updSector = SectorRules.cleanSector(req.sector());
+		String updSub = SectorRules.cleanSubCategory(updSector, req.subCategory());
 
 		db.update("""
 				UPDATE shops
@@ -293,6 +323,8 @@ public class ShopService {
 				    urgent_available = :urgentAvailable,
 				    urgent_max_guests = :urgentMaxGuests,
 				    urgent_lead_time_hours = :urgentLeadTimeHours,
+				    sector = CASE WHEN :sectorSet THEN :sector ELSE sector END,
+				    sub_category = CASE WHEN :subSet THEN :subCategory ELSE sub_category END,
 				    updated_at = NOW()
 				WHERE id = :id
 				""",
@@ -311,7 +343,11 @@ public class ShopService {
 						.addValue("leadTimeHours", req.leadTimeHours())
 						.addValue("urgentAvailable", urgent)
 						.addValue("urgentMaxGuests", urgent ? req.urgentMaxGuests() : null)
-						.addValue("urgentLeadTimeHours", urgent ? req.urgentLeadTimeHours() : null));
+						.addValue("urgentLeadTimeHours", urgent ? req.urgentLeadTimeHours() : null)
+						.addValue("sectorSet", sectorSet)
+						.addValue("sector", updSector)
+						.addValue("subSet", subSet)
+						.addValue("subCategory", updSub));
 		return getShopById(shopId);
 	}
 
@@ -630,6 +666,13 @@ public class ShopService {
 		m.put("itemCount", rs.getInt("item_count"));
 		m.put("saveCount", rs.getInt("save_count"));
 		m.put("savedByMe", rs.getBoolean("saved_by_me"));
+		String storedSector = rs.getString("sector");
+		String storedSub = rs.getString("sub_category");
+		m.put("sector", storedSector);
+		m.put("subCategory", storedSub);
+		String effSector = SectorRules.effectiveSector(storedSector, rs.getString("shop_type"), rs.getString("name"), rs.getString("bio"));
+		m.put("effectiveSector", effSector);
+		m.put("effectiveSubCategory", SectorRules.effectiveSubCategory(effSector, storedSub, rs.getString("shop_type"), rs.getString("name"), rs.getString("bio")));
 		m.put("createdAt", rs.getObject("created_at", OffsetDateTime.class));
 		m.put("updatedAt", rs.getObject("updated_at", OffsetDateTime.class));
 		return m;

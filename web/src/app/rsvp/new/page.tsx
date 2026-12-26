@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isSector, sectorBySlug, type SectorSlug } from "@/lib/sectors";
 import {
   ArrowLeft,
   ArrowRight,
@@ -56,6 +57,16 @@ export default function NewRsvpPage() {
   const [inviting, setInviting] = useState(false);
   const [invitedList, setInvitedList] = useState<string[]>([]);
 
+  // Sector-first create flow: ?sector=events (Event or RSVP) or ?sector=churches (Church or Ministry).
+  const [sectorChoice, setSectorChoice] = useState<SectorSlug | "">("");
+  const [subCategoryChoice, setSubCategoryChoice] = useState("");
+  const [serviceSchedule, setServiceSchedule] = useState("");
+  useEffect(() => {
+    const raw = (new URLSearchParams(window.location.search).get("sector") || "").toLowerCase();
+    if (isSector(raw) && (raw === "events" || raw === "churches")) setSectorChoice(raw);
+  }, []);
+  const isChurch = sectorChoice === "churches";
+
   function applyPreset(count: number, seats: number) {
     setTables(buildPresetTables(count, seats));
   }
@@ -94,6 +105,9 @@ export default function NewRsvpPage() {
         eventDate: eventDate || null,
         themeLabel: themeLabel.trim(),
         visibility,
+        sector: sectorChoice || null,
+        subCategory: subCategoryChoice || null,
+        serviceSchedule: serviceSchedule || null,
         initialTables: tables.filter((t) => t.name.trim()),
         seatingMode,
         maxCapacity: maxCapacity.trim() ? Math.max(1, Number(maxCapacity) || 1) : null,
@@ -159,7 +173,7 @@ export default function NewRsvpPage() {
       </div>
 
       <div>
-        <h1 className="font-display text-3xl text-paper">Host a Party / RSVP</h1>
+        <h1 className="font-display text-3xl text-paper">{isChurch ? "Church or Ministry RSVP" : "Host a Party / RSVP"}</h1>
         <p className="mt-1 text-sm text-muted">
           Set up your party, wedding or dinner in 60 seconds — no organiser approval needed.
         </p>
@@ -187,6 +201,67 @@ export default function NewRsvpPage() {
           </div>
         ))}
       </div>
+
+      {sectorChoice && sectorBySlug(sectorChoice) && step === 1 && (
+        <section className="space-y-3 rounded-2xl border border-line bg-card p-4" data-testid="sector-subcategory-chips">
+          <div>
+            <span className="block text-xs font-semibold text-paper">{sectorBySlug(sectorChoice)!.label} · pick a sub-category (optional)</span>
+            <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Sub-category">
+              {sectorBySlug(sectorChoice)!.subcategories.map((sc) => {
+                const on = subCategoryChoice === sc.slug;
+                return (
+                  <button
+                    key={sc.slug}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setSubCategoryChoice(on ? "" : sc.slug)}
+                    className={
+                      "inline-flex min-h-9 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors " +
+                      (on ? "border-gold bg-gold text-ink" : "border-line bg-[var(--surface)] text-paper hover:border-gold")
+                    }
+                  >
+                    {sc.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {isChurch && (
+            <div>
+              <span className="block text-xs font-semibold text-paper">Recurring service schedule (optional)</span>
+              <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Service schedule">
+                {["Every Sunday", "Every Sunday · 09:00", "Every Wednesday", "Every Friday · Youth", "Monthly"].map((opt) => {
+                  const on = serviceSchedule === opt;
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setServiceSchedule(on ? "" : opt)}
+                      className={
+                        "inline-flex min-h-9 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors " +
+                        (on ? "border-gold bg-gold text-ink" : "border-line bg-[var(--surface)] text-paper hover:border-gold")
+                      }
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {!isChurch && (
+            <p className="text-xs text-muted">
+              Selling tickets instead?{" "}
+              <Link href="/organizer/events/new" className="font-semibold text-[var(--gold-text)] hover:underline">
+                Create a ticketed event
+              </Link>
+            </p>
+          )}
+        </section>
+      )}
 
       {step === 1 && (
         <section className="space-y-4 rounded-2xl border border-line bg-card p-5">

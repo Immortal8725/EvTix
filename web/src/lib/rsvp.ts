@@ -13,6 +13,9 @@ export type RsvpTableSpec = {
 };
 
 export type RsvpGathering = {
+  sector?: string | null;
+  subCategory?: string | null;
+  serviceSchedule?: string | null;
   id: string;
   slug: string;
   hostUserId: string;
@@ -204,6 +207,9 @@ export function createRsvpGathering(body: {
   seatsPerTable?: number;
   maxCapacity?: number | null;
   seatingMode?: SeatingMode;
+  sector?: string | null;
+  subCategory?: string | null;
+  serviceSchedule?: string | null;
 }) {
   return api<RsvpDetailResponse>("/api/v1/rsvp", {
     method: "POST",

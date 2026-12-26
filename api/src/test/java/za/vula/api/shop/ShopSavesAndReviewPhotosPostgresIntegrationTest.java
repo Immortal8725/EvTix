@@ -43,7 +43,7 @@ class ShopSavesAndReviewPhotosPostgresIntegrationTest {
 	UUID newShop(UUID owner, String type) {
 		Map<String, Object> shop = shops.createShop(owner, new ShopService.UpsertShopRequest(
 				"Saved Test " + type + " " + UUID.randomUUID().toString().substring(0, 6), null, type, "Bio", null, null,
-				"Pretoria", "Pretoria", null, true, null, null, null, null, null, null));
+				"Pretoria", "Pretoria", null, true, null, null, null, null, null, null, null, null));
 		Object id = shop.get("id");
 		if (id == null && shop.get("shop") instanceof Map<?, ?> inner) {
 			id = ((Map<String, Object>) inner).get("id");

@@ -21,6 +21,7 @@ import {
 import { getToken } from "@/lib/api";
 import { PhotoPicker } from "@/components/photo-picker";
 import { ShopReservationsCard } from "@/components/shop-reservations-card";
+import { sectorBySlug, shopTypeForSector, isSector, type SectorSlug } from "@/lib/sectors";
 import {
   addShopItem,
   createShop,
@@ -111,6 +112,9 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
   // Workspace view
   const [tab, setTab] = useState<WorkspaceTab>("listings");
   const [creatingNew, setCreatingNew] = useState(false);
+  // Sector-first create flow (?sector=restaurants | services | shops): one-tap sub-category chips.
+  const [sectorChoice, setSectorChoice] = useState<SectorSlug | "">("");
+  const [subCategoryChoice, setSubCategoryChoice] = useState("");
   // null = automatic: open when the profile has no listings yet.
   const [addOpenChoice, setAddOpenChoice] = useState<boolean | null>(null);
 
@@ -128,6 +132,16 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
   const [urgentMaxGuests, setUrgentMaxGuests] = useState("");
   const [urgentLeadTimeHours, setUrgentLeadTimeHours] = useState("");
   const [savingShop, setSavingShop] = useState(false);
+
+  useEffect(() => {
+    const raw = (new URLSearchParams(window.location.search).get("sector") || "").toLowerCase();
+    if (!isSector(raw)) return;
+    if (mode === "services" && raw !== "services") return;
+    if (mode === "shops" && raw === "services") return;
+    setSectorChoice(raw);
+    const t = shopTypeForSector(raw);
+    if (t && mode === "shops") setShopType(t);
+  }, [mode]);
   const [logoUrl, setLogoUrl] = useState("");
   const [coverUrl, setCoverUrl] = useState("");
   const [shopPhotoBusy, setShopPhotoBusy] = useState(false);
@@ -261,6 +275,8 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
       urgentAvailable,
       urgentMaxGuests: urgentAvailable && urgentMaxGuests ? parseInt(urgentMaxGuests, 10) : null,
       urgentLeadTimeHours: urgentAvailable && urgentLeadTimeHours ? parseInt(urgentLeadTimeHours, 10) : null,
+      // Only send the sector when the owner came through the sector-first flow or picked a sub-category.
+      ...(sectorChoice ? { sector: sectorChoice, subCategory: subCategoryChoice } : {}),
     };
     try {
       if (editing) {
@@ -533,7 +549,9 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--gold-text)]">{copy.eyebrow}</p>
           <h1 className="font-display text-3xl text-paper">
-            {creatingNew ? (isServices ? "New service profile" : "New shop") : copy.title}
+            {sectorChoice === "restaurants"
+              ? "New restaurant or lounge"
+              : creatingNew ? (isServices ? "New service profile" : "New shop") : copy.title}
           </h1>
           <p className="mt-1 text-sm text-muted">
             {isServices
@@ -574,6 +592,31 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
                   </button>
                 ))}
               </div>
+            </fieldset>
+          )}
+
+          {sectorChoice && sectorBySlug(sectorChoice) && (
+            <fieldset data-testid="sector-subcategory-chips">
+              <legend className="text-xs font-semibold text-muted">
+                {sectorBySlug(sectorChoice)!.label} · pick a sub-category (optional)
+              </legend>
+              <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Sub-category">
+                {sectorBySlug(sectorChoice)!.subcategories.map((sc) => (
+                  <button
+                    key={sc.slug}
+                    type="button"
+                    role="radio"
+                    aria-checked={subCategoryChoice === sc.slug}
+                    onClick={() => setSubCategoryChoice(subCategoryChoice === sc.slug ? "" : sc.slug)}
+                    className={pill(subCategoryChoice === sc.slug)}
+                  >
+                    {sc.label}
+                  </button>
+                ))}
+              </div>
+              {sectorChoice === "restaurants" && (
+                <p className="mt-1.5 text-xs text-muted">After this step you can switch on table reservations in one tap.</p>
+              )}
             </fieldset>
           )}
 

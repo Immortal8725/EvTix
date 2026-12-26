@@ -52,7 +52,31 @@ public class RsvpService {
 			Integer tableCount,
 			Integer seatsPerTable,
 			Integer maxCapacity,
-			String seatingMode) {}
+			String seatingMode,
+			String sector,
+			String subCategory,
+			String serviceSchedule) {
+		/** Older callers (before sectors) create a gathering without a sector choice. */
+		public CreateRsvpRequest(
+				String kind,
+				UUID shopId,
+				String title,
+				String description,
+				String posterUrl,
+				String venueName,
+				String city,
+				String eventDate,
+				String themeLabel,
+				String visibility,
+				List<TableSpec> initialTables,
+				Integer tableCount,
+				Integer seatsPerTable,
+				Integer maxCapacity,
+				String seatingMode) {
+			this(kind, shopId, title, description, posterUrl, venueName, city, eventDate, themeLabel, visibility,
+					initialTables, tableCount, seatsPerTable, maxCapacity, seatingMode, null, null, null);
+		}
+	}
 
 	public record RespondRsvpRequest(
 			String rsvpStatus,
@@ -90,6 +114,11 @@ public class RsvpService {
 		String themeLabel = RsvpRules.cleanThemeLabel(req.themeLabel());
 		Integer maxCapacity = RsvpRules.cleanMaxCapacity(req.maxCapacity());
 		String seatingMode = RsvpRules.normalizeSeatingMode(req.seatingMode());
+		String sector = za.vula.api.shop.SectorRules.cleanSector(req.sector());
+		String subCategory = za.vula.api.shop.SectorRules.cleanSubCategory(sector, req.subCategory());
+		String serviceSchedule = req.serviceSchedule() == null || req.serviceSchedule().isBlank()
+				? null
+				: req.serviceSchedule().trim().substring(0, Math.min(120, req.serviceSchedule().trim().length()));
 
 		UUID shopId = req.shopId();
 		if (shopId != null) {
@@ -159,11 +188,13 @@ public class RsvpService {
 				INSERT INTO rsvp_gatherings (
 				  slug, host_user_id, shop_id, kind, title, description, poster_url,
 				  venue_name, city, event_date, theme_label, visibility, invite_code,
-				  max_capacity, seating_mode
+				  max_capacity, seating_mode,
+				  sector, sub_category, service_schedule
 				) VALUES (
 				  :slug, :host, :shopId, :kind, :title, :desc, :poster,
 				  :venue, :city, :eventDate, :theme, :vis, :code,
-				  :maxCap, :seating
+				  :maxCap, :seating,
+				  :sector, :subCategory, :serviceSchedule
 				)
 				RETURNING id
 				""",
@@ -181,7 +212,10 @@ public class RsvpService {
 						.addValue("vis", visibility)
 						.addValue("code", inviteCode)
 						.addValue("maxCap", maxCapacity)
-						.addValue("seating", seatingMode),
+						.addValue("seating", seatingMode)
+						.addValue("sector", sector != null ? sector : (RsvpRules.KIND_RESTAURANT.equals(kind) ? "restaurants" : null))
+						.addValue("subCategory", subCategory)
+						.addValue("serviceSchedule", serviceSchedule),
 				UUID.class);
 
 		insertInitialTables(gatheringId, req.initialTables(), req.tableCount(), req.seatsPerTable());
@@ -1299,6 +1333,9 @@ public class RsvpService {
 		m.put("visibility", r.get("visibility"));
 		m.put("maxCapacity", r.get("max_capacity"));
 		m.put("seatingMode", r.get("seating_mode") == null ? RsvpRules.SEATING_PICK_YOUR_OWN : r.get("seating_mode"));
+		m.put("sector", r.get("sector"));
+		m.put("subCategory", r.get("sub_category"));
+		m.put("serviceSchedule", r.get("service_schedule"));
 		if (includeInviteCode) {
 			m.put("inviteCode", code);
 			m.put("invitePath", "/rsvp/" + slug + "?code=" + code);

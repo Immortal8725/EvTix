@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarPlus, ChevronRight, PenSquare, Plus, Scissors, Send, Store, Ticket, X } from "lucide-react";
+import { CalendarPlus, ChevronRight, Church, PenSquare, Plus, Scissors, Send, Store, Ticket, UtensilsCrossed, X } from "lucide-react";
+import { SECTOR_CREATE_OPTIONS, type SectorIcon } from "@/lib/sectors";
 import { toast } from "sonner";
 import { PhotoPicker } from "@/components/photo-picker";
 import { getToken, getUser } from "@/lib/api";
@@ -16,6 +17,14 @@ import {
   type PostAsRole,
   type ShopSummary,
 } from "@/lib/shops";
+
+const SECTOR_CREATE_ICONS: Record<SectorIcon, typeof Store> = {
+  calendar: CalendarPlus,
+  utensils: UtensilsCrossed,
+  scissors: Scissors,
+  store: Store,
+  church: Church,
+};
 
 export function CreateSheet({
   open,
@@ -178,6 +187,35 @@ export function CreateSheet({
               <ChevronRight className="size-4 shrink-0 text-[var(--gold-text)]" aria-hidden="true" />
             </button>
 
+            <div className="space-y-2" data-testid="sector-create-options">
+              <p className="px-1 pt-1 text-xs font-semibold text-muted">List something — pick a sector</p>
+              {SECTOR_CREATE_OPTIONS.map(({ href, label, hint, icon }) => {
+                const Icon = SECTOR_CREATE_ICONS[icon];
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    onClick={onClose}
+                    className="flex w-full items-center gap-3.5 rounded-2xl border border-line bg-[var(--surface)] p-3 text-left transition-colors hover:border-gold"
+                  >
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-gold/30 bg-[var(--card-bg)] text-[var(--gold-text)]">
+                      <Icon className="size-5" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-paper">{label}</span>
+                      <span className="block text-xs text-muted">{hint}</span>
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
+                  </Link>
+                );
+              })}
+            </div>
+
+            <details className="group [&:not([open])>div]:hidden">
+              <summary className="cursor-pointer list-none px-1 py-1 text-xs font-semibold text-muted hover:text-paper [&::-webkit-details-marker]:hidden">
+                More ways to create
+              </summary>
+              <div className="mt-2 space-y-2.5">
             <Link
               href="/rsvp/new"
               onClick={onClose}
@@ -245,6 +283,9 @@ export function CreateSheet({
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
             </Link>
+
+              </div>
+            </details>
 
             <Link
               href="/resale"
