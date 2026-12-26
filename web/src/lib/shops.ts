@@ -108,6 +108,8 @@ export type ShopRating = {
   stars: number;
   comment: string;
   onTimeVerified: boolean;
+  /** Optional photo attached to the review (uploaded /api/v1/media/... path or https:// link). */
+  photoUrl?: string | null;
   reviewerHandle?: string | null;
   reviewerName?: string | null;
   reviewerAvatarUrl?: string | null;
@@ -143,6 +145,10 @@ export type ShopSummary = {
   itemCount?: number;
   items?: ShopItem[];
   isPreviewSample?: boolean;
+  /** How many people saved this Service/Shop to their shortlist. */
+  saveCount?: number;
+  /** Whether the signed-in viewer saved it (omitted for signed-out visitors). */
+  savedByMe?: boolean;
 };
 
 export type PostReactionEmoji = "HEART" | "FIRE" | "CLAP" | "LAUGH" | "HYPE";
@@ -372,9 +378,43 @@ export async function deleteShopItem(shopId: string, itemId: string): Promise<{ 
 
 export async function rateShop(
   shopId: string,
-  payload: { stars: number; comment: string; onTimeVerified: boolean },
+  payload: { stars: number; comment: string; onTimeVerified: boolean; photoUrl?: string | null },
 ): Promise<{ shopId: string; ratingAvg: number; ratingCount: number; ratings: ShopRating[] }> {
   return api(`/api/v1/shops/${encodeURIComponent(shopId)}/ratings`, { method: "POST", body: JSON.stringify(payload) });
+}
+
+export type ShopSaveResult = { shopId: string; saved: boolean; saveCount: number };
+
+/** Saves or unsaves a Service/Shop in the signed-in user's shortlist. */
+export async function toggleShopSave(shopId: string): Promise<ShopSaveResult> {
+  return api<ShopSaveResult>(`/api/v1/shops/${encodeURIComponent(shopId)}/save`, { method: "POST" });
+}
+
+/** The signed-in user's saved Services & Shops, newest saved first. */
+export async function fetchSavedShops(): Promise<{ shops: ShopSummary[]; total: number }> {
+  return api<{ shops: ShopSummary[]; total: number }>("/api/v1/shops/saved");
+}
+
+/** Applies a save toggle result to a list of shop summaries (pure, used by the UI and tests). */
+export function applySaveResult<T extends Pick<ShopSummary, "id" | "savedByMe" | "saveCount">>(
+  list: readonly T[],
+  result: Pick<ShopSaveResult, "shopId" | "saved" | "saveCount">,
+): T[] {
+  return list.map((s) => (s.id === result.shopId ? { ...s, savedByMe: result.saved, saveCount: result.saveCount } : s));
+}
+
+/** Keeps only saved entries (pure helper for the "Saved" filter pill). */
+export function onlySavedShops<T extends Pick<ShopSummary, "savedByMe">>(list: readonly T[]): T[] {
+  return list.filter((s) => s.savedByMe === true);
+}
+
+/** Client-side check mirroring the API: a review photo is blank, an uploaded /api/v1/media/... path, or an https:// link. */
+export function isSafeReviewPhotoUrl(url: string | null | undefined): boolean {
+  if (url == null || url.trim() === "") return true;
+  const s = url.trim();
+  if (/[\s"'<>\\]/.test(s) || s.includes("..")) return false;
+  if (s.startsWith("/api/v1/media/") && s.length > "/api/v1/media/".length) return true;
+  return /^https:\/\/[a-z0-9.-]+(:\d{1,5})?([/?#]|$)/i.test(s);
 }
 
 export async function listSocialPosts(params: { city?: string; shopId?: string; role?: string } = {}): Promise<{ posts: SocialPost[]; total: number }> {
@@ -753,6 +793,7 @@ export const PREVIEW_SAMPLE_DETAIL: ShopDetailResponse = {
       onTimeVerified: true,
       reviewerHandle: "thabo_events",
       reviewerName: "Thabo M.",
+      photoUrl: "https://images.unsplash.com/photo-1555244162-803834f70033?w=800",
       createdAt: "2026-12-20T14:00:00Z",
     },
     {

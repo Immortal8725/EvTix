@@ -62,7 +62,7 @@ public class ShopService {
 			Boolean available,
 			Integer sortOrder) {}
 
-	public record RateShopRequest(Integer stars, String comment, Boolean onTimeVerified) {}
+	public record RateShopRequest(Integer stars, String comment, Boolean onTimeVerified, String photoUrl) {}
 
 	public List<Map<String, Object>> browseShops(
 			String type,
@@ -71,17 +71,31 @@ public class ShopService {
 			Integer guests,
 			Integer neededWithinHours,
 			boolean urgentOnly) {
+		return browseShops(type, city, q, guests, neededWithinHours, urgentOnly, null);
+	}
+
+	public List<Map<String, Object>> browseShops(
+			String type,
+			String city,
+			String q,
+			Integer guests,
+			Integer neededWithinHours,
+			boolean urgentOnly,
+			UUID viewerId) {
 		StringBuilder sql = new StringBuilder("""
 				SELECT s.*,
 				       up.handle AS owner_handle,
 				       up.display_name AS owner_name,
 				       (SELECT MIN(si.price_cents) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS min_price_cents,
-				       (SELECT COUNT(*) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS item_count
+				       (SELECT COUNT(*) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS item_count,
+			       (SELECT COUNT(*) FROM shop_saves sv WHERE sv.shop_id = s.id) AS save_count,
+			       EXISTS (SELECT 1 FROM shop_saves sv WHERE sv.shop_id = s.id AND sv.user_id = CAST(:viewerId AS uuid)) AS saved_by_me
 				FROM shops s
 				LEFT JOIN user_profiles up ON up.user_id = s.owner_user_id
 				WHERE s.active = TRUE
 				""");
 		MapSqlParameterSource params = new MapSqlParameterSource();
+		params.addValue("viewerId", viewerId == null ? null : viewerId.toString());
 
 		if (type != null && !type.isBlank() && !"ALL".equalsIgnoreCase(type.trim())) {
 			sql.append(" AND s.shop_type = :type");
@@ -113,6 +127,7 @@ public class ShopService {
 		return rows.stream()
 				.filter(row -> ShopRules.matchesCateringUrgent(capacityOf(row), guests, neededWithinHours, urgentOnly))
 				.peek(row -> row.put("urgentMatch", ShopRules.isUrgentMatch(capacityOf(row), guests, neededWithinHours)))
+				.peek(row -> applyViewerSave(row, viewerId))
 				.sorted(Comparator
 						.comparing((Map<String, Object> r) -> Boolean.TRUE.equals(r.get("urgentMatch")) ? 0 : 1)
 						.thenComparing((Map<String, Object> r) -> ((Number) r.get("ratingAvg")).doubleValue(), Comparator.reverseOrder())
@@ -130,11 +145,17 @@ public class ShopService {
 				       up.handle AS owner_handle,
 				       up.display_name AS owner_name,
 				       (SELECT MIN(si.price_cents) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS min_price_cents,
-				       (SELECT COUNT(*) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS item_count
+				       (SELECT COUNT(*) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS item_count,
+			       (SELECT COUNT(*) FROM shop_saves sv WHERE sv.shop_id = s.id) AS save_count,
+			       EXISTS (SELECT 1 FROM shop_saves sv WHERE sv.shop_id = s.id AND sv.user_id = CAST(:viewerId AS uuid)) AS saved_by_me
 				FROM shops s
 				LEFT JOIN user_profiles up ON up.user_id = s.owner_user_id
 				WHERE LOWER(s.slug) = LOWER(:slug)
-				""", Map.of("slug", slug.trim()), (rs, i) -> mapShopRow(rs));
+				""", new MapSqlParameterSource("slug", slug.trim())
+						.addValue("viewerId", viewerUserId == null ? null : viewerUserId.toString()), (rs, i) -> mapShopRow(rs));
+		if (!found.isEmpty()) {
+			applyViewerSave(found.get(0), viewerUserId);
+		}
 		if (found.isEmpty()) {
 			throw ApiException.notFound("Shop not found");
 		}
@@ -169,13 +190,16 @@ public class ShopService {
 				       up.handle AS owner_handle,
 				       up.display_name AS owner_name,
 				       (SELECT MIN(si.price_cents) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS min_price_cents,
-				       (SELECT COUNT(*) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS item_count
+				       (SELECT COUNT(*) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS item_count,
+			       (SELECT COUNT(*) FROM shop_saves sv WHERE sv.shop_id = s.id) AS save_count,
+			       EXISTS (SELECT 1 FROM shop_saves sv WHERE sv.shop_id = s.id AND sv.user_id = CAST(:viewerId AS uuid)) AS saved_by_me
 				FROM shops s
 				LEFT JOIN user_profiles up ON up.user_id = s.owner_user_id
 				WHERE s.owner_user_id = :userId
 				ORDER BY s.created_at DESC
-				""", Map.of("userId", userId), (rs, i) -> mapShopRow(rs));
+				""", new MapSqlParameterSource("userId", userId).addValue("viewerId", userId.toString()), (rs, i) -> mapShopRow(rs));
 		for (Map<String, Object> shop : shops) {
+			applyViewerSave(shop, userId);
 			UUID shopId = UUID.fromString(String.valueOf(shop.get("id")));
 			shop.put("items", listItemsForShop(shopId, true));
 		}
@@ -385,14 +409,18 @@ public class ShopService {
 		socialService.ensureProfile(userId);
 		String comment = trimMax(req.comment(), 600);
 		boolean onTime = Boolean.TRUE.equals(req.onTimeVerified());
+		// photoUrl omitted (null) keeps any photo already on the review; blank "" removes it.
+		boolean photoProvided = req.photoUrl() != null;
+		String photoUrl = ShopRules.cleanReviewPhotoUrl(req.photoUrl());
 
 		db.update("""
-				INSERT INTO shop_ratings (id, shop_id, user_id, stars, comment, on_time_verified)
-				VALUES (:id, :shopId, :userId, :stars, :comment, :onTime)
+				INSERT INTO shop_ratings (id, shop_id, user_id, stars, comment, on_time_verified, photo_url)
+				VALUES (:id, :shopId, :userId, :stars, :comment, :onTime, :photoUrl)
 				ON CONFLICT (shop_id, user_id)
 				DO UPDATE SET stars = EXCLUDED.stars,
 				              comment = EXCLUDED.comment,
 				              on_time_verified = EXCLUDED.on_time_verified,
+				              photo_url = CASE WHEN :photoProvided THEN EXCLUDED.photo_url ELSE shop_ratings.photo_url END,
 				              updated_at = NOW()
 				""",
 				new MapSqlParameterSource("id", UUID.randomUUID())
@@ -400,7 +428,9 @@ public class ShopService {
 						.addValue("userId", userId)
 						.addValue("stars", stars)
 						.addValue("comment", comment)
-						.addValue("onTime", onTime));
+						.addValue("onTime", onTime)
+						.addValue("photoUrl", photoUrl)
+						.addValue("photoProvided", photoProvided));
 
 		List<Integer> allStars = db.queryForList(
 				"SELECT stars FROM shop_ratings WHERE shop_id = :shopId",
@@ -425,6 +455,77 @@ public class ShopService {
 		return out;
 	}
 
+	/** savedByMe is only meaningful for signed-in viewers; anonymous responses leave it out. */
+	private static void applyViewerSave(Map<String, Object> row, UUID viewerId) {
+		if (viewerId == null) {
+			row.remove("savedByMe");
+		}
+	}
+
+	private long saveCount(UUID shopId) {
+		Long n = db.queryForObject(
+				"SELECT COUNT(*) FROM shop_saves WHERE shop_id = :shopId",
+				Map.of("shopId", shopId),
+				Long.class);
+		return n == null ? 0 : n;
+	}
+
+	/** Saves the Service/Shop to the user's shortlist, or removes it if it is already saved. */
+	@Transactional
+	public Map<String, Object> toggleSave(UUID userId, UUID shopId) {
+		List<Map<String, Object>> shop = db.queryForList(
+				"SELECT owner_user_id, active FROM shops WHERE id = :id",
+				Map.of("id", shopId));
+		if (shop.isEmpty()) {
+			throw ApiException.notFound("Shop not found.");
+		}
+		boolean active = Boolean.TRUE.equals(shop.get(0).get("active"));
+		UUID ownerId = (UUID) shop.get(0).get("owner_user_id");
+		if (!active && !userId.equals(ownerId)) {
+			throw ApiException.notFound("Shop not found.");
+		}
+		MapSqlParameterSource key = new MapSqlParameterSource("userId", userId).addValue("shopId", shopId);
+		int removed = db.update("DELETE FROM shop_saves WHERE user_id = :userId AND shop_id = :shopId", key);
+		boolean saved;
+		if (removed > 0) {
+			saved = false;
+		} else {
+			db.update("""
+					INSERT INTO shop_saves (user_id, shop_id) VALUES (:userId, :shopId)
+					ON CONFLICT (user_id, shop_id) DO NOTHING
+					""", key);
+			saved = true;
+		}
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("shopId", shopId.toString());
+		out.put("saved", saved);
+		out.put("saveCount", saveCount(shopId));
+		return out;
+	}
+
+	/** The signed-in user's saved Services & Shops, newest saved first. */
+	public List<Map<String, Object>> savedShops(UUID userId) {
+		List<Map<String, Object>> rows = db.query("""
+				SELECT s.*,
+				       up.handle AS owner_handle,
+				       up.display_name AS owner_name,
+				       (SELECT MIN(si.price_cents) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS min_price_cents,
+				       (SELECT COUNT(*) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS item_count,
+				       (SELECT COUNT(*) FROM shop_saves sv WHERE sv.shop_id = s.id) AS save_count,
+				       TRUE AS saved_by_me
+				FROM shop_saves mine
+				JOIN shops s ON s.id = mine.shop_id
+				LEFT JOIN user_profiles up ON up.user_id = s.owner_user_id
+				WHERE mine.user_id = :userId
+				  AND (s.active = TRUE OR s.owner_user_id = :userId)
+				ORDER BY mine.created_at DESC, s.name
+				""", Map.of("userId", userId), (rs, i) -> mapShopRow(rs));
+		for (Map<String, Object> row : rows) {
+			row.put("savedByMe", true);
+		}
+		return rows;
+	}
+
 	public UUID requireShopOwnerId(UUID shopId) {
 		List<UUID> ids = db.queryForList(
 				"SELECT owner_user_id FROM shops WHERE id = :id",
@@ -442,14 +543,17 @@ public class ShopService {
 				       up.handle AS owner_handle,
 				       up.display_name AS owner_name,
 				       (SELECT MIN(si.price_cents) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS min_price_cents,
-				       (SELECT COUNT(*) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS item_count
+				       (SELECT COUNT(*) FROM shop_items si WHERE si.shop_id = s.id AND si.available = TRUE) AS item_count,
+			       (SELECT COUNT(*) FROM shop_saves sv WHERE sv.shop_id = s.id) AS save_count,
+			       EXISTS (SELECT 1 FROM shop_saves sv WHERE sv.shop_id = s.id AND sv.user_id = CAST(:viewerId AS uuid)) AS saved_by_me
 				FROM shops s
 				LEFT JOIN user_profiles up ON up.user_id = s.owner_user_id
 				WHERE s.id = :id
-				""", Map.of("id", shopId), (rs, i) -> mapShopRow(rs));
+				""", new MapSqlParameterSource("id", shopId).addValue("viewerId", null), (rs, i) -> mapShopRow(rs));
 		if (rows.isEmpty()) {
 			throw ApiException.notFound("Shop not found.");
 		}
+		rows.get(0).remove("savedByMe");
 		return rows.get(0);
 	}
 
@@ -487,6 +591,7 @@ public class ShopService {
 			m.put("stars", rs.getInt("stars"));
 			m.put("comment", rs.getString("comment"));
 			m.put("onTimeVerified", rs.getBoolean("on_time_verified"));
+			m.put("photoUrl", rs.getString("photo_url"));
 			m.put("reviewerHandle", rs.getString("reviewer_handle"));
 			m.put("reviewerName", rs.getString("reviewer_name"));
 			m.put("reviewerAvatarUrl", rs.getString("reviewer_avatar_url"));
@@ -523,6 +628,8 @@ public class ShopService {
 		m.put("ratingCount", rs.getInt("rating_count"));
 		m.put("minPriceCents", rs.getObject("min_price_cents", Integer.class));
 		m.put("itemCount", rs.getInt("item_count"));
+		m.put("saveCount", rs.getInt("save_count"));
+		m.put("savedByMe", rs.getBoolean("saved_by_me"));
 		m.put("createdAt", rs.getObject("created_at", OffsetDateTime.class));
 		m.put("updatedAt", rs.getObject("updated_at", OffsetDateTime.class));
 		return m;
