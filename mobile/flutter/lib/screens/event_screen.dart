@@ -16,6 +16,10 @@ import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
 import '../widgets/event_gallery.dart';
+import '../widgets/parity_bits.dart';
+import '../logic/maps.dart';
+import '../logic/home_parity.dart' show siteUrl;
+import '../logic/sectors.dart' show rsvpBrowsePath;
 import '../widgets/waiting_room_card.dart';
 import '../l10n/lang.dart';
 
@@ -182,6 +186,38 @@ class _EventScreenState extends State<EventScreen> {
                 Display(event.title, size: 36),
                 const SizedBox(height: 8),
                 Text('${event.venueName}${event.venueAddress.isEmpty ? '' : ' · ${event.venueAddress}'} · ${event.city} · ${event.country}'),
+                Builder(builder: (context) {
+                  final directions = buildDirectionsUrl(
+                    latitude: event.lat,
+                    longitude: event.lng,
+                    mapsUrl: event.mapsUrl,
+                    venue: event.venueName.isNotEmpty ? event.venueName : event.venueAddress,
+                    city: event.city,
+                  );
+                  if (directions == null && event.ratingCount <= 0) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (event.ratingCount > 0)
+                          RatingBadge(
+                            key: const Key('event-rating'),
+                            average: event.averageRating,
+                            count: event.ratingCount,
+                            label: 'Event rating',
+                          ),
+                        if (directions != null)
+                          GetDirectionsButton(
+                            url: directions,
+                            onOpen: (uri) => EvtixScope.of(context).openUrl(uri),
+                          ),
+                      ],
+                    ),
+                  );
+                }),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
@@ -303,16 +339,12 @@ class _EventScreenState extends State<EventScreen> {
                 }),
                 const SizedBox(height: 8),
                 GhostButton(label: 'Get an Uber there', onPressed: () => EvtixScope.of(context).openUrl(uberLink(event))),
-                if (event.lat != null && event.lng != null) ...[
-                  const SizedBox(height: 8),
-                  GhostButton(
-                    label: context.tr.eventDirections,
-                    onPressed: () {
-                      final uri = Uri.parse('https://www.openstreetmap.org/?mlat=${event.lat}&mlon=${event.lng}#map=16/${event.lat}/${event.lng}');
-                      EvtixScope.of(context).openUrl(uri);
-                    },
-                  ),
-                ],
+                const SizedBox(height: 8),
+                GhostButton(
+                  key: const Key('event-rsvp-tables'),
+                  label: 'RSVP & table seating',
+                  onPressed: () => EvtixScope.of(context).openUrl(Uri.parse(siteUrl(rsvpBrowsePath))),
+                ),
               ],
             ),
     );

@@ -340,6 +340,7 @@ class _MenuDrawer extends StatelessWidget {
     'service' => Icons.handyman_outlined,
     'shop' => Icons.storefront_outlined,
     'market' => Icons.grid_view_rounded,
+    'rsvp' => Icons.event_seat_outlined,
     'jobs' => Icons.work_outline,
     'stokvels' => Icons.groups_outlined,
     _ => Icons.campaign_outlined,

@@ -209,8 +209,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('market-sell')));
     await tester.pumpAndSettle();
+    for (final sector in ['events', 'restaurants', 'services', 'shops', 'churches']) {
+      expect(find.byKey(Key('market-sector-$sector')), findsOneWidget);
+    }
+    expect(find.text('Event or RSVP'), findsOneWidget);
+    expect(find.text('Church or Ministry'), findsOneWidget);
+    // Older options are folded under "More ways to list".
+    expect(find.text('Offer a service'), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('market-more-ways')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('market-more-ways')));
+    await tester.pumpAndSettle();
     expect(find.text('Offer a service'), findsOneWidget);
     expect(find.text('Sell from a shop'), findsOneWidget);
+    expect(find.byKey(const Key('market-sell-rsvp')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('market-sell-service')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('market-sell-service')));
     await tester.pumpAndSettle();
     expect(opened.last, 'https://www.azantix.co.za/services/manage');

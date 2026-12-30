@@ -444,6 +444,7 @@ const menuDrawerLinks = [
   MenuLink('Services', servicesBrowsePath, 'service'),
   MenuLink('Shops', shopsBrowsePath, 'shop'),
   MenuLink('Market', '', 'market'),
+  MenuLink('RSVPs & Table Seating', '/rsvp', 'rsvp'),
   MenuLink('Crew & Jobs', '/jobs', 'jobs'),
   MenuLink('Stokvels & Split-Pay', '', 'stokvels'),
   MenuLink('Host an event', '/organizer/apply', 'organiser'),

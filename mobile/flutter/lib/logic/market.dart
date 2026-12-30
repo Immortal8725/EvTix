@@ -3,6 +3,7 @@
 library;
 
 import '../api/models.dart';
+import 'sectors.dart';
 
 class MarketSubcategory {
   const MarketSubcategory(this.slug, this.label, this.keywords);
@@ -294,6 +295,11 @@ class MarketListing {
     this.slug = '',
     this.href = '',
     this.subtitle = '',
+    this.sector = 'events',
+    this.subCategory,
+    this.ratingAvg,
+    this.ratingCount = 0,
+    this.shop,
   });
 
   final MarketKind kind;
@@ -310,6 +316,17 @@ class MarketListing {
   final String slug;
   final String href;
   final String subtitle;
+
+  /// 5-sector placement (events, restaurants, services, shops, churches).
+  final String sector;
+  final String? subCategory;
+
+  /// Star rating badge data. Badges only show when [ratingCount] > 0.
+  final double? ratingAvg;
+  final int ratingCount;
+
+  /// Raw shop row for shop listings, used by the in-app storefront.
+  final Map<String, dynamic>? shop;
 }
 
 double? _num(Object? v) {
@@ -322,6 +339,13 @@ MarketListing eventToMarketListing(EvtixEvent e) {
   final open = e.ticketTypes.where((t) => !t.soldOut).toList();
   final pool = open.isNotEmpty ? open : e.ticketTypes;
   final price = pool.isEmpty ? null : pool.map((t) => t.price.toDouble()).reduce((a, b) => a < b ? a : b);
+  final c = classifyEvent(MarketEventInput.fromEvent(e));
+  final place = placeEvent(
+    category: c.category,
+    subcategory: c.subcategory,
+    title: e.title,
+    searchText: [e.venueName, e.description].join(' '),
+  );
   return MarketListing(
     kind: MarketKind.event,
     id: 'event-${e.id}',
@@ -332,12 +356,17 @@ MarketListing eventToMarketListing(EvtixEvent e) {
     priceZar: price,
     slug: e.slug,
     subtitle: e.venueName,
+    sector: place.sector,
+    subCategory: place.subCategory,
+    ratingAvg: e.averageRating,
+    ratingCount: e.ratingCount,
   );
 }
 
 MarketListing shopToMarketListing(Map<String, dynamic> s) {
   final cents = _num(s['minPriceCents']);
   final cover = _s(s['coverUrl']);
+  final place = placeShopRow(s);
   return MarketListing(
     kind: MarketKind.shop,
     id: 'shop-${_s(s['id'])}',
@@ -349,6 +378,11 @@ MarketListing shopToMarketListing(Map<String, dynamic> s) {
     slug: _s(s['slug']),
     href: '/shops/${Uri.encodeComponent(_s(s['slug']))}',
     subtitle: _s(s['bio']),
+    sector: place.sector,
+    subCategory: place.subCategory,
+    ratingAvg: _num(s['ratingAvg']),
+    ratingCount: _num(s['ratingCount'])?.toInt() ?? 0,
+    shop: s,
   );
 }
 
@@ -356,6 +390,7 @@ MarketListing shopToMarketListing(Map<String, dynamic> s) {
 MarketListing resaleToMarketListing(Map<String, dynamic> r) {
   final ev = r['event'] is Map ? Map<String, dynamic>.from(r['event'] as Map) : <String, dynamic>{};
   final c = classifyEvent(MarketEventInput(title: _s(ev['title']), venueName: _s(ev['venueName'])));
+  final place = placeEvent(category: c.category, subcategory: c.subcategory, title: _s(ev['title']), searchText: _s(ev['venueName']));
   return MarketListing(
     kind: MarketKind.resale,
     id: 'resale-${_s(r['id'])}',
@@ -367,6 +402,8 @@ MarketListing resaleToMarketListing(Map<String, dynamic> r) {
     slug: _s(r['id']),
     href: '/resale/${Uri.encodeComponent(_s(r['id']))}',
     subtitle: [_s(r['ticketType']), _s(ev['venueName'])].where((x) => x.isNotEmpty).join(' · '),
+    sector: place.sector,
+    subCategory: place.subCategory,
   );
 }
 
