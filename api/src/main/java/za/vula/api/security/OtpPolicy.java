@@ -56,6 +56,11 @@ public final class OtpPolicy {
 		}
 	}
 
+	/** Normalises the channel Verify used (null when nothing was sent). */
+	public static String verifyChannel(String channel) {
+		return channel == null || channel.isBlank() ? null : channel;
+	}
+
 	public static boolean matches(PasswordEncoder encoder, String raw, String hash) {
 		if (raw == null || raw.isBlank() || hash == null || hash.isBlank()) {
 			return false;

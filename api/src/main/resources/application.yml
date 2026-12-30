@@ -89,6 +89,8 @@ vula:
     refund-template: ${TWILIO_TPL_REFUND:}
     stokvel-template: ${TWILIO_TPL_STOKVEL:}
     group-template: ${TWILIO_TPL_GROUP:}
+    # Twilio Verify service (VA...). When set, sign-in codes go by SMS, then WhatsApp as backup.
+    verify-sid: ${TWILIO_VERIFY_SID:}
   wallet:
     service-url: ${WALLET_URL:http://127.0.0.1:18082}
   kafka:

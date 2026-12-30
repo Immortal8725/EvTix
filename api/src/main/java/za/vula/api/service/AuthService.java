@@ -14,6 +14,7 @@ import za.vula.api.domain.User;
 import za.vula.api.repo.OtpRepo;
 import za.vula.api.repo.UserRepo;
 import za.vula.api.security.JwtService;
+import za.vula.api.security.OtpDelivery;
 import za.vula.api.security.OtpPolicy;
 
 @Service
@@ -46,11 +47,25 @@ public class AuthService {
 				otps.countByPhoneAndCreatedAtAfter(phone, now.minus(OtpPolicy.REQUEST_WINDOW)));
 		otps.findTopByPhoneOrderByCreatedAtDesc(phone).ifPresent(latest ->
 				OtpPolicy.assertNotLocked(latest.getAttempts(), latest.getCreatedAt(), now));
-		String otp = OtpPolicy.newCode(props.env(), props.demo());
 		OtpRecord rec = new OtpRecord();
 		rec.setPhone(phone);
-		rec.setOtpHash(encoder.encode(otp));
 		rec.setExpiresAt(now.plus(OtpPolicy.CODE_TTL));
+		OtpDelivery.Mode mode = deliveryMode();
+		if (mode == OtpDelivery.Mode.DEMO) {
+			// Demo/dev only: fixed code, and Twilio is never called.
+			rec.setOtpHash(encoder.encode(OtpPolicy.DEMO_CODE));
+			otps.save(rec);
+			return OtpPolicy.publicResponse(phone);
+		}
+		if (mode == OtpDelivery.Mode.VERIFY && notify.deliverOtpViaVerify(phone) != null) {
+			// Twilio Verify owns the code; we keep the row for rate limits and attempt counts.
+			rec.setOtpHash(OtpDelivery.VERIFY_MARKER);
+			otps.save(rec);
+			return OtpPolicy.publicResponse(phone);
+		}
+		// No Verify, or Verify refused both SMS and WhatsApp: our own code over the WhatsApp Messages path.
+		String otp = OtpPolicy.newCode();
+		rec.setOtpHash(encoder.encode(otp));
 		otps.save(rec);
 		notify.deliverOtp(phone, otp);
 		return OtpPolicy.publicResponse(phone);
@@ -64,7 +79,10 @@ public class AuthService {
 				.orElseThrow(() -> ApiException.unauthorized("Request an OTP first"));
 		OffsetDateTime now = OffsetDateTime.now();
 		OtpPolicy.assertUsable(rec.getExpiresAt(), rec.getAttempts(), now);
-		if (!OtpPolicy.matches(encoder, otp, rec.getOtpHash())) {
+		boolean ok = OtpDelivery.VERIFY_MARKER.equals(rec.getOtpHash())
+				? notify.checkOtpViaVerify(phone, otp)
+				: OtpPolicy.matches(encoder, otp, rec.getOtpHash());
+		if (!ok) {
 			rec.setAttempts(rec.getAttempts() + 1);
 			otps.save(rec);
 			throw ApiException.unauthorized("Invalid OTP");
@@ -283,5 +301,10 @@ public class AuthService {
 
 	public User require(java.util.UUID id) {
 		return users.findById(id).orElseThrow(() -> ApiException.unauthorized("Account not found"));
+	}
+
+	private OtpDelivery.Mode deliveryMode() {
+		var tw = props.twilio();
+		return OtpDelivery.mode(props.env(), props.demo(), tw != null && tw.live(), tw == null ? null : tw.verifySid());
 	}
 }

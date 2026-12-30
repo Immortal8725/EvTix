@@ -57,7 +57,7 @@ public record VulaProperties(
 	}
 	public record Twilio(String accountSid, String authToken, String whatsappFrom, String bookingTemplate,
 			String failedTemplate, String waitlistTemplate, String refundTemplate, String stokvelTemplate,
-			String groupTemplate) {
+			String groupTemplate, String verifySid) {
 		public boolean live() {
 			return accountSid != null && !accountSid.isBlank() && authToken != null && !authToken.isBlank();
 		}
