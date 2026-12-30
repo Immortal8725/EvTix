@@ -1,6 +1,7 @@
 "use client";
 
 import { Banner } from "@/components/banner";
+import { PayoutsSettlementInfo } from "@/components/payouts-settlement-info";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -201,6 +202,9 @@ export default function OrganizerHome() {
             </ActionGrid>
           </div>
         ))}
+      </div>
+      <div className="px-4 pt-4">
+        <PayoutsSettlementInfo audience="organiser" />
       </div>
     </div>
   );

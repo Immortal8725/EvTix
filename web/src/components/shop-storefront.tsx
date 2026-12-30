@@ -29,6 +29,7 @@ import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/rep
 import { PhotoPicker } from "@/components/photo-picker";
 import { ShopSaveButton } from "@/components/shop-save-button";
 import { GetDirectionsLink } from "@/components/get-directions-link";
+import { VerifiedBadge } from "@/components/verified-badge";
 import { BookingRequestModal } from "@/components/booking-request-modal";
 import { RestaurantReservationModal } from "@/components/restaurant-reservation-modal";
 import { fetchShopReservations, type RsvpShopResponse } from "@/lib/rsvp";
@@ -382,7 +383,10 @@ export function ShopStorefront({ slug }: { slug: string }) {
                 </Link>
               )}
             </div>
-            <h1 className="mt-2 font-display text-3xl text-paper">{shop.name}</h1>
+            <h1 className="mt-2 flex flex-wrap items-center gap-2 font-display text-3xl text-paper">
+              {shop.name}
+              <VerifiedBadge verified={shop.isVerified} className="text-xs" />
+            </h1>
             <p className="mt-1.5 text-sm text-muted">{shop.bio}</p>
 
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted">

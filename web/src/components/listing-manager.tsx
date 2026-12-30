@@ -22,6 +22,8 @@ import { getToken } from "@/lib/api";
 import { PhotoPicker } from "@/components/photo-picker";
 import { LocationPinInput, EMPTY_PIN, type LocationPinValue } from "@/components/location-pin-input";
 import { ShopReservationsCard } from "@/components/shop-reservations-card";
+import { PayoutsSettlementInfo } from "@/components/payouts-settlement-info";
+import { VerifiedBadge } from "@/components/verified-badge";
 import { sectorBySlug, shopTypeForSector, isSector, type SectorSlug } from "@/lib/sectors";
 import {
   addShopItem,
@@ -735,7 +737,10 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
           )}
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--gold-text)]">{copy.eyebrow}</p>
-            <h1 className="break-words font-display text-xl leading-tight text-paper">{activeShop.name}</h1>
+            <h1 className="flex flex-wrap items-center gap-1.5 break-words font-display text-xl leading-tight text-paper">
+              {activeShop.name}
+              <VerifiedBadge verified={activeShop.isVerified} />
+            </h1>
             <p className="truncate text-xs text-muted">{activeShop.city || "South Africa"}</p>
           </div>
           <Link
@@ -1115,6 +1120,8 @@ export function ListingManager({ mode }: { mode: ListingMode }) {
       {!isServices && activeShop && (
         <ShopReservationsCard shopId={activeShop.id} shopName={activeShop.name} shopCity={activeShop.city} />
       )}
+
+      <PayoutsSettlementInfo audience="listing" />
 
       {/* Gentle bridge to Event Crew (Gigs): paid organiser shifts, separate from your public Services storefront. */}
       {isServices && (

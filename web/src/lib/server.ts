@@ -70,7 +70,7 @@ export type Event = {
   externalTicketUrl?: string | null;
   externalTicketLabel?: string | null;
   externalSourceNote?: string | null;
-  organizer?: { id?: string; businessName: string; slug?: string; followerCount?: number; following?: boolean };
+  organizer?: { id?: string; businessName: string; slug?: string; followerCount?: number; following?: boolean; isVerified?: boolean };
 };
 
 export async function fetchEvents(query = "") {

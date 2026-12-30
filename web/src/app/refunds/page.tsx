@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Badge, Button } from "@/components/ui";
 import { api, when, zar } from "@/lib/api";
@@ -37,6 +38,10 @@ export default function MyRefunds() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <h1 className="font-display text-4xl">My refunds</h1>
+      <p className="text-sm text-paper/70">
+        Refund windows are set by each organiser.{" "}
+        <Link href="/refund-policy" className="text-gold hover:underline">Read the Refund &amp; Cancellation policy</Link>
+      </p>
       <p className="text-paper/70">
         If an event is cancelled you get everything back automatically, fees included. If it moves, you choose: keep your ticket or take a full
         refund. Money reaches you within {d.promiseBusinessDays} business days.

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { RatingBadge, RatingsReviews } from "@/components/ratings-reviews";
+import { VerifiedBadge } from "@/components/verified-badge";
 import { GetDirectionsLink } from "@/components/get-directions-link";
 import { getToken } from "@/lib/api";
 import {
@@ -376,7 +377,10 @@ export default function RsvpDetailPage() {
             </span>
           </div>
 
-          <h1 className="font-display text-3xl text-paper">{gathering.title}</h1>
+          <h1 className="flex flex-wrap items-center gap-2 font-display text-3xl text-paper">
+            {gathering.title}
+            {gathering.visibility === "PUBLIC" && <VerifiedBadge verified={gathering.isVerified} />}
+          </h1>
           {gathering.visibility === "PUBLIC" && (gathering.ratingCount ?? 0) > 0 && (
             <p className="flex">
               <RatingBadge average={gathering.averageRating} count={gathering.ratingCount} label="Rating" />

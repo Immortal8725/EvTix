@@ -5,6 +5,7 @@ export const ADMIN_TABS: { href: string; label: string; superOnly?: boolean }[] 
   { href: "/admin/applications", label: "Applications" },
   { href: "/admin/events", label: "Events" },
   { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/verified", label: "Verified badges" },
   { href: "/admin/lookup", label: "Order lookup" },
   { href: "/admin/societies", label: "Societies" },
   { href: "/admin/payouts", label: "Payouts", superOnly: true },

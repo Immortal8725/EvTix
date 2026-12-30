@@ -702,6 +702,7 @@ public class CatalogService {
 			var orgRating = lk.organiserRatings.getOrDefault(o.getId(), za.vula.api.ratings.EventRatingService.Summary.NONE);
 			org.put("organiserAverageRating", orgRating.average());
 			org.put("organiserRatingCount", orgRating.count());
+			org.put("isVerified", o.isVerified());
 			if (viewerId != null) {
 				org.put("following", lk.following.contains(o.getId()));
 			}

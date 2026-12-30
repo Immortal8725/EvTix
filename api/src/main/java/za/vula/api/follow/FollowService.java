@@ -56,7 +56,7 @@ public class FollowService {
 		String k = FollowRules.kind(kind);
 		String sql = switch (k) {
 			case "organiser" -> "SELECT id, business_name AS name, slug, NULL AS photo_url, NULL AS bio, NULL AS genres, NULL AS socials,"
-					+ " true AS verified, NULL AS city, user_id AS owner_user_id FROM organizers WHERE slug = :s AND lower(status) = 'approved'";
+					+ " is_verified AS verified, NULL AS city, user_id AS owner_user_id FROM organizers WHERE slug = :s AND lower(status) = 'approved'";
 			case "venue" -> "SELECT v.id, v.name, v.slug, v.photo_url, coalesce(v.bio, v.tagline) AS bio, NULL AS genres, NULL AS socials,"
 					+ " true AS verified, v.city, o.user_id AS owner_user_id FROM venues v LEFT JOIN organizers o ON o.id = v.organizer_id WHERE v.slug = :s";
 			default -> "SELECT id, name, slug, photo_url, bio, genres, socials, verified, NULL AS city,"

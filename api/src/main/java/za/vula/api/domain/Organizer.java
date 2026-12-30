@@ -38,6 +38,13 @@ public class Organizer {
 	private String payoutPreference = "fast_24h";
 	private int totalEvents;
 	private BigDecimal totalRevenue = BigDecimal.ZERO;
+	/** Admin-controlled Verified badge (V85). */
+	@Column(name = "is_verified", nullable = false)
+	private boolean verified;
+
+	@Column(name = "verified_at")
+	private OffsetDateTime verifiedAt;
+
 	private OffsetDateTime createdAt;
 	private OffsetDateTime updatedAt;
 

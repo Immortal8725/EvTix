@@ -159,6 +159,9 @@ export type ShopSummary = {
   latitude?: number | null;
   longitude?: number | null;
   mapsUrl?: string | null;
+  /** Admin-controlled Verified badge (V85). */
+  isVerified?: boolean;
+  verifiedAt?: string | null;
 };
 
 export type PostReactionEmoji = "HEART" | "FIRE" | "CLAP" | "LAUGH" | "HYPE";

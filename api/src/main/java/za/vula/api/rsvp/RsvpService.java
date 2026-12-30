@@ -307,6 +307,7 @@ public class RsvpService {
 				  g.*,
 				  s.slug AS shop_slug,
 				  s.name AS shop_name,
+				  s.is_verified AS shop_is_verified,
 				  (SELECT COUNT(*) FROM rsvp_tables t WHERE t.gathering_id = g.id) AS table_count,
 				  (SELECT COALESCE(SUM(gu.party_size), 0) FROM rsvp_guests gu WHERE gu.gathering_id = g.id AND gu.rsvp_status = 'GOING') AS going_count,
 				  (SELECT COUNT(*) FROM rsvp_guests gu WHERE gu.gathering_id = g.id AND gu.request_status = 'PENDING') AS pending_requests_count,
@@ -323,6 +324,7 @@ public class RsvpService {
 				  g.*,
 				  s.slug AS shop_slug,
 				  s.name AS shop_name,
+				  s.is_verified AS shop_is_verified,
 				  gu.rsvp_status AS my_rsvp_status,
 				  gu.complying_with_theme AS my_complying_with_theme,
 				  gu.request_status AS my_request_status,
@@ -398,6 +400,7 @@ public class RsvpService {
 				  g.*,
 				  s.slug AS shop_slug,
 				  s.name AS shop_name,
+				  s.is_verified AS shop_is_verified,
 				  hp.handle AS host_handle,
 				  hp.display_name AS host_name,
 				  hp.avatar_url AS host_avatar
@@ -1376,6 +1379,8 @@ public class RsvpService {
 		m.put("shopId", r.get("shop_id"));
 		m.put("shopSlug", r.get("shop_slug"));
 		m.put("shopName", r.get("shop_name"));
+		// Verified badge (V85): a linked restaurant / church shop profile that an admin verified.
+		m.put("isVerified", Boolean.TRUE.equals(r.get("shop_is_verified")));
 		m.put("kind", r.get("kind"));
 		m.put("title", r.get("title"));
 		m.put("description", r.get("description"));
