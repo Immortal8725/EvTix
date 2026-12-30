@@ -19,11 +19,12 @@ import {
 import { toast } from "sonner";
 import { RatingBadge, RatingsReviews } from "@/components/ratings-reviews";
 import { GetDirectionsLink } from "@/components/get-directions-link";
+import { WhatsAppAlertLink } from "@/components/whatsapp-alert-link";
 import { getToken } from "@/lib/api";
+import { restaurantReservationMessage, rsvpInviteMessage, tableConfirmationMessage } from "@/lib/whatsapp";
 import {
   addRsvpTable,
   buildInviteUrl,
-  buildWhatsAppShareUrl,
   decideRsvpGuest,
   fetchRsvpBySlug,
   formatRsvpDate,
@@ -323,14 +324,19 @@ export default function RsvpDetailPage() {
             <Copy className="size-3.5" aria-hidden="true" />
             Copy invite link
           </button>
-          <a
-            href={buildWhatsAppShareUrl(gathering.title, inviteUrl, gathering.themeLabel)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-9 items-center rounded-full bg-action px-3.5 text-xs font-semibold text-action-fg"
-          >
-            WhatsApp
-          </a>
+          <WhatsAppAlertLink
+            label={isHost ? "Invite on WhatsApp" : "Share on WhatsApp"}
+            text={rsvpInviteMessage({
+              title: gathering.title,
+              url: inviteUrl,
+              eventDateLabel: gathering.eventDate ? formatRsvpDate(gathering.eventDate) : null,
+              venueName: gathering.venueName,
+              city: gathering.city,
+              themeLabel: gathering.themeLabel,
+              hostName: gathering.hostName,
+              kind: gathering.kind,
+            })}
+          />
         </div>
       </div>
 
@@ -811,7 +817,41 @@ export default function RsvpDetailPage() {
             </p>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {myGuest && myGuest.rsvpStatus !== "DECLINED" && (
+              <WhatsAppAlertLink
+                variant="outline"
+                label={
+                  gathering.kind === "RESTAURANT"
+                    ? "Share / Confirm on WhatsApp"
+                    : myGuest.tableName
+                      ? "Share table confirmation"
+                      : "Alert on WhatsApp"
+                }
+                text={
+                  gathering.kind === "RESTAURANT"
+                    ? restaurantReservationMessage({
+                        venueName: gathering.shopName || gathering.venueName || gathering.title,
+                        url: inviteUrl,
+                        date: myGuest.reservationTime || (gathering.eventDate ? formatRsvpDate(gathering.eventDate) : null),
+                        partySize: myGuest.partySize,
+                        tableName: myGuest.tableName,
+                      })
+                    : tableConfirmationMessage({
+                        title: gathering.title,
+                        url: inviteUrl,
+                        tableName: myGuest.tableName,
+                        status: myGuest.rsvpStatus,
+                        partySize: myGuest.partySize,
+                        eventDateLabel: gathering.eventDate ? formatRsvpDate(gathering.eventDate) : null,
+                        reservationTime: myGuest.reservationTime,
+                        venueName: gathering.venueName,
+                        city: gathering.city,
+                        kind: gathering.kind,
+                      })
+                }
+              />
+            )}
             <button
               type="button"
               disabled={busyAction === "rsvp"}

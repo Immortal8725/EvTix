@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PushAlertsCard } from "@/components/push-alerts-card";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge, Button } from "@/components/ui";
@@ -113,6 +114,8 @@ export default function NearbyAlertsPage() {
         When you travel to a new town, get one message about upcoming events there from organisers, artists, venues and societies you
         follow, and categories you like.
       </p>
+
+      <PushAlertsCard />
 
       {s === null ? (
         <p>Loading…</p>

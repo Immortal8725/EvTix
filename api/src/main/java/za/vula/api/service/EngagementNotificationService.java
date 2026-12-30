@@ -46,6 +46,9 @@ public class EngagementNotificationService {
 
 	private final NamedParameterJdbcTemplate db;
 	private final DataSource dataSource;
+	/** Browser Web Push hook (V86). No-op until VAPID keys are configured. */
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private za.vula.api.push.PushNotificationService webPush;
 
 	public EngagementNotificationService(NamedParameterJdbcTemplate db, DataSource dataSource) {
 		this.db = db;
@@ -126,6 +129,7 @@ public class EngagementNotificationService {
 								.addValue("l", link)
 								.addValue("a", actorId)
 								.addValue("k", key));
+				pushAlongside(ownerId, template, body, link);
 			}
 			conn.releaseSavepoint(sp);
 		} catch (Exception e) {
@@ -141,6 +145,23 @@ public class EngagementNotificationService {
 		} finally {
 			DataSourceUtils.releaseConnection(conn, dataSource);
 		}
+	}
+
+	/** Mirrors a freshly stored in-app notification to the owner's subscribed browsers. Never fails the caller. */
+	private void pushAlongside(UUID ownerId, String template, String body, String link) {
+		if (webPush == null) return;
+		try {
+			webPush.notifyUser(ownerId, pushTitle(template), body, link);
+		} catch (RuntimeException ignored) {
+			// Push is best-effort; the in-app notification is already stored.
+		}
+	}
+
+	static String pushTitle(String template) {
+		if (template == null) return "Azantix";
+		if (template.startsWith("rsvp_")) return "Azantix RSVP";
+		if (template.startsWith("booking_request")) return "Azantix booking request";
+		return "Azantix";
 	}
 
 	/** A reaction was added to a social post (not removed, not switched). */

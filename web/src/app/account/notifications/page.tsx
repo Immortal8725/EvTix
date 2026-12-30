@@ -7,6 +7,7 @@ import { AtSign, Bell, CalendarCheck, Heart, MessageCircle, UserPlus } from "luc
 import { api, getToken, when } from "@/lib/api";
 import { DIGEST_TEMPLATE } from "@/lib/nearby-alerts";
 import { DigestCard } from "@/components/nearby-digest";
+import { PushAlertsCard } from "@/components/push-alerts-card";
 import { FollowActionButton, SocialAvatar } from "@/components/social-ui";
 import {
   fetchSocialNotifications,
@@ -504,6 +505,8 @@ function NotificationsInner() {
           Preview sample — Azantix Notifications with reaction, comment &amp; follow-request rows
         </div>
       )}
+
+      <PushAlertsCard compact />
 
       {authed === false ? (
         <div className="px-6 py-14 text-center">
