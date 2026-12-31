@@ -83,7 +83,7 @@ export function EventGallery({ eventId }: { eventId: string }) {
         </div>
       )}
       {shown && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4" onClick={() => setOpen(null)}>
+        <div data-chrome-lock className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4" onClick={() => setOpen(null)}>
           <div className="max-h-full max-w-4xl space-y-3" onClick={(e) => e.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={shown.url} alt={shown.caption || "Event photo"} className="max-h-[78vh] w-auto rounded-xl" />

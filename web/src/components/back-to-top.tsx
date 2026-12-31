@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUp } from "lucide-react";
+import { showChrome } from "@/lib/use-auto-hide-chrome";
 
 /** Appears only after the visitor scrolls past the first pass through a discovery feed. */
 export function BackToTop({ sentinel, firstRepeat }: { sentinel: HTMLElement | null; firstRepeat: number }) {
@@ -44,8 +45,11 @@ export function BackToTop({ sentinel, firstRepeat }: { sentinel: HTMLElement | n
     <button
       type="button"
       data-testid="back-to-top"
-      onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
-      className="fixed right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#C5A880] px-4 text-sm font-semibold text-[#121212] shadow-lg hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A880]"
+      onClick={() => {
+          showChrome();
+          window.scrollTo({ top: 0, behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        }}
+      className="az-back-to-top fixed right-4 z-30 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#C5A880] px-4 text-sm font-semibold text-[#121212] shadow-lg hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C5A880]"
       style={{ bottom: "calc(5rem + env(safe-area-inset-bottom))" }}
     >
       <ArrowUp className="size-4" aria-hidden="true" />
