@@ -45,7 +45,9 @@ export function InfiniteList({ children, loop = false, pageSize = 12, resetKey =
         batch={identity + "|" + count}
         itemCount={items.length}
         hideEnd={items.length <= pageSize}
-        firstRepeat={looping && count > items.length ? items.length : null}
+        looping={looping}
+        remaining={Math.max(0, items.length - count)}
+        onLoadAll={() => setState({ identity, count: items.length })}
         onLoadMore={() => setState({ identity, count: nextInfiniteCount(count, items.length, pageSize, loop) })}
         fallbackLabel={count < items.length ? "Show more (" + (items.length - count) + " left)" : "Show more"}
       />

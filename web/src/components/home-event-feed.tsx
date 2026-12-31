@@ -949,7 +949,9 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
           itemCount={posts.length}
           disabled={open !== null}
           onLoadMore={() => setShown((n) => nextInfiniteCount(n, posts.length, PAGE, true))}
-          firstRepeat={canLoop(posts.length, true) && shown > posts.length ? posts.length : null}
+          looping={canLoop(posts.length, true)}
+          remaining={Math.max(0, posts.length - shown)}
+          onLoadAll={() => setShown(posts.length)}
           fallbackLabel="Show more events"
         />
       </div>

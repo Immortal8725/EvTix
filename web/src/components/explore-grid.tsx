@@ -626,7 +626,9 @@ export function ExploreGrid({
             itemCount={matches.length}
             disabled={!ready || previewIndex >= 0 || rotation.slots.length !== Math.min(shown, rankedIds.length)}
             onLoadMore={() => setShown((n) => nextInfiniteCount(n, matches.length, PAGE, loop))}
-            firstRepeat={loop && shown > matches.length ? matches.length : null}
+            looping={loop}
+            remaining={Math.max(0, matches.length - shown)}
+            onLoadAll={() => setShown(matches.length)}
             fallbackLabel={matches.length > shown ? 'Show more (' + (matches.length - shown) + ' left)' : 'Show more'}
           />
         </>
