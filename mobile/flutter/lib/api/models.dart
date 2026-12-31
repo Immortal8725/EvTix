@@ -199,6 +199,9 @@ class EvtixEvent {
     this.featured = false,
     this.posterVersion,
     this.listingType = '',
+    this.mapsUrl = '',
+    this.averageRating,
+    this.ratingCount = 0,
   });
 
   /// The organiser keeps a register (free RSVP, class, society meeting, service…).
@@ -218,6 +221,13 @@ class EvtixEvent {
 
   /// "drop_in" for drop-in activities (services, choir practice, social sport, community meetups).
   final String listingType;
+
+  /// Optional Google Maps share link saved by the organiser (V83).
+  final String mapsUrl;
+
+  /// Event star rating average and count (V84).
+  final double? averageRating;
+  final int ratingCount;
 
   bool get isSeries => repeatRule.isNotEmpty;
 
@@ -297,6 +307,9 @@ class EvtixEvent {
       featured: featured,
       posterVersion: posterVersion,
       listingType: listingType,
+      mapsUrl: mapsUrl,
+      averageRating: averageRating,
+      ratingCount: ratingCount,
     );
   }
 
@@ -340,6 +353,9 @@ class EvtixEvent {
       featured: _b(json['featured']),
       posterVersion: json['posterVersion'] == null ? null : _i(json['posterVersion']),
       listingType: _s(json['listingType']),
+      mapsUrl: _s(json['mapsUrl']),
+      averageRating: _d(json['averageRating']),
+      ratingCount: _i(json['ratingCount']),
     );
   }
 }

@@ -7,7 +7,10 @@ import '../routes.dart';
 import '../scope.dart';
 import '../theme/brand.dart';
 import '../theme/controls.dart';
+import '../widgets/parity_bits.dart';
 import '../widgets/photos.dart';
+import '../logic/sectors.dart';
+import 'storefront_screen.dart';
 
 /// Market: a 2-column visual grid of live events, fan resale tickets and local shops,
 /// with horizontal category cards (including Churches and Activities) and a city filter.
@@ -22,7 +25,8 @@ class _MarketScreenState extends State<MarketScreen> {
   List<MarketListing> _all = const [];
   var _loading = true;
   var _error = '';
-  var _category = '';
+  var _sector = '';
+  var _sub = '';
   var _city = 'All SA';
   var _query = '';
   var _started = false;
@@ -83,14 +87,18 @@ class _MarketScreenState extends State<MarketScreen> {
   void _openSite(String path) =>
       EvtixScope.of(context).openUrl(Uri.parse(siteUrl(path)));
 
-  /// Sell sheet: Offer a service and Sell from a shop are separate, like the website.
+  var _moreWays = false;
+
+  /// Sell sheet: the 5 one-tap sector choices first (like the website Create sheet),
+  /// with the older options folded under "More ways to list".
   void _openSell() {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: EvtixColors.card,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
@@ -106,34 +114,84 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              for (final o in marketSellOptions)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
+                child: Text('List something — pick a sector', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+              for (final o in sectorCreateOptions)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
-                    key: Key('market-sell-${o.icon}'),
+                    key: Key('market-sector-${o.sector}'),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                       side: BorderSide(color: EvtixColors.line),
                     ),
-                    leading: Icon(switch (o.icon) {
-                      'service' => Icons.handyman_outlined,
-                      'shop' => Icons.storefront_outlined,
-                      'event' => Icons.event_outlined,
-                      _ => Icons.confirmation_number_outlined,
-                    }, color: EvtixColors.gold),
-                    title: Text(
-                      o.label,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+                    leading: Icon(sectorIcon(o.icon), color: EvtixColors.gold),
+                    title: Text(o.label, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(o.hint),
+                    trailing: const Icon(Icons.chevron_right, size: 18),
                     onTap: () {
                       Navigator.of(sheetContext).pop();
                       _openSite(o.path);
                     },
                   ),
                 ),
+              ListTile(
+                key: const Key('market-more-ways'),
+                dense: true,
+                title: Text(
+                  'More ways to list',
+                  style: TextStyle(color: EvtixColors.paperMuted, fontWeight: FontWeight.w700, fontSize: 13),
+                ),
+                trailing: Icon(_moreWays ? Icons.expand_less : Icons.expand_more),
+                onTap: () => setSheet(() => _moreWays = !_moreWays),
+              ),
+              if (_moreWays) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    key: const Key('market-sell-rsvp'),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: EvtixColors.line),
+                    ),
+                    leading: Icon(Icons.event_seat_outlined, color: EvtixColors.gold),
+                    title: const Text('Host a Party / RSVP', style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Parties, weddings & dinners with tables, theme checks & invites'),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _openSite(rsvpNewPath);
+                    },
+                  ),
+                ),
+                for (final o in marketSellOptions)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      key: Key('market-sell-${o.icon}'),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(color: EvtixColors.line),
+                      ),
+                      leading: Icon(switch (o.icon) {
+                        'service' => Icons.handyman_outlined,
+                        'shop' => Icons.storefront_outlined,
+                        'event' => Icons.event_outlined,
+                        _ => Icons.confirmation_number_outlined,
+                      }, color: EvtixColors.gold),
+                      title: Text(o.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      subtitle: Text(o.hint),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _openSite(o.path);
+                      },
+                    ),
+                  ),
+              ],
             ],
           ),
+        ),
         ),
       ),
     );
@@ -144,6 +202,12 @@ class _MarketScreenState extends State<MarketScreen> {
       Navigator.of(context).pushNamed(Routes.event, arguments: l.slug);
       return;
     }
+    if (l.kind == MarketKind.shop && l.shop != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => StorefrontScreen(listing: l)),
+      );
+      return;
+    }
     final base = publicSite.endsWith('/')
         ? publicSite.substring(0, publicSite.length - 1)
         : publicSite;
@@ -152,11 +216,10 @@ class _MarketScreenState extends State<MarketScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final shown = filterMarket(
-      _all,
-      category: _category,
-      city: _city,
-      query: _query,
+    final shown = filterMarketBySector(
+      filterMarket(_all, city: _city, query: _query),
+      sector: _sector,
+      subCategory: _sub,
     );
     return RefreshIndicator(
       color: EvtixColors.paper,
@@ -222,7 +285,7 @@ class _MarketScreenState extends State<MarketScreen> {
                     key: const Key('market-search'),
                     onChanged: (v) => setState(() => _query = v),
                     decoration: const InputDecoration(
-                      hintText: 'Search events, churches, activities and shops',
+                      hintText: 'Search events, restaurants, services, shops and churches',
                       prefixIcon: Icon(Icons.search),
                       isDense: true,
                     ),
@@ -231,7 +294,8 @@ class _MarketScreenState extends State<MarketScreen> {
               ),
             ),
           ),
-          SliverToBoxAdapter(child: _categoryStrip()),
+          SliverToBoxAdapter(child: _sectorStrip()),
+          if (_sector.isNotEmpty) SliverToBoxAdapter(child: _subStrip()),
           SliverToBoxAdapter(child: _cityStrip()),
           if (_loading)
             SliverToBoxAdapter(
@@ -257,9 +321,9 @@ class _MarketScreenState extends State<MarketScreen> {
                 padding: const EdgeInsets.all(16),
                 child: EvtixCard(
                   child: Text(
-                    _category.isEmpty
+                    _sector.isEmpty
                         ? 'No listings here yet. Try another city.'
-                        : 'No ${marketCategory(_category)?.label ?? ''} listings here yet. Try another city or category.',
+                        : 'No ${sectorBySlug(_sector)?.label ?? ''} listings here yet. Try another city or sector.',
                     key: const Key('market-empty'),
                   ),
                 ),
@@ -272,7 +336,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 crossAxisCount: 2,
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 0.74,
+                childAspectRatio: 0.62,
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, i) => _MarketTile(
@@ -288,62 +352,104 @@ class _MarketScreenState extends State<MarketScreen> {
     );
   }
 
-  Widget _categoryStrip() {
-    final cards = <(String, String, IconData)>[
-      ('', 'All', Icons.grid_view_rounded),
-      for (final c in marketCategories) (c.slug, c.shortLabel, _icon(c.slug)),
-    ];
-    return SizedBox(
-      height: 92,
-      child: ListView.separated(
-        key: const Key('market-categories'),
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-        itemCount: cards.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final (slug, label, icon) = cards[i];
-          final on = slug == _category;
-          return Semantics(
-            button: true,
-            selected: on,
-            child: InkWell(
-              key: Key('market-cat-${slug.isEmpty ? 'all' : slug}'),
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => setState(() => _category = slug),
-              child: Container(
-                width: 86,
-                decoration: BoxDecoration(
-                  color: EvtixColors.card,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: on ? EvtixColors.gold : EvtixColors.line,
-                    width: on ? 1.6 : 1,
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      icon,
-                      color: on ? EvtixColors.gold : EvtixColors.paperMuted,
-                      size: 24,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: on ? EvtixColors.gold : EvtixColors.paper,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+  Widget _pill({
+    required Key key,
+    required String label,
+    required bool on,
+    required VoidCallback onTap,
+    IconData? icon,
+  }) {
+    const richGold = Color(0xFFC5A880);
+    return Semantics(
+      button: true,
+      selected: on,
+      child: InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: on ? richGold.withValues(alpha: 0.16) : EvtixColors.card,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: on ? richGold : EvtixColors.line, width: on ? 1.6 : 1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 16, color: on ? richGold : EvtixColors.paperMuted),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: on ? richGold : EvtixColors.paper,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
                 ),
               ),
-            ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Row 1: All + the 5 sectors.
+  Widget _sectorStrip() {
+    final items = <(String, String, IconData)>[
+      ('', 'All', Icons.grid_view_rounded),
+      for (final s in sectors) (s.slug, s.label, sectorIcon(s.icon)),
+    ];
+    return SizedBox(
+      height: 56,
+      child: ListView.separated(
+        key: const Key('market-sectors'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final (slug, label, icon) = items[i];
+          return _pill(
+            key: Key('market-sector-pill-${slug.isEmpty ? 'all' : slug}'),
+            label: label,
+            icon: icon,
+            on: slug == _sector,
+            onTap: () => setState(() {
+              _sector = slug;
+              _sub = '';
+            }),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Row 2: one-tap sub-category pills for the chosen sector.
+  Widget _subStrip() {
+    final active = sectorBySlug(_sector);
+    if (active == null) return const SizedBox.shrink();
+    final items = <(String, String)>[
+      ('', 'All ${active.shortLabel}'),
+      for (final x in active.subcategories) (x.slug, x.label),
+    ];
+    return SizedBox(
+      height: 46,
+      child: ListView.separated(
+        key: const Key('market-subcategories'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        itemCount: items.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final (slug, label) = items[i];
+          return _pill(
+            key: Key('market-sub-${slug.isEmpty ? 'all' : slug}'),
+            label: label,
+            on: slug == _sub,
+            onTap: () => setState(() => _sub = slug),
           );
         },
       ),
@@ -381,17 +487,6 @@ class _MarketScreenState extends State<MarketScreen> {
     );
   }
 
-  static IconData _icon(String slug) => switch (slug) {
-    'tickets' => Icons.local_activity_outlined,
-    'churches' => Icons.church_outlined,
-    'activities' => Icons.explore_outlined,
-    'food' => Icons.restaurant_outlined,
-    'catering' => Icons.room_service_outlined,
-    'beauty' => Icons.content_cut,
-    'services' => Icons.handyman_outlined,
-    'fashion' => Icons.checkroom_outlined,
-    _ => Icons.storefront_outlined,
-  };
 }
 
 class _MarketTile extends StatelessWidget {
@@ -469,6 +564,41 @@ class _MarketTile extends StatelessWidget {
                         ),
                       ),
                     ],
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: SectorTag(
+                        key: Key('market-sector-tag-${listing.id}'),
+                        text: sectorPillLabel(SectorPlacement(listing.sector, listing.subCategory)),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        if (listing.kind != MarketKind.resale && listing.ratingCount > 0) ...[
+                          RatingBadge(
+                            key: Key('market-rating-${listing.id}'),
+                            average: listing.ratingAvg,
+                            count: listing.ratingCount,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Expanded(
+                          child: Text(
+                            sectorCta(listing.sector),
+                            key: Key('market-cta-${listing.id}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: const TextStyle(
+                              color: Color(0xFFC5A880),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),

@@ -79,8 +79,8 @@ void main() {
     expect(filterMarket(all, category: 'churches').map((l) => l.slug).toList(), ['b']);
   });
 
-  testWidgets('Market tab shows category cards, city filter and a 2-column grid', (tester) async {
-    tester.view.physicalSize = const Size(420, 900);
+  testWidgets('Market tab shows 5 sector pills, sub-category pills, city filter and a 2-column grid', (tester) async {
+    tester.view.physicalSize = const Size(1500, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final api = FakeApi(catalog: [
@@ -99,9 +99,13 @@ void main() {
     await tester.tap(find.text('Market'));
     await tester.pumpAndSettle();
 
-    for (final label in ['All', 'Tickets', 'Churches', 'Activities']) {
-      expect(find.byKey(Key('market-cat-${label.toLowerCase()}')), findsOneWidget);
+    final sectorScroll = find.descendant(of: find.byKey(const Key('market-sectors')), matching: find.byType(Scrollable));
+    for (final slug in ['all', 'events', 'restaurants', 'services', 'shops', 'churches']) {
+      final pill = find.byKey(Key('market-sector-pill-$slug'));
+      await tester.scrollUntilVisible(pill, 80, scrollable: sectorScroll);
+      expect(pill, findsOneWidget);
     }
+    expect(find.byKey(const Key('market-subcategories')), findsNothing);
     for (final city in ['All SA', 'Pretoria', 'Johannesburg', 'Cape Town', 'Durban']) {
       final chip = find.byKey(Key('market-city-${city.replaceAll(' ', '-')}'));
       await tester.scrollUntilVisible(chip, 80, scrollable: find.descendant(of: find.byKey(const Key('market-cities')), matching: find.byType(Scrollable)));
@@ -112,26 +116,37 @@ void main() {
     expect(find.byKey(const Key('market-tile-event-gig')), findsOneWidget);
     expect(find.textContaining('R 380 · Amapiano After Dark'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('market-cat-churches')));
-    await tester.pumpAndSettle();
+    Future<void> tapSector(String slug) async {
+      // Scroll the Market page back to the top so the sector pills are on screen.
+      await tester.drag(find.byKey(const Key('market-scroll')), const Offset(0, 800));
+      await tester.pumpAndSettle();
+      final pill = find.byKey(Key('market-sector-pill-$slug'));
+      await tester.tap(pill);
+      await tester.pumpAndSettle();
+    }
+
+    await tapSector('churches');
+    expect(find.byKey(const Key('market-subcategories')), findsOneWidget);
     expect(find.byKey(const Key('market-tile-event-church')), findsOneWidget);
     expect(find.byKey(const Key('market-tile-event-gig')), findsNothing);
 
-    await tester.tap(find.byKey(const Key('market-cat-activities')));
-    await tester.pumpAndSettle();
+    await tapSector('events');
+    expect(find.byKey(const Key('market-tile-event-gig')), findsOneWidget);
     expect(find.byKey(const Key('market-tile-event-yoga')), findsOneWidget);
     expect(find.textContaining('Free · Sunrise Yoga'), findsOneWidget);
+    final subScroll = find.descendant(of: find.byKey(const Key('market-subcategories')), matching: find.byType(Scrollable));
+    await tester.scrollUntilVisible(find.byKey(const Key('market-sub-sports-fitness')), 80, scrollable: subScroll);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('market-sub-sports-fitness')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('market-tile-event-yoga')), findsOneWidget);
+    expect(find.byKey(const Key('market-tile-event-gig')), findsNothing);
 
-    await tester.scrollUntilVisible(find.byKey(const Key('market-cat-food')), 80, scrollable: find.descendant(of: find.byKey(const Key('market-categories')), matching: find.byType(Scrollable)));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('market-cat-food')));
-    await tester.pumpAndSettle();
+    await tapSector('shops');
     expect(find.byKey(const Key('market-tile-shop-s1')), findsOneWidget);
 
-    await tester.drag(find.byKey(const Key('market-categories')), const Offset(600, 0));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('market-cat-all')));
-    await tester.pumpAndSettle();
+    await tapSector('all');
+    expect(find.byKey(const Key('market-subcategories')), findsNothing);
     await tester.scrollUntilVisible(find.byKey(const Key('market-city-Durban')), 80, scrollable: find.descendant(of: find.byKey(const Key('market-cities')), matching: find.byType(Scrollable)));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('market-city-Durban')));
