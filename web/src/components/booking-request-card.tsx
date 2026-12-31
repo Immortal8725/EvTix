@@ -13,6 +13,14 @@ import {
   respondBookingRequest,
   type BookingRequestItem,
 } from "@/lib/booking-requests";
+import { WhatsAppAlertLink } from "@/components/whatsapp-alert-link";
+import { bookingAlertMessage } from "@/lib/whatsapp";
+
+function bookingThreadUrl(threadId?: string | null): string {
+  const origin =
+    typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://www.azantix.co.za";
+  return origin + (threadId ? "/messages/" + encodeURIComponent(threadId) : "/messages");
+}
 
 type Props = {
   request: BookingRequestItem;
@@ -127,6 +135,24 @@ export function BookingRequestCard({
           {request.providerNote}
         </p>
       )}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <WhatsAppAlertLink
+          variant="outline"
+          label="Ping on WhatsApp"
+          text={bookingAlertMessage({
+            serviceTitle: request.serviceTitle,
+            shopName: request.shopName,
+            requestedDateLabel: request.requestedDate ? formatBookingDate(request.requestedDate) : null,
+            city: request.city,
+            budgetLabel: request.budgetCents != null ? formatBudgetZar(request.budgetCents) : null,
+            notes: request.notes,
+            status: request.status,
+            direction: request.direction,
+            url: bookingThreadUrl(request.threadId),
+          })}
+        />
+      </div>
 
       {error && (
         <p className="mt-2 text-xs font-medium text-[var(--danger)]">{error}</p>

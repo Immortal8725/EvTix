@@ -1,3 +1,10 @@
+/* Web Push notifications (push + notificationclick). */
+try {
+  importScripts("/sw-push.js");
+} catch (e) {
+  /* Push handlers are optional; the offline shell still works. */
+}
+
 /* Azantix service worker: keeps the ticket wallet and the gate usable with no signal. API calls are never cached here;
    tickets keep their own signed copy in localStorage. */
 const CACHE = "azantix-shell-v1";

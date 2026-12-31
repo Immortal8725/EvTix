@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, Check, Copy, Users, UtensilsCrossed, X } from "lucide-react";
 import { toast } from "sonner";
 import { getToken } from "@/lib/api";
+import { WhatsAppAlertLink } from "@/components/whatsapp-alert-link";
+import { restaurantReservationMessage } from "@/lib/whatsapp";
 import {
   buildInviteUrl,
   formatSeatSummary,
@@ -138,6 +140,18 @@ export function RestaurantReservationModal({
                 <Copy className="size-3.5" aria-hidden="true" />
                 Invite friends to your table
               </button>
+              <WhatsAppAlertLink
+                label="Share / Confirm on WhatsApp"
+                className="min-h-10"
+                text={restaurantReservationMessage({
+                  venueName: shopName,
+                  url: inviteUrl,
+                  date,
+                  time,
+                  partySize,
+                  tableName: tables.find((t) => t.id === selectedTableId)?.name ?? null,
+                })}
+              />
               <button
                 type="button"
                 onClick={() => {

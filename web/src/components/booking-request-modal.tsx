@@ -4,8 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Calendar, CheckCircle2, MapPin, MessageCircle, Sparkles, X } from "lucide-react";
 import { getToken } from "@/lib/api";
+import { WhatsAppAlertLink } from "@/components/whatsapp-alert-link";
+import { bookingAlertMessage } from "@/lib/whatsapp";
 import {
   createBookingRequest,
+  formatBookingDate,
   formatBudgetZar,
   parseRandsToCents,
 } from "@/lib/booking-requests";
@@ -186,6 +189,22 @@ export function BookingRequestModal({
                 <MessageCircle className="size-4" aria-hidden="true" />
                 View in Messages
               </Link>
+              <WhatsAppAlertLink
+                label="Ping on WhatsApp"
+                className="min-h-11 flex-1 !rounded-xl text-sm"
+                text={bookingAlertMessage({
+                  serviceTitle,
+                  shopName: shop.name,
+                  requestedDateLabel: requestedDate ? formatBookingDate(requestedDate) : null,
+                  city,
+                  budgetLabel: budgetText ? `R${budgetText}` : null,
+                  notes,
+                  direction: "OUTGOING",
+                  url:
+                    (typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://www.azantix.co.za") +
+                    (sentThreadId ? "/messages/" + encodeURIComponent(sentThreadId) : "/messages"),
+                })}
+              />
               <button
                 type="button"
                 onClick={onClose}
