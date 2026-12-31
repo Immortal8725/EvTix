@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -123,7 +124,8 @@ export default function CommunityFeedPage() {
         <p className="py-6 text-center text-sm text-muted">No posts yet. Start the conversation in {club.name}!</p>
       ) : (
         <ul className="space-y-3">
-          {posts.map((p) => (
+          <InfiniteList as="li">
+            {posts.map((p) => (
             <li key={p.id} className="card space-y-2 p-4">
               <Link href={"/u/" + encodeURIComponent(p.author.handle)} className="flex items-center gap-2.5">
                 <SocialAvatar name={p.author.displayName} src={p.author.avatarUrl} size="sm" />
@@ -138,6 +140,7 @@ export default function CommunityFeedPage() {
               {p.event && <SharedEventPreview card={p.event} />}
             </li>
           ))}
+          </InfiniteList>
         </ul>
       )}
     </div>

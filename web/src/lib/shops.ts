@@ -586,6 +586,7 @@ export async function fetchRankedFeed(params: {
 } = {}): Promise<RankedFeedResponse> {
   const mode: FeedMode = params.mode === "following" ? "following" : "for_you";
   const sp = new URLSearchParams();
+  sp.set("all", "true");
   sp.set("mode", mode);
   if (params.city?.trim()) sp.set("city", params.city.trim());
   if (params.role && params.role !== "ALL") sp.set("role", params.role);

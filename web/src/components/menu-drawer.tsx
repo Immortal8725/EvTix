@@ -368,6 +368,8 @@ export function MenuDrawerButton({ user }: { user: User | null }) {
                   { href: "/account/nearby-alerts", label: "Nearby alerts" },
                   { href: "/account/marketing", label: "Message preferences" },
                   { href: "/privacy", label: "Privacy notice" },
+                  { href: "/terms", label: "Terms of use" },
+                  { href: "/refund-policy", label: "Refund policy" },
                   { href: "/account/delete", label: "Delete my data" },
                 ])}
                 {section("subscriptions", "Subscriptions", BadgeCheck, [

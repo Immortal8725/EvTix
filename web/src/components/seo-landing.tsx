@@ -1,3 +1,4 @@
+import { InfiniteList } from "@/components/infinite-list";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { money, when } from "@/lib/api";
@@ -38,7 +39,8 @@ function EventList({ events, empty }: { events: Event[]; empty: string }) {
   if (!events.length) return <p className="card p-5 text-paper/75">{empty}</p>;
   return (
     <ul className="grid gap-4 md:grid-cols-2">
-      {events.map((e) => (
+      <InfiniteList as="li">
+        {events.map((e) => (
         <li key={e.id} className="card overflow-hidden">
           <Link href={`/events/${e.slug}`} className="block p-5 hover:text-gold">
             <p className="text-sm text-gold">{when(e.startDateTime)}</p>
@@ -50,6 +52,7 @@ function EventList({ events, empty }: { events: Event[]; empty: string }) {
           </Link>
         </li>
       ))}
+      </InfiniteList>
     </ul>
   );
 }

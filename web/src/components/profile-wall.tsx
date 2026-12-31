@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -181,7 +182,8 @@ export function ProfileWall({
         <p className="mt-4 text-sm text-muted">No posts yet.</p>
       ) : (
         <ul className="mt-4 grid gap-6 sm:grid-cols-2">
-          {posts.map((p) => {
+          <InfiniteList as="li">
+            {posts.map((p) => {
             const embed = safeEmbed(p.embedUrl);
             const share = p.watchUrl || pageUrl;
             return (
@@ -215,6 +217,7 @@ export function ProfileWall({
               </li>
             );
           })}
+          </InfiniteList>
         </ul>
       )}
     </section>

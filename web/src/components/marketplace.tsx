@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { Ticket } from "lucide-react";
 import { Banner } from "@/components/banner";
@@ -19,7 +20,8 @@ export function Marketplace({ listings }: { listings: ResaleListing[] }) {
   }
   return (
     <ul className="grid grid-cols-2 gap-0.5 border-t border-line md:grid-cols-3" aria-label="Resale listings">
-      {listings.map((l) => (
+      <InfiniteList as="li" loop>
+        {listings.map((l) => (
         <li key={l.id}>
           <Link href={`/resale/${l.id}`} className="group relative block aspect-[4/5] overflow-hidden bg-input" aria-label={`${l.event.title}, ${l.ticketType}, ${zar(l.askingPrice)}`}>
             <Banner src={l.event.bannerImageUrl} title={l.event.title} className="h-full transition-transform group-hover:scale-[1.02]" size="thumb" />
@@ -33,6 +35,7 @@ export function Marketplace({ listings }: { listings: ResaleListing[] }) {
           </Link>
         </li>
       ))}
+      </InfiniteList>
     </ul>
   );
 }

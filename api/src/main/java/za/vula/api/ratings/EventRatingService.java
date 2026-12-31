@@ -82,7 +82,7 @@ public class EventRatingService {
 				LEFT JOIN user_profiles up ON up.user_id = r.user_id
 				WHERE r.event_id = :eid
 				ORDER BY r.updated_at DESC, r.created_at DESC
-				LIMIT 50
+
 				""", Map.of("eid", e.id()), (rs, i) -> mapRating(rs));
 		Summary s = eventSummary(e.id());
 		Map<String, Object> out = new LinkedHashMap<>();
@@ -256,7 +256,7 @@ public class EventRatingService {
 				LEFT JOIN user_profiles up ON up.user_id = r.user_id
 				WHERE r.gathering_id = :gid
 				ORDER BY r.updated_at DESC, r.created_at DESC
-				LIMIT 50
+
 				""", Map.of("gid", g.id()), (rs, i) -> mapRating(rs));
 		Summary s = gatheringSummaries(List.of(g.id())).getOrDefault(g.id(), Summary.NONE);
 		boolean host = viewerId != null && viewerId.equals(g.hostUserId());

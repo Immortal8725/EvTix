@@ -143,7 +143,7 @@ public class SocialPostService {
 				params.addValue("role", norm);
 			}
 		}
-		sql.append(" ORDER BY p.created_at DESC LIMIT 60");
+		sql.append(" ORDER BY p.created_at DESC");
 		return db.query(sql.toString(), params, (rs, i) -> mapPostRow(rs));
 	}
 
@@ -324,7 +324,7 @@ public class SocialPostService {
 		String targetRole = u.get("user_role") == null ? "buyer" : String.valueOf(u.get("user_role"));
 
 		List<Map<String, Object>> wallPosts = db.query(
-				POST_SELECT_BASE + " WHERE p.author_user_id = :authorId ORDER BY p.created_at DESC LIMIT 60",
+				POST_SELECT_BASE + " WHERE p.author_user_id = :authorId ORDER BY p.created_at DESC",
 				new MapSqlParameterSource("authorId", targetUserId)
 						.addValue("viewerId", viewerUserId == null ? null : viewerUserId.toString()),
 				(rs, i) -> mapPostRow(rs));
@@ -362,7 +362,7 @@ public class SocialPostService {
 				JOIN organizers o ON o.id = e.organizer_id
 				WHERE o.user_id = :uid AND e.status = 'published'
 				ORDER BY e.start_date_time DESC
-				LIMIT 24
+
 				""", Map.of("uid", targetUserId), (rs, i) -> mapWallEvent(rs));
 
 		boolean canPostAsOrganizer = WallAndRepostRules.canPostAsOrganizer(targetRole, hasOrganizerRecord);

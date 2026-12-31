@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -49,7 +50,8 @@ export default function MyRefunds() {
       {d.postponedOffers.length > 0 && (
         <section className="space-y-3" aria-labelledby="offers">
           <h2 id="offers" className="font-display text-2xl">Events that moved</h2>
-          {d.postponedOffers.map((o) => (
+          <InfiniteList>
+            {d.postponedOffers.map((o) => (
             <div key={o.orderId} className="card space-y-2 p-5">
               <p className="font-semibold">{o.event}</p>
               <p className="text-sm text-paper/70">
@@ -58,12 +60,14 @@ export default function MyRefunds() {
               <Button variant="ghost" onClick={() => take(o)}>Refund me {zar(o.amount)}</Button>
             </div>
           ))}
+          </InfiniteList>
         </section>
       )}
       <section className="space-y-3" aria-labelledby="list">
         <h2 id="list" className="font-display text-2xl">Refund tracker</h2>
         {d.refunds.length === 0 && <p className="text-paper/70">No refunds yet.</p>}
-        {d.refunds.map((r) => (
+        <InfiniteList>
+          {d.refunds.map((r) => (
           <article key={r.id} className="card space-y-3 p-5">
             <div className="flex items-center justify-between gap-3">
               <p className="font-semibold">{r.event}</p>
@@ -84,6 +88,7 @@ export default function MyRefunds() {
             </ol>
           </article>
         ))}
+        </InfiniteList>
       </section>
     </div>
   );

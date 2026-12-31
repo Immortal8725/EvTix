@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -252,7 +253,8 @@ function MessagesInboxInner() {
 
         {results.length > 0 && (
           <ul className="mt-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-[var(--card-bg)] shadow-lg">
-            {results.map((p) => (
+            <InfiniteList as="li">
+              {results.map((p) => (
               <li key={p.userId} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <SocialAvatar name={p.displayName} src={p.avatarUrl} size="sm" />
@@ -271,6 +273,7 @@ function MessagesInboxInner() {
                 </button>
               </li>
             ))}
+            </InfiniteList>
           </ul>
         )}
       </div>
@@ -415,7 +418,8 @@ function MessagesInboxInner() {
           </div>
         ) : (
           <div className="space-y-3">
-            {bookingRequests.map((req) => (
+            <InfiniteList>
+              {bookingRequests.map((req) => (
               <BookingRequestCard
                 key={req.id}
                 request={req}
@@ -424,6 +428,7 @@ function MessagesInboxInner() {
                 onUpdated={handleBookingUpdated}
               />
             ))}
+            </InfiniteList>
           </div>
         )
       ) : loading ? (
@@ -442,7 +447,8 @@ function MessagesInboxInner() {
         </div>
       ) : (
         <ul className="divide-y divide-line/60">
-          {list.map((t) => {
+          <InfiniteList as="li">
+            {list.map((t) => {
             const unread = t.unreadCount > 0;
             return (
               <li key={t.id}>
@@ -480,6 +486,7 @@ function MessagesInboxInner() {
               </li>
             );
           })}
+          </InfiniteList>
         </ul>
       )}
 

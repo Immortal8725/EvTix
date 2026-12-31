@@ -224,7 +224,11 @@ public class SocialService {
 	}
 
 	public Map<String, Object> searchPeople(String query, int limit, UUID viewerId) {
-		int capped = SocialRules.clampLimit(limit, 24, 50);
+		return searchPeople(query, limit, viewerId, false);
+	}
+
+	public Map<String, Object> searchPeople(String query, int limit, UUID viewerId, boolean all) {
+		Integer capped = all ? null : SocialRules.clampLimit(limit, 24, 50);
 		String q = query == null ? "" : query.trim();
 		if (q.startsWith("@")) {
 			q = q.substring(1).trim();
@@ -267,13 +271,13 @@ public class SocialService {
 				  END,
 				  follower_count DESC,
 				  p.created_at DESC
-				LIMIT :limit
+				LIMIT CAST(:limit AS INTEGER)
 				""",
 				new MapSqlParameterSource("q", q)
 						.addValue("like", like)
 						.addValue("prefix", prefix)
 						.addValue("viewer", viewerId)
-						.addValue("limit", capped),
+						.addValue("limit", capped, java.sql.Types.INTEGER),
 				(rs, rowNum) -> mapProfileRow(rs, viewerId));
 
 		return Map.of("people", people, "query", q);
@@ -391,7 +395,6 @@ public class SocialService {
 				JOIN user_profiles p ON p.user_id = f.follower_id
 				WHERE f.following_id = :me AND f.status = 'ACCEPTED'
 				ORDER BY f.updated_at DESC
-				LIMIT 50
 				""",
 				Map.of("me", userId),
 				(rs, rowNum) -> {
@@ -613,7 +616,6 @@ public class SocialService {
 				JOIN user_profiles p ON p.user_id = m.author_id
 				WHERE m.mentioned_user_id = :me
 				ORDER BY m.created_at DESC
-				LIMIT 40
 				""",
 				Map.of("me", userId),
 				(rs, rowNum) -> {
@@ -642,7 +644,6 @@ public class SocialService {
 				WHERE sp.author_user_id = :me
 				  AND r.user_id <> :me
 				ORDER BY r.created_at DESC
-				LIMIT 40
 				""",
 				Map.of("me", userId),
 				(rs, rowNum) -> {
@@ -673,7 +674,6 @@ public class SocialService {
 				WHERE sp.author_user_id = :me
 				  AND c.author_user_id <> :me
 				ORDER BY c.created_at DESC
-				LIMIT 40
 				""",
 				Map.of("me", userId),
 				(rs, rowNum) -> {

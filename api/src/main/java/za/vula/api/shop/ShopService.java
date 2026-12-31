@@ -205,7 +205,7 @@ public class ShopService {
 		List<Map<String, Object>> items = listItemsForShop(shopId, isOwner);
 		List<Map<String, Object>> ratings = listRatingsForShop(shopId);
 		List<Map<String, Object>> posts = db.query(
-				SocialPostService.POST_SELECT_BASE + " WHERE p.shop_id = :shopId ORDER BY p.created_at DESC LIMIT 30",
+				SocialPostService.POST_SELECT_BASE + " WHERE p.shop_id = :shopId ORDER BY p.created_at DESC",
 				new MapSqlParameterSource("shopId", shopId)
 						.addValue("viewerId", viewerUserId == null ? null : viewerUserId.toString()),
 				(rs, i) -> SocialPostService.mapPostRow(rs));
@@ -652,7 +652,7 @@ public class ShopService {
 				LEFT JOIN user_profiles up ON up.user_id = r.user_id
 				WHERE r.shop_id = :shopId
 				ORDER BY r.updated_at DESC
-				LIMIT 50
+
 				""", Map.of("shopId", shopId), (rs, i) -> {
 			Map<String, Object> m = new LinkedHashMap<>();
 			m.put("id", rs.getObject("id", UUID.class).toString());

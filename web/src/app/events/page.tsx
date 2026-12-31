@@ -1,3 +1,4 @@
+import { InfiniteList } from "@/components/infinite-list";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Banner } from "@/components/banner";
@@ -147,7 +148,8 @@ export default async function EventsIndexPage({ searchParams }: { searchParams: 
           </p>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {events.map((e) => (
+            <InfiniteList as="li" resetKey={city + "|" + cat} pageSize={24}>
+              {events.map((e) => (
               <li key={e.id} className="overflow-hidden rounded-2xl border border-line bg-card">
                 <Link href={`/events/${e.slug}`} className="block hover:border-gold">
                   <div className="relative h-40 bg-card">
@@ -167,6 +169,7 @@ export default async function EventsIndexPage({ searchParams }: { searchParams: 
                 </Link>
               </li>
             ))}
+            </InfiniteList>
           </ul>
         )}
       </section>

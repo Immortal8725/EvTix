@@ -1,3 +1,4 @@
+import { InfiniteList } from "@/components/infinite-list";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { pageMeta } from "@/lib/page-meta";
@@ -37,7 +38,8 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
         <p className="mt-2 text-sm text-paper/70">{venue.city}</p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        {events.map((e) => (
+        <InfiniteList>
+          {events.map((e) => (
           <Link key={e.id} href={`/events/${e.slug}`} className="card overflow-hidden hover:border-gold/40">
             <Banner src={e.bannerImageUrl} title={e.title} className="h-36" />
             <div className="p-4">
@@ -46,6 +48,7 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
             </div>
           </Link>
         ))}
+        </InfiniteList>
       </div>
     </div>
   );

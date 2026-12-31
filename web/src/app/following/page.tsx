@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import { EventLikeButton } from "@/components/event-like-button";
 import { Banner } from "@/components/banner";
 import Link from "next/link";
@@ -40,7 +41,8 @@ export default function FollowingPage() {
         <h2 id="following-updates" className="font-display text-2xl">Latest posts</h2>
         {(data.posts?.length ?? 0) > 0 ? (
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {data.posts?.map((post) => (
+            <InfiniteList as="li">
+              {data.posts?.map((post) => (
               <li key={post.id} className="space-y-2 rounded-2xl border border-line bg-card p-4 text-sm">
                 <Link className="font-semibold hover:underline" href={profilePath(post.profile.kind, post.profile.slug)}>
                   {post.profile.name}
@@ -53,6 +55,7 @@ export default function FollowingPage() {
                 </div>
               </li>
             ))}
+            </InfiniteList>
           </ul>
         ) : (
           <p className="mt-2 text-sm text-muted">No posts from your follows yet.</p>
@@ -64,7 +67,8 @@ export default function FollowingPage() {
           <p className="mt-2 text-sm text-muted">Nothing announced yet. We&apos;ll tell you the moment something is.</p>
         ) : (
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {data.events.map((e) => (
+            <InfiniteList as="li">
+              {data.events.map((e) => (
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-card p-3">
                 <Link href={`/events/${e.slug}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl hover:underline">
                   <span className="block h-16 w-16 shrink-0 overflow-hidden rounded-xl">
@@ -79,6 +83,7 @@ export default function FollowingPage() {
                 <EventLikeButton eventId={e.id} />
               </li>
             ))}
+            </InfiniteList>
           </ul>
         )}
       </section>
@@ -88,7 +93,8 @@ export default function FollowingPage() {
           <p className="mt-2 text-sm text-muted">You&apos;re not following anyone yet. Tap Follow on an event, artist or venue page.</p>
         ) : (
           <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
-            {data.profiles.map((p) => (
+            <InfiniteList as="li">
+              {data.profiles.map((p) => (
               <li key={p.kind + p.id}>
                 <Link href={profilePath(p.kind, p.slug)} className="flex items-center justify-between p-4 hover:bg-card">
                   <span className="font-semibold">{p.name}</span>
@@ -96,6 +102,7 @@ export default function FollowingPage() {
                 </Link>
               </li>
             ))}
+            </InfiniteList>
           </ul>
         )}
       </section>

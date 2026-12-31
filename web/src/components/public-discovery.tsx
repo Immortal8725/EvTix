@@ -1,5 +1,8 @@
 "use client";
 
+import { InfiniteSentinel } from "@/components/infinite-sentinel";
+import { canLoop, hasInfiniteMore, infiniteItems, nextInfiniteCount } from "@/lib/infinite-items";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
@@ -192,10 +195,10 @@ export function PublicDiscovery({ mode, events, query = "", city: initialCity = 
             : search || city || venue || category !== "all" ? "No events match those filters." : "No upcoming public events are listed right now."}
         </p>}
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {shownEvents.slice(0, shown).map((e) => {
+          {infiniteItems(shownEvents, shown, canLoop(shownEvents.length, !search.trim() && !pinSlugs), (e) => e.id).map(({ item: e, key }, i) => {
             const distance = "distanceKm" in e && typeof e.distanceKm === "number" ? distanceLabel(e.distanceKm) : "";
             return (
-              <li key={e.id} className="card flex min-w-0 overflow-hidden">
+              <li key={key} data-infinite-loop-start={i === shownEvents.length ? "" : undefined} className="card flex min-w-0 overflow-hidden">
                 <Link href={`/events/${encodeURIComponent(e.slug)}`} className="flex min-w-0 flex-1 flex-col">
                   <Banner src={e.bannerImageUrl} title={e.title} className="h-36" />
                   <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
@@ -210,9 +213,14 @@ export function PublicDiscovery({ mode, events, query = "", city: initialCity = 
             );
           })}
         </ul>
-        {shownEvents.length > shown && (
-          <button type="button" onClick={() => setShown((n) => n + PAGE)} className={action}>Show more ({shownEvents.length - shown} left)</button>
-        )}
+        <InfiniteSentinel
+          hasMore={hasInfiniteMore(shown, shownEvents.length, !search.trim() && !pinSlugs)}
+          batch={JSON.stringify([shown, search, city, venue, category, radius, pinSlugs])}
+          itemCount={shownEvents.length}
+          onLoadMore={() => setShown((n) => nextInfiniteCount(n, shownEvents.length, PAGE, !search.trim() && !pinSlugs))}
+          firstRepeat={canLoop(shownEvents.length, !search.trim() && !pinSlugs) && shown > shownEvents.length ? shownEvents.length : null}
+          fallbackLabel={shownEvents.length > shown ? 'Show more (' + (shownEvents.length - shown) + ' left)' : 'Show more'}
+        />
       </section>
     </div>
   );

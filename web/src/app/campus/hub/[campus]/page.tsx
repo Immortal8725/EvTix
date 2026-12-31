@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -78,7 +79,8 @@ export default function CampusHub() {
         </div>
         {!list.length && <p className="text-paper/70">Nothing here yet. Check back soon.</p>}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((e) => (
+          <InfiniteList>
+            {list.map((e) => (
             <Link key={e.id} href={`/events/${e.slug}`} className="card block p-4 hover:border-gold">
               <p className="font-semibold">{e.title}</p>
               <p className="text-xs text-paper/70">{shortDate(e.startDateTime)}{e.venue ? ` · ${e.venue}` : ""}</p>
@@ -90,6 +92,7 @@ export default function CampusHub() {
               </div>
             </Link>
           ))}
+          </InfiniteList>
         </div>
       </section>
 
@@ -97,7 +100,8 @@ export default function CampusHub() {
         <h2 className="text-xs uppercase tracking-[0.2em] text-paper/70">Societies and organisations</h2>
         {!d.societies.length && <p className="text-paper/70">No approved societies yet. <Link href="/campus/societies" className="text-gold">Start one →</Link></p>}
         <div className="grid gap-4 sm:grid-cols-2">
-          {d.societies.map((s) => (
+          <InfiniteList>
+            {d.societies.map((s) => (
             <div key={s.id} className="card flex gap-4 p-4">
               {s.logoUrl ? <img src={s.logoUrl} alt="" className="h-12 w-12 rounded-full object-cover" /> : <div className="grid h-12 w-12 place-items-center rounded-full bg-gold/20 font-display">{s.name[0]}</div>}
               <div className="min-w-0">
@@ -112,6 +116,7 @@ export default function CampusHub() {
               </div>
             </div>
           ))}
+          </InfiniteList>
         </div>
       </section>
     </div>

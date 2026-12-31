@@ -1,5 +1,8 @@
 "use client";
 
+import { InfiniteSentinel } from "@/components/infinite-sentinel";
+import { canLoop, hasInfiniteMore, infiniteItems, nextInfiniteCount } from "@/lib/infinite-items";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -792,7 +795,7 @@ function FeedPoster({ src, title }: { src?: string | null; title: string }) {
   );
 }
 
-function FeedPost({ event }: { event: FeedEvent }) {
+function FeedPost({ event, loopStart = false }: { event: FeedEvent; loopStart?: boolean }) {
   const page = eventPath(event);
   const external = isExternal(event);
   const action = feedTicketAction(event, (n) => money(n, event.currency || "ZAR"));
@@ -800,7 +803,7 @@ function FeedPost({ event }: { event: FeedEvent }) {
   const account = organiser?.businessName || event.title;
   const [commentsOpen, setCommentsOpen] = useState(false);
   return (
-    <article className="border-b border-line pb-4" aria-label={event.title}>
+    <article className="border-b border-line pb-4" aria-label={event.title} data-infinite-loop-start={loopStart ? "" : undefined}>
       <header className="flex items-center gap-3 px-4 py-3">
         <Link href={page} className="size-11 shrink-0 overflow-hidden rounded-full bg-gold p-0.5" aria-hidden="true" tabIndex={-1}>
           <Banner src={event.bannerImageUrl} title={event.title} className="h-full rounded-full" size="thumb" />
@@ -925,7 +928,7 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
     return (
       <>
         {storiesStrip}
-        <HomeCommunityPosts />
+        <HomeCommunityPosts loop />
       </>
     );
 
@@ -937,18 +940,18 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
       <HomeCommunityPosts />
 
       <div className="mx-auto flex w-full max-w-xl flex-col">
-        {posts.slice(0, shown).map((e) => (
-          <FeedPost key={e.id} event={e} />
+        {infiniteItems(posts, shown, true, (e) => e.id).map(({ item: e, key }, i) => (
+          <FeedPost key={key} event={e} loopStart={posts.length >= 6 && i === posts.length} />
         ))}
-        {shown < posts.length && (
-          <button
-            type="button"
-            onClick={() => setShown((n) => n + PAGE)}
-            className="mx-auto my-5 inline-flex min-h-11 items-center rounded-full border border-line px-5 text-sm font-semibold text-paper hover:border-gold"
-          >
-            Show more events
-          </button>
-        )}
+        <InfiniteSentinel
+          hasMore={hasInfiniteMore(shown, posts.length, true)}
+          batch={shown}
+          itemCount={posts.length}
+          disabled={open !== null}
+          onLoadMore={() => setShown((n) => nextInfiniteCount(n, posts.length, PAGE, true))}
+          firstRepeat={canLoop(posts.length, true) && shown > posts.length ? posts.length : null}
+          fallbackLabel="Show more events"
+        />
       </div>
 
       {open !== null && <StoryViewer stories={stories} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}

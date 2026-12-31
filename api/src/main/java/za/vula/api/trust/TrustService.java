@@ -70,7 +70,7 @@ public class TrustService {
 		List<Map<String, Object>> rows = db.queryForList("""
 				SELECT r.id, r.rating, r.comment, r.created_at, coalesce(u.first_name, 'Guest') AS name
 				FROM event_reviews r JOIN users u ON u.id = r.user_id
-				WHERE r.event_id = ? AND r.status = 'visible' ORDER BY r.created_at DESC LIMIT 50
+				WHERE r.event_id = ? AND r.status = 'visible' ORDER BY r.created_at DESC
 				""", eventId);
 		Map<String, Object> out = summary(rows);
 		boolean canReview = false;
@@ -91,7 +91,7 @@ public class TrustService {
 		List<Map<String, Object>> rows = db.queryForList("""
 				SELECT r.id, r.rating, r.comment, r.created_at, coalesce(u.first_name, 'Guest') AS name, e.title AS event_title, e.slug AS event_slug
 				FROM event_reviews r JOIN users u ON u.id = r.user_id JOIN events e ON e.id = r.event_id
-				WHERE r.organizer_id = ? AND r.status = 'visible' ORDER BY r.created_at DESC LIMIT 50
+				WHERE r.organizer_id = ? AND r.status = 'visible' ORDER BY r.created_at DESC
 				""", o.getId());
 		return summary(rows);
 	}

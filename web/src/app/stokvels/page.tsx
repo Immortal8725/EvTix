@@ -1,3 +1,4 @@
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { fetchStokvels } from "@/lib/server";
 import { zar } from "@/lib/api";
@@ -16,7 +17,8 @@ export default async function StokvelsPage() {
         </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        {pools.map((s) => (
+        <InfiniteList>
+          {pools.map((s) => (
           <Link key={s.id} href={`/stokvels/${s.id}`} className="card p-5 hover:border-gold/40">
             <h2 className="font-display text-3xl">{s.name}</h2>
             <p className="text-sm text-paper/70">{s.event.title}</p>
@@ -25,6 +27,7 @@ export default async function StokvelsPage() {
             </p>
           </Link>
         ))}
+        </InfiniteList>
       </div>
       {!pools.length && <p className="text-paper/70">No open pools. Start one from an event page.</p>}
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -50,12 +51,14 @@ export default function OrganiserPage() {
         New events show up in the app. WhatsApp only if you opted in. {getToken() ? "" : "Sign in to follow."}
       </p>
       <div className="grid gap-3">
-        {profile.events.map((event) => (
+        <InfiniteList>
+          {profile.events.map((event) => (
           <Link key={event.id} href={`/events/${event.slug}`} className="card block p-4">
             <p className="text-xs text-gold">{when(event.startDateTime)} · {event.city}</p>
             <p className="font-display text-2xl">{event.title}</p>
           </Link>
         ))}
+        </InfiniteList>
       </div>
       <EventReviews organiserSlug={profile.slug} />
     </div>

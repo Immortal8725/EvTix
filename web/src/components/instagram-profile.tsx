@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -954,7 +955,8 @@ export function InstagramProfile({
                 </div>
               ) : (
                 <div className="grid grid-cols-3 gap-0.5 sm:gap-1">
-                  {posts.map((post) => {
+                  <InfiniteList pageSize={12}>
+                    {posts.map((post) => {
                     const tile = classifyGridTile(post);
                     return (
                       <button
@@ -1006,6 +1008,7 @@ export function InstagramProfile({
                       </button>
                     );
                   })}
+                  </InfiniteList>
                 </div>
               )}
             </div>
@@ -1125,7 +1128,8 @@ export function InstagramProfile({
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
                     Hosted events
                   </h2>
-                  {wall.events.map((ev) => (
+                  <InfiniteList>
+                    {wall.events.map((ev) => (
                     <Link
                       key={ev.id}
                       href={"/events/" + encodeURIComponent(ev.slug)}
@@ -1141,6 +1145,7 @@ export function InstagramProfile({
                       <span className="shrink-0 text-xs font-semibold text-[var(--gold-text)]">Tickets →</span>
                     </Link>
                   ))}
+                  </InfiniteList>
                 </div>
               )}
 
@@ -1149,7 +1154,8 @@ export function InstagramProfile({
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-muted">
                     Reposts
                   </h2>
-                  {reposts.map((post) => (
+                  <InfiniteList>
+                    {reposts.map((post) => (
                     <WallPostCard
                       key={post.id}
                       post={post}
@@ -1166,6 +1172,7 @@ export function InstagramProfile({
                       onShare={(p) => setSharePost(p)}
                     />
                   ))}
+                  </InfiniteList>
                 </div>
               )}
 

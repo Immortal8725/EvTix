@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import { WallPostCard } from "@/components/wall-post-card";
 import { messageSellerHref } from "@/lib/market-grid";
 import { isServiceProfile, managePathForProfile } from "@/lib/listing-modes";
@@ -557,7 +558,8 @@ export function ShopStorefront({ slug }: { slug: string }) {
               <section key={category} className="space-y-3">
                 <h3 className="font-display text-xl text-paper">{category}</h3>
                 <div className="space-y-3">
-                  {catItems.map((item) => (
+                  <InfiniteList>
+                    {catItems.map((item) => (
                     <MenuItemCard
                       key={item.id}
                       item={item}
@@ -574,6 +576,7 @@ export function ShopStorefront({ slug }: { slug: string }) {
                       }
                     />
                   ))}
+                  </InfiniteList>
                 </div>
               </section>
             ))

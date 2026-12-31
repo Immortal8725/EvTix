@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Bell, Grid3x3, Heart, Lock, QrCode, Repeat2, Ticket as TicketIcon, UserPlus } from "lucide-react";
@@ -318,7 +319,8 @@ export default function TicketsPage() {
       {signedIn && !ticketsFailed && tab === "tickets" && (mine.length ? (
         <>
           <div className="grid grid-cols-3 gap-0.5">
-            {mine.map((tk) => (
+            <InfiniteList>
+              {mine.map((tk) => (
               <div key={tk.id} className="min-w-0 bg-card">
                 <Link href={"/tickets/" + tk.id} className="relative block aspect-square overflow-hidden bg-input" aria-label={tk.event.title}>
                   <Banner src={tk.event.bannerImageUrl} title={tk.event.title} className="h-full" size="thumb" />
@@ -331,6 +333,7 @@ export default function TicketsPage() {
                 {tk.status === "valid" && <div className="px-1.5 pb-1"><PhonelessTicket ticketId={tk.id} /></div>}
               </div>
             ))}
+            </InfiniteList>
           </div>
           <p className="px-4 py-3 text-center text-xs"><a className="text-gold underline" href="/account/lost-phone">{t("tickets.lostPhone")}</a></p>
         </>
@@ -338,7 +341,8 @@ export default function TicketsPage() {
 
       {signedIn && tab === "following" && (events.length ? (
         <div className="grid grid-cols-3 gap-0.5">
-          {events.map((e) => (
+          <InfiniteList>
+            {events.map((e) => (
             <Link key={e.id} href={"/events/" + encodeURIComponent(e.slug)} className="relative block aspect-square overflow-hidden bg-input" aria-label={e.title}>
               <Banner src={e.bannerImageUrl} title={e.title} className="h-full" size="thumb" />
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-1.5 pb-1 pt-5 text-[11px] font-semibold leading-tight text-white">
@@ -347,6 +351,7 @@ export default function TicketsPage() {
               </span>
             </Link>
           ))}
+          </InfiniteList>
         </div>
       ) : <EmptyGrid icon={<Heart className="size-7" aria-hidden="true" />} text="No events from your follows yet." href="/explore?view=people" cta="Find people to follow" />)}
 

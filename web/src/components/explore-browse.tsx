@@ -1,5 +1,7 @@
 "use client";
 
+import { InfiniteSentinel } from "@/components/infinite-sentinel";
+
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -73,29 +75,48 @@ export function ExploreBrowse({ initialFilters, initial, cities }: { initialFilt
     router.replace(q ? `${pathname}?view=filters&${q}` : `${pathname}?view=filters`, { scroll: false });
   }, [f, pathname, router]);
 
+  const sequence = useRef(0);
+  const inFlight = useRef(false);
+  const [settledFilters, setSettledFilters] = useState<Filters | null>(initial ? initialFilters : null);
+  const [failedPage, setFailedPage] = useState<number | null>(null);
+  const pendingFilters = settledFilters !== f;
+
   const load = useCallback(
     async (p: number) => {
+      if (p > 0 && inFlight.current) return;
+      const seq = ++sequence.current;
+      inFlight.current = true;
       const filters = f;
       const { query } = apiQuery(filters, { page: p });
       setLoading(true);
       setError("");
+      setFailedPage(null);
       try {
         const token = f.campus === "mine" ? getToken() : null;
-        const res = await fetch(`/api/v1/events/browse?${query}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        const res = await fetch("/api/v1/events/browse?" + query, { headers: token ? { Authorization: "Bearer " + token } : {} });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error((body as { error?: string }).error || "Could not load events");
+        const next = body as Page;
+        if (!Array.isArray(next.events)) throw new Error("Could not load events");
+        if (seq !== sequence.current) return;
         if (p === 0) {
-          setData(body as Page);
+          setData(next);
           setExtra([]);
         } else {
-          setExtra((x) => [...x, ...(body as Page).events]);
-          setData((d) => (d ? { ...d, hasMore: (body as Page).hasMore } : (body as Page)));
+          setExtra((x) => [...x, ...next.events]);
+          setData((d) => (d ? { ...d, hasMore: next.hasMore && next.events.length > 0 } : next));
         }
         setPage(p);
       } catch (e) {
+        if (seq !== sequence.current) return;
+        setFailedPage(p);
         setError(e instanceof Error ? e.message : "Could not load events");
       } finally {
-        setLoading(false);
+        if (seq === sequence.current) {
+          inFlight.current = false;
+          setLoading(false);
+          setSettledFilters(f);
+        }
       }
     },
     [f],
@@ -106,12 +127,28 @@ export function ExploreBrowse({ initialFilters, initial, cities }: { initialFilt
       first.current = false;
       return;
     }
+    // Ignore any response for the previous filters, including during the debounce.
+    sequence.current++;
+    inFlight.current = true;
     const t = setTimeout(() => load(0), 250);
-    return () => clearTimeout(t);
+    const requests = sequence;
+    const busy = inFlight;
+    return () => {
+      clearTimeout(t);
+      requests.current++;
+      busy.current = false;
+    };
   }, [load]);
 
   const count = activeCount(f);
-  const events = useMemo(() => [...(data?.events || []), ...extra], [data, extra]);
+  const events = useMemo(() => {
+    const seen = new Set<string>();
+    return [...(data?.events || []), ...extra].filter((e) => {
+      if (seen.has(e.id)) return false;
+      seen.add(e.id);
+      return true;
+    });
+  }, [data, extra]);
   const total = data?.total ?? 0;
 
   return (
@@ -195,7 +232,7 @@ export function ExploreBrowse({ initialFilters, initial, cities }: { initialFilt
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
 
-      {!loading && events.length === 0 && !error && (
+      {!loading && !pendingFilters && events.length === 0 && !error && (
         <div className="card space-y-2 p-6 text-center">
           <p className="font-display text-2xl">Nothing matches yet</p>
           <p className="text-paper/70">{count ? "Try removing a chip or widening the distance." : "New events are on the way. Check back soon."}</p>
@@ -226,13 +263,24 @@ export function ExploreBrowse({ initialFilters, initial, cities }: { initialFilt
           </Link>
         ))}
       </div>
-      {data?.hasMore && (
+      {error && (failedPage === 0 || !data) ? (
         <div className="text-center">
-          <button type="button" disabled={loading} onClick={() => load(page + 1)} className="rounded-full bg-action px-5 py-2 font-semibold text-action-fg disabled:opacity-70">
-            {loading ? "Loading…" : "Show more"}
+          <button type="button" disabled={loading || pendingFilters} onClick={() => void load(0)} className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-sm font-semibold text-paper hover:border-gold">
+            Try again
           </button>
         </div>
-      )}
+      ) : data && (pendingFilters ? data.hasMore : true) ? (
+        <InfiniteSentinel
+          hasMore={data.hasMore}
+          batch={JSON.stringify([page, filtersToQuery(f)])}
+          itemCount={pendingFilters ? 0 : events.length}
+          loading={!pendingFilters && loading}
+          disabled={pendingFilters}
+          error={error}
+          onLoadMore={() => load(page + 1)}
+          fallbackLabel="Show more"
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import { useCallback, useEffect, useState } from "react";
 import { Star } from "lucide-react";
 import { api, getToken } from "@/lib/api";
@@ -275,7 +276,8 @@ export function RatingsReviews({
         </div>
       ) : (
         <ul className="space-y-2">
-          {data.ratings.map((r) => (
+          <InfiniteList as="li">
+            {data.ratings.map((r) => (
             <li key={r.id} className="rounded-2xl border border-line bg-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
@@ -306,6 +308,7 @@ export function RatingsReviews({
               )}
             </li>
           ))}
+          </InfiniteList>
         </ul>
       )}
     </section>

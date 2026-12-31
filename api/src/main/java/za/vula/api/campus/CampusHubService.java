@@ -30,7 +30,7 @@ public class CampusHubService {
 		List<Map<String, Object>> societies = db.queryForList("""
 				SELECT s.id, s.name, s.slug, s.about, s.kind, s.logo_url AS "logoUrl", s.whatsapp_url AS "whatsappUrl", s.instagram, s.website,
 				  (SELECT COUNT(*) FROM society_members m WHERE m.society_id = s.id) AS members
-				FROM campus_societies s WHERE s.campus = :c AND s.status = 'approved' ORDER BY members DESC, s.name LIMIT 100""", p);
+				FROM campus_societies s WHERE s.campus = :c AND s.status = 'approved' ORDER BY members DESC, s.name""", p);
 		List<Map<String, Object>> events = db.queryForList("""
 				SELECT e.id, e.title, e.slug, e.category, e.venue_name AS venue, e.start_date_time AS "startDateTime", e.banner_image_url AS "bannerUrl",
 				  e.attendance_register AS "attendance", e.listing_type AS "listingType", s.name AS society, s.kind AS "societyKind",
@@ -43,7 +43,7 @@ public class CampusHubService {
 				      WHERE lower(trim(tag.name)) = lower(:c))
 				    OR (nullif(trim(e.campus), '') IS NULL AND s.status = 'approved' AND lower(trim(s.campus)) = lower(:c))
 				  )
-				ORDER BY e.start_date_time LIMIT 120""", p);
+				ORDER BY e.start_date_time""", p);
 		List<Map<String, Object>> society = new ArrayList<>(), faith = new ArrayList<>(), free = new ArrayList<>(), attendance = new ArrayList<>();
 		for (Map<String, Object> e : events) {
 			if (e.get("society") != null) society.add(e);

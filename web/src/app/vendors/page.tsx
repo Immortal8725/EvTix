@@ -1,3 +1,4 @@
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { fetchJobs } from "@/lib/server";
 import { zar } from "@/lib/api";
@@ -16,7 +17,8 @@ export default async function VendorsPage() {
         </p>
       </div>
       <div className="space-y-3">
-        {jobs.map((j) => (
+        <InfiniteList>
+          {jobs.map((j) => (
           <Link key={j.id} href={`/vendors/${j.id}`} className="card block p-5 hover:border-gold/40">
             <p className="text-xs uppercase text-gold">{j.trade}</p>
             <h2 className="font-display text-3xl">{j.title}</h2>
@@ -26,6 +28,7 @@ export default async function VendorsPage() {
             </p>
           </Link>
         ))}
+        </InfiniteList>
         {!jobs.length && <p className="text-paper/70">No open briefs. Organisers post from the dashboard.</p>}
         <p className="text-sm"><Link href="/vendor" className="text-gold">Vendor? Open your portal to quote →</Link></p>
       </div>

@@ -56,7 +56,7 @@ public class DmService {
 				WHERE (t.user_a_id = :me OR t.user_b_id = :me)
 				  AND t.status <> 'DECLINED'
 				ORDER BY coalesce((SELECT max(m.created_at) FROM dm_messages m WHERE m.thread_id = t.id), t.updated_at) DESC
-				LIMIT 100
+
 				""",
 				Map.of("me", me),
 				(rs, rowNum) -> {
