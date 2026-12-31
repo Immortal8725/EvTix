@@ -361,6 +361,8 @@ export type MarketListing = {
   pricePrefix: string;
   ratingAvg?: number | null;
   ratingCount?: number | null;
+  /** Admin-controlled Verified badge (V85) for shop listings. */
+  isVerified?: boolean;
   startDateTime?: string | null;
   urgent: boolean;
   urgentText?: string | null;
@@ -401,6 +403,7 @@ export type MarketShopSource = MarketShopInput & {
   logoUrl?: string | null;
   ratingAvg?: number | null;
   ratingCount?: number | null;
+  isVerified?: boolean;
   minPriceCents?: number | null;
   maxGuests?: number | null;
   urgentMaxGuests?: number | null;
@@ -451,6 +454,7 @@ export function shopToListing(s: MarketShopSource): MarketListing {
     pricePrefix: "From ",
     ratingAvg: s.ratingAvg ?? null,
     ratingCount: s.ratingCount ?? null,
+    isVerified: s.isVerified === true,
     urgent: !!(s.urgentAvailable || s.urgentBackupAvailable),
     maxGuests: Math.max(s.maxGuests ?? 0, s.urgentMaxGuests ?? 0) || null,
     hasAddons: items.some((i) => Array.isArray((i as { addons?: unknown[] }).addons) && ((i as { addons?: unknown[] }).addons?.length ?? 0) > 0)

@@ -35,6 +35,7 @@ import {
 import { isServiceProfile, type ListingMode } from "@/lib/listing-modes";
 import { classifyShop } from "@/lib/market-categories";
 import { SectorPills, SectorTag } from "@/components/sector-pills";
+import { VerifiedBadge } from "@/components/verified-badge";
 import {
   parseSectorParams,
   placeShop,
@@ -575,8 +576,9 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
                     </span>
                   </div>
 
-                  <h3 className="mt-2.5 font-display text-xl text-paper group-hover:text-[var(--gold-text)]">
+                  <h3 className="mt-2.5 flex flex-wrap items-center gap-1.5 font-display text-xl text-paper group-hover:text-[var(--gold-text)]">
                     {shop.name}
+                    <VerifiedBadge verified={shop.isVerified} />
                   </h3>
                   <p className="mt-1 line-clamp-2 text-sm text-muted">{shop.bio || (isServices ? "Local Azantix service provider" : "Local Azantix shop")}</p>
 

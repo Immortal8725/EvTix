@@ -45,6 +45,8 @@ export type RsvpGathering = {
   rateable?: boolean;
   averageRating?: number | null;
   ratingCount?: number | null;
+  /** Verified badge (V85) when the linked restaurant or church profile is admin-verified. */
+  isVerified?: boolean;
   createdAt?: string | null;
   // Optional summary fields on /mine
   tableCount?: number;

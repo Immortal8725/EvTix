@@ -710,6 +710,10 @@ public class ShopService {
 		m.put("latitude", rs.getObject("latitude", Double.class));
 		m.put("longitude", rs.getObject("longitude", Double.class));
 		m.put("mapsUrl", rs.getString("maps_url"));
+		// Admin-controlled Verified badge (V85).
+		boolean verified = rs.getBoolean("is_verified");
+		m.put("isVerified", verified);
+		m.put("verifiedAt", verified ? rs.getObject("verified_at", OffsetDateTime.class) : null);
 		m.put("createdAt", rs.getObject("created_at", OffsetDateTime.class));
 		m.put("updatedAt", rs.getObject("updated_at", OffsetDateTime.class));
 		return m;

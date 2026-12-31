@@ -13,6 +13,7 @@ import { EventCommunityPhotos } from "@/components/event-community-photos";
 import { EventGallery } from "@/components/event-gallery";
 import { EventReviews } from "@/components/event-reviews";
 import { EventRatingSummary, OrganiserRatingBadge, RatingsReviews } from "@/components/ratings-reviews";
+import { VerifiedBadge } from "@/components/verified-badge";
 import { PlanWithFriendsButton, SendEventButton } from "@/components/social-phases-ui";
 import { EventSupport } from "@/components/event-support";
 import { Badge } from "@/components/ui";
@@ -138,11 +139,14 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               <span className="flex size-full items-center justify-center rounded-full border-2 border-[var(--bg)] bg-input text-xs font-semibold text-paper">{event.organizer.businessName.trim().charAt(0).toUpperCase()}</span>
             </Link>
             <div className="min-w-0">
+              <span className="flex min-w-0 items-center gap-1.5">
               {event.organizer.slug ? (
                 <Link href={`/o/${event.organizer.slug}`} className="block truncate text-sm font-semibold text-paper hover:text-gold">{event.organizer.businessName}</Link>
               ) : (
                 <p className="truncate text-sm font-semibold text-paper">{event.organizer.businessName}</p>
               )}
+              <VerifiedBadge verified={event.organizer.isVerified} showLabel={false} label="Verified organiser" />
+              </span>
               <p className="truncate text-xs text-muted">{event.venueName}, {event.city}</p>
             </div>
             <OrganiserRatingBadge eventId={event.id} />

@@ -50,6 +50,7 @@ import {
   type MarketResaleSource,
 } from "@/lib/market-categories";
 import { SectorPills, SectorTag } from "@/components/sector-pills";
+import { VerifiedBadge } from "@/components/verified-badge";
 import {
   SECTOR_CREATE_OPTIONS,
   parseSectorParams,
@@ -640,6 +641,11 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
                   {l.kind !== "resale" && (l.ratingCount ?? 0) > 0 && (
                     <span className="mt-1 flex">
                       <RatingBadge average={l.ratingAvg} count={l.ratingCount} />
+                    </span>
+                  )}
+                  {l.kind === "shop" && l.isVerified === true && (
+                    <span className="mt-1 flex">
+                      <VerifiedBadge verified />
                     </span>
                   )}
                   {placements.get(l.id) && (

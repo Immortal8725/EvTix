@@ -58,8 +58,18 @@ export default function DeleteMyData() {
       <p className="text-xs uppercase tracking-[0.2em] text-gold">POPIA</p>
       <h1 className="font-display text-4xl">Delete my account and data</h1>
       <LegalDraftNotice />
+      <section className="card space-y-2 p-4" aria-labelledby="delete-steps">
+        <h2 id="delete-steps" className="font-display text-xl">How to delete your account</h2>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-paper/80">
+          <li>Sign in with the mobile number of the account you want deleted.</li>
+          <li>Optionally tell us why you are leaving.</li>
+          <li>Tick the confirmation and tap <strong>Request deletion</strong>.</li>
+          <li>Follow your request on this page. You can withdraw it while it is still open.</li>
+        </ol>
+        <p className="text-xs text-paper/70">You can also reach this page from Profile → Delete my account.</p>
+      </section>
       <p className="text-sm text-paper/75">
-        We remove your name, number, email, ID number and profile. Orders and payments are kept for tax law, but no longer name you.{" "}
+        We remove your name, number, email, ID number and profile. Reviews, review photos or a listing you own can be removed too if you ask for that in your request. Orders and payments are kept for as long as tax law requires (normally five years), but no longer name you. Deletion is normally completed within 30 days.{" "}
         <Link href="/privacy#delete" className="text-gold hover:underline">How deletion works</Link>
       </p>
 

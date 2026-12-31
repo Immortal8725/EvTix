@@ -7,6 +7,7 @@ import { whatsAppHref } from "@/lib/share";
 import { Badge } from "@/components/ui";
 import { FollowButton } from "@/components/follow-button";
 import { RatingBadge } from "@/components/ratings-reviews";
+import { VerifiedBadge } from "@/components/verified-badge";
 import { ProfileWall } from "@/components/profile-wall";
 import { KIND_LABEL, Profile, profilePath, shareText } from "@/lib/profiles";
 
@@ -41,6 +42,7 @@ export function ProfileView({ initial, pageUrl }: { initial: Profile; pageUrl: s
           </p>
           <h1 className="font-display text-4xl sm:text-5xl">
             {p.name}{" "}
+            {p.kind === "organiser" && <VerifiedBadge verified={p.verified} label="Verified organiser" className="text-sm" />}
             {p.kind === "artist" && p.verified && (
               <span title="Verified by Azantix" aria-label="Verified" className="align-middle text-base">
                 <Badge tone="moss">Verified</Badge>
