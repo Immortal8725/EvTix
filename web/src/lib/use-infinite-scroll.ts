@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { isAutomaticLoadingBlocked, isFeedPaused, useAutomaticLoadingBlocked } from "./scroll-arrows";
 
 export type InfiniteScrollOptions = {
   hasMore: boolean;
@@ -18,6 +19,7 @@ const supportedOnServer = () => true;
 
 export function useInfiniteScroll(options: InfiniteScrollOptions) {
   const { hasMore, batch, loading = false, disabled = false, error = false } = options;
+  const paused = useAutomaticLoadingBlocked();
   const browserSupport = useSyncExternalStore(subscribe, supportedInBrowser, supportedOnServer);
   const [observerFailed, setObserverFailed] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -46,7 +48,7 @@ export function useInfiniteScroll(options: InfiniteScrollOptions) {
   const loadMore = useCallback(async () => {
     const o = latest.current;
     const g = gate.current;
-    if (!o.hasMore || o.loading || o.disabled || g.locked) return;
+    if (!o.hasMore || o.loading || o.disabled || g.locked || isFeedPaused()) return;
 
     const token = ++g.token;
     g.locked = true;
@@ -78,7 +80,7 @@ export function useInfiniteScroll(options: InfiniteScrollOptions) {
   const failed = Boolean(error) || loadFailed;
 
   useEffect(() => {
-    if (!node || !hasMore || loading || disabled || failed || !supported) return;
+    if (!node || !hasMore || loading || disabled || failed || !supported || paused) return;
 
     let active = true;
     let observer: IntersectionObserver | null = null;
@@ -87,7 +89,7 @@ export function useInfiniteScroll(options: InfiniteScrollOptions) {
         (entries) => {
           if (!active) return;
           const o = latest.current;
-          if (o.error || gate.current.failed) return;
+          if (o.error || gate.current.failed || isAutomaticLoadingBlocked()) return;
           if (entries.some((entry) => entry.isIntersecting && entry.target === node)) {
             observer?.disconnect();
             void loadMore();
@@ -105,7 +107,7 @@ export function useInfiniteScroll(options: InfiniteScrollOptions) {
       active = false;
       observer?.disconnect();
     };
-  }, [node, hasMore, batch, loading, disabled, failed, supported, loadMore]);
+  }, [node, hasMore, batch, loading, disabled, failed, supported, loadMore, paused]);
 
   return {
     ref: setNode,

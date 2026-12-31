@@ -218,7 +218,9 @@ export function PublicDiscovery({ mode, events, query = "", city: initialCity = 
           batch={JSON.stringify([shown, search, city, venue, category, radius, pinSlugs])}
           itemCount={shownEvents.length}
           onLoadMore={() => setShown((n) => nextInfiniteCount(n, shownEvents.length, PAGE, !search.trim() && !pinSlugs))}
-          firstRepeat={canLoop(shownEvents.length, !search.trim() && !pinSlugs) && shown > shownEvents.length ? shownEvents.length : null}
+          looping={canLoop(shownEvents.length, !search.trim() && !pinSlugs)}
+          remaining={Math.max(0, shownEvents.length - shown)}
+          onLoadAll={() => setShown(shownEvents.length)}
           fallbackLabel={shownEvents.length > shown ? 'Show more (' + (shownEvents.length - shown) + ' left)' : 'Show more'}
         />
       </section>

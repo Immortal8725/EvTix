@@ -146,7 +146,7 @@ export function useAutoHideChrome(route: string, forced = false): boolean {
     const finiteEnd = (maxY: number, y: number) => {
       if (maxY <= CHROME_TOP || maxY - y > END_DISTANCE) return false;
       const pending = Array.from(document.querySelectorAll('[data-testid="infinite-sentinel"]'));
-      return !pending.some((el) => isVisible(el) && el.getAttribute("data-infinite-failed") !== "true");
+      return !pending.some((el) => isVisible(el) && el.getAttribute("data-infinite-failed") !== "true" && el.getAttribute("data-infinite-paused") !== "true");
     };
 
     const publish = () => {
@@ -287,6 +287,7 @@ export function useAutoHideChrome(route: string, forced = false): boolean {
           if (record.type === "attributes") {
             const el = record.target as Element;
             if (el.matches(selector) || el.matches("dialog")) relevant = true;
+            if (record.attributeName === "data-infinite-paused") relevant = true;
             continue;
           }
           if (Array.from(record.addedNodes).some(matches) || Array.from(record.removedNodes).some(matches)) relevant = true;
@@ -303,7 +304,7 @@ export function useAutoHideChrome(route: string, forced = false): boolean {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ["open", "hidden", "aria-modal", "data-chrome-lock"],
+        attributeFilter: ["open", "hidden", "aria-modal", "data-chrome-lock", "data-infinite-paused"],
       });
     }
     schedule();

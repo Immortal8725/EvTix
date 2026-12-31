@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { ChromeContext, notifyChromeRoute, useAutoHideChrome } from "@/lib/use-auto-hide-chrome";
+import { ChromeContext, isAutoHideExcluded, notifyChromeRoute, useAutoHideChrome } from "@/lib/use-auto-hide-chrome";
 import { api, captureReferral, captureSource, clearSession, getToken, getUser, saveUser, setSession, SESSION_EVENT, type AuthResult, type User } from "@/lib/api";
 import { needsUserRefresh } from "@/lib/session";
 import { supportEmail } from "@/lib/site";
@@ -18,6 +18,7 @@ import { HomeBottomNav, HOME_TABS, tabActive } from "@/components/home-bottom-na
 import { CreateSheet, CreateTriggerButton } from "@/components/create-sheet";
 import { NewPostComposerHost } from "@/components/new-post-composer";
 import { MenuDrawerButton } from "@/components/menu-drawer";
+import { ScrollArrows } from "@/components/scroll-arrows";
 
 type Menu = "events" | "account" | "workspace";
 
@@ -332,7 +333,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main id="main" tabIndex={-1} className={`w-full flex-1 bg-page pb-20 text-paper md:pb-0 ${path === "/" ? "" : "mx-auto max-w-6xl px-4 py-6"}`}>{holdTool ? <p className="py-10 text-center text-sm text-muted">Loading…</p> : children}</main>
-      <footer className={`border-t border-[var(--line)] bg-page px-4 pb-24 text-center text-xs text-muted ${social ? "py-4 md:pb-4" : "py-8 md:pb-8"}`}>
+      <footer data-site-footer className={`border-t border-[var(--line)] bg-page px-4 pb-24 text-center text-xs text-muted ${social ? "py-4 md:pb-4" : "py-8 md:pb-8"}`}>
         {social ? (
           <nav aria-label="Footer" className="mx-auto flex max-w-md flex-wrap justify-center gap-x-4 gap-y-1">
             <Link href="/help" className="hover:text-gold">Help</Link>
@@ -367,6 +368,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </p>
       </footer>
       <HomeBottomNav />
+      {!isAutoHideExcluded(path) && <ScrollArrows key={path} />}
       <CreateSheet open={desktopCreateOpen} onClose={() => setDesktopCreateOpen(false)} />
       <NewPostComposerHost />
       <Suspense fallback={null}><ChromeQueryRoute /></Suspense>
