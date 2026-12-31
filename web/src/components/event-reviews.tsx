@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, getToken } from "@/lib/api";
@@ -89,7 +90,8 @@ export function EventReviews({ eventId, organiserSlug, hideWhenEmpty }: { eventI
         <p className="text-sm text-paper/75">{organiserSlug ? "Reviews from past events show here." : "Reviews open to ticket holders once the event is over."}</p>
       )}
       <ul className="space-y-2">
-        {data.reviews.slice(0, 6).map((r) => (
+        <InfiniteList as="li">
+          {data.reviews.map((r) => (
           <li key={r.id} className="card p-4">
             <p className="text-sm">
               <span className="text-gold-2" aria-label={`${r.rating} out of 5`}>{stars(r.rating)}</span>{" "}
@@ -100,6 +102,7 @@ export function EventReviews({ eventId, organiserSlug, hideWhenEmpty }: { eventI
             <CommentReactions id={r.id} about={r.name + "'s review"} returnPath={returnPath} />
           </li>
         ))}
+        </InfiniteList>
       </ul>
       {data.reviews.length > 0 && <p className="text-xs text-paper/70">Your reactions are private and kept on this device only. No counts are shown.</p>}
     </section>

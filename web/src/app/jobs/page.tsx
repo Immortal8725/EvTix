@@ -1,3 +1,4 @@
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { BriefcaseBusiness, Brush, Camera, Clapperboard, Disc3, DoorOpen, Footprints, Grid3x3, LayoutGrid, Lightbulb, Mic, Shield, Sparkles, Speaker, Stethoscope, UsersRound, Video, Wine, Wrench, type LucideIcon } from "lucide-react";
 import { Banner } from "@/components/banner";
@@ -78,7 +79,8 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
         <section aria-label="Open calls">
           {needs.length ? (
             <div className="grid grid-cols-2 gap-0.5 md:grid-cols-3">
-              {needs.map((need) => (
+              <InfiniteList loop resetKey={String(role || "")}>
+                {needs.map((need) => (
                 <Link key={need.id} href={"/jobs/needs/" + need.id} className="group relative block aspect-[4/5] overflow-hidden bg-input" aria-label={crewLabel(need.role) + " for " + need.eventTitle}>
                   <Banner src={posters.get(need.eventId)} title={need.eventTitle} className="h-full transition-transform group-hover:scale-[1.02]" size="thumb" />
                   <span className="absolute left-1.5 top-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white">{crewLabel(need.role)} · {crewLabel(need.shift)}</span>
@@ -89,6 +91,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
                   </span>
                 </Link>
               ))}
+              </InfiniteList>
             </div>
           ) : (
             <Empty text="No open calls for this role yet. Organisers post them from the desk." />
@@ -100,7 +103,8 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
         <section aria-label="People on the roster" className="px-4 pt-3">
           {people.length ? (
             <ul className="grid gap-2 sm:grid-cols-2">
-              {people.map((person) => (
+              <InfiniteList as="li" loop resetKey={String(role || "")}>
+                {people.map((person) => (
                 <li key={person.id} className="flex gap-3 rounded-2xl border border-line bg-card p-3">
                   <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-gold p-0.5" aria-hidden="true">
                     <span className="flex size-full items-center justify-center rounded-full border-2 border-[var(--bg)] bg-input font-semibold text-paper">{person.name.trim().charAt(0).toUpperCase()}</span>
@@ -113,6 +117,7 @@ export default async function CrewPage({ searchParams }: { searchParams: Promise
                   </div>
                 </li>
               ))}
+              </InfiniteList>
             </ul>
           ) : (
             <Empty text="No one on the roster for this role yet." />

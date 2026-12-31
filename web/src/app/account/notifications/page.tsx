@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -539,14 +540,18 @@ function NotificationsInner() {
           {newItems.length > 0 && (
             <section aria-label="New notifications">
               <h2 className="px-4 pb-1 pt-2 text-sm font-bold text-paper">New</h2>
-              <ul className="divide-y divide-line/60">{newItems.map(renderItem)}</ul>
+              <ul className="divide-y divide-line/60"><InfiniteList as="li">
+                {newItems.map(renderItem)}
+              </InfiniteList></ul>
             </section>
           )}
 
           {earlierItems.length > 0 && (
             <section aria-label="Earlier notifications">
               <h2 className="px-4 pb-1 pt-2 text-sm font-bold text-paper">Earlier</h2>
-              <ul className="divide-y divide-line/60">{earlierItems.map(renderItem)}</ul>
+              <ul className="divide-y divide-line/60"><InfiniteList as="li">
+                {earlierItems.map(renderItem)}
+              </InfiniteList></ul>
             </section>
           )}
         </div>

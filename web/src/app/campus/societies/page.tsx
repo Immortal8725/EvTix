@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -63,7 +64,8 @@ export default function SocietiesPage() {
       {d.mine.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-xs uppercase tracking-[0.2em] text-paper/70">Societies you lead</h2>
-          {d.mine.map((m) => (
+          <InfiniteList>
+            {d.mine.map((m) => (
             <div key={m.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
                 <p className="font-semibold">{m.name}</p>
@@ -75,6 +77,7 @@ export default function SocietiesPage() {
               </div>
             </div>
           ))}
+          </InfiniteList>
         </section>
       )}
 
@@ -82,7 +85,8 @@ export default function SocietiesPage() {
         <section className="space-y-3">
           <h2 className="text-xs uppercase tracking-[0.2em] text-paper/70">On {d.campus}</h2>
           {!d.societies.length && <p className="text-paper/70">No approved societies yet. Start the first one below.</p>}
-          {d.societies.map((s) => (
+          <InfiniteList>
+            {d.societies.map((s) => (
             <div key={s.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
               <div className="min-w-0">
                 <p className="font-semibold">{s.name}</p>
@@ -98,6 +102,7 @@ export default function SocietiesPage() {
               )}
             </div>
           ))}
+          </InfiniteList>
         </section>
       )}
 

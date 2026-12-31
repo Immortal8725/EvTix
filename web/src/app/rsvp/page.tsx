@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -116,7 +117,8 @@ export default function MyRsvpsPage() {
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
-                {hosted.map((g) => (
+                <InfiniteList>
+                  {hosted.map((g) => (
                   <article key={g.id} className="flex flex-col justify-between rounded-2xl border border-line bg-card p-4">
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -186,6 +188,7 @@ export default function MyRsvpsPage() {
                     </div>
                   </article>
                 ))}
+                </InfiniteList>
               </div>
             )}
           </section>
@@ -198,7 +201,8 @@ export default function MyRsvpsPage() {
               </p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
-                {invited.map((g) => (
+                <InfiniteList>
+                  {invited.map((g) => (
                   <Link
                     key={g.id}
                     href={g.invitePath || `/rsvp/${encodeURIComponent(g.slug)}`}
@@ -225,6 +229,7 @@ export default function MyRsvpsPage() {
                     </p>
                   </Link>
                 ))}
+                </InfiniteList>
               </div>
             )}
           </section>

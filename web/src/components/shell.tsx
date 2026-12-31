@@ -288,6 +288,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   )}
                   {!user && menuLink("/login", "Sign in")}
                   {menuLink("/refunds", "Refunds")}
+                  {menuLink("/privacy", "Privacy notice")}
+                  {menuLink("/terms", "Terms of use")}
+                  {menuLink("/refund-policy", "Refund policy")}
+                  {menuLink("/account/delete", "Delete my data")}
                   <section aria-label="More from Azantix" className="mt-1 border-t border-line">
                     <p className={groupLabel}>More from Azantix</p>
                     {menuLink("/organizer", "For organisers")}
@@ -319,6 +323,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <Link href="/help" className="hover:text-gold">Help</Link>
             <Link href="/privacy" className="hover:text-gold">Privacy</Link>
             <Link href="/terms" className="hover:text-gold">Terms</Link>
+            <Link href="/refund-policy" className="hover:text-gold">Refund policy</Link>
+            <Link href="/account/delete" className="hover:text-gold">Delete my data</Link>
           </nav>
         ) : (
         <>
@@ -333,6 +339,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/affiliate" className="hover:text-gold">Affiliates</Link>
           <Link href="/privacy" className="hover:text-gold">Privacy notice</Link>
           <Link href="/terms" className="hover:text-gold">Terms of use</Link>
+          <Link href="/refund-policy" className="hover:text-gold">Refund policy</Link>
           <Link href="/account/delete" className="hover:text-gold">Delete my data</Link>
         </nav>
         </>

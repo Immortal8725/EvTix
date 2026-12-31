@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -81,7 +82,8 @@ export default function SquadsPage() {
         </div>
       ) : (
         <ul className="space-y-3">
-          {squads.map((sq) => (
+          <InfiniteList as="li">
+            {squads.map((sq) => (
             <li key={sq.id}>
               <Link href={"/squads/" + sq.id} className="card block p-4 transition-colors hover:border-gold">
                 <div className="flex items-start justify-between gap-3">
@@ -101,6 +103,7 @@ export default function SquadsPage() {
               </Link>
             </li>
           ))}
+          </InfiniteList>
         </ul>
       )}
 

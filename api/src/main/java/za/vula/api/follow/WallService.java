@@ -31,7 +31,7 @@ public class WallService {
 		List<Map<String, Object>> out = new ArrayList<>();
 		for (Map<String, Object> r : db.queryForList("SELECT w.*, e.slug AS event_slug, e.title AS event_title FROM wall_posts w"
 				+ " LEFT JOIN events e ON e.id = w.event_id AND e.status = 'published' AND coalesce(e.student_gated, false) = false"
-				+ " WHERE w.kind = :k AND w.profile_id = :p AND w.status = 'live' AND (w.event_id IS NULL OR e.id IS NOT NULL) ORDER BY w.created_at DESC LIMIT 30",
+				+ " WHERE w.kind = :k AND w.profile_id = :p AND w.status = 'live' AND (w.event_id IS NULL OR e.id IS NOT NULL) ORDER BY w.created_at DESC",
 				FollowService.p().addValue("k", kind).addValue("p", profileId))) {
 			out.add(view(r));
 		}
@@ -91,7 +91,7 @@ public class WallService {
 				LEFT JOIN events e ON e.id = w.event_id AND e.status = 'published'
 				    AND coalesce(e.student_gated, false) = false
 				WHERE w.status = 'live' AND (w.event_id IS NULL OR e.id IS NOT NULL)
-				ORDER BY w.created_at DESC, w.id DESC LIMIT 30
+				ORDER BY w.created_at DESC, w.id DESC
 				""";
 		for (Map<String, Object> r : db.queryForList(sql, FollowService.p().addValue("u", user.getId()))) {
 			Map<String, Object> m = view(r);

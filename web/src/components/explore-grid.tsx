@@ -1,5 +1,8 @@
 "use client";
 
+import { InfiniteSentinel } from "@/components/infinite-sentinel";
+import { canLoop, hasInfiniteMore, infiniteItems, nextInfiniteCount } from "@/lib/infinite-items";
+
 import Link from "next/link";
 import { SectorPills } from "@/components/sector-pills";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -229,7 +232,7 @@ export function ExploreGrid({
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const next = new Map<string, DOMRect>();
     for (const li of Array.from(grid.children) as HTMLElement[]) {
-      const id = li.dataset.id;
+      const id = li.dataset.loopKey || li.dataset.id;
       if (!id) continue;
       const rect = li.getBoundingClientRect();
       next.set(id, rect);
@@ -250,7 +253,9 @@ export function ExploreGrid({
   }, [ranked, shown, tab]);
 
   const rankedIds = useMemo(() => ranked.map((r) => r.event.id), [ranked]);
-  const rankedKey = rankedIds.join("|") + "#" + shown;
+  const loop = canLoop(rankedIds.length, !q);
+  const firstPass = Math.min(shown, rankedIds.length);
+  const rankedKey = rankedIds.join("|") + "#" + firstPass;
   const byId = useMemo(() => new Map(ranked.map((r) => [r.event.id, r])), [ranked]);
   const [rotation, setRotation] = useState<RotationState>(() => initialRotation([], 0));
   const [fade, setFade] = useState<{ slot: number; phase: "out" | "in" } | null>(null);
@@ -272,7 +277,7 @@ export function ExploreGrid({
   }, [previewId]);
 
   useEffect(() => {
-    setRotation(initialRotation(rankedIds, shown));
+    setRotation(initialRotation(rankedIds, firstPass));
     setFade(null);
     cursorRef.current = 0;
     // Reset the visible window when the ranked list or page size changes.
@@ -535,9 +540,12 @@ export function ExploreGrid({
               onScroll={markInteract}
             >
               {(() => {
-                const slotIds = rotation.slots.length ? rotation.slots : rankedIds.slice(0, shown);
-                const layout = mosaicSlots(slotIds.length);
-                return slotIds.map((id, i) => {
+                const baseSlots = rotation.slots.length ? rotation.slots : rankedIds.slice(0, shown);
+                const entries = loop && shown > baseSlots.length && baseSlots.length === rankedIds.length
+                  ? infiniteItems(baseSlots, shown, true, (id) => id)
+                  : infiniteItems(baseSlots, baseSlots.length, false, (id) => id);
+                const layout = mosaicSlots(entries.length);
+                return entries.map(({ item: id, key: entryKey }, i) => {
                   const r = byId.get(id);
                   if (!r) return null;
                   const e = r.event;
@@ -547,8 +555,10 @@ export function ExploreGrid({
                   const fadingIn = fade?.slot === i && fade.phase === "in";
                   return (
                     <li
-                      key={i}
+                      key={entryKey}
                       data-id={e.id}
+                      data-loop-key={entryKey}
+                      data-infinite-loop-start={loop && i === rankedIds.length ? "" : undefined}
                       data-slot={i}
                       className={
                         "explore-float-cell " +
@@ -610,13 +620,15 @@ export function ExploreGrid({
               })()}
             </ul>
           )}
-          {matches.length > shown && (
-            <div className="px-4 py-5 text-center">
-              <button type="button" onClick={() => setShown((n) => n + PAGE)} className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-sm font-semibold text-paper hover:border-gold">
-                Show more ({matches.length - shown} left)
-              </button>
-            </div>
-          )}
+          <InfiniteSentinel
+            hasMore={hasInfiniteMore(shown, matches.length, loop)}
+            batch={JSON.stringify([shown, q, quick])}
+            itemCount={matches.length}
+            disabled={!ready || previewIndex >= 0 || rotation.slots.length !== Math.min(shown, rankedIds.length)}
+            onLoadMore={() => setShown((n) => nextInfiniteCount(n, matches.length, PAGE, loop))}
+            firstRepeat={loop && shown > matches.length ? matches.length : null}
+            fallbackLabel={matches.length > shown ? 'Show more (' + (matches.length - shown) + ' left)' : 'Show more'}
+          />
         </>
       )}
 

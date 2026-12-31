@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -588,7 +589,8 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
         </div>
       ) : (
         <ul className="grid grid-cols-2 gap-x-2.5 gap-y-4 px-4 sm:grid-cols-3 lg:grid-cols-4" data-testid="market-grid">
-          {results.map((l) => {
+          <InfiniteList as="li" loop={!filters.q.trim()} resetKey={JSON.stringify([filters, sectorSel, tab, quick])} pageSize={24}>
+            {results.map((l) => {
             const cat = marketCategory(l.category)!;
             const Icon = ICONS[cat.icon];
             const cap = marketCaption(l);
@@ -657,6 +659,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
               </li>
             );
           })}
+          </InfiniteList>
         </ul>
       )}
 

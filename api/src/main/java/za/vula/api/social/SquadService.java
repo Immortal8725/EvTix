@@ -57,7 +57,7 @@ public class SquadService {
 				LEFT JOIN events e ON e.id = s.event_id
 				WHERE sm.user_id = :me
 				ORDER BY s.updated_at DESC, s.created_at DESC
-				LIMIT 50
+
 				""",
 				Map.of("me", me),
 				(rs, rowNum) -> {

@@ -145,7 +145,7 @@ public class FollowService {
 		};
 		return events("SELECT " + EVENT_COLS + " FROM events e WHERE " + where
 				+ " AND e.status = 'published' AND e.start_date_time > now() AND coalesce(e.student_gated, false) = false"
-				+ " ORDER BY e.start_date_time LIMIT 50", p().addValue("id", id).addValue("slug", slug));
+				+ " ORDER BY e.start_date_time", p().addValue("id", id).addValue("slug", slug));
 	}
 
 	private List<Map<String, Object>> events(String sql, MapSqlParameterSource params) {
@@ -280,7 +280,7 @@ public class FollowService {
 				+ " e.organizer_id IN (SELECT organizer_id FROM organizer_follows WHERE user_id = :u)"
 				+ " OR e.id IN (SELECT ea.event_id FROM event_artists ea JOIN profile_follows f ON f.kind = 'artist' AND f.profile_id = ea.artist_id WHERE f.user_id = :u)"
 				+ " OR e.venue_slug IN (SELECT v.slug FROM venues v JOIN profile_follows f ON f.kind = 'venue' AND f.profile_id = v.id WHERE f.user_id = :u))"
-				+ " ORDER BY e.start_date_time LIMIT 100", ps);
+				+ " ORDER BY e.start_date_time", ps);
 		return Map.of("profiles", profiles, "events", evs);
 	}
 

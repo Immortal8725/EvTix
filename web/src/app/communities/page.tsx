@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -114,7 +115,8 @@ export default function CommunitiesPage() {
         </div>
       ) : (
         <ul className="space-y-3">
-          {items.map((c) => (
+          <InfiniteList as="li" loop={!query.trim()} resetKey={JSON.stringify([category, query])}>
+            {items.map((c) => (
             <li key={c.id} className="card flex items-start justify-between gap-3 p-4">
               <Link href={"/communities/" + encodeURIComponent(c.slug)} className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -139,6 +141,7 @@ export default function CommunitiesPage() {
               </button>
             </li>
           ))}
+          </InfiniteList>
         </ul>
       )}
 

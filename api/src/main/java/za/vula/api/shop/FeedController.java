@@ -24,9 +24,10 @@ public class FeedController {
 			@RequestParam(required = false) String mode,
 			@RequestParam(required = false) String city,
 			@RequestParam(required = false) String role,
-			@RequestParam(required = false) Integer limit) {
+			@RequestParam(required = false) Integer limit,
+			@RequestParam(defaultValue = "false") boolean all) {
 		UUID viewerId = AuthUser.optional().map(AuthUser::id).orElse(null);
-		return feed.feed(viewerId, mode, city, role, limit);
+		return feed.feed(viewerId, mode, city, role, limit, all);
 	}
 
 	@PostMapping("/api/v1/posts/{id}/feedback")

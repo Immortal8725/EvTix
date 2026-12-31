@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -287,7 +288,8 @@ export function PostsFeed() {
         </div>
       ) : (
         <div className="-mx-4 flex flex-col sm:mx-0">
-          {(linkedId && posts.some((p) => p.id === linkedId)
+          <InfiniteList loop={!linkedId} resetKey={JSON.stringify([mode, role, city, linkedId])} pageSize={8}>
+            {(linkedId && posts.some((p) => p.id === linkedId)
             ? [...posts.filter((p) => p.id === linkedId), ...posts.filter((p) => p.id !== linkedId)]
             : posts
           ).map((post) => (
@@ -309,6 +311,7 @@ export function PostsFeed() {
               onShare={(p) => setSharePost(p)}
             />
           ))}
+          </InfiniteList>
         </div>
       )}
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api, getToken, getUser, when } from "@/lib/api";
@@ -45,7 +46,8 @@ export function MemoryWall({ eventId, readOnly = false }: { eventId: string; min
         {readOnly ? "Photos previously shared at this event." : "Checked-in ticket holders can share photos after the event, with organiser approval."}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
-        {posts.map((p) => (
+        <InfiniteList>
+          {posts.map((p) => (
           <figure key={p.id} className="card overflow-hidden">
             {p.imageUrl && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -68,6 +70,7 @@ export function MemoryWall({ eventId, readOnly = false }: { eventId: string; min
             </figcaption>
           </figure>
         ))}
+        </InfiniteList>
       </div>
       {!readOnly && getToken() && (
         <form

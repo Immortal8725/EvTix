@@ -78,8 +78,9 @@ public class SocialController {
 	@GetMapping("/users/search")
 	public Map<String, Object> searchPeople(
 			@RequestParam(name = "q", defaultValue = "") String q,
-			@RequestParam(name = "limit", defaultValue = "24") int limit) {
-		return social.searchPeople(q, limit, viewerId());
+			@RequestParam(name = "limit", defaultValue = "24") int limit,
+			@RequestParam(name = "all", defaultValue = "false") boolean all) {
+		return social.searchPeople(q, limit, viewerId(), all);
 	}
 
 	@GetMapping({"/users/{handle}", "/social/users/{handle}"})

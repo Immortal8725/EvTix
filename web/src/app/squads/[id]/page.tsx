@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -317,7 +318,8 @@ ${joinUrl}`;
           </form>
 
           <ul className="divide-y divide-line rounded-2xl border border-line bg-[var(--card-bg)] px-4">
-            {squad.members.map((m) => (
+            <InfiniteList as="li">
+              {squad.members.map((m) => (
               <li key={m.userId} className="flex items-center justify-between gap-3 py-3">
                 <Link href={"/u/" + encodeURIComponent(m.handle)} className="flex min-w-0 items-center gap-2.5">
                   <SocialAvatar name={m.displayName} src={m.avatarUrl} size="sm" />
@@ -334,6 +336,7 @@ ${joinUrl}`;
                 </span>
               </li>
             ))}
+            </InfiniteList>
           </ul>
         </div>
       )}

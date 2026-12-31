@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { EventLikeButton } from "@/components/event-like-button";
 import { useId, useMemo, useState } from "react";
@@ -124,7 +125,8 @@ export function EventBrowse({ events, initialQuery = "", searchId }: { events: E
         </div>
       )}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((e) => {
+        <InfiniteList resetKey={JSON.stringify([cat, place, q, radius])} pageSize={12}>
+          {filtered.map((e) => {
           const from = (e.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price));
           const cur = e.currency || "ZAR";
           return (
@@ -160,6 +162,7 @@ export function EventBrowse({ events, initialQuery = "", searchId }: { events: E
             </article>
           );
         })}
+        </InfiniteList>
       </div>
     </div>
   );

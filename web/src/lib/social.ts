@@ -151,10 +151,11 @@ export function fetchPublicProfile(handle: string) {
   return api<SocialProfile>("/api/v1/users/" + encodeURIComponent(normalizeHandle(handle)));
 }
 
-export function searchPeople(q: string, limit = 24) {
+export function searchPeople(q: string, limit = 24, all = false) {
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
   params.set("limit", String(limit));
+  if (all) params.set("all", "true");
   return api<{ people: SocialProfile[]; query: string }>("/api/v1/users/search?" + params.toString());
 }
 

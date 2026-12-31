@@ -1,5 +1,7 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
+
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Sparkles } from "lucide-react";
@@ -25,7 +27,7 @@ import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/rep
 
 const HOME_POST_LIMIT = 5;
 
-export function HomeCommunityPosts() {
+export function HomeCommunityPosts({ loop = false }: { loop?: boolean }) {
   const [posts, setPosts] = useState<RankedPost[]>([]);
   const [mode, setMode] = useState<FeedMode>("for_you");
   const [followingCount, setFollowingCount] = useState(0);
@@ -41,10 +43,10 @@ export function HomeCommunityPosts() {
     let live = true;
     setSignedIn(Boolean(getToken()));
     setLoaded(false);
-    fetchRankedFeed({ mode, role: "ALL", city: readFeedCity() || undefined, limit: HOME_POST_LIMIT + 3 })
+    fetchRankedFeed({ mode, role: "ALL", city: readFeedCity() || undefined, limit: 60 })
       .then((res) => {
         if (live) {
-          setPosts(filterHiddenPosts(res.posts || []).slice(0, HOME_POST_LIMIT));
+          setPosts(filterHiddenPosts(res.posts || []));
           setFollowingCount(res.followingCount ?? 0);
           setLoaded(true);
         }
@@ -63,7 +65,7 @@ export function HomeCommunityPosts() {
   // Instant update whenever a post is published from + Create or /posts
   useEffect(() => {
     return subscribePostCreated((created) => {
-      setPosts((prev) => prependUniquePost(prev, created).slice(0, HOME_POST_LIMIT));
+      setPosts((prev) => prependUniquePost(prev, created));
       setLoaded(true);
     });
   }, []);
@@ -143,6 +145,7 @@ export function HomeCommunityPosts() {
         <div className="px-4 pt-2"><FollowingEmptyState signedIn={signedIn} followingCount={followingCount} onShowForYou={() => setMode("for_you")} /></div>
       ) : (
       <div className="flex flex-col">
+        <InfiniteList pageSize={HOME_POST_LIMIT} loop={loop} resetKey={mode}>
         {posts.map((post) => (
           <WallPostCard
             layout="feed"
@@ -161,6 +164,7 @@ export function HomeCommunityPosts() {
             onShare={(p) => setSharePost(p)}
           />
         ))}
+        </InfiniteList>
       </div>
       )}
 
@@ -174,7 +178,7 @@ export function HomeCommunityPosts() {
           canPostAsOrganizer: viewerCanOrg,
         }}
         myShops={myShops}
-        onReposted={(created) => setPosts((prev) => prependUniquePost(prev, created).slice(0, HOME_POST_LIMIT))}
+        onReposted={(created) => setPosts((prev) => prependUniquePost(prev, created))}
       />
 
       <ShareItemModal

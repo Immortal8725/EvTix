@@ -49,7 +49,7 @@ public class CommunityService {
 				WHERE (:cat = '' OR c.category = :cat)
 				  AND (:q = '' OR lower(c.name) LIKE :like OR lower(c.city) LIKE :like OR lower(c.description) LIKE :like)
 				ORDER BY joined DESC, member_count DESC, c.created_at DESC
-				LIMIT 50
+
 				""",
 				new MapSqlParameterSource("cat", cat)
 						.addValue("q", q)
@@ -188,7 +188,7 @@ public class CommunityService {
 				LEFT JOIN events e ON e.id = p.event_id
 				WHERE p.community_id = :cid
 				ORDER BY p.created_at DESC
-				LIMIT 60
+
 				""",
 				Map.of("cid", cid),
 				(rs, rowNum) -> {

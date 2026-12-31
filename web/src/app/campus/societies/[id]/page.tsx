@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -116,7 +117,8 @@ export default function ManageSociety() {
       <section className="space-y-3">
         <h2 className="text-xs uppercase tracking-[0.2em] text-paper/70">Society events</h2>
         {!d.events.length && <p className="text-paper/70">No events yet.</p>}
-        {d.events.map((e) => (
+        <InfiniteList>
+          {d.events.map((e) => (
           <div key={e.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
               <p className="font-semibold">{e.title}</p>
@@ -125,6 +127,7 @@ export default function ManageSociety() {
             <Button variant="ghost" onClick={() => host(e.id, false)}>Remove</Button>
           </div>
         ))}
+        </InfiniteList>
         {d.status === "approved" && (
           d.hostable.length ? (
             <div className="card flex flex-wrap items-end gap-3 p-4">

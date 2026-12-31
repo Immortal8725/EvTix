@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Lock, QrCode, Search, Share2, UserCheck, UserPlus, Users, X } from "lucide-react";
@@ -512,7 +513,7 @@ export function PeopleSearchPanel({ initialQuery = "" }: { initialQuery?: string
     let live = true;
     const timer = setTimeout(() => {
       setError("");
-      searchPeople(query, 30)
+      searchPeople(query, 30, true)
         .then((res) => { if (live) setPeople(res.people || []); })
         .catch(() => { if (live) { setPeople([]); setError("Could not search people right now."); } });
     }, 180);
@@ -544,7 +545,8 @@ export function PeopleSearchPanel({ initialQuery = "" }: { initialQuery?: string
         </p>
       ) : (
         <ul className="mt-3 divide-y divide-line" aria-label="People">
-          {people.map((person) => (
+          <InfiniteList as="li" resetKey={query}>
+            {people.map((person) => (
             <li key={person.userId} className="flex items-center gap-3 py-3">
               <Link href={"/u/" + encodeURIComponent(person.handle)} className="flex min-w-0 flex-1 items-center gap-3">
                 <SocialAvatar name={person.displayName} src={person.avatarUrl} size="md" />
@@ -584,6 +586,7 @@ export function PeopleSearchPanel({ initialQuery = "" }: { initialQuery?: string
               />
             </li>
           ))}
+          </InfiniteList>
         </ul>
       )}
     </div>
@@ -651,7 +654,8 @@ export function ConnectionsModal({
           <p className="py-8 text-center text-sm text-muted">Nobody here yet.</p>
         ) : (
           <ul className="divide-y divide-line">
-            {data.users.map((u) => (
+            <InfiniteList as="li">
+              {data.users.map((u) => (
               <li key={u.userId} className="flex items-center gap-3 py-3">
                 <Link href={"/u/" + encodeURIComponent(u.handle)} onClick={onClose} className="flex min-w-0 flex-1 items-center gap-3">
                   <SocialAvatar name={u.displayName} src={u.avatarUrl} size="sm" />
@@ -670,6 +674,7 @@ export function ConnectionsModal({
                 />
               </li>
             ))}
+            </InfiniteList>
           </ul>
         )}
       </div>

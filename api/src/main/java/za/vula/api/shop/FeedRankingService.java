@@ -123,8 +123,12 @@ public class FeedRankingService {
 	}
 
 	public Map<String, Object> feed(UUID viewerId, String modeParam, String cityParam, String roleParam, Integer limitParam) {
+		return feed(viewerId, modeParam, cityParam, roleParam, limitParam, false);
+	}
+
+	public Map<String, Object> feed(UUID viewerId, String modeParam, String cityParam, String roleParam, Integer limitParam, boolean all) {
 		Mode mode = FeedRankingRules.parseMode(modeParam);
-		int limit = FeedRankingRules.clampLimit(limitParam);
+		int limit = all ? Integer.MAX_VALUE : FeedRankingRules.clampLimit(limitParam);
 		int followingCount = followingCount(viewerId);
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("mode", FeedRankingRules.modeName(mode));
@@ -147,7 +151,8 @@ public class FeedRankingService {
 						params.addValue("role", norm);
 					}
 				}
-				sql.append(" ORDER BY p.created_at DESC LIMIT 120");
+				sql.append(" ORDER BY p.created_at DESC");
+				if (!all) sql.append(" LIMIT 120");
 				for (Map<String, Object> p : db.query(sql.toString(), params, (rs, i) -> SocialPostService.mapPostRow(rs))) {
 					if (hidden.contains(String.valueOf(p.get("id"))) || muted.contains(String.valueOf(p.get("authorUserId")))) {
 						continue;
@@ -174,7 +179,8 @@ public class FeedRankingService {
 				params.addValue("role", norm);
 			}
 		}
-		sql.append(" ORDER BY p.created_at DESC LIMIT ").append(CANDIDATE_POOL);
+		sql.append(" ORDER BY p.created_at DESC");
+		if (!all) sql.append(" LIMIT ").append(CANDIDATE_POOL);
 		List<Map<String, Object>> rows = db.query(sql.toString(), params, (rs, i) -> SocialPostService.mapPostRow(rs));
 
 		Map<String, Integer> opens = new HashMap<>();

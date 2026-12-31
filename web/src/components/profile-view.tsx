@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, getToken, when } from "@/lib/api";
@@ -89,7 +90,8 @@ export function ProfileView({ initial, pageUrl }: { initial: Profile; pageUrl: s
           <p className="mt-2 text-sm text-muted">Nothing on sale right now. Follow to hear first.</p>
         ) : (
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {p.events.map((e) => (
+            <InfiniteList as="li">
+              {p.events.map((e) => (
               <li key={e.id}>
                 <Link href={`/events/${e.slug}`} className="block rounded-2xl border border-line bg-card p-4 hover:border-gold">
                   <span className="text-sm text-gold">{when(e.startDateTime)}</span>
@@ -98,6 +100,7 @@ export function ProfileView({ initial, pageUrl }: { initial: Profile; pageUrl: s
                 </Link>
               </li>
             ))}
+            </InfiniteList>
           </ul>
         )}
       </section>

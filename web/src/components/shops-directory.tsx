@@ -1,5 +1,6 @@
 "use client";
 
+import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -532,7 +533,8 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {sectorShops.map((shop) => {
+          <InfiniteList loop={!query.trim() && !savedOnly} resetKey={JSON.stringify([query, city, mode, sectorSel, guests, hours, urgentOnly, savedOnly])} pageSize={12}>
+            {sectorShops.map((shop) => {
             const urgentText = urgentBadgeText(shop);
             const href = isPreview
               ? `/shops/${encodeURIComponent(shop.slug)}?preview=sample`
@@ -608,6 +610,7 @@ export function ShopsDirectory({ directory = "shops" }: { directory?: ListingMod
               </Link>
             );
           })}
+          </InfiniteList>
         </div>
       )}
     </div>

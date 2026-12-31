@@ -316,7 +316,7 @@ public class RsvpService {
 				LEFT JOIN shops s ON s.id = g.shop_id
 				WHERE g.host_user_id = :me
 				ORDER BY g.created_at DESC
-				LIMIT 50
+
 				""", Map.of("me", me));
 
 		List<Map<String, Object>> invited = db.queryForList("""
@@ -340,7 +340,7 @@ public class RsvpService {
 				LEFT JOIN user_profiles hp ON hp.user_id = g.host_user_id
 				WHERE gu.user_id = :me AND g.host_user_id <> :me
 				ORDER BY gu.updated_at DESC
-				LIMIT 50
+
 				""", Map.of("me", me));
 
 		List<Map<String, Object>> hostedOut = new ArrayList<>();
