@@ -1,5 +1,6 @@
 "use client";
 
+import { AutoHideHeader } from "@/components/auto-hide-header";
 import { InfiniteList } from "@/components/infinite-list";
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
@@ -481,7 +482,7 @@ function NotificationsInner() {
 
   return (
     <div className="mx-auto max-w-lg pb-24">
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-page/95 px-4 py-3 backdrop-blur">
+      <AutoHideHeader className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-page/95 px-4 py-3 backdrop-blur">
         <h1 className="flex items-center gap-2 font-display text-2xl tracking-tight text-paper">
           Notifications
           {unreadCount > 0 && (
@@ -499,7 +500,7 @@ function NotificationsInner() {
         >
           Alert settings
         </Link>
-      </header>
+      </AutoHideHeader>
 
       {isPreview && (
         <div className="mx-4 mt-3 rounded-xl border border-gold/40 bg-gold/10 px-3 py-1.5 text-xs font-semibold text-[var(--gold-text)]">

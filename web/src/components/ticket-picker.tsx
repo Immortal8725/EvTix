@@ -319,7 +319,7 @@ export function TicketPicker({ event, embedded = false }: { event: Event; embedd
         </Button>
       )}
       {splitFor && (
-        <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border border-line bg-card p-5 shadow-2xl">
+        <div data-chrome-lock className="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl border border-line bg-card p-5 shadow-2xl">
           <p className="text-xs uppercase tracking-[0.18em] text-gold">Split {splitFor.name}</p>
           <h3 className="mt-1 font-display text-3xl">How many shares?</h3>
           <div className="mt-4 flex items-center gap-4">

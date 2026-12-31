@@ -7,6 +7,7 @@ import { Briefcase, Compass, Home, Plus, Store, UserRound } from "lucide-react";
 import { CreateSheet } from "@/components/create-sheet";
 import { getToken, SESSION_EVENT } from "@/lib/api";
 import { fetchMyProfile } from "@/lib/social";
+import { useChromeProps } from "@/lib/use-auto-hide-chrome";
 
 /**
  * Main navigation tabs used in the desktop header (Home, Explore, Marketplace, Event Crew, Profile).
@@ -46,6 +47,7 @@ export function tabActive(path: string, href: string) {
 
 export function HomeBottomNav() {
   const path = usePathname();
+  const chrome = useChromeProps("bottom");
   const [createOpen, setCreateOpen] = useState(false);
   const [myAvatar, setMyAvatar] = useState<string | null>(null);
   const [myName, setMyName] = useState<string>("Profile");
@@ -91,6 +93,7 @@ export function HomeBottomNav() {
   return (
     <>
       <nav
+        {...chrome}
         aria-label="Main tabs"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/95 text-paper backdrop-blur md:hidden"
       >

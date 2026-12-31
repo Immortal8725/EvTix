@@ -39,7 +39,7 @@ export function InfiniteSentinel({
   }
 
   return (
-    <Tag ref={ref} data-testid="infinite-sentinel" style={fullRow} className="min-h-11 w-full list-none px-4 py-5 text-center" aria-busy={loading}>
+    <Tag ref={ref} data-testid="infinite-sentinel" data-infinite-failed={failed ? "true" : undefined} style={fullRow} className="min-h-11 w-full list-none px-4 py-5 text-center" aria-busy={loading}>
       {loading ? (
         <div role="status" data-testid="infinite-loading" className="flex flex-col items-center gap-3 text-sm text-muted">
           <div className="grid w-full grid-cols-3 gap-1" aria-hidden="true">

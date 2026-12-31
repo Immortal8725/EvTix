@@ -317,7 +317,7 @@ export function MarketBrowse({ initialEvents }: { initialEvents: DiscoveryEvent[
       </div>
 
       {(searchOpen || !!filters.q) && (
-        <div id="market-search" className="px-4 pb-1 pt-1">
+        <div id="market-search" data-chrome-lock={searchOpen ? "" : undefined} className="px-4 pb-1 pt-1">
           <label className="focus-shell flex min-h-11 items-center gap-2 rounded-full border border-line bg-input px-4 text-muted focus-within:ring-2 focus-within:ring-gold">
             <Search className="size-4 shrink-0" aria-hidden="true" />
             <span className="sr-only">Search the Market</span>

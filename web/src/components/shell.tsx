@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { ChromeContext, notifyChromeRoute, useAutoHideChrome } from "@/lib/use-auto-hide-chrome";
 import { api, captureReferral, captureSource, clearSession, getToken, getUser, saveUser, setSession, SESSION_EVENT, type AuthResult, type User } from "@/lib/api";
 import { needsUserRefresh } from "@/lib/session";
 import { supportEmail } from "@/lib/site";
@@ -23,6 +24,19 @@ type Menu = "events" | "account" | "workspace";
 const panelClass = "absolute inset-x-3 top-full z-40 mt-2 max-h-[min(68dvh,30rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-2 text-paper shadow-xl sm:inset-x-auto sm:w-72";
 const groupLabel = "px-3 pb-1 pt-2 text-xs font-semibold text-muted";
 const panelHeading = "mb-1 border-b border-line px-3 pb-3 pt-2";
+function ChromeQueryRoute() {
+  const search = useSearchParams();
+  const key = search?.toString() ?? "";
+  const previous = useRef(key);
+  useEffect(() => {
+    if (previous.current !== key) {
+      previous.current = key;
+      notifyChromeRoute();
+    }
+  }, [key]);
+  return null;
+}
+
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
@@ -31,6 +45,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [desktopCreateOpen, setDesktopCreateOpen] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const headerRef = useRef<HTMLElement>(null);
+  const chromeHidden = useAutoHideChrome(path, Boolean(menu) || desktopCreateOpen);
   const scan = path.startsWith("/scanner") || path.startsWith("/embed");
   // Social screens keep a slim footer so the feed, not the site links, fills the phone.
   // The remaining screens brought onto the Azantix identity share the slim social footer.
@@ -179,8 +194,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <>
-      <header ref={headerRef} className="sticky top-0 z-40 border-b border-line bg-page text-paper" style={{ backgroundColor: "var(--bg)" }}>
+    <ChromeContext.Provider value={chromeHidden}>
+      <header ref={headerRef} data-chrome="top" data-chrome-hidden={chromeHidden ? "true" : "false"} aria-hidden={chromeHidden ? true : undefined} className="sticky top-0 z-40 border-b border-line bg-page text-paper" style={{ backgroundColor: "var(--bg)" }}>
         <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 pb-1 pt-2 sm:flex sm:justify-between sm:gap-4 sm:py-2">
           <div className="col-start-1 row-start-1 flex items-center gap-1">
           <MenuDrawerButton user={user} />
@@ -354,6 +369,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <HomeBottomNav />
       <CreateSheet open={desktopCreateOpen} onClose={() => setDesktopCreateOpen(false)} />
       <NewPostComposerHost />
-    </>
+      <Suspense fallback={null}><ChromeQueryRoute /></Suspense>
+    </ChromeContext.Provider>
   );
 }

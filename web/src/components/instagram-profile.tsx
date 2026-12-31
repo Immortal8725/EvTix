@@ -1,6 +1,7 @@
 "use client";
 
 import { InfiniteList } from "@/components/infinite-list";
+import { AutoHideHeader } from "@/components/auto-hide-header";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -362,7 +363,7 @@ export function InstagramProfile({
   return (
     <div className="mx-auto w-full max-w-xl pb-24">
       {/* Top Instagram-style Profile Header Bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/70 bg-page/95 px-3 py-2.5 backdrop-blur">
+      <AutoHideHeader className="sticky top-0 z-30 flex items-center justify-between border-b border-line/70 bg-page/95 px-3 py-2.5 backdrop-blur">
         <button
           type="button"
           onClick={() => setCreateOpen(true)}
@@ -471,7 +472,7 @@ export function InstagramProfile({
             </div>
           )}
         </div>
-      </header>
+      </AutoHideHeader>
 
       {isPreview && (
         <div className="mx-4 mt-3 rounded-xl border border-gold/40 bg-gold/10 px-3.5 py-2 text-xs font-semibold text-[var(--gold-text)]">
