@@ -55,6 +55,8 @@ import za.vula.api.wallet.WalletSigner;
 
 @Service
 public class GrowthService {
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private org.springframework.context.ApplicationEventPublisher springEvents;
 	private static final DateTimeFormatter ICS = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss");
 	@org.springframework.beans.factory.annotation.Autowired(required = false)
 	private za.vula.api.ratings.EventRatingService ratings;
@@ -526,7 +528,11 @@ public class GrowthService {
 		order.setCurrency(event.getCurrency() == null ? "ZAR" : event.getCurrency());
 		order.setTotal(listing.getAskingPrice());
 		order.setHoldExpiresAt(OffsetDateTime.now().plusSeconds(props.platform().holdSeconds()));
-		return orders.save(order);
+		Order saved = orders.save(order);
+		if (springEvents != null) {
+			springEvents.publishEvent(new za.vula.api.checkout.CheckoutFunnelEvents.Started(saved.getId()));
+		}
+		return saved;
 	}
 
 	public Map<String, Object> buyListing(User buyer, UUID listingId) {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { PaymentPreferenceCard } from "@/components/payment-preference";
 
 const LABELS: Record<string, string> = {
   card: "Peach Payments · card",
@@ -24,6 +25,7 @@ function PayInner() {
   const params = useSearchParams();
   const method = params.get("method") || "";
   const pendingStk = params.get("pending") === "1";
+  const returned = params.get("failed") === "1" || params.get("cancelled") === "1";
   const router = useRouter();
   const label = LABELS[method] || "Payment";
   const cash = method === "cash" && typeof window !== "undefined"
@@ -49,6 +51,29 @@ function PayInner() {
     }, 3000);
     return () => clearInterval(i);
   }, [orderId, pendingStk, router]);
+
+  if (returned) {
+    return (
+      <div className="mx-auto max-w-md space-y-5">
+        <div className="card p-6 text-center">
+          <p className="text-xs uppercase tracking-[0.28em] text-gold">{label}</p>
+          <h1 className="mt-3 font-display text-4xl">
+            {params.get("cancelled") === "1" ? "Payment cancelled" : "Payment did not go through"}
+          </h1>
+          <p className="mt-3 text-sm text-paper/70">
+            No tickets were issued for this attempt. You can try again from your order while it is still held.
+          </p>
+          <Link
+            href={`/orders/${orderId}`}
+            className="mt-6 inline-flex rounded-full bg-action px-5 py-2.5 text-sm font-semibold text-action-fg"
+          >
+            Back to the order
+          </Link>
+        </div>
+        <PaymentPreferenceCard orderId={orderId} force />
+      </div>
+    );
+  }
 
   if (cash) {
     return (
