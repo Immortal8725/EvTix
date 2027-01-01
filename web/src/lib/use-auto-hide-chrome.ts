@@ -149,8 +149,21 @@ export function useAutoHideChrome(route: string, forced = false): boolean {
       return !pending.some((el) => isVisible(el) && el.getAttribute("data-infinite-failed") !== "true" && el.getAttribute("data-infinite-paused") !== "true");
     };
 
+    let published: boolean | null = null;
+    let animatingTimer: ReturnType<typeof setTimeout> | 0 = 0;
     const publish = () => {
       const hidden = scroll.hidden;
+      if (published !== hidden) {
+        published = hidden;
+        // will-change only while the bars slide (220 ms transition plus a small margin).
+        const bars = Array.from(document.querySelectorAll<HTMLElement>("[data-chrome]"));
+        for (const bar of bars) bar.setAttribute?.("data-chrome-animating", "true");
+        if (animatingTimer) clearTimeout(animatingTimer);
+        animatingTimer = setTimeout(() => {
+          animatingTimer = 0;
+          for (const bar of Array.from(document.querySelectorAll<HTMLElement>("[data-chrome]"))) bar.removeAttribute?.("data-chrome-animating");
+        }, 320);
+      }
       setState((prev) => (prev.route === route && prev.hidden === hidden ? prev : { route, hidden }));
     };
 
@@ -311,6 +324,7 @@ export function useAutoHideChrome(route: string, forced = false): boolean {
 
     return () => {
       if (frame !== null) window.cancelAnimationFrame(frame);
+      if (animatingTimer) clearTimeout(animatingTimer);
       observer?.disconnect();
       syncRef.current = null;
       window.removeEventListener("scroll", onScroll);

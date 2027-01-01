@@ -49,7 +49,8 @@ export function ScrollArrows() {
         setVisibility(next);
       }
       const ticket = document.querySelector<HTMLElement>('[data-chrome="bottom-raised"]');
-      setTicketHeight(ticket ? ticket.offsetHeight : 0);
+      const ticketNext = ticket ? ticket.offsetHeight : 0;
+      setTicketHeight((prev) => (prev === ticketNext ? prev : ticketNext));
     };
     const schedule = () => {
       if (frame === null) frame = window.requestAnimationFrame(update);

@@ -1,6 +1,7 @@
 "use client";
 
 import { InfiniteSentinel } from "@/components/infinite-sentinel";
+import { flipOffset, flipPoint, type FlipPoint } from "@/lib/explore-flip";
 import { canLoop, hasInfiniteMore, infiniteItems, nextInfiniteCount } from "@/lib/infinite-items";
 
 import Link from "next/link";
@@ -97,7 +98,7 @@ export function ExploreGrid({
   const [now, setNow] = useState(0);
   const gridRef = useRef<HTMLUListElement>(null);
   const cityRowRef = useRef<HTMLDivElement>(null);
-  const positions = useRef(new Map<string, DOMRect>());
+  const positions = useRef(new Map<string, FlipPoint>());
 
   // Account (or guest) and saved interest / location, read on this device only.
   useEffect(() => {
@@ -230,17 +231,19 @@ export function ExploreGrid({
     const grid = gridRef.current;
     if (!grid) return;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const next = new Map<string, DOMRect>();
+    const next = new Map<string, FlipPoint>();
+    const scrollX = window.scrollX || 0;
+    const scrollY = window.scrollY || 0;
     for (const li of Array.from(grid.children) as HTMLElement[]) {
       const id = li.dataset.loopKey || li.dataset.id;
       if (!id) continue;
-      const rect = li.getBoundingClientRect();
-      next.set(id, rect);
-      const prev = positions.current.get(id);
-      if (!prev || reduce) continue;
-      const dx = prev.left - rect.left;
-      const dy = prev.top - rect.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      // Document coordinates: scrolling alone must not count as a move.
+      const point = flipPoint(li.getBoundingClientRect(), scrollX, scrollY);
+      next.set(id, point);
+      if (reduce) continue;
+      const offset = flipOffset(positions.current.get(id), point);
+      if (!offset) continue;
+      const { dx, dy } = offset;
       li.animate(
         [
           { transform: "translate(" + dx + "px, " + dy + "px)", opacity: 0.85 },

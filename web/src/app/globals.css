@@ -465,6 +465,14 @@ html[data-saver="on"] [style*="background-image"]:not([data-keep]) {
     animation: explore-bob 6.5s ease-in-out infinite;
     will-change: transform;
   }
+  /* Phones: every tile bobbing for ever kept restyling and repainting the grid during touch
+     scrolling, which made the scroll feel uneven. Keep the float on larger screens only. */
+  @media (hover: none) and (pointer: coarse), (max-width: 767px) {
+    .explore-float-tile {
+      animation: none;
+      will-change: auto;
+    }
+  }
   .explore-live-dot:not(.is-paused) {
     animation: explore-live 2.2s ease-out infinite;
   }
@@ -527,6 +535,9 @@ textarea.az-composer-canvas:focus-visible {
 [data-chrome] {
   transform: translateY(0);
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Promote the bars only while they slide, not for the whole visit. */
+[data-chrome][data-chrome-animating="true"] {
   will-change: transform;
 }
 [data-chrome="top"][data-chrome-hidden="true"] {
