@@ -63,7 +63,7 @@ class CyberforgePayProviderTest {
 	static void stopStub() {
 		cf.stop();
 		for (String k : new String[] {"PAYMENTS_PRIMARY_PROVIDER", "CYBERFORGE_PAY_BASE_URL", "CYBERFORGE_PAY_API_KEY",
-				"CYBERFORGE_PAY_TENANT_ID", "CYBERFORGE_PAY_FALLBACK"}) {
+				"CYBERFORGE_PAY_TENANT_ID", "CYBERFORGE_PAY_FALLBACK", "CYBERFORGE_PAY_WEBHOOK_SECRET"}) {
 			System.clearProperty(k);
 		}
 	}
@@ -76,6 +76,14 @@ class CyberforgePayProviderTest {
 		System.setProperty("CYBERFORGE_PAY_API_KEY", "test-tenant-token");
 		System.setProperty("CYBERFORGE_PAY_TENANT_ID", UUID.randomUUID().toString());
 		System.clearProperty("CYBERFORGE_PAY_FALLBACK");
+		System.setProperty("CYBERFORGE_PAY_WEBHOOK_SECRET", SECRET);
+	}
+
+	static final String SECRET = "whsec_test_fixture";
+	final Map<UUID, String> paymentIds = new java.util.HashMap<>();
+
+	String paymentId(UUID order) {
+		return paymentIds.computeIfAbsent(order, o -> UUID.randomUUID().toString());
 	}
 
 	@AfterEach
@@ -123,14 +131,30 @@ class CyberforgePayProviderTest {
 	}
 
 	void stubInitiate() {
+		cf.stubFor(WireMock.post(urlEqualTo("/v1/payments")).willReturn(aResponse().withStatus(200)
+				.withHeader("Content-Type", "application/json")
+				.withBody("{\"action\":\"https://checkout.paystack.com/abc123\",\"formFields\":{},\"status\":\"PENDING\",\"reference\":\"ref-1\"}")));
+	}
+
+	/** The stub answers POST /v1/payments with a payment id derived per order, recorded when checkout starts. */
+	void stubInitiateFor(UUID order) {
 		cf.stubFor(WireMock.post(urlEqualTo("/v1/payments"))
-				.willReturn(okJson("{\"action\":\"https://checkout.paystack.com/abc123\",\"formFields\":{}}")));
+				.withRequestBody(matchingJsonPath("$.externalRef", equalTo(order.toString())))
+				.atPriority(5)
+				.willReturn(okJson("{\"action\":\"https://checkout.paystack.com/abc123\",\"formFields\":{},\"paymentId\":\""
+						+ paymentId(order) + "\",\"status\":\"PENDING\",\"reference\":\"ref-1\"}")));
 	}
 
 	void stubStatus(UUID order, String status, String amount) {
-		cf.stubFor(get(urlEqualTo("/v1/payments/by-key/" + order)).willReturn(okJson(
-				"{\"id\":\"" + UUID.randomUUID() + "\",\"externalRef\":\"" + order + "\",\"status\":\"" + status
-						+ "\",\"amount\":" + amount + ",\"currency\":\"ZAR\"}")));
+		String body = "{\"id\":\"" + paymentId(order) + "\",\"externalRef\":\"" + order + "\",\"status\":\"" + status
+				+ "\",\"amount\":" + amount + ",\"currency\":\"ZAR\"}";
+		cf.stubFor(get(urlEqualTo("/v1/payments/" + paymentId(order))).willReturn(okJson(body)));
+		cf.stubFor(get(urlPathEqualTo("/v1/payments")).withQueryParam("externalRef", equalTo(order.toString())).willReturn(okJson(body)));
+	}
+
+	String storedRef(UUID order) {
+		return db.queryForObject("SELECT provider_ref FROM payments WHERE order_id = :o ORDER BY created_at DESC LIMIT 1",
+				Map.of("o", order), String.class);
 	}
 
 	String orderStatus(UUID order) {
@@ -143,6 +167,7 @@ class CyberforgePayProviderTest {
 	}
 
 	Map<String, Object> pay(Fixture f) {
+		stubInitiateFor(f.order());
 		User buyer = users.findById(f.buyer()).orElseThrow();
 		Order order = orders.findById(f.order()).orElseThrow();
 		return gateway.initiate(buyer, order, "card");
@@ -160,15 +185,17 @@ class CyberforgePayProviderTest {
 	}
 
 	@Test
-	void initiationSendsTenantTokenOrderRefAndIdempotencyKeyAndReturnsCheckoutUrl() {
+	void initiationSendsApiKeyOrderRefReturnUrlAndStoresPaymentId() {
 		stubInitiate();
 		Fixture f = newOrder();
 		Map<String, Object> out = pay(f);
 		assertEquals("https://checkout.paystack.com/abc123", out.get("checkoutUrl"));
 		assertEquals("cyberforge", out.get("provider"));
 		assertEquals("cyberforge", provider(f.order()));
+		assertEquals(paymentId(f.order()), storedRef(f.order()), "the Cyberforge Pay payment id is stored");
 		cf.verify(WireMock.postRequestedFor(urlEqualTo("/v1/payments"))
 				.withHeader("Authorization", equalTo("Bearer test-tenant-token"))
+				.withRequestBody(matchingJsonPath("$.returnUrl", matching(".*/orders/" + f.order())))
 				.withHeader("Idempotency-Key", equalTo(f.order().toString()))
 				.withRequestBody(matchingJsonPath("$.externalRef", equalTo(f.order().toString())))
 				.withRequestBody(matchingJsonPath("$.currency", equalTo("ZAR")))
@@ -227,16 +254,140 @@ class CyberforgePayProviderTest {
 		assertNotEquals("paid", orderStatus(f.order()));
 	}
 
+	static String sign(String secret, long t, String body) throws Exception {
+		javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+		mac.init(new javax.crypto.spec.SecretKeySpec(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+		return java.util.HexFormat.of().formatHex(mac.doFinal((t + "." + body).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+	}
+
+	org.springframework.test.web.servlet.ResultActions webhook(String eventId, String body, String secret, long t) throws Exception {
+		return mvc.perform(post("/api/v1/webhooks/cyberforge").contentType("application/json")
+				.header("CFP-Event-Id", eventId)
+				.header("CFP-Signature", "t=" + t + ",v1=" + sign(secret, t, body))
+				.content(body));
+	}
+
+	String event(String id, String type, UUID order, String paymentId, String status) {
+		return "{\"id\":\"" + id + "\",\"type\":\"" + type + "\",\"data\":{\"paymentId\":\"" + paymentId + "\",\"externalRef\":\"" + order
+				+ "\",\"status\":\"" + status + "\",\"amount\":\"220.00\",\"currency\":\"ZAR\"}}";
+	}
+
+	long processed(String eventId) {
+		return db.queryForObject("SELECT count(*) FROM cyberforge_webhook_events WHERE event_id = :id", Map.of("id", eventId), Long.class);
+	}
+
 	@Test
-	void forgedCallbackIsRejectedAndCannotPayAnOrder() throws Exception {
-		stubInitiate();
+	void forgedOrStaleWebhookIsRejectedAndCannotPayAnOrder() throws Exception {
 		Fixture f = newOrder();
 		pay(f);
-		mvc.perform(post("/api/v1/webhooks/cyberforge").contentType("application/json")
-				.header("X-Cyberforge-Signature", "forged")
-				.content("{\"externalRef\":\"" + f.order() + "\",\"status\":\"PAID\"}"))
-				.andExpect(status().isNotImplemented());
+		stubStatus(f.order(), "PAID", "220.00");
+		String id = UUID.randomUUID().toString();
+		String body = event(id, "payment.succeeded", f.order(), paymentId(f.order()), "PAID");
+		long now = java.time.Instant.now().getEpochSecond();
+		webhook(id, body, "whsec_wrong", now).andExpect(status().isUnauthorized());
+		webhook(id, body, SECRET, now - 600).andExpect(status().isUnauthorized());
+		mvc.perform(post("/api/v1/webhooks/cyberforge").contentType("application/json").content(body)).andExpect(status().isUnauthorized());
 		assertNotEquals("paid", orderStatus(f.order()));
+		assertEquals(0, processed(id));
+	}
+
+	@Test
+	void signedPaymentSucceededWebhookVerifiesWithCyberforgeAndPaysOnce() throws Exception {
+		Fixture f = newOrder();
+		pay(f);
+		String id = UUID.randomUUID().toString();
+		String body = event(id, "payment.succeeded", f.order(), paymentId(f.order()), "PAID");
+		long now = java.time.Instant.now().getEpochSecond();
+		// The event says paid, but Cyberforge Pay still reports PENDING: the order is not paid.
+		stubStatus(f.order(), "PENDING", "220.00");
+		webhook(id, body, SECRET, now).andExpect(status().isOk());
+		assertNotEquals("paid", orderStatus(f.order()));
+
+		String id2 = UUID.randomUUID().toString();
+		stubStatus(f.order(), "PAID", "220.00");
+		webhook(id2, event(id2, "payment.succeeded", f.order(), paymentId(f.order()), "PAID"), SECRET, now).andExpect(status().isOk());
+		assertEquals("paid", orderStatus(f.order()));
+		cf.verify(getRequestedFor(urlEqualTo("/v1/payments/" + paymentId(f.order()))));
+
+		// A retried delivery of the same event id is acknowledged as a duplicate and changes nothing.
+		mvc.perform(post("/api/v1/webhooks/cyberforge").contentType("application/json")
+				.header("CFP-Event-Id", id2)
+				.header("CFP-Signature", "t=" + now + ",v1=" + sign(SECRET, now, event(id2, "payment.succeeded", f.order(), paymentId(f.order()), "PAID")))
+				.content(event(id2, "payment.succeeded", f.order(), paymentId(f.order()), "PAID")))
+				.andExpect(status().isOk())
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.duplicate").value(true));
+		assertEquals("paid", orderStatus(f.order()));
+	}
+
+	@Test
+	void signedPaymentSucceededWithADifferentAmountDoesNotPay() throws Exception {
+		Fixture f = newOrder();
+		pay(f);
+		stubStatus(f.order(), "PAID", "1.00");
+		String id = UUID.randomUUID().toString();
+		webhook(id, event(id, "payment.succeeded", f.order(), paymentId(f.order()), "PAID"), SECRET, java.time.Instant.now().getEpochSecond())
+				.andExpect(status().isOk());
+		assertNotEquals("paid", orderStatus(f.order()));
+	}
+
+	@Test
+	void paymentFailedWebhookMarksTheOrderFailedAndReleasesTheHold() throws Exception {
+		Fixture f = newOrder();
+		pay(f);
+		stubStatus(f.order(), "FAILED", "220.00");
+		String id = UUID.randomUUID().toString();
+		webhook(id, event(id, "payment.failed", f.order(), paymentId(f.order()), "FAILED"), SECRET, java.time.Instant.now().getEpochSecond())
+				.andExpect(status().isOk());
+		assertEquals("failed", orderStatus(f.order()));
+		assertEquals("failed", db.queryForObject("SELECT status FROM payments WHERE order_id = :o", Map.of("o", f.order()), String.class));
+
+		// A failure event is not acted on when Cyberforge Pay reports the payment as paid (late success).
+		Fixture g = newOrder();
+		pay(g);
+		stubStatus(g.order(), "PAID", "220.00");
+		String id2 = UUID.randomUUID().toString();
+		webhook(id2, event(id2, "payment.failed", g.order(), paymentId(g.order()), "FAILED"), SECRET, java.time.Instant.now().getEpochSecond())
+				.andExpect(status().isOk());
+		assertEquals("paid", orderStatus(g.order()));
+	}
+
+	@Test
+	void refundWebhooksUpdateTheRefund() throws Exception {
+		Fixture f = newOrder();
+		pay(f);
+		stubStatus(f.order(), "PAID", "220.00");
+		gateway.verifyCyberforge(f.order());
+		UUID refund = UUID.randomUUID();
+		db.update("INSERT INTO refunds (id, order_id, status, amount) VALUES (:id, :o, 'approved', 100)",
+				new MapSqlParameterSource("id", refund).addValue("o", f.order()));
+		String id = UUID.randomUUID().toString();
+		webhook(id, event(id, "refund.succeeded", f.order(), paymentId(f.order()), "PROCESSED"), SECRET, java.time.Instant.now().getEpochSecond())
+				.andExpect(status().isOk());
+		assertEquals("paid", db.queryForObject("SELECT status FROM refunds WHERE id = :id", Map.of("id", refund), String.class));
+		assertEquals("refunded", db.queryForObject("SELECT status FROM payments WHERE order_id = :o", Map.of("o", f.order()), String.class));
+
+		Fixture g = newOrder();
+		pay(g);
+		stubStatus(g.order(), "PAID", "220.00");
+		gateway.verifyCyberforge(g.order());
+		UUID refund2 = UUID.randomUUID();
+		db.update("INSERT INTO refunds (id, order_id, status, amount) VALUES (:id, :o, 'approved', 100)",
+				new MapSqlParameterSource("id", refund2).addValue("o", g.order()));
+		String id2 = UUID.randomUUID().toString();
+		webhook(id2, event(id2, "refund.failed", g.order(), paymentId(g.order()), "FAILED"), SECRET, java.time.Instant.now().getEpochSecond())
+				.andExpect(status().isOk());
+		assertEquals("failed", db.queryForObject("SELECT status FROM refunds WHERE id = :id", Map.of("id", refund2), String.class));
+	}
+
+	@Test
+	void lookupFallsBackToExternalRefForPaymentsStartedBeforePaymentIdsWereStored() {
+		Fixture f = newOrder();
+		pay(f);
+		db.update("UPDATE payments SET provider_ref = :r WHERE order_id = :o", new MapSqlParameterSource("o", f.order()).addValue("r", f.order().toString()));
+		stubStatus(f.order(), "PAID", "220.00");
+		gateway.verifyCyberforge(f.order());
+		assertEquals("paid", orderStatus(f.order()));
+		cf.verify(getRequestedFor(urlPathEqualTo("/v1/payments")).withQueryParam("externalRef", equalTo(f.order().toString())));
 	}
 
 	@Test
@@ -266,22 +417,19 @@ class CyberforgePayProviderTest {
 		pay(f);
 		stubStatus(f.order(), "PAID", "220.00");
 		gateway.verifyCyberforge(f.order());
-		String paymentId = cf.findAll(getRequestedFor(urlMatching("/v1/payments/by-key/.*"))).isEmpty() ? null : null;
-		String cfId = UUID.randomUUID().toString();
-		cf.stubFor(get(urlEqualTo("/v1/payments/by-key/" + f.order())).willReturn(okJson(
-				"{\"id\":\"" + cfId + "\",\"externalRef\":\"" + f.order() + "\",\"status\":\"PAID\",\"amount\":220.00,\"currency\":\"ZAR\"}")));
+		String cfId = paymentId(f.order());
+		stubStatus(f.order(), "PAID", "220.00");
 		cf.stubFor(WireMock.post(urlEqualTo("/v1/payments/" + cfId + "/refunds"))
 				.willReturn(okJson("{\"id\":\"" + UUID.randomUUID() + "\",\"paymentId\":\"" + cfId + "\",\"amount\":100.00,\"status\":\"PENDING\"}")));
 		assertEquals("sent", gateway.providerRefund(f.order(), new BigDecimal("100.00"), "Event cancelled"));
 		cf.verify(WireMock.postRequestedFor(urlEqualTo("/v1/payments/" + cfId + "/refunds"))
 				.withHeader("Idempotency-Key", equalTo("azantix-refund-" + f.order()))
 				.withRequestBody(matchingJsonPath("$.amount")));
-		assertEquals(paymentId, paymentId);
 	}
 
 	@Test
 	void outageGivesAFriendlyMessageAndFallsBackOnlyWhenEnabled() {
-		cf.stubFor(WireMock.post(urlEqualTo("/v1/payments")).willReturn(aResponse().withStatus(503)));
+		cf.stubFor(WireMock.post(urlEqualTo("/v1/payments")).atPriority(1).willReturn(aResponse().withStatus(503)));
 		Fixture f = newOrder();
 		ApiException e = assertThrows(ApiException.class, () -> pay(f));
 		assertTrue(e.getMessage().contains("temporarily unavailable"));
@@ -299,12 +447,13 @@ class CyberforgePayProviderTest {
 		System.setProperty("CYBERFORGE_PAY_FALLBACK", "true");
 		try {
 			Fixture g = newOrder();
-			cf.stubFor(WireMock.post(urlEqualTo("/v1/payments")).willReturn(aResponse().withStatus(503)));
+			cf.stubFor(WireMock.post(urlEqualTo("/v1/payments")).atPriority(1).willReturn(aResponse().withStatus(503)));
 			Map<String, Object> out = pay(g);
-			assertNotEquals("cyberforge", out.get("provider"), "falls back to the previous provider");
-		} catch (ApiException fallbackUnavailable) {
-			// Peach is not configured in this test environment, so the friendly message is expected instead.
-			assertTrue(fallbackUnavailable.getMessage().contains("temporarily unavailable"));
+			assertEquals("cyberforge", out.get("fallbackFrom"));
+			assertEquals("peach", out.get("provider"), "falls back to Peach");
+			assertEquals("peach", provider(g.order()));
+			assertEquals(Boolean.TRUE, out.get("simulated"), "the dev profile stands in for Peach with the simulated checkout");
+			assertTrue(String.valueOf(out.get("checkoutUrl")).contains("/api/v1/test-pay/"));
 		} finally {
 			System.clearProperty("CYBERFORGE_PAY_FALLBACK");
 		}
