@@ -110,7 +110,7 @@ public class CheckoutReportService {
 		out.put("lostValue", totals.get("lost") == null ? BigDecimal.ZERO : totals.get("lost"));
 		out.put("funnel", List.of(
 				Map.of("stage", "Started", "count", started),
-				Map.of("stage", "Sent to Paystack", "count", redirected),
+				Map.of("stage", "Sent to payment", "count", redirected),
 				Map.of("stage", "Paid", "count", paid)));
 		out.put("declineReasons", reasons);
 		out.put("channels", channels);

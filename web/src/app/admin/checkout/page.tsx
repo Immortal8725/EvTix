@@ -44,7 +44,7 @@ const DEMO: Report = {
   lostValue: 41360,
   funnel: [
     { stage: "Started", count: 480 },
-    { stage: "Sent to Paystack", count: 402 },
+    { stage: "Sent to payment", count: 402 },
     { stage: "Paid", count: 311 },
   ],
   declineReasons: [
