@@ -43,7 +43,8 @@ public final class LaunchKit {
 		if (capacity < 10 || capacity > 100_000) throw za.vula.api.common.ApiException.bad("Capacity must be between 10 and 100 000");
 		OffsetDateTime start = OffsetDateTime.parse(String.valueOf(a.get("startDateTime")));
 		Map<String, Object> b = new HashMap<>();
-		for (String k : List.of("title", "venueName", "venueAddress", "city", "campus")) if (a.get(k) != null) b.put(k, a.get(k));
+		for (String k : List.of("title", "venueName", "venueAddress", "city")) if (a.get(k) != null) b.put(k, a.get(k));
+		if (a.get("campus") != null && !a.get("campus").toString().isBlank()) b.put("campus", a.get("campus").toString().trim());
 		b.put("startDateTime", start.toString());
 		b.put("endDateTime", (a.get("endDateTime") != null ? OffsetDateTime.parse(a.get("endDateTime").toString()) : start.plusHours(5)).toString());
 		b.put("category", kit.category());

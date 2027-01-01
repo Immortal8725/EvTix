@@ -140,7 +140,7 @@ export default function EditPlace() {
 
   async function saveBannerLink() {
     try {
-      await api(`/api/v1/events/${params.id}`, { method: "PUT", body: JSON.stringify({ bannerImageUrl: banner }) });
+      await api(`/api/v1/events/${params.id}`, { method: "PUT", body: JSON.stringify({ bannerImageUrl: banner.trim() ? banner.trim() : null }) });
       toast.success("Banner saved");
     } catch (e) {
       toast.error((e as Error).message);

@@ -15,6 +15,7 @@ import { ExternalListingFields } from "@/components/external-listing-fields";
 import { money, when } from "@/lib/api";
 import { Banner } from "@/components/banner";
 import Link from "next/link";
+import { campusPayload, omitBlankOptional } from "@/lib/event-payload";
 import { ChevronLeft } from "lucide-react";
 import { blankTicket, ticketProblems, toPayload, type TicketDraft } from "@/lib/tickets";
 
@@ -113,7 +114,8 @@ export default function NewEvent() {
 
   async function save(publish: boolean) {
     const venueCheck = publish && !venueAddress.trim() ? ["Add the venue address"] : [];
-    const problems = publish || dropIn ? [...stepProblems(0, draft), ...stepProblems(1, draft), ...venueCheck, ...ticketCheck()] : ticketCheck();
+    const campusCheck = audience === "campus" && !campus.trim() ? ["Pick the campus for a students-only event"] : [];
+    const problems = [...(publish || dropIn ? [...stepProblems(0, draft), ...stepProblems(1, draft), ...venueCheck, ...ticketCheck()] : ticketCheck()), ...campusCheck];
     if (problems.length) {
       toast.error(problems[0]);
       return;
@@ -122,7 +124,7 @@ export default function NewEvent() {
     try {
       const created = await api<{ id: string; slug: string }>("/api/v1/events", {
         method: "POST",
-        body: JSON.stringify({
+        body: JSON.stringify(omitBlankOptional({
           title,
           description,
           category,
@@ -136,7 +138,7 @@ export default function NewEvent() {
           ageRestriction,
           bannerImageUrl,
           audience,
-          campus: audience === "campus" ? campus : "",
+          ...campusPayload(audience, campus),
           attendanceRegister: dropIn ? false : attendanceRegister,
           selfCheckin: dropIn ? false : selfCheckin === "default" ? null : selfCheckin === "on",
           activity,
@@ -145,7 +147,7 @@ export default function NewEvent() {
           ...(dropIn ? { repeatRule, repeatUntil: repeatRule === "none" ? null : repeatUntil || null, ticketTypes: [] } : external
             ? { externalTicketUrl: externalTicketUrl.trim(), externalTicketLabel: externalTicketLabel.trim(), externalSourceNote: externalSourceNote.trim(), ticketTypes: [] }
             : { ticketTypes: toPayload(tiers) }),
-        }),
+        }, ["bannerImageUrl", "activity", "ageRestriction"])),
       });
       if (!dropIn && repeatRule !== "none") {
         // Ticketed, free, church and external listings: save the repeat through the series endpoint (no schema change).
@@ -225,7 +227,7 @@ export default function NewEvent() {
               </Field>
               {audience === "campus" && (
                 <fieldset className="rounded-xl border p-3 text-sm">
-                  <legend className="px-1 font-medium">Institutions (leave all unticked for any student)</legend>
+                  <legend className="px-1 font-medium">Institutions (pick at least one)</legend>
                   <div className="flex flex-wrap gap-3">
                     {["Wits", "UCT", "UJ", "UKZN", "Stellenbosch", "UP", "UWC", "Rhodes", "UFS", "NWU", "UNISA", "CPUT", "DUT", "TUT", "NMU", "UL"].map((name) => {
                       const picked = campus.split(",").map((c) => c.trim()).filter(Boolean);
