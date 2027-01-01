@@ -32,7 +32,14 @@ export default function OrderPage() {
 
   useEffect(() => {
     setError("");
-    api<Order>(`/api/v1/orders/${id}`).then(setOrder).catch((e) => setError((e as Error).message));
+    // Cyberforge Pay sends no merchant callback, so on return ask the API to check the payment with Cyberforge Pay
+    // server-side before showing the order. Orders paid another way are left unchanged by that check.
+    const load = () => api<Order>(`/api/v1/orders/${id}`).then(setOrder).catch((e) => setError((e as Error).message));
+    if (getToken()) {
+      api(`/api/v1/orders/${id}/cyberforge/verify`, { method: "POST", body: "{}" }).catch(() => {}).finally(load);
+    } else {
+      load();
+    }
     setOrigin(window.location.origin);
     if (getToken()) {
       api<{ code: string }>("/api/v1/invite").then((invite) => setShare(invite.code)).catch(() => {});

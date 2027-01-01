@@ -1,7 +1,7 @@
 package za.vula.api.payments;
 
 public enum PaymentRail {
-	PEACH, PAYSTACK, MPESA, OZOW, CASH, BNPL, PAYFAST, SNAPSCAN, CAPITEC;
+	PEACH, PAYSTACK, MPESA, OZOW, CASH, BNPL, PAYFAST, SNAPSCAN, CAPITEC, CYBERFORGE;
 
 	public static PaymentRail of(String method, String currency) {
 		String m = method == null ? "" : method.toLowerCase();
@@ -31,6 +31,10 @@ public enum PaymentRail {
 		// Instant EFT goes through Ozow when Ozow keys are set, otherwise Peach EFTsecure.
 		if ("ozow".equals(m) || ("eft".equals(m) && OzowPay.configured())) {
 			return OZOW;
+		}
+		// Cyberforge Pay only when it is the chosen primary provider and it is configured; otherwise Peach as before.
+		if (CyberforgePay.primary() && CyberforgePay.fromEnv().configured()) {
+			return CYBERFORGE;
 		}
 		return PEACH;
 	}
