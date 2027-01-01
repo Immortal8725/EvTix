@@ -140,7 +140,7 @@ public class FeedRankingService {
 				Set<String> hidden = preferences(viewerId, FeedRankingRules.HIDE_POST);
 				Set<String> muted = preferences(viewerId, FeedRankingRules.MUTE_AUTHOR);
 				StringBuilder sql = new StringBuilder(SocialPostService.POST_SELECT_BASE)
-						.append(" WHERE (p.author_user_id = :viewer OR p.author_user_id IN (")
+						.append(PostAudience.FILTER).append(" AND (p.author_user_id = :viewer OR p.author_user_id IN (")
 						.append("SELECT uf.following_id FROM user_follows uf WHERE uf.follower_id = :viewer AND uf.status = 'ACCEPTED'))");
 				MapSqlParameterSource params = new MapSqlParameterSource("viewer", viewerId)
 						.addValue("viewerId", viewerKey(viewerId));
@@ -170,7 +170,7 @@ public class FeedRankingService {
 		}
 
 		String city = resolveCity(viewerId, cityParam);
-		StringBuilder sql = new StringBuilder(SocialPostService.POST_SELECT_BASE).append(" WHERE 1 = 1");
+		StringBuilder sql = new StringBuilder(SocialPostService.POST_SELECT_BASE).append(" WHERE 1 = 1").append(PostAudience.FILTER);
 		MapSqlParameterSource params = new MapSqlParameterSource("viewerId", viewerKey(viewerId));
 		if (roleParam != null && !roleParam.isBlank() && !"ALL".equalsIgnoreCase(roleParam.trim())) {
 			String norm = roleParam.trim().toUpperCase(Locale.ROOT);

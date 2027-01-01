@@ -21,6 +21,8 @@ import { toast } from "sonner";
 import { api, getToken, getUser, SESSION_EVENT, uploadWithProgress } from "@/lib/api";
 import { uploadPostVideoShared } from "@/lib/video-upload";
 import { startBackgroundVideoPost } from "@/lib/background-video-post";
+import { AudienceSheet, AudienceIcon } from "@/components/audience-sheet";
+import { audienceLabel, getAudienceSettings, saveDefaultAudience, type AudienceChoice } from "@/lib/post-audience";
 import { fetchMyProfile, searchPeople, type SocialProfile } from "@/lib/social";
 import { emitPostCreated } from "@/lib/profile-grid";
 import {
@@ -153,7 +155,17 @@ export function NewPostComposer({
   const [postAs, setPostAs] = useState<PostAsRole>("PERSONAL");
   const [selectedShopId, setSelectedShopId] = useState("");
 
+  useEffect(() => {
+    if (!signedIn) return;
+    getAudienceSettings().then((s) => {
+      const a = s.defaultAudience || "PUBLIC";
+      setAudienceChoice({ audience: a, userIds: (s.defaultAudienceUserIds || []).map(String) });
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [caption, setCaption] = useState("");
+  const [audienceChoice, setAudienceChoice] = useState<AudienceChoice>({ audience: "PUBLIC", userIds: [] });
+  const [audienceOpen, setAudienceOpen] = useState(false);
   const [imageUrl, setImageUrl] = useState("");
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [photoProgress, setPhotoProgress] = useState<number | null>(null);
@@ -479,6 +491,8 @@ export function NewPostComposer({
           taggedHandles: tagged,
           backgroundStyle: null,
           eventId: event?.id || null,
+          audience: audienceChoice.audience,
+          audienceUserIds: audienceChoice.userIds,
         },
       });
       toast.success("Posting your video in the background…");
@@ -502,6 +516,8 @@ export function NewPostComposer({
         taggedHandles: tagged,
         backgroundStyle: imageUrl ? null : background,
         eventId: event?.id || null,
+        audience: audienceChoice.audience,
+        audienceUserIds: audienceChoice.userIds,
       });
       emitPostCreated(created);
       toast.success("Post published!");
@@ -609,6 +625,15 @@ export function NewPostComposer({
                 </span>
               )}
             </p>
+            <button
+              type="button"
+              onClick={() => setAudienceOpen(true)}
+              data-testid="composer-audience-chip"
+              className="mt-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-2.5 text-xs font-semibold text-paper"
+            >
+              <AudienceIcon audience={audienceChoice.audience} className="size-3.5" />
+              {audienceLabel(audienceChoice.audience)}
+            </button>
           </div>
         </div>
 
@@ -1044,16 +1069,26 @@ export function NewPostComposer({
 
         {/* Footer */}
         <div className="flex items-center justify-between border-t border-line px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-          <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-sm font-medium text-paper">
-            <Globe className="size-4" aria-hidden="true" />
-            Public
-          </span>
+          <button type="button" onClick={() => setAudienceOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-sm font-medium text-paper" data-testid="composer-audience-footer">
+            <AudienceIcon audience={audienceChoice.audience} className="size-4" />
+            {audienceLabel(audienceChoice.audience)}
+          </button>
           <span className="text-xs text-muted">
             {caption.length}/{POST_MAX_CHARS}
           </span>
         </div>
       </div>
 
+      <AudienceSheet
+        open={audienceOpen}
+        value={audienceChoice}
+        onClose={() => setAudienceOpen(false)}
+        onDone={(choice) => {
+          setAudienceChoice(choice);
+          setAudienceOpen(false);
+          if (choice.setAsDefault) void saveDefaultAudience(choice).catch(() => {});
+        }}
+      />
       <input
         ref={videoRef}
         type="file"

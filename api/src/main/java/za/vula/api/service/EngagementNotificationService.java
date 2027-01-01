@@ -332,6 +332,13 @@ public class EngagementNotificationService {
 		}
 	}
 
+	private za.vula.api.shop.PostAudienceService audienceService;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setAudienceService(za.vula.api.shop.PostAudienceService audienceService) {
+		this.audienceService = audienceService;
+	}
+
 	void postCommentParticipants(UUID postId, UUID actorId, UUID commentId) {
 		guarded(POST_THREAD_COMMENT, () -> {
 			List<UUID> owners = db.query("SELECT author_user_id FROM social_posts WHERE id = :p", Map.of("p", postId),
@@ -355,6 +362,10 @@ public class EngagementNotificationService {
 					""",
 					new MapSqlParameterSource("p", postId).addValue("c", commentId).addValue("a", actorId).addValue("o", owner),
 					(rs, i) -> new Participant(rs.getObject("user_id", UUID.class), rs.getBoolean("commented")));
+			if (audienceService != null) {
+				// Don't tell people about activity on a post they can no longer see.
+				parts = parts.stream().filter(p -> audienceService.canView(postId, p.userId())).toList();
+			}
 			String label = actor(actorId).label();
 			notifyParticipants(parts, owner, actorId, POST_THREAD_COMMENT, "/posts?post=" + postId, commentId.toString(),
 					p -> label + (p.commented()

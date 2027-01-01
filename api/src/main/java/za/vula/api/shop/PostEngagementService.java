@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
@@ -52,6 +53,17 @@ public class PostEngagementService {
 			throw ApiException.notFound("Post not found.");
 		}
 		return rows.get(0);
+	}
+
+	private PostAudienceService audienceService;
+
+	@Autowired
+	public void setAudienceService(PostAudienceService audienceService) {
+		this.audienceService = audienceService;
+	}
+
+	private void requireVisible(UUID postId, UUID viewerId) {
+		if (audienceService != null) audienceService.requireVisible(postId, viewerId);
 	}
 
 	private void lockPost(UUID postId) {
@@ -118,6 +130,7 @@ public class PostEngagementService {
 	@Transactional
 	public Map<String, Object> react(UUID userId, UUID postId, String rawEmoji) {
 		String emoji = PostEngagementRules.requireEmoji(rawEmoji);
+		requireVisible(postId, userId);
 		lockPost(postId);
 		String current = myReaction(postId, userId);
 		Action action = PostEngagementRules.nextAction(current, emoji);
@@ -223,6 +236,7 @@ public class PostEngagementService {
 		Map<String, Object> post = requirePost(postId);
 		UUID postAuthorId = postAuthor(post);
 		UUID callerId = viewer == null || viewer.isStaff() ? null : viewer.id();
+		if (!(viewer != null && viewer.isAdmin())) requireVisible(postId, callerId);
 		boolean admin = viewer != null && viewer.isAdmin();
 		List<Map<String, Object>> comments = db.query(
 				COMMENT_SELECT + " WHERE c.post_id = :p ORDER BY c.created_at ASC, c.id ASC LIMIT 500",
@@ -239,6 +253,7 @@ public class PostEngagementService {
 	@Transactional
 	public Map<String, Object> addComment(AuthUser user, UUID postId, String rawBody) {
 		String body = PostEngagementRules.requireCommentBody(rawBody);
+		requireVisible(postId, user.id());
 		lockPost(postId);
 		UUID postAuthorId = postAuthor(requirePost(postId));
 		socialService.ensureProfile(user.id());

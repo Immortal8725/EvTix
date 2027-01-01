@@ -20,6 +20,7 @@ export type RepostedPostPreview = {
   authorName?: string | null;
   authorAvatarUrl?: string | null;
   authorRoleBadge: RoleBadge;
+  audience?: string | null;
   caption: string;
   imageUrl?: string | null;
   city: string;
@@ -197,6 +198,7 @@ export type SocialPost = {
   authorName?: string | null;
   authorAvatarUrl?: string | null;
   authorRoleBadge: RoleBadge;
+  audience?: string | null;
   organizerTier?: string | null;
   organizerEmblem?: string | null;
   shopId?: string | null;
@@ -451,6 +453,8 @@ export async function createSocialPost(payload: {
   taggedHandles?: string[] | null;
   backgroundStyle?: string | null;
   eventId?: string | null;
+  audience?: string | null;
+  audienceUserIds?: string[] | null;
 }): Promise<SocialPost> {
   return api<SocialPost>("/api/v1/posts", { method: "POST", body: JSON.stringify(payload) });
 }
