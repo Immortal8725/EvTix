@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, Sparkles, Store } from "lucide-react";
-import { getToken, getUser } from "@/lib/api";
+import { api, getToken, getUser } from "@/lib/api";
 import { WallPostCard } from "@/components/wall-post-card";
 import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
 import { prependUniquePost, subscribePostCreated } from "@/lib/profile-grid";
@@ -56,6 +56,7 @@ export function PostsFeed() {
   // /posts?post=<id> (notifications and forwarded "Send to" posts) opens that post at the top.
   const linkedId = linkedPostId(searchParams.get("post"));
   const scrolledTo = useRef<string | null>(null);
+  const [linkedMissing, setLinkedMissing] = useState(false);
 
   const [role, setRole] = useState<"ALL" | RoleBadge>("ALL");
   const [city, setCity] = useState("");
@@ -83,6 +84,18 @@ export function PostsFeed() {
     el.scrollIntoView({ block: "start", behavior: "smooth" });
     el.setAttribute("data-linked-post", "true");
   }, [linkedId, loading, posts]);
+
+  // Direct links fetch the post itself, so a post the viewer may not see shows "not available" instead of silently missing.
+  useEffect(() => {
+    if (!linkedId || loading || isPreview) return;
+    if (posts.some((p) => p.id === linkedId)) { setLinkedMissing(false); return; }
+    let alive = true;
+    api<{ post: RankedPost }>("/api/v1/posts/" + encodeURIComponent(linkedId))
+      .then((r) => { if (alive && r?.post) { setPosts((prev) => prev.some((p) => p.id === r.post.id) ? prev : [r.post, ...prev]); setLinkedMissing(false); } })
+      .catch(() => { if (alive) setLinkedMissing(true); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkedId, loading]);
 
   const load = useCallback(async () => {
     if (isPreview) {
@@ -273,6 +286,11 @@ export function PostsFeed() {
       </div>
 
       {/* Feed */}
+      {linkedMissing && (
+        <div className="mb-3 rounded-2xl border border-line bg-card p-4 text-center text-sm text-muted" data-testid="linked-post-missing">
+          This post isn&apos;t available. It may have been removed, or it isn&apos;t shared with you.
+        </div>
+      )}
       <PendingVideoPosts />
       {loading ? (
         <div className="space-y-3">

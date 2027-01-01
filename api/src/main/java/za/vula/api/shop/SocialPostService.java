@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import za.vula.api.common.ApiException;
@@ -113,7 +114,15 @@ public class SocialPostService {
 			String backgroundStyle,
 			UUID eventId,
 			String videoUrl,
-			Integer videoDurationSec) {
+			Integer videoDurationSec,
+			String audience,
+			List<UUID> audienceUserIds) {
+		/** Callers that do not send an audience (older clients, tests). */
+		public CreatePostRequest(UUID shopId, String caption, String imageUrl, String city, String postAs,
+				String feeling, List<String> taggedHandles, String backgroundStyle, UUID eventId,
+				String videoUrl, Integer videoDurationSec) {
+			this(shopId, caption, imageUrl, city, postAs, feeling, taggedHandles, backgroundStyle, eventId, videoUrl, videoDurationSec, null, null);
+		}
 		/** Older callers (and tests) that do not send a video. */
 		public CreatePostRequest(UUID shopId, String caption, String imageUrl, String city, String postAs,
 				String feeling, List<String> taggedHandles, String backgroundStyle, UUID eventId) {
@@ -121,10 +130,22 @@ public class SocialPostService {
 		}
 	}
 
-	public record RepostRequest(UUID postId, UUID shopId, UUID eventId, String caption, String postAs, UUID asShopId) {}
+	public record RepostRequest(UUID postId, UUID shopId, UUID eventId, String caption, String postAs, UUID asShopId,
+			String audience, List<UUID> audienceUserIds) {
+		public RepostRequest(UUID postId, UUID shopId, UUID eventId, String caption, String postAs, UUID asShopId) {
+			this(postId, shopId, eventId, caption, postAs, asShopId, null, null);
+		}
+	}
+
+	private PostAudienceService audienceService;
+
+	@Autowired
+	public void setAudienceService(PostAudienceService audienceService) {
+		this.audienceService = audienceService;
+	}
 
 	public List<Map<String, Object>> listPosts(UUID viewerUserId, String city, UUID shopId, String role) {
-		StringBuilder sql = new StringBuilder(POST_SELECT_BASE).append(" WHERE 1 = 1");
+		StringBuilder sql = new StringBuilder(POST_SELECT_BASE).append(" WHERE 1 = 1").append(PostAudience.FILTER);
 		MapSqlParameterSource params = new MapSqlParameterSource(
 				"viewerId", viewerUserId == null ? null : viewerUserId.toString());
 
@@ -223,6 +244,9 @@ public class SocialPostService {
 						.addValue("linkedEventId", linkedEventId)
 						.addValue("videoUrl", videoUrl)
 						.addValue("videoDurationSec", videoDurationSec));
+		if (audienceService != null) {
+			audienceService.applyOnCreate(postId, userId, req.audience(), req.audienceUserIds(), null);
+		}
 
 		return fetchSinglePost(postId, userId);
 	}
@@ -240,7 +264,7 @@ public class SocialPostService {
 			List<Map<String, Object>> found = db.queryForList(
 					"SELECT id, city FROM social_posts WHERE id = :id",
 					Map.of("id", req.postId()));
-			if (found.isEmpty()) {
+			if (found.isEmpty() || (audienceService != null && !audienceService.canView(req.postId(), userId))) {
 				throw ApiException.notFound("Post not found.");
 			}
 			if (found.get(0).get("city") != null) {
@@ -300,6 +324,9 @@ public class SocialPostService {
 						.addValue("repostPostId", req.postId())
 						.addValue("repostShopId", req.shopId())
 						.addValue("repostEventId", req.eventId()));
+		if (audienceService != null) {
+			audienceService.applyOnCreate(newPostId, userId, req.audience(), req.audienceUserIds(), req.postId());
+		}
 
 		return fetchSinglePost(newPostId, userId);
 	}
@@ -324,7 +351,7 @@ public class SocialPostService {
 		String targetRole = u.get("user_role") == null ? "buyer" : String.valueOf(u.get("user_role"));
 
 		List<Map<String, Object>> wallPosts = db.query(
-				POST_SELECT_BASE + " WHERE p.author_user_id = :authorId ORDER BY p.created_at DESC",
+				POST_SELECT_BASE + " WHERE p.author_user_id = :authorId" + PostAudience.FILTER + " ORDER BY p.created_at DESC",
 				new MapSqlParameterSource("authorId", targetUserId)
 						.addValue("viewerId", viewerUserId == null ? null : viewerUserId.toString()),
 				(rs, i) -> mapPostRow(rs));
@@ -475,7 +502,7 @@ public class SocialPostService {
 
 	private Map<String, Object> fetchSinglePost(UUID postId, UUID viewerUserId) {
 		List<Map<String, Object>> rows = db.query(
-				POST_SELECT_BASE + " WHERE p.id = :id",
+				POST_SELECT_BASE + " WHERE p.id = :id" + PostAudience.FILTER,
 				new MapSqlParameterSource("id", postId)
 						.addValue("viewerId", viewerUserId == null ? null : viewerUserId.toString()),
 				(rs, i) -> mapPostRow(rs));
@@ -547,6 +574,12 @@ public class SocialPostService {
 		m.put("shopName", rs.getString("shop_name"));
 		m.put("shopType", rs.getString("shop_type"));
 		m.put("caption", rs.getString("caption"));
+		try {
+			String aud = rs.getString("audience");
+			m.put("audience", aud == null ? PostAudience.PUBLIC : aud);
+		} catch (SQLException ignored) {
+			m.put("audience", PostAudience.PUBLIC);
+		}
 		m.put("imageUrl", rs.getString("image_url"));
 		// Short video on a regular post (V77). Null for posts without a video.
 		m.put("videoUrl", rs.getString("video_url"));
