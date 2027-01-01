@@ -68,13 +68,29 @@ class EventEngagementServiceTest {
 	}
 
 	@Test
-	void videoDurationIsCappedAtSixtySeconds() {
+	void videoDurationIsCappedAtNinetySeconds() {
 		String url = "/api/v1/media/posts/video/" + UUID.randomUUID() + "/" + UUID.randomUUID() + ".mp4";
 		assertEquals(60, PostVideoRules.cleanDuration(url, 60));
+		assertEquals(90, PostVideoRules.cleanDuration(url, 90));
 		assertEquals(1, PostVideoRules.cleanDuration(url, 1));
 		assertNull(PostVideoRules.cleanDuration(url, null));
 		assertNull(PostVideoRules.cleanDuration(null, 90));
-		assertThrows(ApiException.class, () -> PostVideoRules.cleanDuration(url, 61));
+		assertThrows(ApiException.class, () -> PostVideoRules.cleanDuration(url, 91));
 		assertThrows(ApiException.class, () -> PostVideoRules.cleanDuration(url, 0));
+	}
+
+	@Test
+	void iphoneMovLinksFromTheVideoUploadAreAccepted() {
+		String base = "/api/v1/media/posts/video/" + UUID.randomUUID() + "/" + UUID.randomUUID();
+		assertEquals(base + ".mov", PostVideoRules.cleanVideoUrl(base + ".mov"));
+		assertEquals(base + ".mp4", PostVideoRules.cleanVideoUrl(base + ".mp4"));
+		assertThrows(ApiException.class, () -> PostVideoRules.cleanVideoUrl(base + ".avi"));
+		byte[] mov = new byte[16];
+		mov[4] = 'f'; mov[5] = 't'; mov[6] = 'y'; mov[7] = 'p'; mov[8] = 'q'; mov[9] = 't'; mov[10] = ' '; mov[11] = ' ';
+		assertTrue(za.vula.api.follow.WallRules.isQuickTime(mov));
+		mov[8] = 'i'; mov[9] = 's';
+		assertFalse(za.vula.api.follow.WallRules.isQuickTime(mov));
+		assertEquals(75, PostVideoRules.requireDuration(75, null));
+		assertThrows(ApiException.class, () -> PostVideoRules.requireDuration(91, null));
 	}
 }

@@ -45,7 +45,7 @@ public final class GalleryRules {
 	public static boolean safeKey(String key) {
 		if (key == null) return false;
 		return key.matches("(banner|gallery|portfolio|post)/[0-9a-f-]{36}(/[0-9a-f-]{36})?(_t)?\\.jpg")
-				|| key.matches("posts/video/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(mp4|webm)");
+				|| key.matches("posts/video/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(mp4|mov|webm)");
 	}
 
 	/** Pasted banner links stay supported: https, or our own media route (http only in local dev). Blank clears it. */

@@ -14,9 +14,10 @@ import za.vula.api.common.ApiException;
 import za.vula.api.follow.WallRules;
 import za.vula.api.security.AuthUser;
 import za.vula.api.shop.PostEngagementService;
+import za.vula.api.shop.PostVideoRules;
 
 /**
- * Short videos (MP4 or WebM, up to 50 MB and 60 seconds) for regular social posts.
+ * Short videos (MP4, MOV/QuickTime including iPhone HEVC, or WebM; up to 50 MB and 90 seconds) for regular social posts.
  * Uses the same validation as profile wall video uploads and the same durable object store
  * (Supabase Storage in production, the database fallback otherwise).
  */
@@ -37,20 +38,29 @@ public class VideoUploadController {
 		AuthUser user = PostEngagementService.requireMember();
 		MultipartFile part = file != null && !file.isEmpty() ? file : video;
 		if (part == null || part.isEmpty()) throw ApiException.bad("Choose a video to upload");
-		if (part.getSize() > WallRules.MAX_BYTES) throw ApiException.bad("Videos can be at most 50 MB");
+		if (part.getSize() > PostVideoRules.MAX_BYTES) {
+			throw ApiException.bad("That video is too big. Videos can be at most " + PostVideoRules.MAX_MB + " MB and " + PostVideoRules.MAX_SECONDS + " seconds.");
+		}
 		byte[] bytes = part.getBytes();
 		String type = WallRules.videoType(bytes, bytes.length);
+		boolean quickTime = WallRules.isQuickTime(bytes);
 		Integer parsed = "video/mp4".equals(type) ? WallRules.mp4Seconds(bytes) : null;
-		int seconds = WallRules.requireDuration(parsed, claimedSeconds);
-		String key = "posts/video/" + user.id() + "/" + UUID.randomUUID() + ("video/mp4".equals(type) ? ".mp4" : ".webm");
-		store.put(key, bytes, type);
+		int seconds = PostVideoRules.requireDuration(parsed, claimedSeconds);
+		String ext = quickTime ? ".mov" : "video/mp4".equals(type) ? ".mp4" : ".webm";
+		String key = "posts/video/" + user.id() + "/" + UUID.randomUUID() + ext;
+		try {
+			store.put(key, bytes, quickTime ? "video/quicktime" : type);
+		} catch (ApiException ex) {
+			// The shared store reports failures as photo errors; say video here.
+			throw ApiException.bad("The video could not be stored. Please try again in a moment.");
+		}
 		String url = store.url(key);
 		int i = url == null ? -1 : url.indexOf("/api/v1/media/");
 		if (url != null && !url.startsWith("https://") && i >= 0) url = url.substring(i);
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("url", url);
 		out.put("durationSec", seconds);
-		out.put("contentType", type);
+		out.put("contentType", quickTime ? "video/quicktime" : type);
 		return out;
 	}
 }

@@ -245,7 +245,11 @@ export function uploadWithProgress<T>(path: string, file: Blob, filename: string
         data = {};
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data as T);
-      else if (xhr.status === 413) reject(new Error("That image is too big to upload. Posters must be 5 MB or smaller."));
+      else if (xhr.status === 413) {
+        reject(new Error(filename && /\.(mp4|mov|m4v|webm|3gp)$/i.test(filename)
+          ? "That video is too big to upload. Max 50 MB / 90 seconds."
+          : "That image is too big to upload. Posters must be 5 MB or smaller."));
+      }
       else reject(new Error((data as { error?: string }).error || `Upload failed (${xhr.status})`));
     };
     xhr.onerror = () => reject(new Error("Upload failed. Check your connection and try again."));

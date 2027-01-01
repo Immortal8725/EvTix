@@ -11,6 +11,8 @@ import { postSharePreview, postShareText } from "@/lib/post-share";
 import { SendToModal } from "@/components/social-phases-ui";
 import { backgroundOption, feelingEmoji, showsBackgroundCard } from "@/lib/post-composer";
 import { getToken, getUser } from "@/lib/api";
+import { AudienceSheet, AudienceIcon } from "@/components/audience-sheet";
+import { audienceLabel, changePostAudience, type AudienceChoice, type PostAudience } from "@/lib/post-audience";
 import {
   createPostComment,
   deletePostComment,
@@ -150,6 +152,9 @@ export function WallPostCard({
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [audienceOverride, setAudienceOverride] = useState<string | null>(null);
+  const [audienceEditOpen, setAudienceEditOpen] = useState(false);
+  const postAudience = audienceOverride ?? post.audience ?? "PUBLIC";
   const menuRef = useRef<HTMLDivElement | null>(null);
   const openedLogged = useRef(false);
 
@@ -452,6 +457,10 @@ export function WallPostCard({
               {post.createdAt && relativeTime(post.createdAt) && (
                 <time dateTime={post.createdAt}>{relativeTime(post.createdAt)}</time>
               )}
+              <span className="inline-flex items-center gap-1" title={audienceLabel(postAudience)} aria-label={"Audience: " + audienceLabel(postAudience)} data-testid="post-audience-icon">
+                <span aria-hidden="true">·</span>
+                <AudienceIcon audience={postAudience} className="size-3" />
+              </span>
               {reasonLabel && (
                 <span className="inline-flex items-center gap-1 font-semibold text-[var(--gold-text)]" data-testid="post-reason">
                   <span aria-hidden="true" className="size-1 rounded-full bg-gold" />
@@ -502,6 +511,18 @@ export function WallPostCard({
                 className="absolute right-0 top-9 z-20 w-60 overflow-hidden rounded-xl border border-line py-1 shadow-xl"
                 style={{ backgroundColor: "var(--card-bg)" }}
               >
+                {isOwnPost && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="edit-post-audience"
+                    onClick={() => { setMenuOpen(false); setAudienceEditOpen(true); }}
+                    className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-paper hover:bg-[var(--surface)]"
+                  >
+                    <AudienceIcon audience={postAudience} className="size-4" />
+                    Edit audience
+                  </button>
+                )}
                 <button
                   type="button"
                   role="menuitem"
@@ -968,6 +989,18 @@ export function WallPostCard({
           )}
         </section>
       )}
+      <AudienceSheet
+        open={audienceEditOpen}
+        title="Edit audience"
+        value={{ audience: (postAudience as PostAudience), userIds: [] }}
+        onClose={() => setAudienceEditOpen(false)}
+        onDone={(choice: AudienceChoice) => {
+          setAudienceEditOpen(false);
+          changePostAudience(post.id, choice)
+            .then(() => { setAudienceOverride(choice.audience); toast.success("Audience updated"); })
+            .catch((e) => toast.error(e instanceof Error ? e.message : "Could not update the audience."));
+        }}
+      />
     </article>
   );
 }

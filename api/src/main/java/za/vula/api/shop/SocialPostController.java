@@ -57,7 +57,9 @@ public class SocialPostController {
 				null,
 				body == null ? null : body.caption(),
 				body == null ? null : body.postAs(),
-				body == null ? null : body.asShopId());
+				body == null ? null : body.asShopId(),
+				body == null ? null : body.audience(),
+				body == null ? null : body.audienceUserIds());
 		return posts.repost(user.id(), user.role(), merged);
 	}
 

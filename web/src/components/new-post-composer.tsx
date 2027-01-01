@@ -19,6 +19,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, getToken, getUser, SESSION_EVENT, uploadWithProgress } from "@/lib/api";
+import { uploadPostVideoShared } from "@/lib/video-upload";
+import { startBackgroundVideoPost } from "@/lib/background-video-post";
+import { AudienceSheet, AudienceIcon } from "@/components/audience-sheet";
+import { audienceLabel, getAudienceSettings, saveDefaultAudience, type AudienceChoice } from "@/lib/post-audience";
 import { fetchMyProfile, searchPeople, type SocialProfile } from "@/lib/social";
 import { emitPostCreated } from "@/lib/profile-grid";
 import {
@@ -151,7 +155,17 @@ export function NewPostComposer({
   const [postAs, setPostAs] = useState<PostAsRole>("PERSONAL");
   const [selectedShopId, setSelectedShopId] = useState("");
 
+  useEffect(() => {
+    if (!signedIn) return;
+    getAudienceSettings().then((s) => {
+      const a = s.defaultAudience || "PUBLIC";
+      setAudienceChoice({ audience: a, userIds: (s.defaultAudienceUserIds || []).map(String) });
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [caption, setCaption] = useState("");
+  const [audienceChoice, setAudienceChoice] = useState<AudienceChoice>({ audience: "PUBLIC", userIds: [] });
+  const [audienceOpen, setAudienceOpen] = useState(false);
   const [imageUrl, setImageUrl] = useState("");
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [photoProgress, setPhotoProgress] = useState<number | null>(null);
@@ -173,16 +187,21 @@ export function NewPostComposer({
   const [searching, setSearching] = useState(false);
 
   const videoRef = useRef<HTMLInputElement>(null);
+  const videoFileRef = useRef<File | null>(null);
+  const videoSecondsRef = useRef<number | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
   const [videoDurationSec, setVideoDurationSec] = useState<number | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [videoProgress, setVideoProgress] = useState<number | null>(null);
+  const [videoPoster, setVideoPoster] = useState<string | null>(null);
   const [videoError, setVideoError] = useState("");
 
   const photoBusy = photoProgress !== null;
   const videoBusy = videoProgress !== null;
   const signedIn = !!getToken();
-  const ready = canPublishPost({ caption, imageUrl: imageUrl || videoUrl, photoBusy: photoBusy || videoBusy, signedIn });
+  // A video that is still uploading can be posted straight away: it finishes in the background.
+  const videoPending = videoBusy && !!videoPreview && !!videoFileRef.current;
+  const ready = canPublishPost({ caption, imageUrl: imageUrl || videoUrl || (videoPending ? "pending-video" : ""), photoBusy: photoBusy || (videoBusy && !videoPending), signedIn });
   const bg = !imageUrl && !localPreview ? backgroundOption(background) : null;
 
   useEffect(() => {
@@ -340,6 +359,52 @@ export function NewPostComposer({
     });
   }
 
+  /** Grabs a frame for the preview poster. Returns null when the browser cannot decode the video (e.g. HEVC on some devices). */
+  function capturePoster(url: string): Promise<string | null> {
+    return new Promise((resolve) => {
+      const v = document.createElement("video");
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = "auto";
+      let finished = false;
+      const done = (poster: string | null) => {
+        if (finished) return;
+        finished = true;
+        v.removeAttribute("src");
+        resolve(poster);
+      };
+      const draw = () => {
+        try {
+          if (!v.videoWidth || !v.videoHeight) return done(null);
+          const scale = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(v.videoWidth * scale);
+          canvas.height = Math.round(v.videoHeight * scale);
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return done(null);
+          ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+          done(canvas.toDataURL("image/jpeg", 0.72));
+        } catch {
+          done(null);
+        }
+      };
+      v.onloadeddata = () => {
+        const target = Math.min(1, (Number.isFinite(v.duration) ? v.duration : 2) / 4);
+        if (target > 0.05) {
+          v.onseeked = draw;
+          try {
+            v.currentTime = target;
+          } catch {
+            draw();
+          }
+        } else draw();
+      };
+      v.onerror = () => done(null);
+      window.setTimeout(() => done(null), 6000);
+      v.src = url;
+    });
+  }
+
   async function uploadVideo(file: File) {
     setVideoError("");
     setPhotoError("");
@@ -350,6 +415,7 @@ export function NewPostComposer({
     }
     const objectUrl = URL.createObjectURL(file);
     const seconds = await readVideoSeconds(objectUrl);
+    const posterPromise = capturePoster(objectUrl);
     const durationProblem = videoDurationProblem(seconds);
     if (durationProblem) {
       URL.revokeObjectURL(objectUrl);
@@ -365,16 +431,21 @@ export function NewPostComposer({
     setVideoDurationSec(null);
     setBackground(null);
     setVideoProgress(0);
+    setVideoPoster(null);
+    void posterPromise.then((poster) => setVideoPoster(poster));
     try {
       const claimed = videoSecondsForUpload(seconds);
       const path = VIDEO_UPLOAD_PATH + (claimed ? "?durationSeconds=" + claimed : "");
-      const r = await uploadWithProgress<{ url: string; durationSec?: number }>(path, file, file.name || "video.mp4", setVideoProgress);
+      void path;
+      videoFileRef.current = file;
+      videoSecondsRef.current = claimed;
+      const r = await uploadPostVideoShared(file, claimed, setVideoProgress);
       if (!r?.url) throw new Error("The video uploaded but no link came back. Please try again.");
       setVideoUrl(r.url);
       setVideoDurationSec(typeof r.durationSec === "number" ? r.durationSec : claimed);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Could not upload that video.";
-      setVideoError(msg);
+      setVideoError(/could not be stored/i.test(msg) ? "The video could not be saved right now. Please try again in a moment." : msg);
       setVideoPreview(null);
       URL.revokeObjectURL(objectUrl);
     } finally {
@@ -385,6 +456,8 @@ export function NewPostComposer({
   function removeVideo() {
     if (videoPreview) URL.revokeObjectURL(videoPreview);
     setVideoPreview(null);
+    setVideoPoster(null);
+    videoFileRef.current = null;
     setVideoUrl("");
     setVideoDurationSec(null);
     setVideoError("");
@@ -398,6 +471,36 @@ export function NewPostComposer({
 
   async function publish() {
     if (!ready || publishing) return;
+    if (videoPending && videoFileRef.current && videoPreview) {
+      const me = getUser();
+      startBackgroundVideoPost({
+        file: videoFileRef.current,
+        durationSeconds: videoSecondsRef.current,
+        previewUrl: videoPreview,
+        poster: videoPoster,
+        caption: caption.trim(),
+        authorName: me?.name || [me?.firstName, me?.lastName].filter(Boolean).join(" ") || "You",
+        authorAvatarUrl: null,
+        payload: {
+          postAs,
+          shopId: postAs === "SHOP" ? selectedShopId || myShops[0]?.id || null : null,
+          caption: caption.trim(),
+          imageUrl: null,
+          city: city.trim(),
+          feeling,
+          taggedHandles: tagged,
+          backgroundStyle: null,
+          eventId: event?.id || null,
+          audience: audienceChoice.audience,
+          audienceUserIds: audienceChoice.userIds,
+        },
+      });
+      toast.success("Posting your video in the background…");
+      onClose();
+      const here = pathname === "/" || pathname === "/posts" || pathname === "/profile" || pathname.startsWith("/u/");
+      if (!here) router.push("/posts");
+      return;
+    }
     setPublishing(true);
     setError("");
     try {
@@ -413,6 +516,8 @@ export function NewPostComposer({
         taggedHandles: tagged,
         backgroundStyle: imageUrl ? null : background,
         eventId: event?.id || null,
+        audience: audienceChoice.audience,
+        audienceUserIds: audienceChoice.userIds,
       });
       emitPostCreated(created);
       toast.success("Post published!");
@@ -520,6 +625,15 @@ export function NewPostComposer({
                 </span>
               )}
             </p>
+            <button
+              type="button"
+              onClick={() => setAudienceOpen(true)}
+              data-testid="composer-audience-chip"
+              className="mt-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-2.5 text-xs font-semibold text-paper"
+            >
+              <AudienceIcon audience={audienceChoice.audience} className="size-3.5" />
+              {audienceLabel(audienceChoice.audience)}
+            </button>
           </div>
         </div>
 
@@ -837,6 +951,7 @@ export function NewPostComposer({
               <div className="relative overflow-hidden rounded-2xl border border-line bg-black">
                 <video
                   src={videoPreview || videoUrl}
+                  poster={videoPoster || undefined}
                   controls
                   playsInline
                   preload="metadata"
@@ -935,7 +1050,7 @@ export function NewPostComposer({
             className={trayItem + (videoUrl ? " border-gold" : "")}
           >
             <Video className="size-6 text-[var(--action-text)]" aria-hidden="true" />
-            <span className="text-center leading-tight">Video (up to 60s)</span>
+            <span className="text-center leading-tight">Video (up to {VIDEO_MAX_SECONDS}s)</span>
           </button>
           <button
             type="button"
@@ -954,16 +1069,26 @@ export function NewPostComposer({
 
         {/* Footer */}
         <div className="flex items-center justify-between border-t border-line px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-          <span className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-sm font-medium text-paper">
-            <Globe className="size-4" aria-hidden="true" />
-            Public
-          </span>
+          <button type="button" onClick={() => setAudienceOpen(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-[var(--surface)] px-3 text-sm font-medium text-paper" data-testid="composer-audience-footer">
+            <AudienceIcon audience={audienceChoice.audience} className="size-4" />
+            {audienceLabel(audienceChoice.audience)}
+          </button>
           <span className="text-xs text-muted">
             {caption.length}/{POST_MAX_CHARS}
           </span>
         </div>
       </div>
 
+      <AudienceSheet
+        open={audienceOpen}
+        value={audienceChoice}
+        onClose={() => setAudienceOpen(false)}
+        onDone={(choice) => {
+          setAudienceChoice(choice);
+          setAudienceOpen(false);
+          if (choice.setAsDefault) void saveDefaultAudience(choice).catch(() => {});
+        }}
+      />
       <input
         ref={videoRef}
         type="file"

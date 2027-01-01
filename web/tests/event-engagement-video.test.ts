@@ -74,29 +74,35 @@ describe("Server-backed event engagement", () => {
   });
 });
 
-describe("Video posts up to 60 seconds", () => {
-  it("accepts MP4 and WebM up to 50 MB only", () => {
+describe("Video posts up to 90 seconds", () => {
+  it("accepts MP4, MOV and WebM up to 50 MB", () => {
     assert.equal(videoFileProblem({ name: "clip.mp4", type: "video/mp4", size: 1000 }), null);
     assert.equal(videoFileProblem({ name: "clip.webm", type: "video/webm", size: 1000 }), null);
     assert.equal(videoFileProblem({ name: "clip.mp4", type: "", size: 1000 }), null);
-    assert.match(videoFileProblem({ name: "clip.mov", type: "video/quicktime", size: 1000 }) || "", /MP4 or WebM/);
-    assert.match(videoFileProblem({ name: "clip.mp4", type: "video/mp4", size: VIDEO_MAX_BYTES + 1 }) || "", /50 MB/);
+    assert.equal(videoFileProblem({ name: "clip.mov", type: "video/quicktime", size: 1000 }), null);
+    assert.equal(videoFileProblem({ name: "IMG_0001.MOV", type: "", size: 1000 }), null);
+    assert.equal(videoFileProblem({ name: "clip.3gp", type: "video/3gpp", size: 1000 }), null);
+    assert.match(videoFileProblem({ name: "notes.pdf", type: "application/pdf", size: 1000 }) || "", /MP4, MOV or WebM/);
+    assert.match(videoFileProblem({ name: "clip.mp4", type: "video/mp4", size: VIDEO_MAX_BYTES + 1 }) || "", /too big\. Max 50 MB \/ 90 seconds/);
     assert.match(videoFileProblem({ name: "clip.mp4", type: "video/mp4", size: 0 }) || "", /empty/);
   });
 
-  it("rejects videos longer than 60 seconds", () => {
+  it("rejects videos longer than 90 seconds", () => {
     assert.equal(videoDurationProblem(60), null);
+    assert.equal(videoDurationProblem(90), null);
     assert.equal(videoDurationProblem(12.4), null);
     assert.equal(videoDurationProblem(Infinity), null);
-    assert.match(videoDurationProblem(61.2) || "", /60 seconds/);
+    assert.match(videoDurationProblem(91.2) || "", /too long.*90 seconds/);
     assert.equal(videoSecondsForUpload(12.2), 13);
-    assert.equal(videoSecondsForUpload(60.3), 60);
+    assert.equal(videoSecondsForUpload(60.3), 61);
+    assert.equal(videoSecondsForUpload(75.2), 76);
     assert.equal(videoSecondsForUpload(null), null);
   });
 
-  it("composer offers Video (up to 60s) and post cards render the video", () => {
+  it("composer offers Video (up to 90s) and post cards render the video", () => {
     const composer = src("src/components/new-post-composer.tsx");
-    assert.match(composer, /Video \(up to 60s\)/);
+    assert.match(composer, /Video \(up to \{VIDEO_MAX_SECONDS\}s\)/);
+    assert.match(composer, /poster=\{videoPoster \|\| undefined\}/);
     assert.match(composer, /composer-video-input/);
     assert.match(composer, /<video/);
     assert.match(composer, /videoUrl: videoUrl \|\| null/);

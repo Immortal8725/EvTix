@@ -24,6 +24,8 @@ public class MediaConfig {
 		if (supabase) {
 			SupabaseImageStore s = new SupabaseImageStore(url, key, bucket);
 			s.ensureBucket();
+			// Post videos can be up to 50 MB; the bucket was created with a 10 MB limit.
+			s.ensureFileSizeLimit(50L * 1024 * 1024);
 			log.info("Images: Supabase Storage bucket {}", bucket);
 			return s;
 		}

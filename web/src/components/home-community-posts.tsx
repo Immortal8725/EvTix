@@ -23,6 +23,7 @@ import { FeedModeTabs } from "@/components/feed-mode-tabs";
 import { FollowingEmptyState } from "@/components/following-empty-state";
 import { prependUniquePost, subscribePostCreated } from "@/lib/profile-grid";
 import { WallPostCard } from "@/components/wall-post-card";
+import { PendingVideoPosts } from "@/components/video-upload-status";
 import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/repost-share-modals";
 
 const HOME_POST_LIMIT = 5;
@@ -144,6 +145,8 @@ export function HomeCommunityPosts({ loop = false }: { loop?: boolean }) {
       {mode === "following" && loaded && posts.length === 0 ? (
         <div className="px-4 pt-2"><FollowingEmptyState signedIn={signedIn} followingCount={followingCount} onShowForYou={() => setMode("for_you")} /></div>
       ) : (
+      <>
+      <div className="px-4"><PendingVideoPosts /></div>
       <div className="flex flex-col">
         <InfiniteList pageSize={HOME_POST_LIMIT} loop={loop} resetKey={mode}>
         {posts.map((post) => (
@@ -166,6 +169,7 @@ export function HomeCommunityPosts({ loop = false }: { loop?: boolean }) {
         ))}
         </InfiniteList>
       </div>
+      </>
       )}
 
       <RepostModal
