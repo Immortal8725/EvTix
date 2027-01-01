@@ -66,7 +66,32 @@ public class PaymentGateway {
 		String checkoutUrl;
 		String providerRef;
 		try {
-			if (rail == PaymentRail.PEACH && SimulatedPay.active(props)) {
+			if (rail == PaymentRail.CYBERFORGE) {
+			try {
+				Map<String, String> cf = cyberforgeCheckout(user, order);
+				providerRef = cf.get("providerRef");
+				checkoutUrl = cf.get("checkoutUrl");
+			} catch (CyberforgePay.Unavailable | CyberforgePay.Refused e) {
+				log.warn("Cyberforge Pay did not start checkout");
+				if (!CyberforgePay.fromEnv().fallback()) {
+					throw ApiException.bad("Online payment is temporarily unavailable. Your order is still held, so please try again in a few minutes.");
+				}
+				rail = PaymentRail.PEACH;
+				if (SimulatedPay.active(props)) {
+					providerRef = SimulatedPay.newRef();
+					checkoutUrl = org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentContextPath()
+							.path("/api/v1/test-pay/" + providerRef).toUriString();
+					extra.put("simulated", true);
+				} else if (props.payments() != null && props.payments().peachLive()) {
+					Map<String, String> peach = peachCheckout(order, method);
+					providerRef = peach.get("id");
+					checkoutUrl = peach.get("checkoutUrl");
+				} else {
+					throw ApiException.bad("Online payment is temporarily unavailable. Your order is still held, so please try again in a few minutes.");
+				}
+				extra.put("fallbackFrom", "cyberforge");
+			}
+		} else if (rail == PaymentRail.PEACH && SimulatedPay.active(props)) {
 				providerRef = SimulatedPay.newRef();
 				checkoutUrl = org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentContextPath()
 						.path("/api/v1/test-pay/" + providerRef).toUriString();
@@ -192,6 +217,9 @@ public class PaymentGateway {
 
 	public boolean isLive(PaymentRail rail) {
 		var pay = props.payments();
+		if (rail == PaymentRail.CYBERFORGE) {
+			return CyberforgePay.fromEnv().configured();
+		}
 		if (rail == PaymentRail.OZOW) {
 			return OzowPay.configured();
 		}
@@ -223,6 +251,7 @@ public class PaymentGateway {
 			case SNAPSCAN -> SnapScanPay.configured();
 			case CAPITEC -> CapitecPayDirect.configured();
 			case PAYFAST -> PayFastPay.configured();
+			case CYBERFORGE -> CyberforgePay.fromEnv().configured();
 		};
 	}
 
@@ -418,6 +447,171 @@ public class PaymentGateway {
 		}
 	}
 
+	// TODO(checkout-funnel): once PR #168 is merged, record REDIRECTED_TO_PAYSTACK ("Sent to payment") here with provider
+	// "cyberforge", and PAID after verifyCyberforge confirms PAID. The funnel tables are not on main yet.
+
+	/** Cyberforge Pay: externalRef and Idempotency-Key are the Azantix order id, so a retry returns the same payment. */
+	private Map<String, String> cyberforgeCheckout(User user, Order order) {
+		String email = user == null ? null : user.getEmail();
+		if (email == null || email.isBlank()) {
+			// Cyberforge Pay requires a customer email for the Paystack checkout.
+			throw new CyberforgePay.Refused(400);
+		}
+		String web = props.publicWeb() == null ? "" : props.publicWeb().replaceAll("/+$", "");
+		String returnUrl = web.isBlank() ? null : web + "/orders/" + order.getId();
+		CyberforgePay.Checkout c = CyberforgePay.initiate(CyberforgePay.fromEnv(), order.getId(), order.getTotal(), email, returnUrl);
+		if (c.paymentId() == null) {
+			throw new CyberforgePay.Unavailable("Cyberforge Pay did not return a payment id");
+		}
+		// The Cyberforge Pay payment id is stored as providerRef and used for later lookups.
+		return Map.of("providerRef", c.paymentId(), "checkoutUrl", c.url());
+	}
+
+	private Payment cyberforgePayment(UUID orderId) {
+		return payments.findByOrderId(orderId).stream().filter(x -> "cyberforge".equals(x.getProvider()))
+				.reduce((a, b) -> b).orElse(null);
+	}
+
+	/**
+	 * Checks a Cyberforge Pay payment server-side and marks the order paid only when Cyberforge Pay reports PAID
+	 * for this order, in ZAR, for the order total. Safe to call repeatedly.
+	 */
+	public Map<String, Object> verifyCyberforge(UUID orderId) {
+		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		Payment p = cyberforgePayment(orderId);
+		if (p == null) {
+			return Map.of("orderId", orderId, "provider", "cyberforge", "status", order.getStatus(), "checked", false);
+		}
+		if ("paid".equals(order.getStatus()) || "claimed".equals(order.getStatus()) || "resold".equals(order.getStatus())) {
+			return Map.of("orderId", orderId, "provider", "cyberforge", "status", order.getStatus(), "checked", false);
+		}
+		CyberforgePay.Status st;
+		try {
+			st = CyberforgePay.lookup(CyberforgePay.fromEnv(), orderId, p.getProviderRef());
+		} catch (CyberforgePay.Unavailable | CyberforgePay.Refused e) {
+			return Map.of("orderId", orderId, "provider", "cyberforge", "status", order.getStatus(), "checked", false);
+		}
+		boolean matches = orderId.toString().equals(st.externalRef()) && "ZAR".equalsIgnoreCase(st.currency())
+				&& st.amount() != null && st.amount().compareTo(order.getTotal()) == 0;
+		if (st.paid() && matches) {
+			p.setStatus("completed");
+			payments.save(p);
+			commerce.completePayment(orderId, true, null);
+			return Map.of("orderId", orderId, "provider", "cyberforge", "status", "paid", "checked", true);
+		}
+		if ("FAILED".equalsIgnoreCase(st.status()) && orderId.toString().equals(st.externalRef())
+				&& ("held".equals(order.getStatus()) || "payment_pending".equals(order.getStatus()))) {
+			// Cyberforge Pay reports the payment FAILED after a declined or abandoned charge. The buyer can still pay a
+			// retry checkout, and a later success is credited by Cyberforge Pay, so only fail the order once its hold
+			// has run out; until then the order stays held and a later PAID is still accepted.
+			if (order.getHoldExpiresAt() != null && order.getHoldExpiresAt().isBefore(java.time.OffsetDateTime.now())) {
+				return failCyberforge(orderId, "Cyberforge Pay reported the payment as failed");
+			}
+		}
+		return Map.of("orderId", orderId, "provider", "cyberforge", "status", order.getStatus(),
+				"cyberforgeStatus", st.status(), "checked", true);
+	}
+
+	/** Marks a Cyberforge Pay order failed and releases its hold, unless it is already paid or released. */
+	public Map<String, Object> failCyberforge(UUID orderId, String reason) {
+		Order order = orders.findById(orderId).orElseThrow(() -> ApiException.notFound("Order not found"));
+		Payment p = cyberforgePayment(orderId);
+		if (p == null || !("held".equals(order.getStatus()) || "payment_pending".equals(order.getStatus()))) {
+			return Map.of("orderId", orderId, "provider", "cyberforge", "status", order.getStatus(), "changed", false);
+		}
+		p.setStatus("failed");
+		p.setFailureReason(reason);
+		payments.save(p);
+		commerce.completePayment(orderId, false, reason);
+		return Map.of("orderId", orderId, "provider", "cyberforge", "status", "failed", "changed", true);
+	}
+
+	/**
+	 * Handles a signature-checked Cyberforge Pay merchant webhook. The event body is never trusted on its own: a
+	 * payment.succeeded event triggers the same server-side lookup and amount, currency and reference checks as polling.
+	 */
+	public Map<String, Object> handleCyberforgeEvent(String type, com.fasterxml.jackson.databind.JsonNode data) {
+		String ref = data.path("externalRef").asText("");
+		UUID orderId;
+		try {
+			orderId = UUID.fromString(ref);
+		} catch (IllegalArgumentException e) {
+			return Map.of("handled", false, "reason", "externalRef is not an Azantix order id");
+		}
+		Payment p = cyberforgePayment(orderId);
+		if (p == null) {
+			return Map.of("handled", false, "reason", "no Cyberforge Pay payment for this order");
+		}
+		String paymentId = data.path("paymentId").asText("");
+		if (p.getProviderRef() != null && !p.getProviderRef().equals(orderId.toString()) && !paymentId.isBlank()
+				&& !paymentId.equals(p.getProviderRef())) {
+			return Map.of("handled", false, "reason", "payment id does not match the stored payment");
+		}
+		switch (type) {
+			case "payment.succeeded" -> {
+				Map<String, Object> r = verifyCyberforge(orderId);
+				return Map.of("handled", true, "status", String.valueOf(r.get("status")));
+			}
+			case "payment.failed" -> {
+				// Confirm with Cyberforge Pay before releasing the hold: a later success may already have been credited.
+				CyberforgePay.Status st;
+				try {
+					st = CyberforgePay.lookup(CyberforgePay.fromEnv(), orderId, p.getProviderRef());
+				} catch (CyberforgePay.Unavailable | CyberforgePay.Refused e) {
+					throw new CyberforgePay.Unavailable("Cyberforge Pay could not confirm the failure");
+				}
+				if (st.paid()) {
+					Map<String, Object> r = verifyCyberforge(orderId);
+					return Map.of("handled", true, "status", String.valueOf(r.get("status")));
+				}
+				if (!"FAILED".equalsIgnoreCase(st.status()) || !orderId.toString().equals(st.externalRef())) {
+					return Map.of("handled", false, "reason", "Cyberforge Pay does not report the payment as failed");
+				}
+				Map<String, Object> r = failCyberforge(orderId, "Cyberforge Pay reported the payment as failed");
+				return Map.of("handled", true, "status", String.valueOf(r.get("status")));
+			}
+			case "refund.succeeded", "refund.failed" -> {
+				boolean ok = "refund.succeeded".equals(type);
+				for (za.vula.api.domain.Refund r : commerce.refunds().findByOrderId(orderId)) {
+					if ("paid".equals(r.getStatus()) || "failed".equals(r.getStatus()) || "rejected".equals(r.getStatus())) {
+						continue;
+					}
+					r.setStatus(ok ? "paid" : "failed");
+					if (ok) {
+						r.setPaidAt(java.time.OffsetDateTime.now());
+					}
+					commerce.refunds().save(r);
+				}
+				if (ok) {
+					p.setStatus("refunded");
+					payments.save(p);
+				}
+				return Map.of("handled", true, "status", ok ? "refunded" : "refund_failed");
+			}
+			default -> {
+				return Map.of("handled", false, "reason", "unknown event type");
+			}
+		}
+	}
+
+	/** Safety net behind the webhooks: checks Cyberforge Pay for orders still waiting on it, every 5 minutes by default. */
+	@org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "${CYBERFORGE_PAY_POLL_MS:300000}", initialDelay = 60000)
+	public void pollCyberforge() {
+		if (!CyberforgePay.fromEnv().configured()) {
+			return;
+		}
+		try {
+			for (Payment p : payments.findAll()) {
+				if (!"cyberforge".equals(p.getProvider()) || !"pending".equals(p.getStatus())) {
+					continue;
+				}
+				verifyCyberforge(p.getOrderId());
+			}
+		} catch (Exception e) {
+			log.warn("Cyberforge Pay status poll skipped");
+		}
+	}
+
 	/**
 	 * Sends a cash refund back through PayFast for a PayFast-paid order. Returns "sent", "not_payfast", or "manual" when
 	 * the API refused or the keys are missing, so the team pays it out by hand.
@@ -426,7 +620,22 @@ public class PaymentGateway {
 		if (amount == null || amount.signum() <= 0) return "none";
 		Payment p = payments.findByOrderId(orderId).stream()
 				.filter(x -> "payfast".equals(x.getProvider()) && "completed".equals(x.getStatus())).findFirst().orElse(null);
-		if (p == null) return "not_payfast";
+		if (p == null) {
+			Payment cf = payments.findByOrderId(orderId).stream()
+					.filter(x -> "cyberforge".equals(x.getProvider()) && "completed".equals(x.getStatus())).findFirst().orElse(null);
+			if (cf == null) return "not_payfast";
+			try {
+				CyberforgePay.Config c = CyberforgePay.fromEnv();
+				if (!c.configured()) return "manual";
+				CyberforgePay.Status st = CyberforgePay.lookup(c, orderId, cf.getProviderRef());
+				if (st.id() == null || !orderId.toString().equals(st.externalRef())) return "manual";
+				CyberforgePay.Refund refund = CyberforgePay.refund(c, st.id(), amount, reason, "azantix-refund-" + orderId);
+				return "FAILED".equalsIgnoreCase(refund.status()) ? "manual" : "sent";
+			} catch (Exception e) {
+				log.warn("Cyberforge Pay refund was not accepted; pay out by hand");
+				return "manual";
+			}
+		}
 		PayFastPay.Config pf = PayFastPay.fromEnv();
 		String pfId = null;
 		try {
