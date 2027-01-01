@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { VideoUploadPill } from "@/components/video-upload-status";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { ChromeContext, isAutoHideExcluded, notifyChromeRoute, useAutoHideChrome } from "@/lib/use-auto-hide-chrome";
@@ -371,6 +372,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       {!isAutoHideExcluded(path) && <ScrollArrows key={path} />}
       <CreateSheet open={desktopCreateOpen} onClose={() => setDesktopCreateOpen(false)} />
       <NewPostComposerHost />
+      <VideoUploadPill />
       <Suspense fallback={null}><ChromeQueryRoute /></Suspense>
     </ChromeContext.Provider>
   );

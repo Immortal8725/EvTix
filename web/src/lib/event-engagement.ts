@@ -111,33 +111,45 @@ export function countLabel(n: number, one: string, many: string): string {
   return n + " " + (n === 1 ? one : many);
 }
 
-// ---------- Video posts (up to 60 seconds) ----------
+// ---------- Video posts (up to 90 seconds, 50 MB) ----------
 
 export const VIDEO_UPLOAD_PATH = "/api/v1/uploads/video";
 export const VIDEO_MAX_BYTES = 50 * 1024 * 1024;
-export const VIDEO_MAX_SECONDS = 60;
-export const VIDEO_ACCEPT = "video/mp4,video/webm,.mp4,.webm";
+export const VIDEO_MAX_MB = 50;
+export const VIDEO_MAX_SECONDS = 90;
+/** Includes iPhone .mov (QuickTime, often HEVC) and Android .3gp. The API checks the bytes again. */
+export const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm,video/3gpp,video/x-m4v,.mp4,.mov,.m4v,.webm,.3gp";
+
+const VIDEO_EXTENSIONS = [".mp4", ".mov", ".m4v", ".webm", ".3gp"];
+const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm", "video/3gpp", "video/3gpp2", "video/x-m4v", "video/x-quicktime"];
+
+export function videoLimitText(): string {
+  return "Max " + VIDEO_MAX_MB + " MB / " + VIDEO_MAX_SECONDS + " seconds";
+}
 
 /** Client-side check before upload. Returns a problem message, or null when the file looks fine. */
 export function videoFileProblem(file: { name: string; type: string; size: number }): string | null {
   const name = (file.name || "").toLowerCase();
   const type = (file.type || "").toLowerCase();
-  const okType = type === "video/mp4" || type === "video/webm" || ((!type || type === "application/octet-stream") && (name.endsWith(".mp4") || name.endsWith(".webm")));
-  if (!okType) return "Choose an MP4 or WebM video.";
+  const byExtension = VIDEO_EXTENSIONS.some((ext) => name.endsWith(ext));
+  // Some phones hand over camera files with an empty or generic type; then trust the extension.
+  const generic = !type || type === "application/octet-stream";
+  const okType = VIDEO_TYPES.includes(type) || ((generic || type.startsWith("video/")) && byExtension);
+  if (!okType) return "Choose an MP4, MOV or WebM video.";
   if (file.size <= 0) return "That video is empty. Choose another one.";
-  if (file.size > VIDEO_MAX_BYTES) return "Videos can be at most 50 MB.";
+  if (file.size > VIDEO_MAX_BYTES) return "That video is too big. " + videoLimitText() + ".";
   return null;
 }
 
 /** Duration check. Browsers report Infinity for some WebM files; then the server decides. */
 export function videoDurationProblem(seconds: number | null | undefined): string | null {
   if (seconds == null || !Number.isFinite(seconds)) return null;
-  if (seconds <= 0) return "That video could not be read. Try another MP4 or WebM.";
-  if (seconds > VIDEO_MAX_SECONDS + 0.5) return "Videos can be at most 60 seconds. Trim it and try again.";
+  if (seconds <= 0) return "That video could not be read. Try another MP4, MOV or WebM.";
+  if (seconds > VIDEO_MAX_SECONDS + 0.5) return "That video is too long (" + Math.round(seconds) + " seconds). " + videoLimitText() + ". Trim it and try again.";
   return null;
 }
 
 export function videoSecondsForUpload(seconds: number | null | undefined): number | null {
   if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return null;
-  return Math.min(VIDEO_MAX_SECONDS, Math.max(1, Math.ceil(seconds)));
+  return Math.max(1, Math.ceil(seconds));
 }

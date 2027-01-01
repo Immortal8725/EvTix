@@ -1,6 +1,7 @@
 "use client";
 
 import { InfiniteList } from "@/components/infinite-list";
+import { PendingVideoPosts } from "@/components/video-upload-status";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -272,6 +273,7 @@ export function PostsFeed() {
       </div>
 
       {/* Feed */}
+      <PendingVideoPosts />
       {loading ? (
         <div className="space-y-3">
           {[0, 1, 2].map((i) => (
@@ -287,6 +289,7 @@ export function PostsFeed() {
           <p className="mt-1 text-sm text-muted">Be the first to share a menu, service update, or event note.</p>
         </div>
       ) : (
+        <>
         <div className="-mx-4 flex flex-col sm:mx-0">
           <InfiniteList loop={!linkedId} resetKey={JSON.stringify([mode, role, city, linkedId])} pageSize={8}>
             {(linkedId && posts.some((p) => p.id === linkedId)
@@ -313,6 +316,7 @@ export function PostsFeed() {
           ))}
           </InfiniteList>
         </div>
+        </>
       )}
 
       <RepostModal

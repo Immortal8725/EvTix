@@ -42,8 +42,32 @@ public class SupabaseImageStore implements ImageStore {
 		}
 	}
 
+	/**
+	 * Raises the bucket file size limit when it is lower than needed (post videos up to 50 MB).
+	 * Never lowers an existing limit, and leaves the allowed MIME types as they are.
+	 */
+	public void ensureFileSizeLimit(long minBytes) {
+		try {
+			HttpResponse<String> g = http.send(req("/storage/v1/bucket/" + bucket).GET().build(), HttpResponse.BodyHandlers.ofString());
+			if (g.statusCode() >= 300) {
+				log.warn("Supabase bucket read returned {}", g.statusCode());
+				return;
+			}
+			java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"file_size_limit\"\\s*:\\s*(\\d+|null)").matcher(g.body());
+			if (!m.find() || "null".equals(m.group(1))) return;
+			long current = Long.parseLong(m.group(1));
+			if (current >= minBytes) return;
+			HttpResponse<String> u = http.send(req("/storage/v1/bucket/" + bucket).header("Content-Type", "application/json")
+					.PUT(HttpRequest.BodyPublishers.ofString("{\"file_size_limit\":" + minBytes + "}")).build(), HttpResponse.BodyHandlers.ofString());
+			if (u.statusCode() >= 300) log.warn("Supabase bucket limit update returned {}", u.statusCode());
+			else log.info("Raised Supabase bucket {} file size limit from {} to {} bytes", bucket, current, minBytes);
+		} catch (Exception ex) {
+			log.warn("Supabase bucket limit check failed: {}", ex.getMessage());
+		}
+	}
+
 	private HttpRequest.Builder req(String path) {
-		return HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(30))
+		return HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(120))
 				.header("Authorization", "Bearer " + key).header("apikey", key);
 	}
 

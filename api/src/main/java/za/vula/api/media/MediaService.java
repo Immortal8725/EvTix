@@ -282,7 +282,7 @@ public class MediaService {
 	public String readContentType(String key) {
 		if (key != null && key.startsWith("posts/video/") && store instanceof DbImageStore dbs) {
 			String t = dbs.contentType(key);
-			if ("video/mp4".equals(t) || "video/webm".equals(t)) return t;
+			if ("video/mp4".equals(t) || "video/webm".equals(t) || "video/quicktime".equals(t)) return t;
 		}
 		return "image/jpeg";
 	}

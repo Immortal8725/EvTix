@@ -121,6 +121,12 @@ public final class WallRules {
 		throw ApiException.bad("Upload an MP4 or WebM video");
 	}
 
+	/** iPhone recordings are QuickTime (.mov, brand "qt  "); they share the MP4 box structure. */
+	public static boolean isQuickTime(byte[] head) {
+		return head.length >= 12 && head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p'
+				&& head[8] == 'q' && head[9] == 't';
+	}
+
 	/**
 	 * Duration from the mp4 'mvhd' box, in seconds (rounded up). Null when it cannot be read (then the client
 	 * value is used, and still capped). WebM duration is not parsed here.
