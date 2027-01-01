@@ -136,7 +136,7 @@ class EventEngagementPostgresIntegrationTest {
 		assertNull(text.get("videoDurationSec"));
 
 		assertThrows(ApiException.class, () -> posts.createPost(author, "buyer", new SocialPostService.CreatePostRequest(
-				null, "", null, "Pretoria", null, null, null, null, null, url, 61)));
+				null, "", null, "Pretoria", null, null, null, null, null, url, 91)));
 		assertThrows(ApiException.class, () -> posts.createPost(author, "buyer", new SocialPostService.CreatePostRequest(
 				null, "Both", "https://example.com/a.jpg", "Pretoria", null, null, null, null, null, url, 10)));
 		assertThrows(ApiException.class, () -> posts.createPost(author, "buyer", new SocialPostService.CreatePostRequest(
