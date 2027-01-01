@@ -34,6 +34,8 @@ import za.vula.api.service.GrowthService;
 
 @Service
 public class PaymentGateway {
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private org.springframework.context.ApplicationEventPublisher springEvents;
 	private static final Logger log = LoggerFactory.getLogger(PaymentGateway.class);
 	private final PaymentRepo payments;
 	private final OrderRepo orders;
@@ -143,6 +145,9 @@ public class PaymentGateway {
 		p.setStatus("pending");
 		p.setProviderRef(providerRef);
 		payments.save(p);
+		if (springEvents != null) {
+			springEvents.publishEvent(new za.vula.api.checkout.CheckoutFunnelEvents.Redirected(order.getId(), p.getProvider(), providerRef));
+		}
 		Map<String, Object> out = new HashMap<>();
 		out.put("orderId", order.getId());
 		out.put("provider", p.getProvider());
@@ -470,7 +475,16 @@ public class PaymentGateway {
 			p.setStatus(ok ? "completed" : "failed");
 			payments.save(p);
 		}
-		return commerce.completePayment(oid, ok, ok ? null : provider + " declined");
+		Map<String, Object> result = commerce.completePayment(oid, ok, ok ? null : provider + " declined");
+		if (springEvents != null && "paystack".equals(provider)) {
+			JsonNode data = null;
+			try {
+				data = mapper.readTree(raw == null ? "{}" : raw).path("data");
+			} catch (Exception ignored) {
+			}
+			springEvents.publishEvent(new za.vula.api.checkout.CheckoutFunnelEvents.Settled(oid, ok, provider, null, null, data));
+		}
+		return result;
 	}
 
 	private Map<String, String> peachCheckout(Order order, String method) {

@@ -43,10 +43,13 @@ test("Azantix events in the feed go to the event ticket section", () => {
 });
 
 test("stories only use events with a real poster, soonest first", () => {
-  const list = [
-    { id: "b", bannerImageUrl: "https://img.example/b.jpg", startDateTime: "2027-02-01T00:00:00Z" },
-    { id: "none", startDateTime: "2027-01-01T00:00:00Z" },
-    { id: "a", bannerImageUrl: "https://img.example/a.jpg", startDateTime: "2027-01-05T00:00:00Z" },
+  // Dates are relative to now so the test does not go stale as the calendar moves on.
+    const day = 24 * 60 * 60 * 1000;
+    const at = (days: number) => new Date(Date.now() + days * day).toISOString();
+    const list = [
+    { id: "b", bannerImageUrl: "https://img.example/b.jpg", startDateTime: at(31) },
+    { id: "none", startDateTime: at(1) },
+    { id: "a", bannerImageUrl: "https://img.example/a.jpg", startDateTime: at(4) },
   ];
   assert.deepEqual(storyEvents(list).map((e) => e.id), ["a", "b"]);
   assert.deepEqual(feedOrder(list).map((e) => e.id), ["none", "a", "b"]);

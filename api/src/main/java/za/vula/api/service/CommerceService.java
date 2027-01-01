@@ -83,6 +83,14 @@ public class CommerceService {
 	private final GrowthService growth;
 	private final PaymentGateway paymentsGateway;
 	private final DomainEvents domainEvents;
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	private org.springframework.context.ApplicationEventPublisher springEvents;
+
+	private void publishFunnel(Object event) {
+		if (springEvents != null) {
+			springEvents.publishEvent(event);
+		}
+	}
 	private final QueueService queue;
 	private final SeatRepo seats;
 	private final UserRepo users;
@@ -248,6 +256,7 @@ public class CommerceService {
 			order.setTrackingCode(trackingCode.trim());
 		}
 		order = orders.save(order);
+		publishFunnel(new za.vula.api.checkout.CheckoutFunnelEvents.Started(order.getId()));
 		for (Held h : held) {
 			OrderItem item = new OrderItem();
 			item.setOrderId(order.getId());
@@ -332,17 +341,25 @@ public class CommerceService {
 			Map<String, Object> result = growth.completeResale(order.getResaleListingId(), success);
 			order.setStatus(success ? "resold" : "failed");
 			orders.save(order);
+			publishFunnel(new za.vula.api.checkout.CheckoutFunnelEvents.Settled(orderId, success, null, null,
+					success ? null : reason, null));
 			return result;
 		}
 		if (success) {
-			return markPaid(order);
+			Map<String, Object> paid = markPaid(order);
+			publishFunnel(new za.vula.api.checkout.CheckoutFunnelEvents.Settled(orderId, true, null, null, null, null));
+			return paid;
 		}
 		order.setStatus("failed");
 		orders.save(order);
 		releaseInventory(order);
 		User user = auth.require(order.getUserId());
+		String followUp = props.publicWeb() == null || props.publicWeb().isBlank() ? ""
+				: " How would you have liked to pay? Tell us (optional): "
+						+ props.publicWeb().replaceAll("/+$", "") + "/orders/" + order.getId() + "?followup=1";
 		notify.whatsapp(user, "payment_failed",
-				"Payment failed for your Azantix order. Tickets were released. You can try again from the event page.");
+				"Payment failed for your Azantix order. Tickets were released. You can try again from the event page." + followUp);
+		publishFunnel(new za.vula.api.checkout.CheckoutFunnelEvents.Settled(orderId, false, null, null, reason, null));
 		offerWaitlistSkip(order);
 		return Map.of("status", "failed", "reason", reason == null ? "Payment failed" : reason);
 	}

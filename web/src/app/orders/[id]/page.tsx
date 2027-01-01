@@ -8,6 +8,7 @@ import { api, getToken, zar } from "@/lib/api";
 import { eventBlurb, whatsAppHref } from "@/lib/share";
 import { Badge, Button } from "@/components/ui";
 import { LoadError, Skeleton } from "@/components/states";
+import { PaymentPreferenceCard } from "@/components/payment-preference";
 import { REFUND_REASONS, refundSummary, type CpaQuote } from "@/lib/refunds";
 
 type Order = {
@@ -62,6 +63,7 @@ export default function OrderPage() {
           </a>
         </div>
       )}
+      <PaymentPreferenceCard orderId={order.id} />
       <div className="space-y-3">
         {order.tickets.map((t) => (
           <Link key={t.id} href={`/tickets/${t.id}`} className="card block p-4 hover:border-gold/40">
