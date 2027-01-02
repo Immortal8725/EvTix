@@ -201,9 +201,10 @@ public class CatalogService {
 		if (e.getVenueName() == null || e.getVenueName().isBlank()) {
 			throw ApiException.bad("Add a place before publishing");
 		}
-		if (e.isStudentGated() && e.getCampus() != null && !e.getCampus().isBlank()
+		requireCampusForStudents(e);
+		if (e.isStudentGated()
 				&& !java.util.Arrays.stream(e.getCampus().split(",")).allMatch(c -> UniversityDirectory.knownName(c.trim()))) {
-			throw ApiException.bad("Pick institutions from the list, or leave it open to all students");
+			throw ApiException.bad("Pick institutions from the list");
 		}
 		e.setStatus("published");
 		e.setPublishedAt(OffsetDateTime.now());
@@ -712,15 +713,15 @@ public class CatalogService {
 	}
 
 	private void applyEvent(Event e, Map<String, Object> body) {
-		if (body.containsKey("title")) e.setTitle(str(body, "title"));
-		if (body.containsKey("description")) e.setDescription(str(body, "description"));
-		if (body.containsKey("category")) e.setCategory(str(body, "category"));
-		if (body.containsKey("bannerImageUrl")) e.setBannerImageUrl(za.vula.api.media.GalleryRules.bannerLink(str(body, "bannerImageUrl")));
-		if (body.containsKey("startDateTime")) e.setStartDateTime(OffsetDateTime.parse(str(body, "startDateTime")));
-		if (body.containsKey("endDateTime")) e.setEndDateTime(OffsetDateTime.parse(str(body, "endDateTime")));
-		if (body.containsKey("venueName")) e.setVenueName(str(body, "venueName"));
-		if (body.containsKey("venueAddress")) e.setVenueAddress(str(body, "venueAddress"));
-		if (body.containsKey("city")) e.setCity(str(body, "city"));
+		if (body.containsKey("title")) e.setTitle(req(body, "title"));
+		if (body.containsKey("description")) e.setDescription(req(body, "description"));
+		if (body.containsKey("category")) e.setCategory(req(body, "category"));
+		if (body.containsKey("bannerImageUrl")) e.setBannerImageUrl(za.vula.api.media.GalleryRules.bannerLink(optional(body, "bannerImageUrl")));
+		if (body.containsKey("startDateTime")) e.setStartDateTime(OffsetDateTime.parse(req(body, "startDateTime")));
+		if (body.containsKey("endDateTime")) e.setEndDateTime(OffsetDateTime.parse(req(body, "endDateTime")));
+		if (body.containsKey("venueName")) e.setVenueName(req(body, "venueName"));
+		if (body.containsKey("venueAddress")) e.setVenueAddress(req(body, "venueAddress"));
+		if (body.containsKey("city")) e.setCity(req(body, "city"));
 		// GPS pins: accept the existing lat/lng names and the latitude/longitude aliases.
 		Object latIn = body.get("lat") != null ? body.get("lat") : body.get("latitude");
 		Object lngIn = body.get("lng") != null ? body.get("lng") : body.get("longitude");
@@ -749,14 +750,14 @@ public class CatalogService {
 			Object mu = body.get("mapsUrl");
 			e.setMapsUrl(za.vula.api.common.MapsLocationRules.cleanMapsUrl(mu == null ? null : mu.toString()));
 		}
-		if (body.containsKey("ageRestriction")) e.setAgeRestriction(str(body, "ageRestriction"));
+		if (body.containsKey("ageRestriction")) e.setAgeRestriction(optional(body, "ageRestriction"));
 		if (body.containsKey("feeAbsorbed")) e.setFeeAbsorbed(Boolean.parseBoolean(body.get("feeAbsorbed").toString()));
-		if (body.containsKey("refundPolicy")) e.setRefundPolicy(str(body, "refundPolicy"));
-		if (body.containsKey("country")) e.setCountry(str(body, "country"));
-		if (body.containsKey("currency")) e.setCurrency(str(body, "currency"));
-		if (body.containsKey("community")) e.setCommunity(str(body, "community"));
-		if (body.containsKey("campus")) e.setCampus(str(body, "campus"));
-		if (body.containsKey("venueSlug")) e.setVenueSlug(str(body, "venueSlug"));
+		if (body.containsKey("refundPolicy")) e.setRefundPolicy(optional(body, "refundPolicy"));
+		if (body.containsKey("country")) e.setCountry(optional(body, "country"));
+		if (body.containsKey("currency")) e.setCurrency(optional(body, "currency"));
+		if (body.containsKey("community")) e.setCommunity(optional(body, "community"));
+		if (body.containsKey("campus")) e.setCampus(optional(body, "campus"));
+		if (body.containsKey("venueSlug")) e.setVenueSlug(optional(body, "venueSlug"));
 		if (body.containsKey("musicRights")) e.setMusicRights(Boolean.parseBoolean(body.get("musicRights").toString()));
 		if (body.containsKey("studentGated")) e.setStudentGated(Boolean.parseBoolean(body.get("studentGated").toString()));
 		if (body.containsKey("selfCheckin")) e.setSelfCheckin(body.get("selfCheckin") == null ? null : Boolean.parseBoolean(body.get("selfCheckin").toString()));
@@ -764,13 +765,13 @@ public class CatalogService {
 		if (body.containsKey("attendanceRadiusM") && body.get("attendanceRadiusM") != null) {
 			e.setAttendanceRadiusM(za.vula.api.attendance.AttendanceRules.clampRadius(Integer.parseInt(body.get("attendanceRadiusM").toString())));
 		}
-		if (body.containsKey("audience")) {
-			String audience = str(body, "audience");
+		if (body.containsKey("audience") && optional(body, "audience") != null) {
+			String audience = optional(body, "audience");
 			e.setStudentGated(audience != null && (audience.equalsIgnoreCase("campus") || audience.equalsIgnoreCase("campus-only")
 					|| audience.equalsIgnoreCase("students")));
 		}
 		if (body.containsKey("activity")) {
-			String activity = str(body, "activity");
+			String activity = optional(body, "activity");
 			if (activity != null && !activity.isBlank() && !ActivityMatch.known(activity)) {
 				throw ApiException.bad("Pick a known activity");
 			}
@@ -792,6 +793,13 @@ public class CatalogService {
 			throw ApiException.bad("Add the official ticket link that starts with https://");
 		}
 		if (e.getTitle() == null) throw ApiException.bad("Title is required");
+		if (!e.isStudentGated() && optional(body, "audience") != null && !body.containsKey("campus")) {
+			// The web omits campus for Everyone events; drop any campus left from a previous students-only setting.
+			e.setCampus(null);
+		}
+		if (body.containsKey("audience") || body.containsKey("studentGated") || body.containsKey("campus")) {
+			requireCampusForStudents(e);
+		}
 		if (e.getStartDateTime() != null && e.getEndDateTime() != null && !e.getEndDateTime().isAfter(e.getStartDateTime())) {
 			throw ApiException.bad("End time must be after start time");
 		}
@@ -874,6 +882,20 @@ public class CatalogService {
 			throw ApiException.bad(key + " is required");
 		}
 		return v.toString().trim();
+	}
+
+	/** Optional field: a missing, null or blank value means null. */
+	private String optional(Map<String, Object> body, String key) {
+		Object v = body.get(key);
+		if (v == null) return null;
+		String text = v.toString().trim();
+		return text.isEmpty() ? null : text;
+	}
+
+	private static void requireCampusForStudents(Event e) {
+		if (e.isStudentGated() && (e.getCampus() == null || e.getCampus().isBlank())) {
+			throw ApiException.bad("Pick the campus for a students-only event");
+		}
 	}
 
 	private String opt(Map<String, Object> body, String key) {

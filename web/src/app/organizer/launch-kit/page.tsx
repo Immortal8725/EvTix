@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button, Field, Input } from "@/components/ui";
 import { api, zar } from "@/lib/api";
 import { kitProblems, type KitAnswers } from "@/lib/launch-kit";
+import { launchKitPayload } from "@/lib/event-payload";
 
 type Kit = { id: string; name: string; community: string; checklist: string[]; ticketTypes: { name: string; price: string; quantity: number }[] };
 
@@ -27,7 +28,7 @@ export default function LaunchKitPage() {
     try {
       const r = await api<{ eventId: string; checklist: string[] }>(`/api/v1/organizer/launch-kit/${pick}`, {
         method: "POST",
-        body: JSON.stringify({ ...a, startDateTime: new Date(a.startDateTime).toISOString() }),
+        body: JSON.stringify(launchKitPayload(pick, a)),
       });
       setMade(r);
     } catch (e) {
