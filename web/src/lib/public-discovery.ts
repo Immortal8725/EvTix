@@ -23,10 +23,62 @@ export type DiscoveryEvent = {
   interestedCount?: number;
   lat?: number | null;
   lng?: number | null;
+  /** Distance in km from the active search centre when returned by the radius API. */
+  distanceKm?: number | null;
   /** Event ratings (V84): average to 1 decimal, null when nobody has rated yet. */
   averageRating?: number | null;
   ratingCount?: number | null;
 };
+
+/** Map an API /api/v1/events row into a DiscoveryEvent (used by both SSR and client fetches). */
+export function toDiscoveryEvent(e: {
+  id: string;
+  slug: string;
+  title: string;
+  startDateTime: string;
+  city?: string;
+  venueName?: string;
+  venueAddress?: string;
+  listingType?: string | null;
+  repeatRule?: string | null;
+  activity?: string | null;
+  currency?: string;
+  category?: string;
+  organizer?: { businessName?: string } | null;
+  bannerImageUrl?: string;
+  interestedCount?: number;
+  ticketTypes?: { price: number; soldOut?: boolean }[];
+  lat?: number | null;
+  lng?: number | null;
+  distanceKm?: number | null;
+  averageRating?: number | null;
+  ratingCount?: number | null;
+}): DiscoveryEvent {
+  const prices = (e.ticketTypes || []).filter((t) => !t.soldOut).map((t) => Number(t.price)).filter(Number.isFinite);
+  return {
+    id: e.id,
+    slug: e.slug,
+    title: e.title,
+    startDateTime: e.startDateTime,
+    city: e.city,
+    venueName: e.venueName,
+    venueAddress: e.venueAddress,
+    listingType: e.listingType,
+    repeatRule: e.repeatRule ?? null,
+    activity: e.activity ?? null,
+    currency: e.currency,
+    category: e.category,
+    organiserName: e.organizer?.businessName,
+    bannerImageUrl: e.bannerImageUrl,
+    interestedCount: e.interestedCount,
+    fromPrice: prices.length ? Math.min(...prices) : null,
+    lat: e.lat,
+    lng: e.lng,
+    distanceKm: e.distanceKm ?? null,
+    averageRating: e.averageRating ?? null,
+    ratingCount: e.ratingCount ?? null,
+  };
+}
 
 export function placeLabel(value?: string | null) {
   return (value ?? "").trim().replace(/\s+/g, " ");

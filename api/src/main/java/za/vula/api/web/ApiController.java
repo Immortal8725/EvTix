@@ -150,26 +150,44 @@ public class ApiController {
 				body.get("cityNotices") == null ? null : Boolean.parseBoolean(body.get("cityNotices").toString()));
 	}
 
+	public Map<String, Object> events(String city, String category, String q, String country, String campus,
+			String community, Double lat, Double lng, Double radiusKm) {
+		return events(city, category, q, country, campus, community, lat, lng, radiusKm, false, null);
+	}
+
 	@GetMapping("/events")
 	public Map<String, Object> events(@RequestParam(required = false) String city,
 			@RequestParam(required = false) String category, @RequestParam(required = false) String q,
 			@RequestParam(required = false) String country, @RequestParam(required = false) String campus,
 			@RequestParam(required = false) String community, @RequestParam(required = false) Double lat,
-			@RequestParam(required = false) Double lng, @RequestParam(required = false) Double radiusKm) {
+			@RequestParam(required = false) Double lng, @RequestParam(required = false) Double radiusKm,
+			@RequestParam(required = false, defaultValue = "false") boolean includeNearby,
+			@RequestParam(required = false) Integer minResults) {
 		User viewer = viewer();
 		UUID viewerId = viewer == null ? null : viewer.getId();
-		var events = catalog.published(city, category, q, country, campus, community, viewer);
 		if (radiusKm != null) {
-			if (!za.vula.api.common.GeoRadius.validPoint(lat, lng)) throw ApiException.bad("Send lat and lng with radiusKm");
+			Double cLat = lat, cLng = lng;
+			if (!za.vula.api.common.GeoRadius.validPoint(cLat, cLng)) {
+				double[] fallback = za.vula.api.campus.CityCentroids.lookup(city);
+				if (fallback == null) throw ApiException.bad("Send lat and lng with radiusKm");
+				cLat = fallback[0];
+				cLng = fallback[1];
+			}
+			// Don't hard-filter by city before radius matching so nearby towns inside the radius are included.
+			var events = catalog.published(null, category, q, country, campus, community, viewer);
 			double km = za.vula.api.common.GeoRadius.clampKm(radiusKm);
-			var box = za.vula.api.common.GeoRadius.box(lat, lng, km);
+			var box = za.vula.api.common.GeoRadius.box(cLat, cLng, km);
 			List<Event> inside = new java.util.ArrayList<>();
 			List<Double> dist = new java.util.ArrayList<>();
+			List<Event> outside = new java.util.ArrayList<>();
 			for (var e : events) {
-				Double d = za.vula.api.common.GeoRadius.within(e.getLat(), e.getLng(), lat, lng, km, box);
-				if (d == null) continue;
-				inside.add(e);
-				dist.add(d);
+				Double d = za.vula.api.common.GeoRadius.withinOrCity(e.getLat(), e.getLng(), e.getCity(), cLat, cLng, km, box, city);
+				if (d != null) {
+					inside.add(e);
+					dist.add(d);
+				} else if (includeNearby) {
+					outside.add(e);
+				}
 			}
 			var views = catalog.eventViews(inside, false, viewerId);
 			List<Map<String, Object>> near = new java.util.ArrayList<>();
@@ -179,8 +197,45 @@ public class ApiController {
 				near.add(view);
 			}
 			near.sort(java.util.Comparator.comparingDouble(m -> (Double) m.get("distanceKm")));
-			return Map.of("events", near, "total", near.size(), "radiusKm", km);
+			Map<String, Object> res = new java.util.LinkedHashMap<>();
+			res.put("events", near);
+			res.put("total", near.size());
+			res.put("radiusKm", km);
+			if (includeNearby) {
+				int threshold = minResults == null ? 6 : Math.max(1, Math.min(20, minResults));
+				List<Map<String, Object>> nearbyList = new java.util.ArrayList<>();
+				if (near.size() < threshold && !outside.isEmpty()) {
+					List<Event> withDist = new java.util.ArrayList<>();
+					List<Double> outDist = new java.util.ArrayList<>();
+					for (var e : outside) {
+						Double d = za.vula.api.common.GeoRadius.distanceOrCity(e.getLat(), e.getLng(), e.getCity(), cLat, cLng);
+						if (d == null) continue;
+						withDist.add(e);
+						outDist.add(d);
+					}
+					List<Integer> order = new java.util.ArrayList<>();
+					for (int i = 0; i < withDist.size(); i++) order.add(i);
+					order.sort(java.util.Comparator.comparingDouble(outDist::get));
+					int cap = Math.min(order.size(), 24);
+					List<Event> picked = new java.util.ArrayList<>(cap);
+					List<Double> pickedDist = new java.util.ArrayList<>(cap);
+					for (int i = 0; i < cap; i++) {
+						int idx = order.get(i);
+						picked.add(withDist.get(idx));
+						pickedDist.add(outDist.get(idx));
+					}
+					var outViews = catalog.eventViews(picked, false, viewerId);
+					for (int i = 0; i < outViews.size(); i++) {
+						Map<String, Object> view = new java.util.LinkedHashMap<>(outViews.get(i));
+						view.put("distanceKm", pickedDist.get(i));
+						nearbyList.add(view);
+					}
+				}
+				res.put("nearbyEvents", nearbyList);
+			}
+			return res;
 		}
+		var events = catalog.published(city, category, q, country, campus, community, viewer);
 		var list = catalog.eventViews(events, false, viewerId);
 		return Map.of("events", list, "total", list.size());
 	}

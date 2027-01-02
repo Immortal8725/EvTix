@@ -7,7 +7,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Bookmark, Building2, ChevronLeft, ChevronRight, Heart, MessageCircle, Repeat2, Share2, X } from "lucide-react";
+import { Bookmark, Building2, ChevronLeft, ChevronRight, Heart, LocateFixed, MapPin, MessageCircle, Repeat2, Share2, X } from "lucide-react";
+import type { IpLocation } from "@/lib/geo-ip";
+import { placeLabel } from "@/lib/public-discovery";
+import { toFeedEvent } from "@/lib/home-feed";
+import {
+  DEFAULT_RADIUS_KM,
+  LOCATION_PRIVACY_NOTE,
+  MIN_LOCAL_EVENTS,
+  RADIUS_OPTIONS,
+  cityPills,
+  effectiveRadius,
+  eventsGeoQuery,
+  nearestCity,
+  partitionByLocation,
+  readStoredLocation,
+  roundCoord,
+  saveStoredLocation,
+  type ExploreLocation,
+  type RadiusPreset,
+} from "@/lib/explore-interest";
 import { api, getToken, getUser, money, rememberInterest, safeNext, SESSION_EVENT, when } from "@/lib/api";
 import { eventBlurb, nativeShare } from "@/lib/share";
 import { isExternal } from "@/lib/listing";
@@ -898,11 +917,193 @@ function toCard(event: FeedEvent): Event {
  * Instagram-style home feed, laid out like the Azantix social preview, built from real upcoming events:
  * a stories row of real posters, then photo-first posts with like, reviews, share, save, Interested and Going.
  */
-export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
-  const posts = feedOrder(events);
-  const stories = storyEvents(events);
+function homeDefaultLocation(ip: IpLocation | null | undefined): ExploreLocation {
+  if (ip?.city) return { mode: "city", city: ip.city, radiusKm: DEFAULT_RADIUS_KM };
+  return { mode: "all" };
+}
+
+export function HomeEventFeed({
+  events,
+  initialNearbyEvents = [],
+  initialIpLocation = null,
+}: {
+  events: FeedEvent[];
+  initialNearbyEvents?: FeedEvent[];
+  initialIpLocation?: IpLocation | null;
+}) {
+  const initialLoc = useMemo(() => homeDefaultLocation(initialIpLocation), [initialIpLocation]);
+  const [location, setLocation] = useState<ExploreLocation>(initialLoc);
+  const [localEvents, setLocalEvents] = useState<FeedEvent[]>(events);
+  const [nearbyEvents, setNearbyEvents] = useState<FeedEvent[]>(initialNearbyEvents);
+  const [loadingGeo, setLoadingGeo] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationNote, setLocationNote] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<number | null>(null);
+  const loadedGeoKey = useRef(eventsGeoQuery(initialLoc, { includeNearby: true }));
+  const allKnownEvents = useRef<FeedEvent[]>([...events, ...initialNearbyEvents]);
+
+  const applyLocation = (next: ExploreLocation, persist = true) => {
+    setLocation(next);
+    setShown(PAGE);
+    if (persist) saveStoredLocation(next);
+  };
+
+  useEffect(() => {
+    const saved = readStoredLocation();
+    if (saved) setLocation(saved);
+  }, []);
+
+  const geoKey = useMemo(() => eventsGeoQuery(location, { includeNearby: true }), [location]);
+  useEffect(() => {
+    if (geoKey === loadedGeoKey.current) return;
+    const controller = new AbortController();
+    setLoadingGeo(true);
+    const url = geoKey ? "/api/v1/events?" + geoKey : "/api/v1/events";
+    fetch(url, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("API " + res.status))))
+      .then((data: { events?: Parameters<typeof toFeedEvent>[0][]; nearbyEvents?: Parameters<typeof toFeedEvent>[0][] }) => {
+        const nextLocal = (data.events || []).map(toFeedEvent);
+        const hasServerNearby = Array.isArray(data.nearbyEvents);
+        let nextNearby = hasServerNearby ? (data.nearbyEvents || []).map(toFeedEvent) : [];
+        if (location.mode === "all") {
+          allKnownEvents.current = nextLocal;
+        } else if (!hasServerNearby && nextLocal.length < MIN_LOCAL_EVENTS && allKnownEvents.current.length > 0) {
+          const part = partitionByLocation(allKnownEvents.current, location, MIN_LOCAL_EVENTS);
+          const localIds = new Set(nextLocal.map((e) => e.id));
+          nextNearby = part.nearby.filter((e) => !localIds.has(e.id));
+        }
+        loadedGeoKey.current = geoKey;
+        setLocalEvents(nextLocal);
+        setNearbyEvents(nextNearby);
+        setLoadingGeo(false);
+      })
+      .catch((err) => {
+        if (err?.name === "AbortError") return;
+        const part = partitionByLocation(allKnownEvents.current, location, MIN_LOCAL_EVENTS);
+        setLocalEvents(part.local);
+        setNearbyEvents(part.nearby);
+        setLoadingGeo(false);
+      });
+    return () => controller.abort();
+  }, [geoKey, location]);
+
+  const detect = () => {
+    const fallbackCity = initialIpLocation?.city;
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocationNote(
+        fallbackCity
+          ? "Location is unavailable here. Showing " + fallbackCity + " — or pick a city above."
+          : "Location is not available in this browser. Pick a city above.",
+      );
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const point = { lat: roundCoord(pos.coords.latitude), lng: roundCoord(pos.coords.longitude) };
+        const city = nearestCity(point, allKnownEvents.current);
+        const radiusKm = effectiveRadius(location) ?? DEFAULT_RADIUS_KM;
+        applyLocation({ mode: "near", lat: point.lat, lng: point.lng, city, radiusKm });
+        setLocating(false);
+        setLocationNote("Showing events within " + radiusKm + " km of you in " + city + ".");
+      },
+      () => {
+        setLocating(false);
+        if (fallbackCity && location.mode === "all") {
+          applyLocation({ mode: "city", city: fallbackCity, radiusKm: DEFAULT_RADIUS_KM }, false);
+          setLocationNote("Location permission is off. Showing " + fallbackCity + " — or pick any city above.");
+        } else if (location.mode !== "all") {
+          setLocationNote("Location permission is off. Showing " + location.city + " — or pick another city above.");
+        } else {
+          setLocationNote("Location permission is off. Pick a city above.");
+        }
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 },
+    );
+  };
+
+  const activeRadius = effectiveRadius(location);
+  const activeCityLabel = location.mode === "all" ? "South Africa" : location.city;
+  const pills = useMemo(() => cityPills([...localEvents, ...nearbyEvents]), [localEvents, nearbyEvents]);
+
+  const selectRadius = (val: RadiusPreset | "all") => {
+    setLocationNote("");
+    if (val === "all") {
+      applyLocation({ mode: "all" });
+      return;
+    }
+    if (location.mode === "near") {
+      applyLocation({ ...location, radiusKm: val });
+      return;
+    }
+    if (location.mode === "city") {
+      applyLocation({ mode: "city", city: location.city, radiusKm: val });
+      return;
+    }
+    applyLocation({ mode: "city", city: initialIpLocation?.city || "Johannesburg", radiusKm: val });
+  };
+
+  const posts = feedOrder(localEvents);
+  const nearbyPosts = location.mode !== "all" && posts.length < MIN_LOCAL_EVENTS ? nearbyEvents : [];
+  const showNearbyDivider = nearbyPosts.length > 0;
+  const stories = storyEvents([...localEvents, ...nearbyEvents]);
+
+  const chip = (active: boolean) =>
+    "inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition-colors " +
+    (active ? "border-gold bg-gold text-ink" : "border-line bg-[var(--surface)] text-paper hover:border-gold");
+
+  const locationBar = (
+    <div className="mx-auto w-full max-w-xl border-b border-line px-4 py-3" data-testid="home-location-bar">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <button type="button" onClick={detect} aria-pressed={location.mode === "near"} className={chip(location.mode === "near")}>
+          <LocateFixed className={"size-3.5 " + (locating ? "animate-pulse" : "")} aria-hidden="true" />
+          {locating ? "Locating…" : location.mode === "near" ? "Near me · " + location.city : "Near me"}
+        </button>
+        {pills.map((city) => {
+          const active = location.mode === "city" && placeLabel(location.city).toLowerCase() === city.toLowerCase();
+          return (
+            <button
+              key={city}
+              type="button"
+              onClick={() => {
+                setLocationNote("");
+                applyLocation({ mode: "city", city, radiusKm: activeRadius ?? DEFAULT_RADIUS_KM });
+              }}
+              aria-pressed={active}
+              className={chip(active)}
+            >
+              <MapPin className="size-3" aria-hidden="true" />
+              {city}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Widen distance" data-testid="home-widen-bar">
+        <span className="text-[11px] font-semibold text-muted">Events near you:</span>
+        {RADIUS_OPTIONS.map((opt) => {
+          const active = opt.value === "all" ? location.mode === "all" : location.mode !== "all" && activeRadius === opt.value;
+          return (
+            <button
+              key={String(opt.value)}
+              type="button"
+              aria-pressed={active}
+              onClick={() => selectRadius(opt.value)}
+              className={
+                "inline-flex min-h-7 shrink-0 items-center rounded-full border px-2 text-[11px] font-semibold transition-colors " +
+                (active ? "border-gold bg-gold text-ink" : "border-line bg-[var(--surface)] text-paper hover:border-gold")
+              }
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+        {loadingGeo && <span className="text-[11px] text-muted" role="status">Updating…</span>}
+      </div>
+      <p className="mt-1 text-[11px] text-muted" data-testid="home-location-privacy">{LOCATION_PRIVACY_NOTE}</p>
+      {locationNote && <p className="mt-1 text-xs text-muted" role="status">{locationNote}</p>}
+    </div>
+  );
 
   const storiesStrip = (
     <nav aria-label="Stories" className="border-b border-line" data-testid="home-stories-strip">
@@ -924,37 +1125,88 @@ export function HomeEventFeed({ events }: { events: FeedEvent[] }) {
     </nav>
   );
 
-  if (posts.length === 0)
-    return (
-      <>
-        {storiesStrip}
-        <HomeCommunityPosts loop />
-      </>
-    );
+  const allShownIds = [...posts.slice(0, shown), ...nearbyPosts.slice(0, PAGE)].map((e) => e.id);
+  const localLoop = !showNearbyDivider && canLoop(posts.length, true);
+  const nearbyShown = showNearbyDivider ? Math.max(PAGE, shown - posts.length) : 0;
+  const nearbyLoop = showNearbyDivider && canLoop(nearbyPosts.length, true);
 
   return (
-    <EngagementProvider ids={posts.slice(0, shown).map((e) => e.id)}>
+    <EngagementProvider ids={allShownIds}>
     <section id="event-feed" aria-label="Upcoming events feed" className="bg-page text-paper">
       <h2 className="sr-only">Upcoming events</h2>
       {storiesStrip}
       <HomeCommunityPosts />
+      {locationBar}
 
-      <div className="mx-auto flex w-full max-w-xl flex-col">
-        {infiniteItems(posts, shown, true, (e) => e.id).map(({ item: e, key }, i) => (
-          <FeedPost key={key} event={e} loopStart={posts.length >= 6 && i === posts.length} />
-        ))}
-        <InfiniteSentinel
-          hasMore={hasInfiniteMore(shown, posts.length, true)}
-          batch={shown}
-          itemCount={posts.length}
-          disabled={open !== null}
-          onLoadMore={() => setShown((n) => nextInfiniteCount(n, posts.length, PAGE, true))}
-          looping={canLoop(posts.length, true)}
-          remaining={Math.max(0, posts.length - shown)}
-          onLoadAll={() => setShown(posts.length)}
-          fallbackLabel="Show more events"
-        />
-      </div>
+      {posts.length === 0 && !showNearbyDivider ? (
+        <div className="mx-auto w-full max-w-xl space-y-3 px-4 py-8 text-center">
+          <p className="text-sm text-muted">
+            {location.mode !== "all"
+              ? "No upcoming events within " + (activeRadius ?? DEFAULT_RADIUS_KM) + " km of " + activeCityLabel + "."
+              : "New events are on the way. Check back soon."}
+          </p>
+          {location.mode !== "all" && (
+            <div className="flex flex-wrap justify-center gap-2">
+              {activeRadius !== 100 && (
+                <button type="button" onClick={() => selectRadius(100)} className={chip(false)}>Widen to 100 km</button>
+              )}
+              <button type="button" onClick={() => selectRadius("all")} className={chip(true)}>Show All SA</button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="mx-auto flex w-full max-w-xl flex-col">
+          {posts.length > 0 &&
+            infiniteItems(posts, shown, localLoop, (e) => e.id).map(({ item: e, key }, i) => (
+              <FeedPost key={key} event={e} loopStart={localLoop && i === posts.length} />
+            ))}
+
+          {showNearbyDivider && (
+            <>
+              <div
+                role="separator"
+                data-testid="home-nearby-divider"
+                className="mx-4 my-4 flex items-center gap-3 text-xs text-muted"
+              >
+                <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                <span className="text-center font-medium text-paper/85">
+                  Nothing more in {activeCityLabel} — here&apos;s what&apos;s on in nearby cities
+                </span>
+                <span className="h-px flex-1 bg-line" aria-hidden="true" />
+              </div>
+              {infiniteItems(nearbyPosts, nearbyShown, nearbyLoop, (e) => e.id).map(({ item: e, key }, i) => (
+                <FeedPost key={key} event={e} loopStart={nearbyLoop && i === nearbyPosts.length} />
+              ))}
+            </>
+          )}
+
+          <InfiniteSentinel
+            hasMore={
+              showNearbyDivider
+                ? hasInfiniteMore(nearbyShown, nearbyPosts.length, nearbyLoop)
+                : hasInfiniteMore(shown, posts.length, localLoop)
+            }
+            batch={JSON.stringify([shown, geoKey])}
+            itemCount={showNearbyDivider ? nearbyPosts.length : posts.length}
+            disabled={open !== null}
+            onLoadMore={() =>
+              setShown((n) =>
+                showNearbyDivider
+                  ? posts.length + nextInfiniteCount(Math.max(PAGE, n - posts.length), nearbyPosts.length, PAGE, nearbyLoop)
+                  : nextInfiniteCount(n, posts.length, PAGE, localLoop),
+              )
+            }
+            looping={showNearbyDivider ? nearbyLoop : localLoop}
+            remaining={
+              showNearbyDivider
+                ? Math.max(0, nearbyPosts.length - nearbyShown)
+                : Math.max(0, posts.length - shown)
+            }
+            onLoadAll={() => setShown(showNearbyDivider ? posts.length + nearbyPosts.length : posts.length)}
+            fallbackLabel="Show more events"
+          />
+        </div>
+      )}
 
       {open !== null && <StoryViewer stories={stories} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
     </section>

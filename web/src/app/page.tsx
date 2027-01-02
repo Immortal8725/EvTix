@@ -1,12 +1,15 @@
 import { EventBrowse } from "@/components/event-browse";
 import { HomeSocialFeed } from "@/components/home-social-feed";
 import { HomePostStrip } from "@/components/home-post-strip";
+import { headers } from "next/headers";
 import { HomeEventFeed } from "@/components/home-event-feed";
-import type { FeedEvent } from "@/lib/home-feed";
+import { toFeedEvent } from "@/lib/home-feed";
+import { DEFAULT_RADIUS_KM } from "@/lib/explore-interest";
+import { detectIpLocation } from "@/lib/geo-ip";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LoadError } from "@/components/states";
-import { fetchEvents, fetchHero, fetchTrending } from "@/lib/server";
+import { fetchEvents, fetchEventsGeo, fetchHero, fetchTrending } from "@/lib/server";
 import { TrendingRow } from "@/components/trending-row";
 import { HeroCarousel } from "@/components/hero-carousel";
 import { pageMeta } from "@/lib/page-meta";
@@ -21,51 +24,45 @@ export const metadata: Metadata = pageMeta({ title: homeTitle, description: home
 export const dynamic = "force-dynamic";
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
-  const sp = await searchParams;
+  const [sp, reqHeaders] = await Promise.all([searchParams, headers()]);
   const initialQuery = (typeof sp.q === "string" ? sp.q : "").slice(0, 80);
+  const ipLocation = detectIpLocation(reqHeaders);
   let events: Awaited<ReturnType<typeof fetchEvents>> = [];
+  let feedEvents: Awaited<ReturnType<typeof fetchEvents>> = [];
+  let feedNearby: Awaited<ReturnType<typeof fetchEvents>> = [];
   let loadError = "";
   const heroPromise = fetchHero();
   const trendingPromise = fetchTrending();
+  const geoPromise = ipLocation
+    ? fetchEventsGeo({
+        lat: ipLocation.lat,
+        lng: ipLocation.lng,
+        radiusKm: DEFAULT_RADIUS_KM,
+        city: ipLocation.city,
+        includeNearby: true,
+      }).catch(() => null)
+    : Promise.resolve(null);
   try {
     events = await fetchEvents();
   } catch (e) {
     loadError = e instanceof Error ? e.message : "Could not load events";
   }
-  const hero = await heroPromise;
-  const trending = await trendingPromise;
+  const [hero, trending, geo] = await Promise.all([heroPromise, trendingPromise, geoPromise]);
+  if (geo) {
+    feedEvents = geo.events;
+    feedNearby = geo.nearbyEvents;
+  } else {
+    feedEvents = events;
+  }
 
   return (
     <div>
       <HomePostStrip />
       {!loadError && (
         <HomeEventFeed
-          events={events.map(
-            (e): FeedEvent => ({
-              id: e.id,
-              slug: e.slug,
-              title: e.title,
-              startDateTime: e.startDateTime,
-              venueName: e.venueName,
-              city: e.city,
-              bannerImageUrl: e.bannerImageUrl,
-              currency: e.currency,
-              soldOut: e.soldOut,
-              ticketTypes: (e.ticketTypes || []).map((t) => ({
-                id: t.id,
-                name: t.name,
-                price: t.price,
-                soldOut: t.soldOut,
-                quantityAvailable: t.quantityAvailable,
-              })),
-              listingType: e.listingType,
-              externalTicketUrl: e.externalTicketUrl,
-              externalTicketLabel: e.externalTicketLabel,
-              organizer: e.organizer
-                ? { id: e.organizer.id, businessName: e.organizer.businessName, slug: e.organizer.slug, followerCount: e.organizer.followerCount }
-                : null,
-            }),
-          )}
+          events={feedEvents.map(toFeedEvent)}
+          initialNearbyEvents={feedNearby.map(toFeedEvent)}
+          initialIpLocation={ipLocation}
         />
       )}
       <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 md:space-y-10">
