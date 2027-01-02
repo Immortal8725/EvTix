@@ -1,6 +1,7 @@
 package za.vula.api.common;
 
 import java.math.BigDecimal;
+import za.vula.api.campus.CityCentroids;
 
 /** Distance filtering for events near a point. Bounding box first (cheap), then haversine. */
 public final class GeoRadius {
@@ -45,5 +46,41 @@ public final class GeoRadius {
 		if (!box.contains(a, b)) return null;
 		double d = km(cLat, cLng, a, b);
 		return d <= km ? Math.round(d * 10) / 10.0 : null;
+	}
+
+	/**
+	 * Distance in km when inside the radius. Uses the event's own coordinates when present; events without
+	 * coordinates fall back to their South African city centre, or an exact city-name match against targetCity.
+	 */
+	public static Double withinOrCity(BigDecimal lat, BigDecimal lng, String eventCity, double cLat, double cLng,
+			double km, Box box, String targetCity) {
+		if (lat != null && lng != null) {
+			return within(lat, lng, cLat, cLng, km, box);
+		}
+		double[] centroid = CityCentroids.lookup(eventCity);
+		if (centroid != null) {
+			return within(BigDecimal.valueOf(centroid[0]), BigDecimal.valueOf(centroid[1]), cLat, cLng, km, box);
+		}
+		if (targetCity != null && !targetCity.isBlank() && eventCity != null && !eventCity.isBlank()) {
+			if (CityCentroids.key(eventCity).equals(CityCentroids.key(targetCity))) {
+				return 0.0;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Distance in km rounded to 0.1 regardless of radius, using exact coordinates first and falling back to the
+	 * event's city centre when unpinned. Returns null when neither coordinates nor a known city exist.
+	 */
+	public static Double distanceOrCity(BigDecimal lat, BigDecimal lng, String eventCity, double cLat, double cLng) {
+		if (lat != null && lng != null) {
+			return Math.round(km(cLat, cLng, lat.doubleValue(), lng.doubleValue()) * 10) / 10.0;
+		}
+		double[] centroid = CityCentroids.lookup(eventCity);
+		if (centroid != null) {
+			return Math.round(km(cLat, cLng, centroid[0], centroid[1]) * 10) / 10.0;
+		}
+		return null;
 	}
 }

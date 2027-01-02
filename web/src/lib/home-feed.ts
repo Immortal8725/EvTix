@@ -12,8 +12,59 @@ export type FeedEvent = ExternalFields & {
   currency?: string;
   soldOut?: boolean;
   ticketTypes?: { id?: string; name?: string; price: number; soldOut?: boolean; quantityAvailable?: number }[];
+  lat?: number | null;
+  lng?: number | null;
+  distanceKm?: number | null;
   organizer?: { id?: string; businessName: string; slug?: string; followerCount?: number } | null;
 };
+
+export function toFeedEvent(e: {
+  id: string;
+  slug: string;
+  title: string;
+  startDateTime: string;
+  venueName: string;
+  city: string;
+  bannerImageUrl?: string;
+  currency?: string;
+  soldOut?: boolean;
+  lat?: number | null;
+  lng?: number | null;
+  distanceKm?: number | null;
+  ticketTypes?: { id?: string; name?: string; price: number; soldOut?: boolean; quantityAvailable?: number }[];
+  listingType?: "azantix" | "external" | "drop_in";
+  externalTicketUrl?: string | null;
+  externalTicketLabel?: string | null;
+  organizer?: { id?: string; businessName: string; slug?: string; followerCount?: number } | null;
+}): FeedEvent {
+  return {
+    id: e.id,
+    slug: e.slug,
+    title: e.title,
+    startDateTime: e.startDateTime,
+    venueName: e.venueName,
+    city: e.city,
+    bannerImageUrl: e.bannerImageUrl,
+    currency: e.currency,
+    soldOut: e.soldOut,
+    lat: e.lat ?? null,
+    lng: e.lng ?? null,
+    distanceKm: e.distanceKm ?? null,
+    ticketTypes: (e.ticketTypes || []).map((t) => ({
+      id: t.id,
+      name: t.name,
+      price: t.price,
+      soldOut: t.soldOut,
+      quantityAvailable: t.quantityAvailable,
+    })),
+    listingType: e.listingType,
+    externalTicketUrl: e.externalTicketUrl,
+    externalTicketLabel: e.externalTicketLabel,
+    organizer: e.organizer
+      ? { id: e.organizer.id, businessName: e.organizer.businessName, slug: e.organizer.slug, followerCount: e.organizer.followerCount }
+      : null,
+  };
+}
 
 export type FeedTicketAction = {
   href: string;

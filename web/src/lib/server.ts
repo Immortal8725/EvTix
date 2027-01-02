@@ -73,6 +73,35 @@ export type Event = {
   organizer?: { id?: string; businessName: string; slug?: string; followerCount?: number; following?: boolean; isVerified?: boolean };
 };
 
+export async function fetchEventsGeo(params: {
+  lat?: number;
+  lng?: number;
+  radiusKm?: number;
+  city?: string;
+  includeNearby?: boolean;
+  minResults?: number;
+}): Promise<{ events: Event[]; nearbyEvents: Event[]; total: number; radiusKm?: number }> {
+  const url = new URL("/api/v1/events", API);
+  if (params.lat != null && params.lng != null && params.radiusKm != null) {
+    url.searchParams.set("lat", (Math.round(params.lat * 100) / 100).toFixed(2));
+    url.searchParams.set("lng", (Math.round(params.lng * 100) / 100).toFixed(2));
+    url.searchParams.set("radiusKm", String(params.radiusKm));
+    if (params.includeNearby !== false) url.searchParams.set("includeNearby", "true");
+    if (params.minResults != null) url.searchParams.set("minResults", String(params.minResults));
+  }
+  if (params.city) url.searchParams.set("city", params.city);
+  const res = await fetch(url, { next: { revalidate: 30 } });
+  if (!res.ok) throw new Error(`API ${res.status}`);
+  const data = (await res.json()) as { events?: Event[]; nearbyEvents?: Event[]; total?: number; radiusKm?: number };
+  const events = data.events || [];
+  return {
+    events,
+    nearbyEvents: data.nearbyEvents || [],
+    total: data.total ?? events.length,
+    radiusKm: data.radiusKm,
+  };
+}
+
 export async function fetchEvents(query = "") {
   const url = new URL("/api/v1/events", API);
   if (query) url.searchParams.set("q", query);

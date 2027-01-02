@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { pageMeta } from "@/lib/page-meta";
 import { redirect } from "next/navigation";
 import { DiscoveryNav, DiscoveryUnavailable, PublicDiscovery } from "@/components/public-discovery";
-import { fetchPublicDiscovery } from "@/lib/public-discovery-server";
+import { fetchPublicDiscovery, fetchPublicDiscoveryGeo } from "@/lib/public-discovery-server";
 import { locationChoices } from "@/lib/public-discovery";
 import { ExploreBrowse, type ExploreEvent } from "@/components/explore-browse";
 import { ExploreGrid } from "@/components/explore-grid";
 import { apiQuery, parseFilters } from "@/lib/explore";
+import { detectIpLocation } from "@/lib/geo-ip";
 
 const API = process.env.API_INTERNAL_URL || "http://127.0.0.1:18080";
 
@@ -30,29 +32,48 @@ async function firstPage(query: string): Promise<Page | null> {
 }
 
 export default async function ExplorePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const raw = await searchParams;
+  const [raw, reqHeaders] = await Promise.all([searchParams, headers()]);
   if (raw.near === "1") redirect("/campus/nearby?view=near");
   const query = typeof raw.q === "string" ? raw.q.trim().slice(0, 140) : "";
+  const ipLocation = detectIpLocation(reqHeaders);
 
   if (raw.view === "people") {
-    const events = await fetchPublicDiscovery();
-    return <ExploreGrid events={events ?? []} initialTab="people" initialQuery={query} />;
+    const geo = await fetchPublicDiscoveryGeo(ipLocation);
+    return (
+      <ExploreGrid
+        events={geo?.events ?? []}
+        initialNearbyEvents={geo?.nearbyEvents ?? []}
+        initialIpLocation={ipLocation}
+        initialTab="people"
+        initialQuery={query}
+      />
+    );
   }
 
   const advanced = raw.view === "filters" || Object.keys(raw).some((key) => ["when", "from", "to", "near", "free", "min", "max", "campus", "students", "cat"].includes(key));
   if (!advanced) {
     const mode = raw.view === "venue" ? "venue" : "search";
+    if (mode === "search") {
+      const geo = await fetchPublicDiscoveryGeo(ipLocation);
+      return geo == null ? (
+        <DiscoveryUnavailable />
+      ) : (
+        <ExploreGrid
+          events={geo.events}
+          initialNearbyEvents={geo.nearbyEvents}
+          initialIpLocation={ipLocation}
+          initialQuery={query}
+        />
+      );
+    }
     const events = await fetchPublicDiscovery();
     const cityQuery = typeof raw.city === "string" ? raw.city.trim().toLowerCase() : "";
     const city = events ? locationChoices(events).cities.find((name) => name.toLowerCase() === cityQuery) : undefined;
-    if (mode === "search") {
-      return events == null ? <DiscoveryUnavailable /> : <ExploreGrid events={events} initialQuery={query} />;
-    }
     return (
       <div className="space-y-5">
         <div>
-          <h1 className="font-display text-4xl">{mode === "venue" ? "Find events by venue" : "Explore events"}</h1>
-          <p className="text-muted">{mode === "venue" ? "Choose a city or town, then a venue with upcoming public events." : "Find upcoming public events in South Africa."}</p>
+          <h1 className="font-display text-4xl">Find events by venue</h1>
+          <p className="text-muted">Choose a city or town, then a venue with upcoming public events.</p>
         </div>
         <DiscoveryNav mode={mode} />
         {events == null ? <DiscoveryUnavailable />

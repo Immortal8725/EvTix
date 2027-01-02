@@ -181,41 +181,102 @@ export function hasInterest(profile: InterestProfile): boolean {
 
 // ---- Location ----
 
+export type RadiusPreset = 40 | 50 | 100;
+export const DEFAULT_RADIUS_KM: RadiusPreset = 40;
+export const MIN_LOCAL_EVENTS = 6;
+
+export const RADIUS_OPTIONS: { value: RadiusPreset | "all"; label: string }[] = [
+  { value: 40, label: "My city" },
+  { value: 50, label: "50 km" },
+  { value: 100, label: "100 km" },
+  { value: "all", label: "All SA" },
+];
+
+export const LOCATION_PRIVACY_NOTE =
+  "We use your approximate location to show what's near you. It stays on your phone.";
+
 export type ExploreLocation =
   | { mode: "all" }
-  | { mode: "city"; city: string }
-  | { mode: "near"; lat: number; lng: number; city: string };
+  | { mode: "city"; city: string; radiusKm?: RadiusPreset }
+  | { mode: "near"; lat: number; lng: number; city: string; radiusKm?: RadiusPreset };
 
 export const MAIN_CITIES = ["Johannesburg", "Pretoria", "Cape Town", "Durban"];
 
+/** POPIA: round coordinates to ~2 decimal places (~1.1 km) before storing or sending. */
+export function roundCoord(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+const CITY_ALIASES: Record<string, string> = {
+  joburg: "johannesburg",
+  jozi: "johannesburg",
+  jhb: "johannesburg",
+  tshwane: "pretoria",
+  cpt: "cape town",
+  capetown: "cape town",
+  ethekwini: "durban",
+  "port elizabeth": "gqeberha",
+  nelspruit: "mbombela",
+  witbank: "emalahleni",
+  grahamstown: "makhanda",
+};
+
 const CITY_POINTS: Record<string, Place> = {
   johannesburg: { lat: -26.2041, lng: 28.0473 },
-  joburg: { lat: -26.2041, lng: 28.0473 },
   pretoria: { lat: -25.7479, lng: 28.2293 },
-  tshwane: { lat: -25.7479, lng: 28.2293 },
   "cape town": { lat: -33.9249, lng: 18.4241 },
   durban: { lat: -29.8587, lng: 31.0218 },
   soweto: { lat: -26.2678, lng: 27.8585 },
   alexandra: { lat: -26.1036, lng: 28.0969 },
+  sandton: { lat: -26.1076, lng: 28.0567 },
+  centurion: { lat: -25.8603, lng: 28.1894 },
+  midrand: { lat: -25.9992, lng: 28.1263 },
+  randburg: { lat: -26.0936, lng: 28.0063 },
+  roodepoort: { lat: -26.1625, lng: 27.8725 },
+  benoni: { lat: -26.1885, lng: 28.3208 },
+  boksburg: { lat: -26.2125, lng: 28.2625 },
+  germiston: { lat: -26.2178, lng: 28.1672 },
+  soshanguve: { lat: -25.5195, lng: 28.0993 },
+  mamelodi: { lat: -25.7137, lng: 28.3564 },
   gqeberha: { lat: -33.9608, lng: 25.6022 },
-  "port elizabeth": { lat: -33.9608, lng: 25.6022 },
   bloemfontein: { lat: -29.0852, lng: 26.1596 },
   "east london": { lat: -33.0153, lng: 27.9116 },
   polokwane: { lat: -23.9045, lng: 29.4689 },
-  nelspruit: { lat: -25.4753, lng: 30.9694 },
   mbombela: { lat: -25.4753, lng: 30.9694 },
   rustenburg: { lat: -25.6672, lng: 27.2424 },
   kimberley: { lat: -28.7282, lng: 24.7499 },
   stellenbosch: { lat: -33.9321, lng: 18.8602 },
-  centurion: { lat: -25.8603, lng: 28.1894 },
-  "pietermaritzburg": { lat: -29.6006, lng: 30.3794 },
+  pietermaritzburg: { lat: -29.6006, lng: 30.3794 },
+  potchefstroom: { lat: -26.7145, lng: 27.097 },
+  paarl: { lat: -33.7342, lng: 18.9621 },
+  george: { lat: -33.963, lng: 22.4617 },
+  emalahleni: { lat: -25.8728, lng: 29.2332 },
+  makhanda: { lat: -33.31, lng: 26.52 },
+  umhlanga: { lat: -29.7266, lng: 31.0848 },
 };
 
-export function cityPoint(city?: string | null): Place | null {
-  return CITY_POINTS[norm(city)] ?? null;
+function cityKey(city?: string | null): string {
+  const k = norm(city);
+  return CITY_ALIASES[k] ?? k;
 }
 
-/** City switcher pills: All SA, the four main cities, then any other city in the live list. */
+function prettyCity(key: string): string {
+  return key.replace(/(^|[\s-])\p{L}/gu, (m) => m.toLocaleUpperCase("en-ZA"));
+}
+
+/** Canonical display name for a known South African city (resolving aliases like Joburg -> Johannesburg), or null. */
+export function canonicalCity(city?: string | null): string | null {
+  const k = cityKey(city);
+  if (!k || !CITY_POINTS[k]) return null;
+  const main = MAIN_CITIES.find((c) => norm(c) === k);
+  return main ?? prettyCity(k);
+}
+
+export function cityPoint(city?: string | null): Place | null {
+  return CITY_POINTS[cityKey(city)] ?? null;
+}
+
+/** City switcher pills: All SA mains first, then any other city in the live list. */
 export function cityPills(events: { city?: string }[]): string[] {
   const seen = new Map<string, string>();
   for (const c of MAIN_CITIES) seen.set(norm(c), c);
@@ -224,7 +285,7 @@ export function cityPills(events: { city?: string }[]): string[] {
     const label = placeLabel(e.city);
     const k = norm(label);
     if (!k || seen.has(k)) continue;
-    const pretty = label === label.toLocaleLowerCase("en-ZA") ? label.replace(/(^|[\s-])\p{L}/gu, (m) => m.toLocaleUpperCase("en-ZA")) : label;
+    const pretty = label === label.toLocaleLowerCase("en-ZA") ? prettyCity(label) : label;
     seen.set(k, pretty);
     extra.push(pretty);
   }
@@ -236,12 +297,14 @@ export function cityPills(events: { city?: string }[]): string[] {
 export function nearestCity(point: Place, events: { city?: string; lat?: number | null; lng?: number | null }[] = []): string {
   const candidates = new Map<string, { label: string; point: Place }>();
   for (const c of MAIN_CITIES) candidates.set(norm(c), { label: c, point: CITY_POINTS[norm(c)] });
-  for (const [k, p] of Object.entries(CITY_POINTS)) if (!candidates.has(k)) candidates.set(k, { label: placeLabel(k).replace(/\b\w/g, (m) => m.toUpperCase()), point: p });
+  for (const [k, p] of Object.entries(CITY_POINTS)) {
+    if (!candidates.has(k)) candidates.set(k, { label: prettyCity(k), point: p });
+  }
   // Cities in the live list: use the average of their pinned events when there is one.
   const sums = new Map<string, { label: string; lat: number; lng: number; n: number }>();
   for (const e of events) {
-    const label = placeLabel(e.city);
-    const k = norm(label);
+    const label = canonicalCity(e.city) ?? placeLabel(e.city);
+    const k = cityKey(label);
     if (!k) continue;
     const p = exactPosition(e);
     if (p) {
@@ -263,24 +326,133 @@ export function nearestCity(point: Place, events: { city?: string; lat?: number 
   return best?.label ?? "Pretoria";
 }
 
-export function parseLocation(raw: string | null): ExploreLocation {
-  if (!raw) return { mode: "all" };
+function validRadius(v: unknown): RadiusPreset | undefined {
+  return v === 40 || v === 50 || v === 100 ? v : undefined;
+}
+
+/** Parse an explicit user location saved in localStorage, or null when the user has not chosen one yet. */
+export function parseStoredLocation(raw: string | null): ExploreLocation | null {
+  if (!raw) return null;
   try {
-    const d = JSON.parse(raw) as Partial<ExploreLocation> & { lat?: number; lng?: number; city?: string };
-    if (d.mode === "city" && typeof d.city === "string" && d.city.trim()) return { mode: "city", city: placeLabel(d.city) };
+    const d = JSON.parse(raw) as Partial<ExploreLocation> & { lat?: number; lng?: number; city?: string; radiusKm?: unknown };
+    if (d.mode === "all") return { mode: "all" };
+    const r = validRadius(d.radiusKm);
+    if (d.mode === "city" && typeof d.city === "string" && d.city.trim()) {
+      return r != null ? { mode: "city", city: placeLabel(d.city), radiusKm: r } : { mode: "city", city: placeLabel(d.city) };
+    }
     if (d.mode === "near" && typeof d.lat === "number" && typeof d.lng === "number" && Number.isFinite(d.lat) && Number.isFinite(d.lng)) {
-      return { mode: "near", lat: d.lat, lng: d.lng, city: placeLabel(d.city) || nearestCity({ lat: d.lat, lng: d.lng }) };
+      const lat = roundCoord(d.lat);
+      const lng = roundCoord(d.lng);
+      const city = placeLabel(d.city) || nearestCity({ lat, lng });
+      return r != null ? { mode: "near", lat, lng, city, radiusKm: r } : { mode: "near", lat, lng, city };
     }
   } catch {
     /* fall through */
   }
+  return null;
+}
+
+export function readStoredLocation(): ExploreLocation | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    return parseStoredLocation(localStorage.getItem(LOCATION_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredLocation(loc: ExploreLocation): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(loc));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+export function parseLocation(raw: string | null): ExploreLocation {
+  return parseStoredLocation(raw) ?? { mode: "all" };
+}
+
+/** Explicit user choice in localStorage beats the IP guess; otherwise open on the IP city at 40 km. */
+export function resolveInitialLocation(
+  storedRaw: string | null,
+  ipCity: { city: string; lat: number; lng: number } | null | undefined,
+): ExploreLocation {
+  const saved = parseStoredLocation(storedRaw);
+  if (saved) return saved;
+  if (ipCity?.city) return { mode: "city", city: ipCity.city, radiusKm: DEFAULT_RADIUS_KM };
   return { mode: "all" };
+}
+
+export function effectiveRadius(loc: ExploreLocation): RadiusPreset | null {
+  if (loc.mode === "all") return null;
+  return loc.radiusKm ?? DEFAULT_RADIUS_KM;
+}
+
+export function locationCentre(loc: ExploreLocation): Place | null {
+  if (loc.mode === "near") return { lat: roundCoord(loc.lat), lng: roundCoord(loc.lng) };
+  if (loc.mode === "city") {
+    const pt = cityPoint(loc.city);
+    return pt ? { lat: roundCoord(pt.lat), lng: roundCoord(pt.lng) } : null;
+  }
+  return null;
 }
 
 export function locationLabel(loc: ExploreLocation): string {
   if (loc.mode === "near") return "Near me · " + loc.city;
   if (loc.mode === "city") return loc.city;
   return "All SA";
+}
+
+/** Build the server-side /api/v1/events query string for a location & radius (POPIA: rounded coords). */
+export function eventsGeoQuery(
+  loc: ExploreLocation,
+  opts: { includeNearby?: boolean; minResults?: number } = {},
+): string {
+  if (loc.mode === "all") return "";
+  const q = new URLSearchParams();
+  const radius = effectiveRadius(loc) ?? DEFAULT_RADIUS_KM;
+  const centre = locationCentre(loc);
+  if (centre) {
+    q.set("lat", centre.lat.toFixed(2));
+    q.set("lng", centre.lng.toFixed(2));
+    q.set("radiusKm", String(radius));
+  }
+  if (loc.city) q.set("city", loc.city);
+  if (opts.includeNearby !== false && centre) q.set("includeNearby", "true");
+  if (opts.minResults != null && centre) q.set("minResults", String(opts.minResults));
+  return q.toString();
+}
+
+/** Client-side fallback partition matching the server's radius + city-name fallback rules. */
+export function partitionByLocation<T extends ExploreEventLike>(
+  events: T[],
+  loc: ExploreLocation,
+  minLocal = MIN_LOCAL_EVENTS,
+): { local: T[]; nearby: T[]; isFiltered: boolean; radiusKm: RadiusPreset | null } {
+  if (loc.mode === "all") return { local: events, nearby: [], isFiltered: false, radiusKm: null };
+  const radius = effectiveRadius(loc) ?? DEFAULT_RADIUS_KM;
+  const centre = locationCentre(loc);
+  const targetKey = cityKey(loc.city);
+  const local: T[] = [];
+  const outside: { event: T; d: number }[] = [];
+  for (const e of events) {
+    const exact = exactPosition(e);
+    const pt = exact ?? cityPoint(e.city);
+    if (centre && pt) {
+      const d = km(centre.lat, centre.lng, pt.lat, pt.lng);
+      if (d <= radius) local.push(e);
+      else outside.push({ event: e, d });
+    } else if (targetKey && cityKey(e.city) === targetKey) {
+      local.push(e);
+    } else if (centre) {
+      outside.push({ event: e, d: Number.POSITIVE_INFINITY });
+    }
+  }
+  outside.sort((a, b) => a.d - b.d);
+  const nearby = local.length < minLocal ? outside.filter((x) => Number.isFinite(x.d)).map((x) => x.event) : [];
+  return { local, nearby, isFiltered: true, radiusKm: radius };
 }
 
 /** Where an event is: its own pin when valid, otherwise its city centre when we know it. */

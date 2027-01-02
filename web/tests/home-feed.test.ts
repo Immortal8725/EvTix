@@ -43,13 +43,14 @@ test("Azantix events in the feed go to the event ticket section", () => {
 });
 
 test("stories only use events with a real poster, soonest first", () => {
+  const now = new Date("2026-12-23T21:00:00Z");
   const list = [
     { id: "b", bannerImageUrl: "https://img.example/b.jpg", startDateTime: "2027-02-01T00:00:00Z" },
     { id: "none", startDateTime: "2027-01-01T00:00:00Z" },
     { id: "a", bannerImageUrl: "https://img.example/a.jpg", startDateTime: "2027-01-05T00:00:00Z" },
   ];
-  assert.deepEqual(storyEvents(list).map((e) => e.id), ["a", "b"]);
-  assert.deepEqual(feedOrder(list).map((e) => e.id), ["none", "a", "b"]);
+  assert.deepEqual(storyEvents(list, 20, now).map((e) => e.id), ["a", "b"]);
+  assert.deepEqual(feedOrder(list, now).map((e) => e.id), ["none", "a", "b"]);
 });
 
 test("events that already started follow events that have not started, even when a long end date keeps them listed", () => {

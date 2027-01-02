@@ -399,7 +399,7 @@ public class CatalogService {
 			if (f.students() && !za.vula.api.browse.BrowseRules.forStudents(e, tt)) continue;
 			if (!za.vula.api.browse.BrowseRules.inPriceRange(tt, f.minPrice(), f.maxPrice())) continue;
 			if (geo) {
-				Double d = za.vula.api.common.GeoRadius.within(e.getLat(), e.getLng(), f.lat(), f.lng(), km, box);
+				Double d = za.vula.api.common.GeoRadius.withinOrCity(e.getLat(), e.getLng(), e.getCity(), f.lat(), f.lng(), km, box, f.city());
 				if (d == null) continue;
 				dist.put(e.getId(), d);
 			}
