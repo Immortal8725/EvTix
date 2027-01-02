@@ -591,3 +591,39 @@ export function promotePicks<T>(order: T[], seed: number, count = 2, window = 18
   }
   return next;
 }
+
+export type PostScope = "local" | "everywhere";
+export const POST_SCOPE_STORAGE_KEY = "azantix.home-post-scope.local.v1";
+
+export function readPostScope(): PostScope {
+  try {
+    if (typeof localStorage === "undefined") return "local";
+    return localStorage.getItem(POST_SCOPE_STORAGE_KEY) === "everywhere" ? "everywhere" : "local";
+  } catch {
+    return "local";
+  }
+}
+
+export function savePostScope(scope: PostScope): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(POST_SCOPE_STORAGE_KEY, scope);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Filter city-level social posts using the exact same radius rules as Explore and Home events. */
+export function filterPostsByLocation<T extends { city?: string | null }>(posts: T[], loc: ExploreLocation): T[] {
+  if (loc.mode === "all") return posts;
+  const radius = effectiveRadius(loc) ?? DEFAULT_RADIUS_KM;
+  const centre = locationCentre(loc);
+  const targetKey = cityKey(loc.city);
+  return posts.filter((p) => {
+    const postCity = placeLabel(p.city);
+    if (!postCity) return false;
+    const pt = cityPoint(postCity);
+    if (centre && pt) return km(centre.lat, centre.lng, pt.lat, pt.lng) <= radius;
+    return !!targetKey && cityKey(postCity) === targetKey;
+  });
+}

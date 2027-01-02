@@ -21,6 +21,8 @@ export type RepostedPostPreview = {
   authorAvatarUrl?: string | null;
   authorRoleBadge: RoleBadge;
   audience?: string | null;
+  citySource?: string | null;
+  taggedVenue?: { id: string; name: string; slug: string; city?: string | null } | null;
   caption: string;
   imageUrl?: string | null;
   city: string;
@@ -587,7 +589,11 @@ export async function fetchRankedFeed(params: {
   city?: string;
   role?: string;
   limit?: number;
-} = {}): Promise<RankedFeedResponse> {
+  scope?: "local" | "everywhere";
+  lat?: number;
+  lng?: number;
+  radiusKm?: number;
+} = {}): Promise<RankedFeedResponse & { scope?: "local" | "everywhere"; radiusKm?: number }> {
   const mode: FeedMode = params.mode === "following" ? "following" : "for_you";
   const sp = new URLSearchParams();
   sp.set("all", "true");
@@ -595,13 +601,21 @@ export async function fetchRankedFeed(params: {
   if (params.city?.trim()) sp.set("city", params.city.trim());
   if (params.role && params.role !== "ALL") sp.set("role", params.role);
   if (params.limit) sp.set("limit", String(params.limit));
+  if (params.scope) sp.set("scope", params.scope);
+  if (params.scope === "local" && params.lat != null && params.lng != null && params.radiusKm != null) {
+    sp.set("lat", (Math.round(params.lat * 100) / 100).toFixed(2));
+    sp.set("lng", (Math.round(params.lng * 100) / 100).toFixed(2));
+    sp.set("radiusKm", String(params.radiusKm));
+  }
   try {
-    const res = await api<RankedFeedResponse>("/api/v1/posts/feed?" + sp.toString());
+    const res = await api<RankedFeedResponse & { scope?: "local" | "everywhere"; radiusKm?: number }>("/api/v1/posts/feed?" + sp.toString());
     return {
       mode: res.mode || mode,
       total: res.total ?? (res.posts || []).length,
       followingCount: res.followingCount ?? 0,
       city: res.city ?? null,
+      scope: res.scope,
+      radiusKm: res.radiusKm,
       posts: res.posts || [],
     };
   } catch (err) {
