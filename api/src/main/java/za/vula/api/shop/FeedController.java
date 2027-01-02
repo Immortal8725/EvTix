@@ -25,9 +25,13 @@ public class FeedController {
 			@RequestParam(required = false) String city,
 			@RequestParam(required = false) String role,
 			@RequestParam(required = false) Integer limit,
-			@RequestParam(defaultValue = "false") boolean all) {
+			@RequestParam(defaultValue = "false") boolean all,
+			@RequestParam(required = false) String scope,
+			@RequestParam(required = false) Double lat,
+			@RequestParam(required = false) Double lng,
+			@RequestParam(required = false) Double radiusKm) {
 		UUID viewerId = AuthUser.optional().map(AuthUser::id).orElse(null);
-		return feed.feed(viewerId, mode, city, role, limit, all);
+		return feed.feed(viewerId, mode, city, role, limit, all, scope, lat, lng, radiusKm);
 	}
 
 	@PostMapping("/api/v1/posts/{id}/feedback")

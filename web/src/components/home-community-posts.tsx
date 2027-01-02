@@ -3,8 +3,8 @@
 import { InfiniteList } from "@/components/infinite-list";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowRight, Globe2, MapPin, Sparkles } from "lucide-react";
 import { getToken, getUser } from "@/lib/api";
 import {
   fetchMyShops,
@@ -19,6 +19,16 @@ import {
   type FeedbackAction,
   type RankedPost,
 } from "@/lib/feed-algorithm";
+import {
+  DEFAULT_RADIUS_KM,
+  effectiveRadius,
+  filterPostsByLocation,
+  locationCentre,
+  readPostScope,
+  savePostScope,
+  type ExploreLocation,
+  type PostScope,
+} from "@/lib/explore-interest";
 import { FeedModeTabs } from "@/components/feed-mode-tabs";
 import { FollowingEmptyState } from "@/components/following-empty-state";
 import { prependUniquePost, subscribePostCreated } from "@/lib/profile-grid";
@@ -28,9 +38,16 @@ import { RepostModal, ShareItemModal, type RepostTarget } from "@/components/rep
 
 const HOME_POST_LIMIT = 5;
 
-export function HomeCommunityPosts({ loop = false }: { loop?: boolean }) {
+export function HomeCommunityPosts({
+  loop = false,
+  location = { mode: "all" },
+}: {
+  loop?: boolean;
+  location?: ExploreLocation;
+}) {
   const [posts, setPosts] = useState<RankedPost[]>([]);
   const [mode, setMode] = useState<FeedMode>("for_you");
+  const [scope, setScope] = useState<PostScope>("local");
   const [followingCount, setFollowingCount] = useState(0);
   const [signedIn, setSignedIn] = useState(false);
   const [, setHiddenStack] = useState<{ post: RankedPost; index: number }[]>([]);
@@ -41,16 +58,44 @@ export function HomeCommunityPosts({ loop = false }: { loop?: boolean }) {
   const [sharePost, setSharePost] = useState<SocialPost | null>(null);
 
   useEffect(() => {
+    setScope(readPostScope());
+  }, []);
+
+  const hasActiveCity = location.mode !== "all";
+  const effectiveScope: PostScope = hasActiveCity ? scope : "everywhere";
+  const activeRadius = effectiveRadius(location) ?? DEFAULT_RADIUS_KM;
+  const activeCity = location.mode === "all" ? "" : location.city;
+  const centre = useMemo(() => locationCentre(location), [location]);
+
+  const chooseScope = (next: PostScope) => {
+    setScope(next);
+    savePostScope(next);
+  };
+
+  useEffect(() => {
     let live = true;
     setSignedIn(Boolean(getToken()));
     setLoaded(false);
-    fetchRankedFeed({ mode, role: "ALL", city: readFeedCity() || undefined, limit: 60 })
+    fetchRankedFeed({
+      mode,
+      role: "ALL",
+      city: activeCity || readFeedCity() || undefined,
+      limit: 60,
+      scope: effectiveScope,
+      lat: centre?.lat,
+      lng: centre?.lng,
+      radiusKm: hasActiveCity ? activeRadius : undefined,
+    })
       .then((res) => {
-        if (live) {
-          setPosts(filterHiddenPosts(res.posts || []));
-          setFollowingCount(res.followingCount ?? 0);
-          setLoaded(true);
+        if (!live) return;
+        let list = filterHiddenPosts(res.posts || []);
+        // Graceful fallback if the API has not been redeployed with scope=local yet.
+        if (effectiveScope === "local" && res.scope !== "local") {
+          list = filterPostsByLocation(list, location);
         }
+        setPosts(list);
+        setFollowingCount(res.followingCount ?? 0);
+        setLoaded(true);
       })
       .catch(() => {
         if (live) {
@@ -61,7 +106,7 @@ export function HomeCommunityPosts({ loop = false }: { loop?: boolean }) {
     return () => {
       live = false;
     };
-  }, [mode]);
+  }, [mode, effectiveScope, activeCity, activeRadius, centre, hasActiveCity, location]);
 
   // Instant update whenever a post is published from + Create or /posts
   useEffect(() => {
@@ -81,8 +126,6 @@ export function HomeCommunityPosts({ loop = false }: { loop?: boolean }) {
       .catch(() => {});
   }, []);
 
-  // Reactions and comments are handled inside WallPostCard (optimistic update, rollback and
-  // a visible error toast). This keeps the Home list in sync with what the card shows.
   const handlePostChange = useCallback((postId: string, patch: Partial<SocialPost>) => {
     setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, ...patch } : p)));
   }, []);
@@ -113,8 +156,8 @@ export function HomeCommunityPosts({ loop = false }: { loop?: boolean }) {
     });
   }, []);
 
-  if (!loaded && posts.length === 0 && mode === "for_you") return null;
-  if (loaded && mode === "for_you" && posts.length === 0) return null;
+  if (!loaded && posts.length === 0 && mode === "for_you" && effectiveScope === "everywhere") return null;
+  if (loaded && mode === "for_you" && effectiveScope === "everywhere" && posts.length === 0) return null;
 
   return (
     <section
@@ -138,17 +181,63 @@ export function HomeCommunityPosts({ loop = false }: { loop?: boolean }) {
         </Link>
       </div>
 
-      <div className="px-4 pb-1" data-testid="home-feed-mode-tabs">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2" data-testid="home-feed-mode-tabs">
         <FeedModeTabs mode={mode} onChange={setMode} size="sm" />
+        {hasActiveCity && (
+          <div
+            role="group"
+            aria-label="Post location scope"
+            data-testid="home-posts-scope-switch"
+            className="inline-flex items-center rounded-full border border-line bg-[var(--surface)] p-0.5 text-[11px] font-semibold"
+          >
+            <button
+              type="button"
+              aria-pressed={effectiveScope === "local"}
+              onClick={() => chooseScope("local")}
+              className={
+                "inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 transition-colors " +
+                (effectiveScope === "local" ? "bg-gold text-ink" : "text-muted hover:text-paper")
+              }
+            >
+              <MapPin className="size-3" aria-hidden="true" />
+              Local · {activeRadius} km
+            </button>
+            <button
+              type="button"
+              aria-pressed={effectiveScope === "everywhere"}
+              onClick={() => chooseScope("everywhere")}
+              className={
+                "inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 transition-colors " +
+                (effectiveScope === "everywhere" ? "bg-gold text-ink" : "text-muted hover:text-paper")
+              }
+            >
+              <Globe2 className="size-3" aria-hidden="true" />
+              Everywhere
+            </button>
+          </div>
+        )}
       </div>
 
       {mode === "following" && loaded && posts.length === 0 ? (
         <div className="px-4 pt-2"><FollowingEmptyState signedIn={signedIn} followingCount={followingCount} onShowForYou={() => setMode("for_you")} /></div>
+      ) : effectiveScope === "local" && loaded && posts.length === 0 ? (
+        <div className="space-y-2 px-4 py-6 text-center" data-testid="home-posts-local-empty">
+          <p className="text-sm text-muted">
+            No posts within {activeRadius} km of {activeCity} yet.
+          </p>
+          <button
+            type="button"
+            onClick={() => chooseScope("everywhere")}
+            className="inline-flex min-h-9 items-center rounded-full border border-gold bg-gold px-4 text-xs font-semibold text-ink"
+          >
+            Show posts from Everywhere
+          </button>
+        </div>
       ) : (
       <>
       <div className="px-4"><PendingVideoPosts /></div>
       <div className="flex flex-col">
-        <InfiniteList pageSize={HOME_POST_LIMIT} loop={loop} resetKey={mode}>
+        <InfiniteList pageSize={HOME_POST_LIMIT} loop={loop} resetKey={mode + ":" + effectiveScope + ":" + activeCity + ":" + activeRadius}>
         {posts.map((post) => (
           <WallPostCard
             layout="feed"

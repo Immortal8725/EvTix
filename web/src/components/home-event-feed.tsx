@@ -1135,7 +1135,7 @@ export function HomeEventFeed({
     <section id="event-feed" aria-label="Upcoming events feed" className="bg-page text-paper">
       <h2 className="sr-only">Upcoming events</h2>
       {storiesStrip}
-      <HomeCommunityPosts />
+      <HomeCommunityPosts location={location} />
       {locationBar}
 
       {posts.length === 0 && !showNearbyDivider ? (

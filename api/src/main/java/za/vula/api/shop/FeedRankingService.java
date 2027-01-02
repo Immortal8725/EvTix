@@ -127,12 +127,31 @@ public class FeedRankingService {
 	}
 
 	public Map<String, Object> feed(UUID viewerId, String modeParam, String cityParam, String roleParam, Integer limitParam, boolean all) {
+		return feed(viewerId, modeParam, cityParam, roleParam, limitParam, all, null, null, null, null);
+	}
+
+	public Map<String, Object> feed(UUID viewerId, String modeParam, String cityParam, String roleParam, Integer limitParam, boolean all,
+			String scopeParam, Double latParam, Double lngParam, Double radiusKmParam) {
+		boolean localOnly = "local".equalsIgnoreCase(scopeParam);
+		String resolvedScopeCity = resolveCity(viewerId, cityParam);
+		Double cLat = latParam, cLng = lngParam;
+		if (localOnly && !za.vula.api.common.GeoRadius.validPoint(cLat, cLng)) {
+			double[] fallback = za.vula.api.campus.CityCentroids.lookup(resolvedScopeCity);
+			if (fallback != null) {
+				cLat = fallback[0];
+				cLng = fallback[1];
+			}
+		}
+		boolean applyGeoFilter = localOnly && za.vula.api.common.GeoRadius.validPoint(cLat, cLng);
+		double filterKm = applyGeoFilter ? za.vula.api.common.GeoRadius.clampKm(radiusKmParam == null ? 40.0 : radiusKmParam) : 0;
 		Mode mode = FeedRankingRules.parseMode(modeParam);
 		int limit = all ? Integer.MAX_VALUE : FeedRankingRules.clampLimit(limitParam);
 		int followingCount = followingCount(viewerId);
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("mode", FeedRankingRules.modeName(mode));
 		out.put("followingCount", followingCount);
+		out.put("scope", localOnly ? "local" : "everywhere");
+		if (applyGeoFilter) out.put("radiusKm", filterKm);
 
 		if (mode == Mode.FOLLOWING) {
 			List<Map<String, Object>> posts = new ArrayList<>();
@@ -155,6 +174,10 @@ public class FeedRankingService {
 				if (!all) sql.append(" LIMIT 120");
 				for (Map<String, Object> p : db.query(sql.toString(), params, (rs, i) -> SocialPostService.mapPostRow(rs))) {
 					if (hidden.contains(String.valueOf(p.get("id"))) || muted.contains(String.valueOf(p.get("authorUserId")))) {
+						continue;
+					}
+					if (applyGeoFilter && !SocialPostLocationRules.withinRadius(
+							p.get("city") == null ? null : String.valueOf(p.get("city")), cLat, cLng, filterKm, resolvedScopeCity)) {
 						continue;
 					}
 					p.put("rankingReason", viewerId.toString().equals(p.get("authorUserId")) ? null : "Following");
@@ -182,6 +205,13 @@ public class FeedRankingService {
 		sql.append(" ORDER BY p.created_at DESC");
 		if (!all) sql.append(" LIMIT ").append(CANDIDATE_POOL);
 		List<Map<String, Object>> rows = db.query(sql.toString(), params, (rs, i) -> SocialPostService.mapPostRow(rs));
+		if (applyGeoFilter) {
+			final double fLat = cLat, fLng = cLng, fKm = filterKm;
+			rows = rows.stream()
+					.filter(p -> SocialPostLocationRules.withinRadius(
+							p.get("city") == null ? null : String.valueOf(p.get("city")), fLat, fLng, fKm, resolvedScopeCity))
+					.toList();
+		}
 
 		Map<String, Integer> opens = new HashMap<>();
 		if (!rows.isEmpty()) {

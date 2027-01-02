@@ -79,7 +79,11 @@ public class SocialPostService {
 			       lev.city AS lev_city,
 			       lev.venue_name AS lev_venue_name,
 			       lev.start_date_time AS lev_start_date_time,
-			       lev.banner_image_url AS lev_banner_image_url
+			       lev.banner_image_url AS lev_banner_image_url,
+			       tv.id AS tv_id,
+			       tv.name AS tv_name,
+			       tv.slug AS tv_slug,
+			       tv.city AS tv_city
 			FROM social_posts p
 			LEFT JOIN user_profiles up ON up.user_id = p.author_user_id
 			LEFT JOIN shops s ON s.id = p.shop_id
@@ -89,6 +93,7 @@ public class SocialPostService {
 			LEFT JOIN shops rshop ON rshop.id = p.repost_shop_id
 			LEFT JOIN events rev ON rev.id = p.repost_event_id
 			LEFT JOIN events lev ON lev.id = p.linked_event_id
+			LEFT JOIN venues tv ON tv.id = p.tagged_venue_id
 			""";
 
 	private final NamedParameterJdbcTemplate db;
@@ -116,12 +121,19 @@ public class SocialPostService {
 			String videoUrl,
 			Integer videoDurationSec,
 			String audience,
-			List<UUID> audienceUserIds) {
+			List<UUID> audienceUserIds,
+			UUID venueId) {
+		/** Callers that do not send a tagged venue. */
+		public CreatePostRequest(UUID shopId, String caption, String imageUrl, String city, String postAs,
+				String feeling, List<String> taggedHandles, String backgroundStyle, UUID eventId,
+				String videoUrl, Integer videoDurationSec, String audience, List<UUID> audienceUserIds) {
+			this(shopId, caption, imageUrl, city, postAs, feeling, taggedHandles, backgroundStyle, eventId, videoUrl, videoDurationSec, audience, audienceUserIds, null);
+		}
 		/** Callers that do not send an audience (older clients, tests). */
 		public CreatePostRequest(UUID shopId, String caption, String imageUrl, String city, String postAs,
 				String feeling, List<String> taggedHandles, String backgroundStyle, UUID eventId,
 				String videoUrl, Integer videoDurationSec) {
-			this(shopId, caption, imageUrl, city, postAs, feeling, taggedHandles, backgroundStyle, eventId, videoUrl, videoDurationSec, null, null);
+			this(shopId, caption, imageUrl, city, postAs, feeling, taggedHandles, backgroundStyle, eventId, videoUrl, videoDurationSec, null, null, null);
 		}
 		/** Older callers (and tests) that do not send a video. */
 		public CreatePostRequest(UUID shopId, String caption, String imageUrl, String city, String postAs,
@@ -207,26 +219,56 @@ public class SocialPostService {
 			}
 		}
 		UUID linkedEventId = null;
+		String linkedEventCity = null;
 		if (req.eventId() != null) {
-			Integer found = db.queryForObject(
-					"SELECT COUNT(*) FROM events WHERE id = :id",
-					new MapSqlParameterSource("id", req.eventId()),
-					Integer.class);
-			if (found == null || found == 0) {
+			List<Map<String, Object>> evRows = db.queryForList(
+					"SELECT id, city FROM events WHERE id = :id",
+					new MapSqlParameterSource("id", req.eventId()));
+			if (evRows.isEmpty()) {
 				throw ApiException.bad("That event could not be found.");
 			}
 			linkedEventId = req.eventId();
+			if (evRows.get(0).get("city") != null) linkedEventCity = String.valueOf(evRows.get(0).get("city"));
 		}
+
+		UUID taggedVenueId = null;
+		String taggedVenueCity = null;
+		if (req.venueId() != null) {
+			List<Map<String, Object>> vRows = db.queryForList(
+					"SELECT id, city FROM venues WHERE id = :id",
+					new MapSqlParameterSource("id", req.venueId()));
+			if (vRows.isEmpty()) {
+				throw ApiException.bad("That venue could not be found.");
+			}
+			taggedVenueId = req.venueId();
+			if (vRows.get(0).get("city") != null) taggedVenueCity = String.valueOf(vRows.get(0).get("city"));
+		}
+
+		String authorProfileCity = null;
+		List<String> uCities = db.query(
+				"SELECT city FROM users WHERE id = :uid",
+				Map.of("uid", userId),
+				(rs, i) -> rs.getString(1));
+		if (!uCities.isEmpty()) authorProfileCity = uCities.get(0);
+
+		var resolvedCity = SocialPostLocationRules.resolveCity(
+				req.city(),
+				taggedVenueCity,
+				linkedEventCity,
+				identity.city(),
+				authorProfileCity);
 
 		UUID postId = UUID.randomUUID();
 		db.update("""
 				INSERT INTO social_posts (
 				  id, author_user_id, author_role_badge, shop_id, caption, image_url, city,
+				  city_source, tagged_venue_id,
 				  feeling, tagged_handles, background_style, linked_event_id,
 				  video_url, video_duration_sec
 				)
 				VALUES (
 				  :id, :authorId, :badge, :shopId, :caption, :imageUrl, :city,
+				  :citySource, :taggedVenueId,
 				  :feeling, :taggedHandles, :backgroundStyle, :linkedEventId,
 				  :videoUrl, :videoDurationSec
 				)
@@ -237,7 +279,9 @@ public class SocialPostService {
 						.addValue("shopId", identity.shopId())
 						.addValue("caption", caption)
 						.addValue("imageUrl", imageUrl)
-						.addValue("city", identity.city())
+						.addValue("city", resolvedCity.city())
+						.addValue("citySource", resolvedCity.source())
+						.addValue("taggedVenueId", taggedVenueId)
 						.addValue("feeling", feeling)
 						.addValue("taggedHandles", PostComposerRules.encodeTaggedHandles(tagged))
 						.addValue("backgroundStyle", backgroundStyle)
@@ -671,6 +715,23 @@ public class SocialPostService {
 			m.put("linkedEvent", lev);
 		} else {
 			m.put("linkedEvent", null);
+		}
+		try {
+			m.put("citySource", rs.getString("city_source"));
+			UUID tvId = rs.getObject("tv_id", UUID.class);
+			if (tvId != null) {
+				Map<String, Object> tv = new LinkedHashMap<>();
+				tv.put("id", tvId.toString());
+				tv.put("name", rs.getString("tv_name"));
+				tv.put("slug", rs.getString("tv_slug"));
+				tv.put("city", rs.getString("tv_city"));
+				m.put("taggedVenue", tv);
+			} else {
+				m.put("taggedVenue", null);
+			}
+		} catch (SQLException ignored) {
+			m.put("citySource", null);
+			m.put("taggedVenue", null);
 		}
 		return m;
 	}
