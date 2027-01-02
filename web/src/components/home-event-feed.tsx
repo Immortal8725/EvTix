@@ -8,18 +8,20 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Bookmark, Building2, ChevronLeft, ChevronRight, Heart, LocateFixed, MapPin, MessageCircle, Repeat2, Share2, X } from "lucide-react";
+import { WelcomePlaceBanner, rememberLocationDenied, rememberLocationGranted, useGrantedGpsOnLoad, useWelcomePlace } from "@/components/welcome-place";
+import { gpsLocation } from "@/lib/welcome-place";
 import type { IpLocation } from "@/lib/geo-ip";
 import { placeLabel } from "@/lib/public-discovery";
 import { toFeedEvent } from "@/lib/home-feed";
 import {
   DEFAULT_RADIUS_KM,
+  displayPlace,
   LOCATION_PRIVACY_NOTE,
   MIN_LOCAL_EVENTS,
   RADIUS_OPTIONS,
   cityPills,
   effectiveRadius,
   eventsGeoQuery,
-  nearestCity,
   partitionByLocation,
   readStoredLocation,
   roundCoord,
@@ -943,7 +945,13 @@ export function HomeEventFeed({
   const loadedGeoKey = useRef(eventsGeoQuery(initialLoc, { includeNearby: true }));
   const allKnownEvents = useRef<FeedEvent[]>([...events, ...initialNearbyEvents]);
 
+  const locationRevision = useRef(0);
+  const currentLocation = useRef(location);
+  useEffect(() => {
+    currentLocation.current = location;
+  }, [location]);
   const applyLocation = (next: ExploreLocation, persist = true) => {
+    locationRevision.current++;
     setLocation(next);
     setShown(PAGE);
     if (persist) saveStoredLocation(next);
@@ -953,6 +961,7 @@ export function HomeEventFeed({
     const saved = readStoredLocation();
     if (saved) setLocation(saved);
   }, []);
+  const welcomeState = useWelcomePlace(location, setLocation);
 
   const geoKey = useMemo(() => eventsGeoQuery(location, { includeNearby: true }), [location]);
   useEffect(() => {
@@ -988,9 +997,11 @@ export function HomeEventFeed({
     return () => controller.abort();
   }, [geoKey, location]);
 
-  const detect = () => {
+  const detect = (silent = false) => {
     const fallbackCity = initialIpLocation?.city;
     if (typeof navigator === "undefined" || !navigator.geolocation) {
+      if (silent) return;
+      rememberLocationDenied();
       setLocationNote(
         fallbackCity
           ? "Location is unavailable here. Showing " + fallbackCity + " — or pick a city above."
@@ -998,23 +1009,28 @@ export function HomeEventFeed({
       );
       return;
     }
-    setLocating(true);
+    if (!silent) setLocating(true);
+    const revision = locationRevision.current;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        rememberLocationGranted();
+        if (silent && revision !== locationRevision.current) return;
         const point = { lat: roundCoord(pos.coords.latitude), lng: roundCoord(pos.coords.longitude) };
-        const city = nearestCity(point, allKnownEvents.current);
-        const radiusKm = effectiveRadius(location) ?? DEFAULT_RADIUS_KM;
-        applyLocation({ mode: "near", lat: point.lat, lng: point.lng, city, radiusKm });
+        const active = silent ? currentLocation.current : location;
+        const radiusKm = effectiveRadius(active) ?? DEFAULT_RADIUS_KM;
+        applyLocation(gpsLocation(point, radiusKm, readStoredLocation() ?? active, allKnownEvents.current));
         setLocating(false);
-        setLocationNote("Showing events within " + radiusKm + " km of you in " + city + ".");
+        if (!silent) setLocationNote("Showing events within " + radiusKm + " km of your location.");
       },
-      () => {
+      (error) => {
+        if (error.code === 1) rememberLocationDenied();
         setLocating(false);
+        if (silent) return;
         if (fallbackCity && location.mode === "all") {
           applyLocation({ mode: "city", city: fallbackCity, radiusKm: DEFAULT_RADIUS_KM }, false);
           setLocationNote("Location permission is off. Showing " + fallbackCity + " — or pick any city above.");
         } else if (location.mode !== "all") {
-          setLocationNote("Location permission is off. Showing " + location.city + " — or pick another city above.");
+          setLocationNote("Location permission is off. Showing " + displayPlace(location) + " — or pick another city above.");
         } else {
           setLocationNote("Location permission is off. Pick a city above.");
         }
@@ -1023,8 +1039,10 @@ export function HomeEventFeed({
     );
   };
 
+  useGrantedGpsOnLoad(() => detect(true));
+
   const activeRadius = effectiveRadius(location);
-  const activeCityLabel = location.mode === "all" ? "South Africa" : location.city;
+  const activeCityLabel = location.mode === "all" ? "South Africa" : displayPlace(location);
   const pills = useMemo(() => cityPills([...localEvents, ...nearbyEvents]), [localEvents, nearbyEvents]);
 
   const selectRadius = (val: RadiusPreset | "all") => {
@@ -1056,9 +1074,9 @@ export function HomeEventFeed({
   const locationBar = (
     <div className="mx-auto w-full max-w-xl border-b border-line px-4 py-3" data-testid="home-location-bar">
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <button type="button" onClick={detect} aria-pressed={location.mode === "near"} className={chip(location.mode === "near")}>
+        <button type="button" onClick={() => detect(false)} aria-pressed={location.mode === "near"} className={chip(location.mode === "near")}>
           <LocateFixed className={"size-3.5 " + (locating ? "animate-pulse" : "")} aria-hidden="true" />
-          {locating ? "Locating…" : location.mode === "near" ? "Near me · " + location.city : "Near me"}
+          {locating ? "Locating…" : location.mode === "near" ? "Near me · " + displayPlace(location) : "Near me"}
         </button>
         {pills.map((city) => {
           const active = location.mode === "city" && placeLabel(location.city).toLowerCase() === city.toLowerCase();
@@ -1134,6 +1152,12 @@ export function HomeEventFeed({
     <EngagementProvider ids={allShownIds}>
     <section id="event-feed" aria-label="Upcoming events feed" className="bg-page text-paper">
       <h2 className="sr-only">Upcoming events</h2>
+      <WelcomePlaceBanner
+        topOfHome
+        welcome={welcomeState.welcome}
+        locating={locating}
+        onUseGps={() => detect(false)}
+      />
       {storiesStrip}
       <HomeCommunityPosts location={location} />
       {locationBar}

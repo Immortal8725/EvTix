@@ -57,6 +57,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   return (
     <div>
+      <div id="home-welcome-slot" />
       <HomePostStrip />
       {!loadError && (
         <HomeEventFeed

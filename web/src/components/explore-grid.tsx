@@ -9,6 +9,8 @@ import { SectorPills } from "@/components/sector-pills";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LocateFixed, MapPin, RefreshCw, Search, Sparkles, Users } from "lucide-react";
 import { Banner } from "@/components/banner";
+import { WelcomePlaceBanner, rememberLocationDenied, rememberLocationGranted, useGrantedGpsOnLoad, useWelcomePlace } from "@/components/welcome-place";
+import { gpsLocation } from "@/lib/welcome-place";
 import { PeopleSearchPanel } from "@/components/social-ui";
 import { ExplorePreview, readGoingIds, readLikedIds } from "@/components/explore-preview";
 import { getToken, getUser, SESSION_EVENT } from "@/lib/api";
@@ -24,6 +26,7 @@ import {
 } from "@/lib/explore-tiles";
 import {
   DEFAULT_RADIUS_KM,
+  displayPlace,
   LOCATION_PRIVACY_NOTE,
   LOCATION_STORAGE_KEY,
   MIN_LOCAL_EVENTS,
@@ -34,7 +37,6 @@ import {
   eventsGeoQuery,
   hasInterest,
   interestStorageKey,
-  nearestCity,
   parseProfile,
   parseStoredLocation,
   partitionByLocation,
@@ -145,7 +147,13 @@ export function ExploreGrid({
     setProfile(withKnownFlags(stored, readLikedIds(userId, ids), readGoingIds(ids)));
   }, [userId, localEvents, nearbyEvents]);
 
+  const locationRevision = useRef(0);
+  const currentLocation = useRef(location);
+  useEffect(() => {
+    currentLocation.current = location;
+  }, [location]);
   const applyLocation = useCallback((next: ExploreLocation, persist = true) => {
+    locationRevision.current++;
     setLocation(next);
     setShown(PAGE);
     if (persist) writeLocal(LOCATION_STORAGE_KEY, JSON.stringify(next));
@@ -155,6 +163,7 @@ export function ExploreGrid({
     (silent: boolean) => {
       const fallbackCity = initialIpLocation?.city;
       if (typeof navigator === "undefined" || !navigator.geolocation) {
+        if (!silent) rememberLocationDenied();
         if (!silent) {
           if (fallbackCity) {
             applyLocation({ mode: "city", city: fallbackCity, radiusKm: DEFAULT_RADIUS_KM }, false);
@@ -166,23 +175,29 @@ export function ExploreGrid({
         return;
       }
       if (!silent) setLocating(true);
+      const revision = locationRevision.current;
       navigator.geolocation.getCurrentPosition(
         (pos) => {
+          rememberLocationGranted();
+          if (silent && revision !== locationRevision.current) return;
           const point = { lat: roundCoord(pos.coords.latitude), lng: roundCoord(pos.coords.longitude) };
-          const city = nearestCity(point, allKnownEvents.current);
-          const radiusKm = effectiveRadius(location) ?? DEFAULT_RADIUS_KM;
-          applyLocation({ mode: "near", lat: point.lat, lng: point.lng, city, radiusKm });
+          const active = silent ? currentLocation.current : location;
+          const radiusKm = effectiveRadius(active) ?? DEFAULT_RADIUS_KM;
+          const next = gpsLocation(point, radiusKm, parseStoredLocation(readLocal(LOCATION_STORAGE_KEY)) ?? active, allKnownEvents.current);
+          applyLocation(next);
           setLocating(false);
-          setLocationNote("Showing events within " + radiusKm + " km of you in " + city + ".");
+          if (!silent) setLocationNote("Showing events within " + radiusKm + " km of your location.");
         },
-        () => {
+        (error) => {
+          if (error.code === 1) rememberLocationDenied();
           setLocating(false);
+          if (silent) return;
           if (!silent) {
             if (fallbackCity && location.mode === "all") {
               applyLocation({ mode: "city", city: fallbackCity, radiusKm: DEFAULT_RADIUS_KM }, false);
               setLocationNote("Location permission is off. Showing " + fallbackCity + " — or pick any city above.");
             } else if (location.mode !== "all") {
-              setLocationNote("Location permission is off. Showing " + location.city + " — or pick another city above.");
+              setLocationNote("Location permission is off. Showing " + displayPlace(location) + " — or pick another city above.");
             } else {
               setLocationNote("Location permission is off. Pick a city above to filter nearby events.");
             }
@@ -195,23 +210,14 @@ export function ExploreGrid({
   );
 
   // Explicit user choice in localStorage always beats the IP guess.
-  // Never auto-prompt for geolocation; only refresh silently if already granted.
   useEffect(() => {
     const saved = parseStoredLocation(readLocal(LOCATION_STORAGE_KEY));
-    if (saved) {
-      setLocation(saved);
-      if (saved.mode === "near" && typeof navigator !== "undefined" && navigator.permissions?.query) {
-        navigator.permissions
-          .query({ name: "geolocation" as PermissionName })
-          .then((p) => {
-            if (p.state === "granted") detect(true);
-          })
-          .catch(() => {});
-      }
-    }
-    // Run once on mount to hydrate saved preference.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (saved) setLocation(saved);
   }, []);
+
+  // Never auto-prompt for geolocation; only use GPS on load if already granted.
+  useGrantedGpsOnLoad(() => detect(true));
+  const welcomeState = useWelcomePlace(location, setLocation);
 
   // Server-side filtering: fetch /api/v1/events whenever location or radius changes.
   const geoKey = useMemo(() => eventsGeoQuery(location, { includeNearby: true }), [location]);
@@ -296,7 +302,7 @@ export function ExploreGrid({
   }, [nearbyMatches]);
 
   const showNearbyDivider = location.mode !== "all" && ranked.length < MIN_LOCAL_EVENTS && nearbyRanked.length > 0;
-  const activeCityLabel = location.mode === "all" ? "South Africa" : location.city;
+  const activeCityLabel = location.mode === "all" ? "South Africa" : displayPlace(location);
   const activeRadius = effectiveRadius(location);
 
   const pills = useMemo(() => cityPills([...localEvents, ...nearbyEvents]), [localEvents, nearbyEvents]);
@@ -513,6 +519,14 @@ export function ExploreGrid({
   return (
     <div className="-mx-4 -my-6 w-auto max-w-3xl md:mx-auto">
       <h1 className="sr-only">Explore events and people</h1>
+      {tab === "events" && (
+        <WelcomePlaceBanner
+          className="mx-4 mb-3 mt-6"
+          welcome={welcomeState.welcome}
+          locating={locating}
+          onUseGps={() => detect(false)}
+        />
+      )}
 
       {tab === "events" && (
         <div
@@ -634,7 +648,7 @@ export function ExploreGrid({
                 className={chip(location.mode === "near")}
               >
                 <LocateFixed className={"size-3.5 " + (locating ? "animate-pulse" : "")} aria-hidden="true" />
-                {locating ? "Locating…" : location.mode === "near" ? "Near me · " + location.city : "Near me"}
+                {locating ? "Locating…" : location.mode === "near" ? "Near me · " + displayPlace(location) : "Near me"}
               </button>
               <div ref={cityRowRef} className="contents" role="group" aria-label="Choose a city">
                 {pills.map((city) => {

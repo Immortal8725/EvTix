@@ -198,7 +198,7 @@ export const LOCATION_PRIVACY_NOTE =
 export type ExploreLocation =
   | { mode: "all" }
   | { mode: "city"; city: string; radiusKm?: RadiusPreset }
-  | { mode: "near"; lat: number; lng: number; city: string; radiusKm?: RadiusPreset };
+  | { mode: "near"; lat: number; lng: number; city: string; radiusKm?: RadiusPreset; placeName?: string };
 
 export const MAIN_CITIES = ["Johannesburg", "Pretoria", "Cape Town", "Durban"];
 
@@ -344,7 +344,9 @@ export function parseStoredLocation(raw: string | null): ExploreLocation | null 
       const lat = roundCoord(d.lat);
       const lng = roundCoord(d.lng);
       const city = placeLabel(d.city) || nearestCity({ lat, lng });
-      return r != null ? { mode: "near", lat, lng, city, radiusKm: r } : { mode: "near", lat, lng, city };
+      const cached = (d as { placeName?: unknown }).placeName;
+      const place = typeof cached === "string" && cached.trim() ? { placeName: placeLabel(cached).slice(0, 80) } : {};
+      return r != null ? { mode: "near", lat, lng, city, radiusKm: r, ...place } : { mode: "near", lat, lng, city, ...place };
     }
   } catch {
     /* fall through */
@@ -399,8 +401,12 @@ export function locationCentre(loc: ExploreLocation): Place | null {
   return null;
 }
 
+export function displayPlace(loc: Exclude<ExploreLocation, { mode: "all" }>): string {
+  return (loc.mode === "near" && loc.placeName) || loc.city;
+}
+
 export function locationLabel(loc: ExploreLocation): string {
-  if (loc.mode === "near") return "Near me · " + loc.city;
+  if (loc.mode === "near") return "Near me · " + displayPlace(loc);
   if (loc.mode === "city") return loc.city;
   return "All SA";
 }
