@@ -21,6 +21,7 @@ import {
 } from "@/lib/feed-algorithm";
 import {
   DEFAULT_RADIUS_KM,
+  displayPlace,
   effectiveRadius,
   filterPostsByLocation,
   locationCentre,
@@ -223,7 +224,7 @@ export function HomeCommunityPosts({
       ) : effectiveScope === "local" && loaded && posts.length === 0 ? (
         <div className="space-y-2 px-4 py-6 text-center" data-testid="home-posts-local-empty">
           <p className="text-sm text-muted">
-            No posts within {activeRadius} km of {activeCity} yet.
+            No posts within {activeRadius} km of {location.mode === "all" ? activeCity : displayPlace(location)} yet.
           </p>
           <button
             type="button"
